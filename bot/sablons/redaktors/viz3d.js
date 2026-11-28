@@ -879,6 +879,29 @@
         if (typ === "p") { A = clean(A); if (A.length < 3) return; B = (B || []).map(clean).filter(h => h.length > 2); }
         el.push([nm, matOf(nm, kd), typ, A.map(SU), typ === "p" ? B.map(h => h.map(SU)) : B.map(SU), dir ? SUd(dir) : [0, 0, 1], rd(d)]); nL++; tags.add(nm);
       };
+      // latojums (slāņa tips "a"): atsevišķas latas ar soli, nevis vienlaidu slānis. Latas platums no nosaukuma (25x100 -> 100),
+      // virziens: "Hor"/instalācijas/platas (>=100) horizontāli, "Vert"/šauras vertikāli (jumtā: gar slīpumu); solis: instalācijas c410, ārējais horizontālais c650 (pirmā 100 no apakšas), vertikālais c600, jumta horizontālais c350
+      const latSpec = (nm, roof) => { const mm = /(\d+)\s*[x×]\s*(\d+)/i.exec(nm), w = mm ? +mm[2] : 45;
+        const o = /vert/i.test(nm) ? "v" : /hor|instal/i.test(nm) ? "h" : roof ? "h" : w >= 100 ? "h" : "v";
+        const c = /instal/i.test(nm) || (roof && !/hor|vert/i.test(nm)) ? 410 : o === "v" ? 600 : roof ? 350 : 650;
+        return { w, o, c, first: o === "h" && !roof && !/instal/i.test(nm) ? 100 : 0 }; };
+      const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+      const clip2 = (pl, f) => { const out = []; for (let k = 0; k < pl.length; k++) { const p = pl[k], q = pl[(k + 1) % pl.length], fp = f(p), fq = f(q); if (fp >= 0) out.push(p); if ((fp >= 0) !== (fq >= 0)) { const t = fp / (fp - fq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } } return out; };
+      const battens = (el, nm, kd, A, H, e1, e2, dir, t, roof) => {   // A, H: 3D kontūra un ailas plaknē; e1 horizontāli plaknē, e2 uz augšu plaknē
+        if (t <= 0) return push(el, nm, kd, "p", A, H, dir, t);
+        const sp = latSpec(nm, roof), O = A[0], to2 = p => { const v = sub3(p, O); return [dot3(v, e1), dot3(v, e2)]; }, to3 = ([a, b]) => [O[0] + e1[0] * a + e2[0] * b, O[1] + e1[1] * a + e2[1] * b, O[2] + e1[2] * a + e2[2] * b];
+        const P2 = A.map(to2), H2 = (H || []).map(h => h.map(to2)), ax = sp.o === "h" ? 1 : 0, bx = 1 - ax;   // ax: koordināta, pa kuru latas atkārtojas
+        const lo = Math.min(...P2.map(p => p[ax])), hi = Math.max(...P2.map(p => p[ax])), out = [];
+        for (let c0 = lo + sp.first; c0 + 10 < hi; c0 += sp.c) {
+          const c1 = Math.min(c0 + sp.w, hi);
+          let pcs = [clip2(clip2(P2, p => p[ax] - c0), p => c1 - p[ax])];
+          H2.forEach(h => { const h0 = Math.min(...h.map(p => p[ax])), h1 = Math.max(...h.map(p => p[ax])); if (h1 <= c0 || h0 >= c1) return;
+            const g0 = Math.min(...h.map(p => p[bx])), g1 = Math.max(...h.map(p => p[bx]));
+            pcs = pcs.flatMap(pc => [clip2(pc, p => g0 - p[bx]), clip2(pc, p => p[bx] - g1)]); });
+          pcs.forEach(pc => { if (pc.length > 2) { const ar = pc.reduce((s_, p, i) => { const q = pc[(i + 1) % pc.length]; return s_ + p[0] * q[1] - q[0] * p[1]; }, 0); if (Math.abs(ar) > 400) out.push(clean(pc.map(to3)).map(SU)); } });
+        }
+        if (out.length) { el.push([nm, matOf(nm, kd), "b", out.filter(o => o.length > 2), [], SUd(dir), rd(t)]); nL++; tags.add(nm); }
+      };
       const geo = []; skpRb(m, geo);
       // ārsienas: stūros izliektā stūrī cauri iet siena ar lielāku |dx| (slānis līdz savai ārējai plaknei), otra piebīdās (līdz iekšējai); ieliektā otrādi un pagarina
       const walls = geo.filter(g => g.k === "s" && g.mat === "M_WALL"), S1 = LY("S1"), nW = walls.length;
@@ -893,7 +916,9 @@
         S1.forEach(([nm, t, kd]) => {
           const lo = ins(cA, tA, s, s + t), hi = w.L - ins(cB, tB, s, s + t);
           const fit = pl => cut(cut(pl.map(p => { const uu = u(p); return lo < 0 && Math.abs(uu) < 1 ? add3(p, [w.d[0], w.d[1], 0], lo) : hi > w.L && Math.abs(uu - w.L) < 1 ? add3(p, [w.d[0], w.d[1], 0], hi - w.L) : p; }), p => u(p) - lo), p => hi - u(p)).map(p => add3(p, nv, s));
-          push(el, nm, kd, "p", fit(g.outer), (g.holes || []).map(fit), g.dir, t); s += t;
+          if (kd === "a") battens(el, nm, kd, fit(g.outer), (g.holes || []).map(fit), [w.d[0], w.d[1], 0], [0, 0, 1], g.dir, t, false);
+          else push(el, nm, kd, "p", fit(g.outer), (g.holes || []).map(fit), g.dir, t);
+          s += t;
         });
       });
       // starpsienas: S2 slāņi proporcionāli sienas biezumam
@@ -907,7 +932,8 @@
       const J1 = LY("J1").slice().reverse();
       geo.filter(g => g.k === "s" && g.mat === "M_ROOF").forEach(g => { const nv = norm(g.dir), zmin = Math.min(...g.outer.map(p => p[2])), cz = nv[2] || 1, el = elem(g.name);
         const sh = s => g.outer.map(p => p[2] > zmin + 1 ? [p[0], p[1], p[2] + s / cz] : add3(p, nv, s)); let s = 0;
-        J1.forEach(([nm, t, kd]) => { push(el, nm, kd, t > 0 ? "m" : "p", sh(s), t > 0 ? sh(s + t) : [], g.dir, t); s += t; }); });
+        const e1 = norm([-nv[1], nv[0], 0]), e2a = [nv[1] * e1[2] - nv[2] * e1[1], nv[2] * e1[0] - nv[0] * e1[2], nv[0] * e1[1] - nv[1] * e1[0]], e2 = e2a[2] < 0 ? e2a.map(v => -v) : e2a;
+        J1.forEach(([nm, t, kd]) => { if (kd === "a" && t > 0) battens(el, nm, kd, sh(s), [], e1, e2, g.dir, t, true); else push(el, nm, kd, t > 0 ? "m" : "p", sh(s), t > 0 ? sh(s + t) : [], g.dir, t); s += t; }); });
       // pārējais: mansarda pārsegums, kāpnes, stikli, durvis
       geo.filter(g => g.k === "s" && (g.name === "Mansarda pārsegums" || g.mat === "M_STAIR")).forEach(g => push(elem(g.name), g.name, "", "p", g.outer, g.holes || [], g.dir, g.d));
       { const el = elem("Logi"); geo.filter(g => g.k === "g").forEach(g => push(el, "Logi (stikli)", "glass", "p", g.pts, [], [g.n[0], g.n[1], 0], 0)); }
@@ -927,7 +953,9 @@
         "        eg = root.entities.add_group", "        eg.name = en",
         "        ls.each do |tg, mi, k, a, b, dir, d|",
         "          g = eg.entities.add_group", "          g.name = tg", "          g.layer = model.layers[tg] || model.layers.add(tg)", "          g.material = mats[mi]", "          e = g.entities",
-        "          if k == 'p'   # kontūra ar ailām, izspiesta pa dir",
+        "          if k == 'b'   # latas: katra kontūra izspiesta pa dir",
+        "            a.each { |o| f = face(e, o); next unless f; f.reverse! if f.normal.dot(Geom::Vector3d.new(*dir)) < 0; f.pushpull(d.mm) }",
+        "          elsif k == 'p'   # kontūra ar ailām, izspiesta pa dir",
         "            next unless face(e, a)",
         "            b.each { |h| x = face(e, h); x.erase! if x && x.valid? && x.area < e.grep(Sketchup::Face).map(&:area).max }",
         "            e.grep(Sketchup::Edge).select { |x| x.valid? && x.faces.empty? }.each(&:erase!)",
