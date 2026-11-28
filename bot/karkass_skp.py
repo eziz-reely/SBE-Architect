@@ -11,7 +11,7 @@ Ko uztaisa (kā karkass_parzimet līgums, sk. SVG_IMPORTS_RASEJUMI.md 2. sadaļu
   zīmēts detaļas asīs (slīpajām pagriezts pa slīpumu), lai bounding box = īstais garums × platums × biezums;
   vienādām detaļām viena definīcija;
 - atribūti: karkass_parzimet/loma (parzimet lomas), karkass_generate/loma (SBE loma), karkass_generate/panelis;
-- jumta paneļi JA1, JA2 … (katrs sava grupa: spāres SPARE un kores dēlis 45×195 HOR.STATNIS/ridge_beam; salaidumā 2 spāres).
+- jumta paneļi JA1, JA2 … (katrs sava grupa: spāres SPARE un kores dēlis 45×145 HOR.STATNIS/ridge_beam; salaidumā 2 spāres).
 Tagus, ainas un materiālus NEVEIDO (tos lietotājs liek SketchUp pats); kopīgā SketchUp eksportā (redaktors) paneļu grupas liek uz taga `layer`. Viss vienā darbībā (Ctrl+Z atceļ visu).
 Koordinātas kā skp.py: X uz austrumiem, Y uz ziemeļiem (Y = D − plāna y), Z no ±0,000.
 """
@@ -22,7 +22,7 @@ sys.path.insert(0, HERE)
 import karkass
 
 # SBE loma -> karkass_parzimet loma (core.rb sarakstā nav opening_plate, cripple, nogging)
-ROLE = {'opening_plate': 'header_edge', 'nogging': 'block', 'ridge': 'king'}   # frontona kores mezgls = dubultstatnis
+ROLE = {'opening_plate': 'header_edge', 'nogging': 'block', 'ridge_plate': 'block', 'ridge': 'king'}   # frontona kores mezgls = dubultstatnis
 NAME = {'PĀRSEDZE': 'HOR.STATNIS'}   # sienas pārsedze parzimet līgumā ir HOR.STATNIS (PARSEDZE tikai jumta logam); loma paliek header
 
 

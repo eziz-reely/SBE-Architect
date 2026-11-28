@@ -25,7 +25,8 @@ MIN_GAP = 40.0               # mazākā atstarpe starp pēdējo statni un bloku;
 HDR_BOT = 2130.0         # pārsedzes apakša (durvīm un logiem, kuru augša tuvu)
 SPARE_CC = 600.0
 ROOF_W = 2400.0               # jumta paneļa max platums gar sienu (GENERATE roof_w; LIKUMI S05 saka ≤ 3500)
-RDJ = 195.0                   # spāres augstums (generate() uzstāda no jumta pīrāga); kores dēlis 45×RDJ
+RDJ = 195.0                   # spāres augstums (generate() uzstāda no jumta pīrāga)
+RBH = 145.0                   # kores dēlis (jumta paneļa gals, ieiet frontona ligzdā) 45×145
 PL_EDGE = 35.0                # ar pārkari: jumta panelis (un augšgulsnis) beidzas 35 mm pirms jumta malas
 
 # Iestatījumi no modeļa (projekts.karkass_iest); generate() tos ielasa. Augšgulsnis vienmēr viens.
@@ -400,7 +401,7 @@ def build_panel(P, opens, junctions, rot_ends):
     for i in range(NB):
         for s0, s1 in segs:
             P.add('HOR.STATNIS', 'bottom_plate', s0, s1, i * B, (i + 1) * B)
-    # frontona kores mezgls: dubultstatnis 90×D zem kores; virs tā augšgulsnis pārtraukts (90 plata ligzda), tajā guļ abu jumta paneļu kores dēļi 45×DJ
+    # frontona kores mezgls: dubultstatnis 90×D zem kores; virs tā augšgulsnis pārtraukts (90 plata ligzda), tajā guļ abu jumta paneļu kores dēļi 45×145
     up, zpk = max(P.top, key=lambda t: t[1])
     ridge = P.kind == 'arsiena' and zpk > max(P.top[0][1], P.top[-1][1]) + 300 and 400 < up < L - 400
     r_open = next((o for o in sorted(opens, key=lambda o: not o.get('gw')) if o['u0'] - B <= up <= o['u1'] + B), None) if ridge else None
@@ -592,18 +593,29 @@ def build_panel(P, opens, junctions, rot_ends):
                     za, zb_ = z0 + k * (a_ - u0), z0 + k * (b_ - u0)
                     dz = B * math.sqrt(1 + k * k)
                     P.add('SLIPAIS', 'top_plate', a_, b_, min(za, zb_) - dz, max(za, zb_) - dz + B, length=math.hypot(b_ - a_, zb_ - za), cut='slīps griezums gar jumtu')
+    if ridge:
+        P.nest = (up - B, up + B, zr_, zr_ + RBH)   # jumta paneļu kores dēļi 2×45×145 frontona ligzdā (lapā zīmē ar raustītu līniju)
     if ridge and r_open is not None:   # logs zem kores: kores mezgls no loga pārsedzes augšas līdz kores dēļiem (īsstatņi tur izņemti)
         zh_ = max(hs_) if r_open.get('gw') else r_open['head'] + B + D
         zc_ = r_open['head'] - 1 if r_open.get('gw') else zh_ - 1
         P.m = [q for q in P.m if not (q['loma'] == 'cripple' and q['z0'] >= zc_ and q['u0'] < up + B and q['u1'] > up - B)]
+        if r_open.get('gw'):   # slīpais logs zem kores: horizontāls šķērsis uz slīpo pārsedžu virsotnes starp augšgulšņiem, mezgla statņi stāv uz tā
+            zp0 = max(ta_ for ua_, ub_, ta_, tb_ in r_open.get('htop', []) for ta_ in (ta_, tb_))   # pārsedžu augstākais punkts (korē)
+            if zr_ - (zp0 + B) >= 40:
+                und = lambda u: P.top_at(u) - NT * B * sl(u)       # augšgulšņa apakša
+                def edge_(z, d):   # no kores uz sāniem līdz augšgulšņa apakšai augstumā z
+                    u = up
+                    while 0 < u < L and und(u) > z:
+                        u += d
+                    return u
+                la, lb, ra, rb = edge_(zp0, -1), edge_(zp0 + B, -1), edge_(zp0, 1), edge_(zp0 + B, 1)
+                pp = [(la, zp0), (ra, zp0), (rb, zp0 + B), (lb, zp0 + B)]
+                P.m = [q for q in P.m if not (q['loma'] == 'cripple' and q['u1'] > la and q['u0'] < ra and q['z1'] > zp0 - 1)]   # īsstatņi šķērša vietā
+                P.add('HOR.STATNIS', 'ridge_plate', la, ra, zp0, zp0 + B, length=ra - la, cut='abi gali slīpi pa augšgulsni; virsū kores mezgls')
+                P.m[-1]['poly'] = [[_r(a_), _r(b_)] for a_, b_ in pp]
+                zh_ = zp0 + B
         for u_ in (up - B, up):
-            q_ = stud(u_, 'ridge', z0=zh_, z1=zr_, cut='kores mezgls virs pārsedzes, virsū kores dēļi')
-            if q_ and r_open.get('gw'):   # apakša slīpi pa slīpās pārsedzes augšu
-                def hz_(u):
-                    v = [ta_ + (tb_ - ta_) * (u - ua_) / ((ub_ - ua_) or 1) for ua_, ub_, ta_, tb_ in r_open.get('htop', []) if ua_ - 1e-6 <= u <= ub_ + 1e-6]
-                    return max(v) if v else zh_
-                pp = [(u_, hz_(u_)), (u_ + B, hz_(u_ + B)), (u_ + B, zr_), (u_, zr_)]
-                q_.update(z0=_r(min(pp[0][1], pp[1][1])), poly=[[_r(a_), _r(b_)] for a_, b_ in pp], garums=_r(zr_ - min(pp[0][1], pp[1][1])), cut='kores mezgls, apakša slīpi pa pārsedzi')
+            stud(u_, 'ridge', z0=zh_, z1=zr_, cut='kores mezgls virs pārsedzes, virsū kores dēļi')
     merged = []
     for a, b in sorted(fixed):
         if merged and a <= merged[-1][1] + 1e-6:
@@ -988,11 +1000,11 @@ def _roof_parts(res):
         pref = 'J' + (eave_w.id if eave_w else str(len(rafs)))
         s_r = max(p[0] * dx + p[1] * dy for p in poly2)          # kores līnija (spāres augšgals)
         rl = [p[0] * lx + p[1] * ly for p in poly2 if abs(p[0] * dx + p[1] * dy - s_r) < 1]
-        for k_ in range(npan):   # kores dēlis 45×DJ katra paneļa augšmalā (abu slīpju dēļi kopā 90, guļ frontona kores mezglā)
+        for k_ in range(npan):   # kores dēlis 45×145 katra paneļa augšmalā (abu slīpju dēļi kopā 90, guļ frontona kores mezglā)
             r0, r1 = max(a_ + k_ * pw, min(rl)), min(a_ + (k_ + 1) * pw, max(rl))
             if r1 - r0 > 50:
-                zt = zf(r0 * lx + (s_r - B) * dx, r0 * ly + (s_r - B) * dy) + DJ   # dēļa apakša pa spāres apakšu (guļ uz kores mezgla)
-                pl = [(s_r - B, zt - DJ), (s_r, zt - DJ), (s_r, zt), (s_r - B, zt)]
+                zt = zf(r0 * lx + (s_r - B) * dx, r0 * ly + (s_r - B) * dy) + RBH   # dēļa 45×145 apakša pa spāres apakšu (guļ uz kores mezgla)
+                pl = [(s_r - B, zt - RBH), (s_r, zt - RBH), (s_r, zt), (s_r - B, zt)]
                 rafs.append({'pan': f'{pref}{k_ + 1}', 'nos': 'HOR.STATNIS', 'loma': 'ridge_beam', 'w': _r(r1 - r0), 'o': [_r(r0 * lx), _r(r0 * ly)], 'd': [round(dx, 5), round(dy, 5)], 'n': [round(lx, 5), round(ly, 5)], 'poly': [[_r(a__), _r(b__)] for a__, b__ in pl]})
         pos = []
         for k_ in range(npan):

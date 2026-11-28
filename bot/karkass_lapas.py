@@ -122,6 +122,12 @@ def panel_svg(P, x0, y0, bw, bh, chain=True):
     Y = lambda z: oy - z * k
     fs, fc = 5.0, 3.2          # Čarnikavas PDF (A3 normēts): galvenie izmēri 4,99 mm, ķēdes koordinātes 3,17 mm
     g = [f'<g font-family="{FONT}">']
+    nest = getattr(P, 'nest', None)
+    if nest:   # jumta paneļu kores dēļi 2×45 frontona ligzdā (nav frontona detaļa, tikai norāde)
+        a_, b_, z0_, z1_ = nest
+        g.append(f'<rect x="{X(a_):.2f}" y="{Y(z1_):.2f}" width="{X(b_) - X(a_):.2f}" height="{Y(z0_) - Y(z1_):.2f}" fill="#eef3fb" stroke="{INK}" stroke-width=".18" stroke-dasharray="1 .6"/>'
+                 f'<line x1="{X((a_ + b_) / 2):.2f}" y1="{Y(z1_):.2f}" x2="{X((a_ + b_) / 2):.2f}" y2="{Y(z0_):.2f}" stroke="{INK}" stroke-width=".12" stroke-dasharray="1 .6"/>'
+                 f'<text x="{X(b_) + 4:.2f}" y="{Y(z0_) + 6:.2f}" font-size="2.2" fill="{MUT}">kores dēļi 2×45×{z1_ - z0_:.0f} (jumta paneļi)</text>')
     for q in sorted(P.m, key=lambda q: 0 if q['loma'] in ('bottom_plate', 'top_plate') else 1):
         if q['nos'] == 'SLIPAIS' and not q.get('poly'):   # augšgulsnis: zīmē zemāk pa augšmalu
             continue
@@ -218,7 +224,7 @@ def parts_rows(P):
 
 # detaļu saraksts pa grupām: loma -> (grupa, nosaukums latviski); komponents = SketchUp definīcijas nosaukums (kā karkass_skp.py)
 ROLE_LV = {'bottom_plate': (0, 'Apakšgulsnis'), 'top_plate': (0, 'Augšgulsnis'),
-           'stud': (1, 'Statnis'), 'junction': (1, 'Mezgla statnis'), 'junction_rot': (1, 'Pagriezts statnis'), 'ridge': (1, 'Kores mezgls'),
+           'stud': (1, 'Statnis'), 'junction': (1, 'Mezgla statnis'), 'junction_rot': (1, 'Pagriezts statnis'), 'ridge': (1, 'Kores mezgls'), 'ridge_plate': (3, 'Kores mezgla šķērsis'),
            'king': (2, 'Ailas malas statnis'), 'jack': (2, 'Pārsedzes balsts'), 'cripple': (2, 'Īsstatnis'), 'header': (2, 'Pārsedze'),
            'opening_plate': (2, 'Ailas augšgulsnis'), 'sill': (2, 'Palodzes gulsnis'), 'nogging': (3, 'Šķērsis')}
 GROUP_LV = ['GULŠŅI', 'STATŅI', 'AIĻU DETAĻAS', 'ŠĶĒRSIS']
