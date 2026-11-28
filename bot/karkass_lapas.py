@@ -370,6 +370,12 @@ def wall_page(D, P):
 
 
 def partitions_pages(D, parts):
+    """Katra starpsiena sava lapa tāpat kā ārsienas (rasējums maksimāli liels, detaļu saraksts rāmī)."""
+    for P in parts:
+        wall_page(D, P)
+
+
+def partitions_pages_4(D, parts):   # vecais izkārtojums: 4 starpsienas lapā (1:50), netiek lietots
     for i in range(0, len(parts), 4):
         grp = parts[i:i + 4]
         body = ''
