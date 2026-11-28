@@ -295,19 +295,19 @@ def gwin_frame(P, o, i, ops, fixed, stud, sl):
         kl = [q['u1'] for q in P.m if q['nos'].startswith('VERT') and q['z0'] <= zb + 1 and q['z1'] > o['sill'] and o['u0'] - 3 * B <= q['u1'] <= o['u0'] + B + 20]
         kr = [q['u0'] for q in P.m if q['nos'].startswith('VERT') and q['z0'] <= zb + 1 and q['z1'] > o['sill'] and o['u1'] - B - 20 <= q['u0'] <= o['u1'] + 3 * B]
         if kl:
-            o['u0'] = max(kl)
+            o['u0'] = max(kl); o['snap_l'] = True   # apakšējās ailas pilnais malas statnis = šī loga malas statnis (otru nepievieno)
         if kr:
-            o['u1'] = min(kr)
+            o['u1'] = min(kr); o['snap_r'] = True
     a0, a1, z0, gap = o['u0'], o['u1'], o['sill'], o['gap']
     if o.get('stack'):   # apakšējās ailas īsstatņi virs pārsedzes beidzas zem loga gulšņa (pirms rāmē logu)
         for q in list(P.m):
             if q['nos'].startswith('VERT') and q['u0'] >= a0 - 1 and q['u1'] <= a1 + 1 and q['z1'] > z0 - B + 1:
-                if q['z0'] >= z0 - B - 20:
+                if q['z0'] >= z0 - B - 20 or ('grope' in (q.get('cut') or '') and z0 - B - q['z0'] <= P.D + B + 20):   # atlikums paliktu pārsedzes gropē
                     P.m.remove(q)
                 else:
                     q.update(nos='VERT.STATNIS', z1=_r(z0 - B), garums=_r(z0 - B - q['z0']), cut=None)
-    share_l = i > 0 and 0 <= a0 - ops[i - 1]['u1'] <= 4 * B + 20     # ailas tuvāk par 4×45+20: starp tām tikai 2 statņi
-    share_r = i + 1 < len(ops) and 0 <= ops[i + 1]['u0'] - a1 <= 4 * B + 20
+    share_l = o.get('snap_l') or (i > 0 and 0 <= a0 - ops[i - 1]['u1'] <= 4 * B + 20)     # ailas tuvāk par 4×45+20: starp tām tikai 2 statņi
+    share_r = o.get('snap_r') or (i + 1 < len(ops) and 0 <= ops[i + 1]['u0'] - a1 <= 4 * B + 20)
     tp = lambda u: P.top_at(u) - gap + 20 * sl(u)       # ailas augšmala (jumta apakša - sprauga + 20 perpendikulāri)
     under = lambda u: P.top_at(u) - NT * B * sl(u)      # zem augšgulšņa
     for side, edge, shared in (('l', a0, share_l), ('r', a1, share_r)):
@@ -487,6 +487,13 @@ def build_panel(P, opens, junctions, rot_ends):
         stud(u0 + jw, 'junction')
         fixed.append((u0 - B, u0 + jw + B))
     ops = sorted(opens, key=lambda o: o['u0'])
+    for o in ops:   # aila pie sienas gala: malas statņi nesatilpst līdz gala statnim -> ailu karkasā nedaudz nobīda (līdz 150 mm), nevis aizstāj statni
+        need = 2 * B if o.get('gw') else B + (B if PASTIPR else 0) + (B if LOGU_DUBULTI else 0)
+        dl_, dr_ = end_l + need - o['u0'], o['u1'] - (end_r - need)
+        sh = dl_ if dl_ > 0.5 and dr_ <= 0.5 else -dr_ if dr_ > 0.5 and dl_ <= 0.5 else 0
+        if sh and abs(sh) <= 150 and not any(n is not o and n['u0'] < o['u1'] + sh + need and n['u1'] > o['u0'] + sh - need for n in ops if not (o.get('gw') or n.get('gw'))):
+            o['u0'], o['u1'] = _r(o['u0'] + sh), _r(o['u1'] + sh)
+            P.warn.append(f"aila pie sienas gala karkasā nobīdīta par {abs(sh):.0f} mm uz {'labo' if sh > 0 else 'kreiso'} pusi (malas statņi nesatilpa), plānā pārbaudīt")
     for o in ops:   # frontona slīpais logs virs durvīm / loga (nedalīts frontons): logs stāv uz apakšējās ailas pārsedzes
         if o.get('gw'):
             tops_ = [n['head'] + B + D for n in ops if not n.get('gw') and n['u0'] < o['u1'] + B and n['u1'] > o['u0'] - B and n['head'] + B + D > o['sill'] - B]
@@ -555,7 +562,7 @@ def build_panel(P, opens, junctions, rot_ends):
             keep = []
             for q in P.m:
                 if q['nos'].startswith('VERT') and q['u0'] >= o['u0'] - 1 and q['u1'] <= o['u1'] + 1 and q['z1'] > zt_ + 1 and 'virs slīpās pārsedzes' not in (q.get('cut') or ''):
-                    if q['z0'] >= zt_ - 20:
+                    if q['z0'] >= zt_ - 20 or ('grope' in (q.get('cut') or '') and zt_ - q['z0'] <= P.D + B + 20):   # atlikums paliktu pārsedzes gropē: nevajag
                         continue
                     q.update(nos='VERT.STATNIS', z1=_r(zt_), garums=_r(zt_ - q['z0']), cut=None)
                 keep.append(q)
