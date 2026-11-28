@@ -198,22 +198,22 @@ def panel_svg(P, x0, y0, bw, bh, chain=True):
             sm = P.slope_at((q['u0'] + q['u1']) / 2)
             if abs(sm) < 1e-6 or (not mono and q['u0'] >= up_ - 1):
                 continue
-            ul = q['u0'] if sm > 0 else q['u1']
-            if q['z1'] >= undz(ul) - 30:
-                hp[round(undz(ul))] = ul
-        hp[round(Ht)] = up_
+            uh = q['u1'] if sm > 0 else q['u0']          # statņa garākais punkts (augstākais stūris)
+            if q['z1'] >= undz(uh) - 30:
+                hp[round(undz(uh))] = uh
+        zb0 = KK.NB * KK.B                                # augstumi no apakšgulšņa augšas
         hz = []
-        for z_ in sorted(set(hp) | {0}):   # gandrīz vienādi augstumi (stūra kastes statņi, ±3 mm) vienreiz
+        for z_ in sorted(set(hp) | {round(zb0)}):   # gandrīz vienādi augstumi (stūra kastes statņi, ±3 mm) vienreiz
             if hz and z_ - hz[-1] <= 3:
                 continue
             hz.append(z_)
         xc = X(0) - 7
-        g.append(_dash(xc, Y(0), xc, Y(hz[-1])))
+        g.append(_dash(xc, Y(zb0), xc, Y(hz[-1])) + _dash(xc - 1, Y(zb0), X(0), Y(zb0), w=.1))
         cols = []   # pēdējā etiķetes y katrā kolonnā (blīvās vietās etiķetes pa kolonnām uz kreiso pusi)
         for z_ in hz:
             u_ = hp.get(z_, 0)
             g.append(_dash(xc - 1, Y(z_), X(u_), Y(z_), w=.1) + _tick(xc, Y(z_), False))
-            if not z_:
+            if z_ <= zb0 + 1:
                 continue
             ci = next((c for c, ly in enumerate(cols) if ly - Y(z_) >= fc * 1.05), min(len(cols), 2))
             if ci == len(cols):
@@ -222,7 +222,7 @@ def panel_svg(P, x0, y0, bw, bh, chain=True):
             xt = xc - 1.2 - ci * fc * 2.6
             if ci:
                 g.append(_dash(xt + .3, Y(z_), xc - 1, Y(z_), w=.1))
-            g.append(f'<text x="{xt:.2f}" y="{Y(z_) + fc * .35:.2f}" font-size="{fc}" text-anchor="end">{z_}</text>')
+            g.append(f'<text x="{xt:.2f}" y="{Y(z_) + fc * .35:.2f}" font-size="{fc}" text-anchor="end">{f0(z_ - zb0)}</text>')
         # ķēde gar slīpumu: katrai slīpai augšmalas daļai (labā slīpne vai vienslīpa), attālumi no zemākā gala
         for (a0, za), (a1, zb) in zip(P.top, P.top[1:]):
             if abs(zb - za) <= 1 or (not mono and a1 <= up_ + 1):
