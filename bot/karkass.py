@@ -468,7 +468,7 @@ def build_panel(P, opens, junctions, rot_ends):
     if ridge:
         tk = abs(P.slope_at(up - 1))
         zr_ = zpk - B * tk   # kores dēļa apakša = spāres apakša pie dēļa ārmalas (mezgls nav augstāks par frontona augšmalu)
-        if GOV:   # ar pārkari: kores dēļi 45×145 iegrimst frontonā, ligzda 90×145 no augšmalas; apakšā horizontāls šķērsis starp augšgulšņiem
+        if getattr(P, 'gov', False):   # ar pārkari: kores dēļi 45×145 iegrimst frontonā, ligzda 90×145 no augšmalas; apakšā horizontāls šķērsis starp augšgulšņiem
             zr_ = zpk - RBH
             und_ = lambda u: P.top_at(u) - NT * B * sl(u)
             def edge_(z, d):
@@ -482,7 +482,7 @@ def build_panel(P, opens, junctions, rot_ends):
             fixed.append((la, ra))
         if r_open is None:
             for u_ in (up - B, up):
-                stud(u_, 'ridge', z1=zr_ - B if GOV else zr_, cut='kores mezgls zem šķērša' if GOV else 'kores mezgls, virsū kores dēļi')
+                stud(u_, 'ridge', z1=zr_ - B if getattr(P, 'gov', False) else zr_, cut='kores mezgls zem šķērša' if getattr(P, 'gov', False) else 'kores mezgls, virsū kores dēļi')
             fixed.append((up - B, up + B))
     for jn in sorted(junctions, key=lambda t: t[0] if isinstance(t, tuple) else t):
         c, jw, jsd = jn if isinstance(jn, tuple) else (jn, KD, None)
@@ -513,7 +513,7 @@ def build_panel(P, opens, junctions, rot_ends):
             tops_ = [n['head'] + B + D for n in ops if not n.get('gw') and n['u0'] < o['u1'] + B and n['u1'] > o['u0'] - B and n['head'] + B + D > o['sill'] - B]
             if tops_:
                 o['sill'], o['stack'] = max(o['sill'], max(tops_) + B), True
-    if ridge and GOV:   # ar pārkari: slīpā loga pārsedzes korē zem ligzdas šķērša (ligzda 90×145 + šķērsis 45); vajadzības gadījumā logu augšā nedaudz pazemina
+    if ridge and getattr(P, 'gov', False):   # ar pārkari: slīpā loga pārsedzes korē zem ligzdas šķērša (ligzda 90×145 + šķērsis 45); vajadzības gadījumā logu augšā nedaudz pazemina
         for o in ops:
             if o.get('gw') and o['u0'] - B <= up <= o['u1'] + B:
                 s_ = sl(up - 1)
@@ -604,7 +604,7 @@ def build_panel(P, opens, junctions, rot_ends):
     if ridge and r_open is not None and r_open.get('gw'):   # slīpais logs zem kores: mezgls no pārsedžu augšas korē
         hs_ = [max(ta_ + (tb_ - ta_) * (u_ - ua_) / ((ub_ - ua_) or 1) for u_ in (max(ua_, up - B), min(ub_, up + B)))
                for ua_, ub_, ta_, tb_ in r_open.get('htop', []) if ua_ < up + B and ub_ > up - B]
-        if not hs_ or (not GOV and zr_ - max(hs_) < 40):
+        if not hs_ or (not getattr(P, 'gov', False) and zr_ - max(hs_) < 40):
             ridge = False
             P.warn.append('frontona kores mezglam traucē slīpais logs korē: kores dēļiem nav balsta, pārbaudīt')
             for (u0, z0), (u1, z1) in zip(P.top, P.top[1:]):   # ligzdu korē aizpilda ar augšgulsni
@@ -615,15 +615,15 @@ def build_panel(P, opens, junctions, rot_ends):
                     dz = B * math.sqrt(1 + k * k)
                     P.add('SLIPAIS', 'top_plate', a_, b_, min(za, zb_) - dz, max(za, zb_) - dz + B, length=math.hypot(b_ - a_, zb_ - za), cut='slīps griezums gar jumtu')
     if ridge:
-        P.nest = (up - B, up + B, zr_, zr_ + RBH)   # GOV: zr_ = zpk - RBH (dēļi ligzdā)   # jumta paneļu kores dēļi 2×45×145 frontona ligzdā (lapā zīmē ar raustītu līniju)
+        P.nest = (up - B, up + B, zr_, zr_ + RBH)   # getattr(P, 'gov', False): zr_ = zpk - RBH (dēļi ligzdā)   # jumta paneļu kores dēļi 2×45×145 frontona ligzdā (lapā zīmē ar raustītu līniju)
     if ridge and r_open is not None:   # logs zem kores: kores mezgls no loga pārsedzes augšas līdz kores dēļiem (īsstatņi tur izņemti)
         zh_ = max(hs_) if r_open.get('gw') else r_open['head'] + B + D
         zc_ = r_open['head'] - 1 if r_open.get('gw') else zh_ - 1
         P.m = [q for q in P.m if not (q['loma'] == 'cripple' and q['z0'] >= zc_ and q['u0'] < up + B and q['u1'] > up - B)]
         if r_open.get('gw'):   # slīpais logs zem kores: horizontāls šķērsis uz slīpo pārsedžu virsotnes starp augšgulšņiem, mezgla statņi stāv uz tā
             zp0 = max(ta_ for ua_, ub_, ta_, tb_ in r_open.get('htop', []) for ta_ in (ta_, tb_))   # pārsedžu augstākais punkts (korē)
-            ztop_ = zr_ - B if GOV else zr_   # mezgla statņu augša (ar pārkari zem ligzdas šķērša)
-            if GOV and ztop_ - (zp0 + B) < 40:
+            ztop_ = zr_ - B if getattr(P, 'gov', False) else zr_   # mezgla statņu augša (ar pārkari zem ligzdas šķērša)
+            if getattr(P, 'gov', False) and ztop_ - (zp0 + B) < 40:
                 zh_ = None   # ligzdas šķērsis tieši virs pārsedzēm, statņu nevajag
                 if ztop_ < zp0 - 1:
                     P.warn.append('kores ligzdas šķērsis krustojas ar slīpā loga pārsedzi, pārbaudīt')
@@ -641,7 +641,7 @@ def build_panel(P, opens, junctions, rot_ends):
                 P.m[-1]['poly'] = [[_r(a_), _r(b_)] for a_, b_ in pp]
                 zh_ = zp0 + B
         for u_ in ((up - B, up) if zh_ is not None else ()):
-            stud(u_, 'ridge', z0=zh_, z1=zr_ - B if GOV else zr_, cut='kores mezgls virs pārsedzes, ' + ('zem ligzdas šķērša' if GOV else 'virsū kores dēļi'))
+            stud(u_, 'ridge', z0=zh_, z1=zr_ - B if getattr(P, 'gov', False) else zr_, cut='kores mezgls virs pārsedzes, ' + ('zem ligzdas šķērša' if getattr(P, 'gov', False) else 'virsū kores dēļi'))
     merged = []
     for a, b in sorted(fixed):
         if merged and a <= merged[-1][1] + 1e-6:
@@ -692,7 +692,8 @@ def generate(m):
     global RDJ, GOV
     RDJ = DJ
     _J, _OS = m.get('jumts') or {}, (m.get('projekts') or {}).get('ov_side') or {}
-    GOV = any(float(_OS[q] if _OS.get(q) is not None else (_J.get('ov') or 0)) > 0 for q in ('west', 'east'))
+    _ovs = lambda q: float(_OS[q] if _OS.get(q) is not None else (_J.get('ov') or 0))
+    GOV = any(_ovs(q) > 0 for q in ('west', 'east'))
     d = archicad.data_of(m)
     roof = roof_geom(m)
     z = roof['z']
@@ -783,8 +784,12 @@ def generate(m):
         el_ = elen(e)
         fx = lambda u: (pL[0] + dirx * min(max(ext_l + u, 0), el_), pL[1] + diry * min(max(ext_l + u, 0), el_))   # pagarinājums aiz stūra: augstums kā stūrī
         N = max(2, int(Lp / 10))
-        top = _simplify([(Lp * j / N, max(z(*fx(Lp * j / N)), ZP)) for j in range(N + 1)])   # augša = spāres apakša, bet ne zemāk par augšgulsni ZP (iezāģa horizontālā daļa frontona galā)
+        side_ = 'north' if ny < -.5 else 'south' if ny > .5 else 'west' if nx < -.5 else 'east'
+        gov_ = not through and _ovs(side_) > 0     # pārkare pār frontonu: frontons ieiet jumta paneļa biezumā (augša = spāres augša)
+        dzr = DJ * math.sqrt(1 + roof['planes'][0][2] ** 2) if gov_ else 0.0
+        top = _simplify([(Lp * j / N, max(z(*fx(Lp * j / N)) + dzr, ZP)) for j in range(N + 1)])   # augša = spāres apakša, bet ne zemāk par augšgulsni ZP (iezāģa horizontālā daļa frontona galā)
         P = Panel(letters[k] if k < len(letters) else f'E{k + 1}', 'arsiena', Lp, top, D, '(caurejošā)' if through else '(šķērssiena)')
+        P.gov = gov_
         w = wall_of(e)
         ops = []
         if w:
@@ -831,6 +836,10 @@ def generate(m):
                     cu = (pt[0] - ox) * dirx + (pt[1] - oy) * diry
                     if 0 < cu < Lp:
                         junc.append((cu, DPART[p['id']], None))
+        if dzr:   # frontons paaugstināts līdz spāres augšai: slīpā loga sprauga no augšmalas lielāka par tikpat (logs paliek savā vietā)
+            for o in ops:
+                if o.get('gw'):
+                    o['gap'] = o['gap'] + dzr
         build_panel(P, ops, junc, (through and cvL, through and cvR))
         P.edge, P.side = e, ('north' if ny < -.5 else 'south' if ny > .5 else 'west' if nx < -.5 else 'east')
         P.o, P.dir, P.nin = (ox, oy), (dirx, diry), (-nx, -ny)
@@ -1031,7 +1040,7 @@ def _roof_parts(res):
         for k_ in range(npan):   # kores dēlis 45×145 katra paneļa augšmalā (abu slīpju dēļi kopā 90, guļ frontona kores mezglā)
             r0, r1 = max(a_ + k_ * pw, min(rl)), min(a_ + (k_ + 1) * pw, max(rl))
             if r1 - r0 > 50:
-                zt = (zf(r0 * lx + s_r * dx, r0 * ly + s_r * dy) if GOV else zf(r0 * lx + (s_r - B) * dx, r0 * ly + (s_r - B) * dy) + RBH)   # ar pārkari: dēlis 45×145 zem kores frontona ligzdā; bez: apakša pa spāres apakšu
+                zt = (zf(r0 * lx + s_r * dx, r0 * ly + s_r * dy) + DJ * nn if GOV else zf(r0 * lx + (s_r - B) * dx, r0 * ly + (s_r - B) * dy) + RBH)   # ar pārkari: dēlis 45×145 zem kores frontona ligzdā; bez: apakša pa spāres apakšu
                 pl = [(s_r - B, zt - RBH), (s_r, zt - RBH), (s_r, zt), (s_r - B, zt)]
                 rafs.append({'pan': f'{pref}{k_ + 1}', 'nos': 'HOR.STATNIS', 'loma': 'ridge_beam', 'w': _r(r1 - r0), 'o': [_r(r0 * lx), _r(r0 * ly)], 'd': [round(dx, 5), round(dy, 5)], 'n': [round(lx, 5), round(ly, 5)], 'poly': [[_r(a__), _r(b__)] for a__, b__ in pl]})
         pos = []
@@ -1039,6 +1048,17 @@ def _roof_parts(res):
             ps = a_ + k_ * pw
             ns = max(1, math.ceil((pw - B) / SPARE_CC - 1e-9))   # simetriski: spāre abās paneļa malās, vienāds solis ≤ 600
             pos += [(ps + j * (pw - B) / ns, f'{pref}{k_ + 1}') for j in range(ns + 1)]
+        if GOV:   # frontons ieiet jumta panelī: frontona zonā spāres nav, spāre abās frontona pusēs
+            gz = []
+            if l0 < f0 - 1:
+                gz.append((f0 + off, f0 + off + res['D']))
+            if l1 > f1 + 1:
+                gz.append((f1 - off - res['D'], f1 - off))
+            for z0_, z1_ in gz:
+                pan_ = min(pos, key=lambda tp: abs(tp[0] - z0_))[1] if pos else pref
+                new_ = [(z0_ - B, pan_), (z1_, pan_)]
+                pos = [tp for tp in pos if not any(tp[0] < n_[0] + B - 1 and tp[0] + B > n_[0] + 1 for n_ in new_) and not (tp[0] < z1_ and tp[0] + B > z0_)] + new_
+            pos.sort()
         for t, pan in pos:
             lc = t + B / 2
             xs = []
