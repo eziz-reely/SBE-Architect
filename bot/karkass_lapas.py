@@ -126,8 +126,7 @@ def panel_svg(P, x0, y0, bw, bh, chain=True):
     if nest:   # jumta paneļu kores dēļi 2×45 frontona ligzdā (nav frontona detaļa, tikai norāde)
         a_, b_, z0_, z1_ = nest
         g.append(f'<rect x="{X(a_):.2f}" y="{Y(z1_):.2f}" width="{X(b_) - X(a_):.2f}" height="{Y(z0_) - Y(z1_):.2f}" fill="#eef3fb" stroke="{INK}" stroke-width=".18" stroke-dasharray="1 .6"/>'
-                 f'<line x1="{X((a_ + b_) / 2):.2f}" y1="{Y(z1_):.2f}" x2="{X((a_ + b_) / 2):.2f}" y2="{Y(z0_):.2f}" stroke="{INK}" stroke-width=".12" stroke-dasharray="1 .6"/>'
-                 f'<text x="{X(b_) + 4:.2f}" y="{Y(z0_) + 6:.2f}" font-size="2.2" fill="{MUT}">kores dēļi 2×45×{z1_ - z0_:.0f} (jumta paneļi)</text>')
+                 f'<line x1="{X((a_ + b_) / 2):.2f}" y1="{Y(z1_):.2f}" x2="{X((a_ + b_) / 2):.2f}" y2="{Y(z0_):.2f}" stroke="{INK}" stroke-width=".12" stroke-dasharray="1 .6"/>')
     for q in sorted(P.m, key=lambda q: 0 if q['loma'] in ('bottom_plate', 'top_plate') else 1):
         if q['nos'] == 'SLIPAIS' and not q.get('poly'):   # augšgulsnis: zīmē zemāk pa augšmalu
             continue
