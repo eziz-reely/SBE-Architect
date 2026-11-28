@@ -113,7 +113,8 @@ def panel_svg(P, x0, y0, bw, bh, chain=True):
     Mērogs tiek rēķināts tā, lai panelis ar izmēriem ietilptu lodziņā bw×bh (mm uz lapas) pēc iespējas lielāks.
     Atgriež (svg, mērogs 1:s, apakšas y)."""
     Ht = max(z for _, z in P.top)
-    mt, mb, mr, ml = 10.0, (46.0 if chain else 6.0), 20.0, 4.0
+    slp = any(abs(z1 - z0) > 1 for (_, z0), (_, z1) in zip(P.top, P.top[1:]))   # slīpa augšmala: augstumu ķēde kreisajā malā un ķēde gar slīpumu
+    mt, mb, mr, ml = (21.0 if slp else 10.0), (46.0 if chain else 6.0), 20.0, (16.0 if slp and chain else 4.0)
     k = min((bw - mr - ml) / P.L, (bh - mt - mb) / Ht)
     s = 1 / k
     ox = x0 + ml + (bw - mr - ml - P.L * k) / 2
@@ -176,7 +177,7 @@ def panel_svg(P, x0, y0, bw, bh, chain=True):
         g.append(_dash(X(p1), zg, X(q0), zg) + _tick(X(p1), zg) + _tick(X(q0), zg))
         g.append(f'<text x="{(X(p1) + X(q0)) / 2:.2f}" y="{zg - 1:.2f}" font-size="{gf:.2f}" text-anchor="middle">{f0(gp)}</text>')
     # kopgarums augšā
-    yt = Y(Ht) - 4.5
+    yt = Y(Ht) - (16.0 if slp and chain else 4.5)
     g.append(_dash(X(0), yt, X(P.L), yt) + _tick(X(0), yt) + _tick(X(P.L), yt))
     g.append(f'<text x="{(X(0) + X(P.L)) / 2:.2f}" y="{yt - 1:.2f}" font-size="{fs}" text-anchor="middle">{f0(P.L)}</text>')
     # augstumi labajā pusē (raustīti paplašinājumi)
@@ -185,6 +186,61 @@ def panel_svg(P, x0, y0, bw, bh, chain=True):
         xx = X(P.L) + 5 + i * 7
         g.append(_dash(X(P.L) + 1, Y(h), xx + 1.2, Y(h)) + _dash(xx, Y(0), xx, Y(h)) + _tick(xx, Y(0), False) + _tick(xx, Y(h), False))
         g.append(f'<text transform="translate({xx + 3.4:.2f} {(Y(0) + Y(h)) / 2:.2f}) rotate(-90)" font-size="{fs}" text-anchor="middle">{h}</text>')
+    if chain and slp:
+        # statņu augšas pie slīpuma: augstākais stūris (kāpumā labā mala, kritumā kreisā), punkts uz augšmalas
+        up_ = max(P.top, key=lambda t: t[1])[0]
+        pts = {}
+        for q in P.m:
+            if not q['nos'].startswith('VERT'):
+                continue
+            uh = q['u1'] if P.slope_at((q['u0'] + q['u1']) / 2) > 1e-6 else q['u0'] if P.slope_at((q['u0'] + q['u1']) / 2) < -1e-6 else None
+            if uh is None or q['z1'] < P.top_at(uh) - KK.NT * KK.B * 2.2 - 60:   # tikai statņi līdz augšgulsnim
+                continue
+            pts[round(uh)] = P.top_at(uh)
+        for u_, z_ in P.top:
+            pts[round(u_)] = z_
+        for q in P.m:
+            if q['loma'] == 'ridge_plate':
+                pts.setdefault(round(up_), max(z for _, z in P.top))
+        # augstumi kreisajā malā (kreisā slīpne; vienslīpas augšmalas gadījumā visi)
+        mono = up_ <= 1 or up_ >= P.L - 1
+        hz = sorted({round(z_) for u_, z_ in pts.items() if mono or u_ <= up_ + 1} | {0})
+        xc = X(0) - 7
+        g.append(_dash(xc, Y(0), xc, Y(hz[-1])))
+        lasty = 1e9
+        for z_ in hz:
+            u_ = min((u for u, zz in pts.items() if round(zz) == z_), default=0)
+            g.append(_dash(xc - 1, Y(z_), X(u_), Y(z_), w=.1) + _tick(xc, Y(z_), False))
+            if z_ and lasty - Y(z_) >= fc * 1.05:
+                g.append(f'<text x="{xc - 1.2:.2f}" y="{Y(z_) + fc * .35:.2f}" font-size="{fc}" text-anchor="end">{z_}</text>')
+                lasty = Y(z_)
+        # ķēde gar slīpumu: katrai slīpai augšmalas daļai (labā slīpne vai vienslīpa), attālumi no zemākā gala
+        for (a0, za), (a1, zb) in zip(P.top, P.top[1:]):
+            if abs(zb - za) <= 1 or (not mono and a1 <= up_ + 1):
+                continue
+            lo_u, hi_z = (a1, za) if zb < za else (a0, zb)   # zemākais gals
+            ex, ey = X(a1) - X(a0), Y(zb) - Y(za)
+            ln = math.hypot(ex, ey)
+            nx, ny = ey / ln, -ex / ln          # normāle uz āru (uz augšu)
+            if ny > 0:
+                nx, ny = -nx, -ny
+            off = 6.0
+            P0 = (X(a0) + nx * off, Y(za) + ny * off)
+            P1 = (X(a1) + nx * off, Y(zb) + ny * off)
+            g.append(_dash(P0[0], P0[1], P1[0], P1[1]))
+            ang = math.degrees(math.atan2(ey, ex))
+            kk_ = math.sqrt(1 + ((zb - za) / (a1 - a0)) ** 2)
+            u_low = a1 if zb < za else a0
+            seg = sorted(u for u in pts if a0 - 1 <= u <= a1 + 1)
+            last = None
+            for u_ in sorted(seg, key=lambda u: abs(u - u_low)):
+                d_ = abs(u_ - u_low) * kk_
+                px, py = X(u_), Y(P.top_at(min(max(u_, a0), a1)))
+                tx, ty = px + nx * off, py + ny * off
+                g.append(_dash(px, py, tx + nx * 1, ty + ny * 1, w=.1) + f'<line x1="{tx - nx * .9 + ex / ln * .9:.2f}" y1="{ty - ny * .9 + ey / ln * .9:.2f}" x2="{tx + nx * .9 - ex / ln * .9:.2f}" y2="{ty + ny * .9 - ey / ln * .9:.2f}" stroke="{INK}" stroke-width=".18"/>')
+                if d_ > 1 and (last is None or abs(d_ - last) * k >= fc * 1.15):
+                    g.append(f'<text transform="translate({tx + nx * 1.6:.2f} {ty + ny * 1.6:.2f}) rotate({ang - 90 if ang > 0 else ang + 90:.2f})" font-size="{fc}" dominant-baseline="central" text-anchor="{"start" if ang > 0 else "end"}">{f0(d_)}</text>')
+                    last = d_
     if chain:
         us = sorted({round(q['u0']) for q in P.m if q['nos'].startswith('VERT') and q['z0'] <= KK.NB * KK.B + 1 and q['z1'] > 1400 and q['u0'] > 1})   # statņu pozīcijas no 0 punkta (kā Čarnikavā)
         yb = Y(0) + 10
