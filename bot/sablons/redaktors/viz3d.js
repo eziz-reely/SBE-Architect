@@ -821,7 +821,8 @@
     addEventListener("keydown", e => { if (V.open && e.key === "Escape") close(); else if (winKey(e)) return; }, true);
     // ---------- eksports uz SketchUp: tā pati detalizētā 3D aina (apvalks ar visām detaļām + karkass) kā Ruby skripts ----------
     // katrs materiāls = viena PolygonMesh; koordinātas SketchUp asīs (X uz austrumiem, Y uz ziemeļiem = D - plāna y, Z uz augšu), mm
-    function exportRb(m, kd) {
+    function exportRb(m, kd, o) {
+      o = o || {};   // o.shell (apvalks, noklusēti jā), o.kmesh (karkass no 3D skata), o.tags (katra daļa uz sava taga), o.quiet (bez ziņojuma loga, kopīgam eksportam)
       const D = +m.D || 0, rd = v => Math.round(v * 10) / 10;
       const mkGroup = (grp, skip) => {
         grp.updateMatrixWorld(true);
@@ -842,20 +843,109 @@
         return Object.values(mats).map(M => ({ hex: M.hex, op: M.op, V: M.V, T: M.T })).filter(M => M.T.length);
       };
       const r = buildScene(m), shell = mkGroup(r.grp, r.gr);
-      const parts = [{ name: "MM " + m.id, mats: shell }];
-      const kdat = kd || V.kdata || KAR_SNAP;
-      if (kdat) { try { parts.push({ name: "KARKASS", mats: mkGroup(buildFrame(kdat, "")) }); } catch (e) { console.error("karkass eksportam:", e.message); } }
-      const tag = String(m.id).replace(/[^A-Za-z0-9]/g, "_").replace(/^[^A-Za-z]/, "X$&"), js = JSON.stringify(parts.map(p => [p.name, p.mats.map(q => [q.hex, q.op, q.V, q.T])]));
+      const parts = o.shell === false ? [] : [{ name: "MM " + m.id, tag: o.tags ? "Apvalks" : "", mats: shell }];
+      const kdat = o.kmesh === false ? null : kd || V.kdata || KAR_SNAP;
+      if (kdat) { try { parts.push({ name: "KARKASS", tag: o.tags ? "Karkass" : "", mats: mkGroup(buildFrame(kdat, "")) }); } catch (e) { console.error("karkass eksportam:", e.message); } }
+      if (!parts.length) return "";
+      const tag = String(m.id).replace(/[^A-Za-z0-9]/g, "_").replace(/^[^A-Za-z]/, "X$&"), js = JSON.stringify(parts.map(p => [p.name, p.tag, p.mats.map(q => [q.hex, q.op, q.V, q.T])]));
       const n = parts.reduce((s, p) => s + p.mats.reduce((t, q) => t + q.T.length / 3, 0), 0);
       return ["# encoding: UTF-8", `# MM Homes 3D modelis ar visām detaļām: ${m.id} (SBE Architect). Apvalks (sienas, jumts, logi, durvis, aplodas, teknes, lāseņi) un ražošanas karkass.`,
         `module MM3D${tag}`, `  PARTS = ${js}`, "  def self.run", "    model = Sketchup.active_model", `    model.start_operation('MM 3D: ${String(m.id).replace(/'/g, "")}', true)`, "    begin",
-        "      PARTS.each do |nm, mats|", "        grp = model.entities.add_group", "        grp.name = nm",
+        "      PARTS.each do |nm, tg, mats|", "        grp = model.entities.add_group", "        grp.name = nm", "        grp.layer = (model.layers[tg] || model.layers.add(tg)) unless tg.empty?",
         "        mats.each do |hex, op, vs, ts|", "          mat = model.materials.add(\"MM_#{hex}_#{(op * 100).round}\")", "          mat.color = Sketchup::Color.new(hex[0, 2].to_i(16), hex[2, 2].to_i(16), hex[4, 2].to_i(16))", "          mat.alpha = op if op < 1",
         "          mesh = Geom::PolygonMesh.new", "          pts = (0...vs.size / 3).map { |i| mesh.add_point(Geom::Point3d.new(vs[3 * i].mm, vs[3 * i + 1].mm, vs[3 * i + 2].mm)) }",
         "          ts.each_slice(3) { |a, b, c| mesh.add_polygon(pts[a], pts[b], pts[c]) }", "          grp.entities.add_faces_from_mesh(mesh, 0, mat, mat)", "        end",
         "        grp.entities.grep(Sketchup::Edge).each { |e| f = e.faces; e.soft = e.smooth = true if f.size == 2 && f[0].normal.parallel?(f[1].normal) }   # trijstūru šuves koplanārās virsmās paslēptas",
-        "      end", "      model.commit_operation", `      UI.messagebox("MM 3D ${String(m.id).replace(/"/g, "")}: ${n} trijstūri, #{PARTS.size} grupas (apvalks un karkass).")`,
+        "      end", "      model.commit_operation", `      ${o.quiet ? "puts" : "UI.messagebox"}("MM 3D ${String(m.id).replace(/"/g, "")}: ${n} trijstūri, #{PARTS.size} grupas (${parts.map(p => p.name === "KARKASS" ? "karkass" : "apvalks").join(" un ")}).")`,
         "    rescue StandardError => e", "      model.abort_operation", "      UI.messagebox(\"MM 3D eksports neizdevās:\\n#{e.message}\")", "    end", "  end", "end", `MM3D${tag}.run if Sketchup.active_model`, ""].join("\n");
     }
-    window.MM_VIZ3D = { open: openV, state: V, prompt: promptText, model: () => model, exportRb };
+    // ---------- konstrukcijas slāņi SketchUp (pīrāgi S1 ārsienas, S2 starpsienas, G1 grīda, J1 jumts) ----------
+    // katrs elements sava grupa, tajā katrs slānis sava grupa uz taga ar slāņa nosaukumu (Latojums 25x45, OSB, Ģipsis …); vecāku grupas bez taga
+    // ārsienu stūri: slāņi nepārklājas (viena siena iet cauri, otra piebīdās); jumta slāņi pie kores nozāģēti vertikāli
+    function layersRb(m, o) {
+      o = o || {};
+      const D = +m.D || 0, P = m.projekts || {}, PL = P.piragi_layers || {}, rd = v => Math.round(v * 10) / 10;
+      const LY = k => (PL[k] || (LAYERS0[k] || {}).layers || []).filter(l => l[2] !== "n").map(l => [String(l[0]), Math.max(0, +l[1] || 0), l[2] || ""]);
+      const tk = V.tone || lv0(), wallHex = String((tk === lv0() && P.sienas_hex) || TONES[tk].sw || "#888888").replace("#", "");
+      const colOf = (nm, kd) => kd === "h" ? wallHex : kd === "glass" ? "9fc3d6" : kd === "door" ? "6b5a48" : { m: "9db7c9", a: "d9b98a", i: "e8d27a", o: "c9a46c", k: "ededea" }[kd]
+        || (/OSB|durel/i.test(nm) ? "c9a46c" : /ģips|ģipš/i.test(nm) ? "ededea" : /jumta segum/i.test(nm) ? "40464b" : /latoj|vainag|C24|kāpn/i.test(nm) ? "d9b98a" : /membr|izol|siets|barjer|lenta/i.test(nm) ? "9db7c9" : "d8d2c6");
+      const mats = [], mIdx = {}, matOf = (nm, kd) => { if (mIdx[nm] == null) { mIdx[nm] = mats.length; mats.push(["MM " + nm, colOf(nm, kd), kd === "glass" ? .35 : kd === "m" ? .6 : 1]); } return mIdx[nm]; };
+      const SU = p => [rd(p[0]), rd(D - p[1]), rd(p[2])], SUd = v => [+(+v[0]).toFixed(4), +(-v[1]).toFixed(4), +(+v[2]).toFixed(4)];
+      const add3 = (p, v, s) => [p[0] + v[0] * s, p[1] + v[1] * s, p[2] + v[2] * s], norm = v => { const l = Math.hypot(v[0], v[1], v[2] || 0) || 1; return [v[0] / l, v[1] / l, (v[2] || 0) / l]; };
+      const clean = a => a.filter((p, i) => { const q = a[(i + a.length - 1) % a.length]; return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > .5; });
+      const E = [], elem = nm => { const e = [nm, []]; E.push(e); return e[1]; };
+      let nL = 0; const tags = new Set();
+      const push = (el, nm, kd, typ, A, B, dir, d) => {   // typ "p": A kontūra, B ailas, dir, biezums d (0 = tikai plakne); "m": A apakša, B augša
+        if (typ === "p") { A = clean(A); if (A.length < 3) return; B = (B || []).map(clean).filter(h => h.length > 2); }
+        el.push([nm, matOf(nm, kd), typ, A.map(SU), typ === "p" ? B.map(h => h.map(SU)) : B.map(SU), dir ? SUd(dir) : [0, 0, 1], rd(d)]); nL++; tags.add(nm);
+      };
+      const geo = []; skpRb(m, geo);
+      // ārsienas: stūros izliektā stūrī cauri iet siena ar lielāku |dx| (slānis līdz savai ārējai plaknei), otra piebīdās (līdz iekšējai); ieliektā otrādi un pagarina
+      const walls = geo.filter(g => g.k === "s" && g.mat === "M_WALL"), S1 = LY("S1"), nW = walls.length;
+      const W3 = walls.map(g => { const a = g.outer[0], b = g.outer[1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return { a, b, L, d: [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n: norm([g.dir[0], g.dir[1], 0]) }; });
+      const thru = (i, j) => { const x = Math.abs(W3[i].d[0]), y = Math.abs(W3[j].d[0]); return x > y + 1e-6 || (Math.abs(x - y) <= 1e-6 && i < j); };
+      const corner = (i, j) => { const e = W3[i], f = W3[j]; if (i === j || Math.hypot(e.b[0] - f.a[0], e.b[1] - f.a[1]) > 2) return null; const c = f.d[0] * e.n[0] + f.d[1] * e.n[1]; return Math.abs(c) < .2 ? null : c > 0 ? "x" : "v"; };
+      const ins = (c, th, s0, s1) => !c ? 0 : c === "x" ? (th ? s0 : s1) : (th ? -s1 : -s0);
+      const cut = (pl, f) => { const out = []; for (let k = 0; k < pl.length; k++) { const p = pl[k], q = pl[(k + 1) % pl.length], fp = f(p), fq = f(q); if (fp >= 0) out.push(p); if ((fp >= 0) !== (fq >= 0)) { const t = fp / (fp - fq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]); } } return out; };
+      walls.forEach((g, i) => {
+        const w = W3[i], pi = (i + nW - 1) % nW, ni = (i + 1) % nW, cA = corner(pi, i), cB = corner(i, ni), tA = thru(i, pi), tB = thru(i, ni), nv = w.n;
+        const u = p => (p[0] - w.a[0]) * w.d[0] + (p[1] - w.a[1]) * w.d[1], el = elem(g.name); let s = 0;
+        S1.forEach(([nm, t, kd]) => {
+          const lo = ins(cA, tA, s, s + t), hi = w.L - ins(cB, tB, s, s + t);
+          const fit = pl => cut(cut(pl.map(p => { const uu = u(p); return lo < 0 && Math.abs(uu) < 1 ? add3(p, [w.d[0], w.d[1], 0], lo) : hi > w.L && Math.abs(uu - w.L) < 1 ? add3(p, [w.d[0], w.d[1], 0], hi - w.L) : p; }), p => u(p) - lo), p => hi - u(p)).map(p => add3(p, nv, s));
+          push(el, nm, kd, "p", fit(g.outer), (g.holes || []).map(fit), g.dir, t); s += t;
+        });
+      });
+      // starpsienas: S2 slāņi proporcionāli sienas biezumam
+      const S2 = LY("S2"), s2 = S2.reduce((a, l) => a + l[1], 0) || 1;
+      geo.filter(g => g.k === "s" && g.name === "Starpsiena").forEach((g, i) => { const f = g.d / s2, dv = norm(g.dir), el = elem("Starpsiena " + (i + 1)); let s = 0;
+        S2.forEach(([nm, t, kd]) => { push(el, nm, kd, "p", g.outer.map(p => add3(p, dv, s)), (g.holes || []).map(h => h.map(p => add3(p, dv, s))), g.dir, t * f); s += t * f; }); });
+      // grīda: G1 no ±0,000 uz leju
+      const G1 = LY("G1");
+      geo.filter(g => g.k === "s" && g.name === "Grīda").forEach(g => { const el = elem("Grīda"); let s = 0; G1.forEach(([nm, t, kd]) => { s += t; push(el, nm, kd, "p", g.outer.map(p => [p[0], p[1], -s]), [], [0, 0, 1], t); }); });
+      // jumts: J1 no apakšas (ģipsis) uz augšu; teknes mala perpendikulāri slīpumam, kore un čukurs vertikāli
+      const J1 = LY("J1").slice().reverse();
+      geo.filter(g => g.k === "s" && g.mat === "M_ROOF").forEach(g => { const nv = norm(g.dir), zmin = Math.min(...g.outer.map(p => p[2])), cz = nv[2] || 1, el = elem(g.name);
+        const sh = s => g.outer.map(p => p[2] > zmin + 1 ? [p[0], p[1], p[2] + s / cz] : add3(p, nv, s)); let s = 0;
+        J1.forEach(([nm, t, kd]) => { push(el, nm, kd, t > 0 ? "m" : "p", sh(s), t > 0 ? sh(s + t) : [], g.dir, t); s += t; }); });
+      // pārējais: mansarda pārsegums, kāpnes, stikli, durvis
+      geo.filter(g => g.k === "s" && (g.name === "Mansarda pārsegums" || g.mat === "M_STAIR")).forEach(g => push(elem(g.name), g.name, "", "p", g.outer, g.holes || [], g.dir, g.d));
+      { const el = elem("Logi"); geo.filter(g => g.k === "g").forEach(g => push(el, "Logi (stikli)", "glass", "p", g.pts, [], [g.n[0], g.n[1], 0], 0)); }
+      { const el = elem("Durvis"); geo.filter(g => g.k === "d").forEach(g => push(el, "Durvis", "door", "p", g.pts, [], [g.n[0], g.n[1], 0], 0)); }
+      const E1 = E.filter(e => e[1].length);
+      if (!E1.length) return "";
+      const tag = String(m.id).replace(/[^A-Za-z0-9]/g, "_").replace(/^[^A-Za-z]/, "X$&"), id = String(m.id).replace(/["'#\\]/g, "");
+      return ["# encoding: UTF-8", `# MM Homes konstrukcijas slāņi: ${m.id} (SBE Architect). Katrs pīrāga slānis savā grupā uz taga ar slāņa nosaukumu.`,
+        `module MMKons${tag}`, `  M = ${JSON.stringify(mats)}`, `  E = ${JSON.stringify(E1)}`,
+        "  def self.pt(p) Geom::Point3d.new(p[0].mm, p[1].mm, p[2].mm) end",
+        "  def self.face(e, pts) e.add_face(pts.map { |p| pt(p) }) rescue nil end",
+        "  def self.run",
+        "    model = Sketchup.active_model", `    model.start_operation('MM konstrukcija: ${id}', true)`, "    begin",
+        "      mats = M.map { |nm, hex, a| x = model.materials[nm] || model.materials.add(nm); x.color = Sketchup::Color.new(hex[0, 2].to_i(16), hex[2, 2].to_i(16), hex[4, 2].to_i(16)); x.alpha = a if a < 1; x }",
+        "      root = model.entities.add_group", `      root.name = 'MM ${id} konstrukcija'`,
+        "      E.each do |en, ls|",
+        "        eg = root.entities.add_group", "        eg.name = en",
+        "        ls.each do |tg, mi, k, a, b, dir, d|",
+        "          g = eg.entities.add_group", "          g.name = tg", "          g.layer = model.layers[tg] || model.layers.add(tg)", "          g.material = mats[mi]", "          e = g.entities",
+        "          if k == 'p'   # kontūra ar ailām, izspiesta pa dir",
+        "            next unless face(e, a)",
+        "            b.each { |h| x = face(e, h); x.erase! if x && x.valid? && x.area < e.grep(Sketchup::Face).map(&:area).max }",
+        "            e.grep(Sketchup::Edge).select { |x| x.valid? && x.faces.empty? }.each(&:erase!)",
+        "            f = e.grep(Sketchup::Face).max_by(&:area)",
+        "            if f && d > 0",
+        "              f.reverse! if f.normal.dot(Geom::Vector3d.new(*dir)) < 0",
+        "              f.pushpull(d.mm)",
+        "            end",
+        "          else          # apakšas un augšas kontūra (vienāds punktu skaits) + sānu skaldnes",
+        "            face(e, a)", "            face(e, b)",
+        "            a.size.times { |i| j = (i + 1) % a.size; face(e, [a[i], a[j], b[j], b[i]]) || (face(e, [a[i], a[j], b[j]]); face(e, [a[i], b[j], b[i]])) }",
+        "          end",
+        "          e.grep(Sketchup::Edge).each { |x| f = x.faces; x.soft = x.smooth = true if f.size == 2 && f[0].normal.parallel?(f[1].normal) }",
+        "        end",
+        "      end",
+        "      model.commit_operation",
+        `      ${o.quiet ? "puts" : "UI.messagebox"}("MM konstrukcija ${id}: ${nL} slāņu grupas, ${tags.size} tagi (pēc slāņu nosaukumiem).")`,
+        "    rescue StandardError => e", "      model.abort_operation", "      UI.messagebox(\"MM konstrukcijas slāņi neizdevās:\\n#{e.message}\")", "    end", "  end", "end", `MMKons${tag}.run if Sketchup.active_model`, ""].join("\n");
+    }
+    window.MM_VIZ3D = { open: openV, state: V, prompt: promptText, model: () => model, exportRb, layersRb };
   })();

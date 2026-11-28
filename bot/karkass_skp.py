@@ -12,7 +12,7 @@ Ko uztaisa (kā karkass_parzimet līgums, sk. SVG_IMPORTS_RASEJUMI.md 2. sadaļu
   vienādām detaļām viena definīcija;
 - atribūti: karkass_parzimet/loma (parzimet lomas), karkass_generate/loma (SBE loma), karkass_generate/panelis;
 - jumta paneļi JA1, JA2 … (katrs sava grupa: spāres SPARE un kores dēlis 45×195 HOR.STATNIS/ridge_beam; salaidumā 2 spāres).
-Tagus, ainas un materiālus NEVEIDO (tos lietotājs liek SketchUp pats). Viss vienā darbībā (Ctrl+Z atceļ visu).
+Tagus, ainas un materiālus NEVEIDO (tos lietotājs liek SketchUp pats); kopīgā SketchUp eksportā (redaktors) paneļu grupas liek uz taga `layer`. Viss vienā darbībā (Ctrl+Z atceļ visu).
 Koordinātas kā skp.py: X uz austrumiem, Y uz ziemeļiem (Y = D − plāna y), Z no ±0,000.
 """
 import json, math, os, sys
@@ -95,8 +95,9 @@ def build(m):
 
 
 RB = r'''# encoding: UTF-8
-# MM Homes ražošanas karkass: __ID__ (SBE Architect, karkass_skp.py). Tikai karkass: tagus, ainas un materiālus neveido.
+# MM Homes ražošanas karkass: __ID__ (SBE Architect, karkass_skp.py). Tikai karkass: ainas un materiālus neveido; tags tikai, ja TAG norādīts.
 module MMKarkass__TAG__
+  TAG = __LAYER__
   G = __GROUPS__
   DEFS = __DEFS__
   INST = __INST__
@@ -115,6 +116,7 @@ module MMKarkass__TAG__
         g = model.entities.add_group
         g.name = nm
         g.set_attribute('karkass_generate', 'panelis', nm)
+        g.layer = (model.layers[TAG] || model.layers.add(TAG)) if TAG
         g
       end
       INST.each do |gi, di, prole, role, o, x, y|
@@ -126,7 +128,8 @@ module MMKarkass__TAG__
         i.set_attribute('karkass_generate', 'loma', role)
       end
       model.commit_operation
-      UI.messagebox("MM karkass __ID__: #{G.size} grupas, #{INST.size} detaļas, #{DEFS.size} definīcijas.\nTagi, ainas un materiāli nav veidoti.")
+      msg = "MM karkass __ID__: #{G.size} grupas, #{INST.size} detaļas, #{DEFS.size} definīcijas." + (TAG ? " Tags: #{TAG}." : "\nTagi, ainas un materiāli nav veidoti.")
+      __QUIET__ ? puts(msg) : UI.messagebox(msg)
     rescue StandardError => e
       model.abort_operation
       UI.messagebox("MM karkass neizdevās:\n#{e.message}")
@@ -137,13 +140,15 @@ MMKarkass__TAG__.run if Sketchup.active_model
 '''
 
 
-def script(m):
-    """(Ruby teksts, faila nosaukums, kopsavilkums) no model.json vārdnīcas."""
+def script(m, layer=None, quiet=False):
+    """(Ruby teksts, faila nosaukums, kopsavilkums) no model.json vārdnīcas.
+    layer: SketchUp tags paneļu grupām (kopīgā eksportā ar apvalku un slāņiem); quiet: bez ziņojuma loga (puts)."""
     k = build(m)
     tag = ''.join(ch if ch.isalnum() else '_' for ch in str(k['id']))
     tag = tag[:1].upper() + tag[1:] if tag else 'X'
     js = lambda v: json.dumps(v, ensure_ascii=False, separators=(',', ':'))
     src = (RB.replace('__TAG__', tag).replace('__ID__', str(k['id']).replace("'", ''))
+           .replace('__LAYER__', js(layer) if layer else 'nil').replace('__QUIET__', 'true' if quiet else 'false')
            .replace('__GROUPS__', js(k['groups'])).replace('__DEFS__', js(k['defs'])).replace('__INST__', js(k['inst'])))
     return src, f"{k['id']}_karkass_skp.rb", f"{len(k['groups'])} grupas, {len(k['inst'])} detaļas, {len(k['defs'])} definīcijas"
 

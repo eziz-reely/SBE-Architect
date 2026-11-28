@@ -788,9 +788,13 @@ class H(BaseHTTPRequestHandler):
                             importlib.reload(_mod)
                         MOD_T[_mod.__name__] = time.time()
                     import karkass_skp
-                    txt, nm, info = karkass_skp.script(b)
+                    q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                    tg, want = (q.get('tag') or [''])[0], bool(q.get('txt'))
+                    txt, nm, info = karkass_skp.script(b, layer=tg or None, quiet=bool(tg))
                 except Exception as e:
                     return self.send(500, 'Karkasa SketchUp eksports neizdevās: ' + str(e), 'text/plain; charset=utf-8')
+                if want:   # SketchUp eksports redaktorā: skripts atpakaļ pārlūkam (vienā zip ar apvalku un slāņiem), failu neraksta
+                    return self.send(200, {'ok': True, 'txt': txt, 'info': info})
                 ed = os.path.join(d, 'eksports'); os.makedirs(ed, exist_ok=True)
                 stem, ext = os.path.splitext(nm); fp = os.path.join(ed, nm)
                 if os.path.exists(fp):

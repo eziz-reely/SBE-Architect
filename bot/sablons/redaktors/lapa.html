@@ -65,6 +65,8 @@ header .tb > .modes { display: inline-flex; align-items: center; gap: 2px; paddi
 .pop .chk input { width: auto; flex: none; margin: 0; }
 .pop .chk label { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 7px; font-size: 13px; cursor: pointer; }
 .pop .chk label:hover { background: var(--field); }
+.pop .skpBox { display: grid; gap: 4px; border: 1px solid var(--line); border-radius: var(--r); padding: 9px 10px; }
+.pop .skpBox > small { color: var(--muted); font-size: 11px; }
 .pop .chk b { font: 600 11px/1 var(--f-cap); color: var(--muted); min-width: 34px; letter-spacing: .04em; }
 .pop .chk .off { opacity: .45; }
 .pop .chk label > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -994,8 +996,9 @@ header .tb > #bRepl { margin-left: 6px; padding-left: 11px; border-left: 1px sol
       <p class="pcap">Citi formāti</p>
       <button type="button" class="it" id="bSvg"><b>SVG vektors</b><small>Bez rastra, atveras Illustrator, Inkscape</small></button>
       <button type="button" class="it" id="bDxf"><b>DXF (AutoCAD, ArchiCAD)</b><small>Vektoru lapa mm, slāņi; DWG ar Save As</small></button>
-      <button type="button" class="it" id="bSkp"><b>SketchUp 3D modelis</b><small>Imports ar MM Homes paplašinājumu</small></button>
-      <button type="button" class="it" id="bSkpK"><b>SketchUp karkass</b><small>Tikai ražošanas karkass: paneļi, detaļas, spāres. Tagus un ainas liec SketchUp</small></button>
+      <div class="skpBox"><b>SketchUp</b><small>Izvēlies, ko likt modelī. Ja vairākas daļas, katra uz sava taga; konstrukcijas slāņi vienmēr katrs uz sava taga (Latojums 25x45, OSB, Ģipsis …)</small>
+      <div class="chk"><label><input type="checkbox" id="skA" checked><span>Mājas modelis bez karkasa</span></label><label><input type="checkbox" id="skK"><span>Karkass (ražošanas: paneļi, detaļas, spāres)</span></label><label><input type="checkbox" id="skL"><span>Mājas modelis ar konstrukcijas slāņiem</span></label></div>
+      <button type="button" class="it" id="bSkp"><b>Lejupielādēt SketchUp</b><small>Imports ar MM Homes paplašinājumu</small></button></div>
       <button type="button" class="it" id="bAc"><b>ArchiCAD skripts (Tapir)</b><small>Atver SBE_skice.tpl, Tapir, Run script. Izmanto tavu SBE dzinēju, bez Claude</small></button>
       <button type="button" class="it" id="bAcClaude"><b>Nodot Claude: ArchiCAD skripts</b><small>Ja skripts neder: nokopē uzdevumu un atver Claude</small></button>
       <button type="button" class="it" id="bHtml"><b>Rasējums .html</b><small>Pilna SBE lapa ar šiem labojumiem</small></button>
@@ -4293,21 +4296,30 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     return new Blob([...parts, ...cen, eh], { type: "application/zip" });
   }
   window.MM_RB = mm => skpRb(mm || model); window.MM_ZIP = () => zipOf([[model.id + ".rb", skpRb(model)]]);
-  $("bSkp").onclick = async () => {
-    try { await dl.save({ filename: `${model.id}_SketchUp.zip`, data: zipOf([[model.id + ".rb", (() => { try { return window.MM_VIZ3D.exportRb(model); } catch (e) { console.error("detalizētais eksports:", e); return skpRb(model); } })()], ["LASIT.txt", `SketchUp modelis: ${model.nosaukums || ""} (${model.id})\r\n\r\nAr MM Homes paplašinājumu: SketchUp → Extensions → MM Homes → Importēt MM modeli… un izvēlies šo zip (nav jāatarhivē).\r\n\r\nBez paplašinājuma:\r\n1. Atarhivē šo zip.\r\n2. SketchUp atver Window → Ruby Console (vecākās versijās Extensions → Ruby Console).\r\n3. Ieraksti: load "C:/ceļš/uz/${model.id}.rb" un nospied Enter.\r\n\r\nModelis tiek uzbūvēts vienā grupā: sienas ar logu un durvju ailām, stikli, starpsienas, grīda, mansarda pārsegums, jumts un kāpnes. Mēri ir milimetros.\r\n`]]) }); status("SketchUp skripts saglabāts."); }
+  $("bSkp").onclick = async () => {   // SketchUp: apvalks (viz3d exportRb), ražošanas karkass (karkass_skp.py caur serveri), konstrukcijas slāņi (viz3d layersRb); viens .rb zip
+    const A = $("skA").checked, K = $("skK").checked, L = $("skL").checked, multi = [A, K, L].filter(Boolean).length > 1, what = [];
+    if (!A && !K && !L) return status("Izvēlies vismaz vienu SketchUp daļu.");
+    status("Gatavo SketchUp modeli…");
+    let kTxt = "", kmesh = false;
+    if (K) {
+      try { const j = await acPost("karkass-skp", "?txt=1" + (multi ? "&tag=Karkass" : "")); kTxt = j.txt || ""; what.push("karkass (" + j.info + ")"); }
+      catch (e) { kmesh = true; what.push("karkass (no 3D skata, bez parzimet lomām)"); console.error("karkass-skp:", e); }
+    }
+    const rb = [];
+    if (A || kmesh) { let t = ""; try { t = window.MM_VIZ3D.exportRb(model, null, { shell: A, kmesh, tags: multi, quiet: multi }); } catch (e) { console.error("detalizētais eksports:", e); if (A) t = skpRb(model); } if (t) rb.push(t); if (A) what.unshift("apvalks"); }
+    if (L) { try { const t = window.MM_VIZ3D.layersRb(model, { quiet: multi }); if (t) { rb.push(t); what.push("konstrukcijas slāņi"); } } catch (e) { console.error("slāņi:", e); status("Konstrukcijas slāņu eksports neizdevās: " + e.message); } }
+    if (kTxt) rb.push(kTxt);
+    if (!rb.length) return status("SketchUp eksports neizdevās: nav ko eksportēt.");
+    if (multi) rb.push(`UI.messagebox(${JSON.stringify("MM " + model.id + ": " + what.join(", ") + ".\nKatra daļa un katrs konstrukcijas slānis ir uz sava taga (Window > Tags).")}) if Sketchup.active_model`, "");
+    const lasit = `SketchUp modelis: ${model.nosaukums || ""} (${model.id})\r\nSaturs: ${what.join(", ")}.\r\n\r\nAr MM Homes paplašinājumu: SketchUp → Extensions → MM Homes → Importēt MM modeli… un izvēlies šo zip (nav jāatarhivē).\r\n\r\nBez paplašinājuma:\r\n1. Atarhivē šo zip.\r\n2. SketchUp atver Window → Ruby Console (vecākās versijās Extensions → Ruby Console).\r\n3. Ieraksti: load "C:/ceļš/uz/${model.id}.rb" un nospied Enter.\r\n\r\nTagi: Apvalks, Karkass (ja izvēlētas vairākas daļas) un katrs konstrukcijas slānis ar savu nosaukumu. Mēri ir milimetros.\r\n`;
+    try { await dl.save({ filename: `${model.id}_SketchUp.zip`, data: zipOf([[model.id + ".rb", rb.join("\n")], ["LASIT.txt", lasit]]) }); status("SketchUp skripts saglabāts: " + what.join(", ") + "."); }
     catch (e) { if (e && e.code !== "declined") status("SketchUp eksports neizdevās: " + (e.message || e.code)); }
   };
-
-  $("bSkpK").onclick = async () => {   // ražošanas karkass SketchUp (bot/karkass_skp.py): .rb eksporta mapē, imports ar MM Homes paplašinājumu
-    status("Gatavo karkasu SketchUp…");
-    try { const j = await acPost("karkass-skp"); status("Karkass SketchUp: eksports/" + j.name + " (" + j.info + "). SketchUp: Extensions → MM Homes → Importēt MM modeli…"); }
-    catch (e) { status("Karkasa SketchUp eksports neizdevās: " + (e.message || e)); }
-  };
   // ---- ArchiCAD (Tapir) skripts: ģenerē programma (bot/archicad.py), pašreizējais modelis tiek nosūtīts serverim ----
-  async function acPost(kind) {
+  async function acPost(kind, qs) {
     const K = (window.MM_LOCAL || {}).key;
     if (!K) throw new Error("tikai programmā „SBE projekti”");
-    const r = await fetch("/api/" + kind + "/" + K, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(model) });
+    const r = await fetch("/api/" + kind + "/" + K + (qs || ""), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(model) });
     if (!r.ok) throw new Error((await r.text()) || r.status);
     return r.json();
   }
