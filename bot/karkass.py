@@ -1081,8 +1081,9 @@ def spare_list(roof, DJ):
     rf = (roof.get('rafs3d') or (None, None))[1]
     if rf:   # no jumta paneļiem (tie paši, kas 3D un SketchUp): spāres garums = garākā mala, kores dēlis = paneļa garums
         for r in rf:
-            if r.get('loma') == 'ridge_beam':
-                k = ('KORES DĒLIS', int(round(DJ)), 45, int(round(r['w'] / 10) * 10))
+            if r.get('loma') == 'ridge_beam':   # augstums no profila (bez pārkares pilns dēlis > DJ): tuvākais tirgus izmērs uz augšu
+                hz_ = max(p[1] for p in r['poly']) - min(p[1] for p in r['poly'])
+                k = ('KORES DĒLIS', next((h_ for h_ in (145, 170, 195, 220, 245, 295) if h_ >= hz_ - 1), int(math.ceil(hz_))), 45, int(round(r['w'] / 10) * 10))
             elif r.get('loma') == 'eave_block':
                 k = ('NOSLĒDZOŠAIS ŠĶĒRSIS', int(round(DJ)), 45, int(round(r['w'])))
             else:
@@ -1153,8 +1154,12 @@ def _roof_parts(res):
         for k_ in range(npan):   # kores dēlis 45×145 katra paneļa augšmalā (abu slīpju dēļi kopā 90, guļ frontona kores mezglā)
             r0, r1 = max(bnd[k_], min(rl)), min(bnd[k_ + 1], max(rl))
             if r1 - r0 > 50:
-                zt = (zf(r0 * lx + s_r * dx, r0 * ly + s_r * dy) + DJ * nn if GOV else zf(r0 * lx + (s_r - B) * dx, r0 * ly + (s_r - B) * dy) + RBH)   # ar pārkari: dēlis 45×145 zem kores frontona ligzdā; bez: apakša pa spāres apakšu
-                pl = [(s_r - B, zt - RBH), (s_r, zt - RBH), (s_r, zt), (s_r - B, zt)]
+                if GOV:   # ar pārkari: dēlis 45×145 zem kores frontona ligzdā
+                    zt = zf(r0 * lx + s_r * dx, r0 * ly + s_r * dy) + DJ * nn
+                    pl = [(s_r - B, zt - RBH), (s_r, zt - RBH), (s_r, zt), (s_r - B, zt)]
+                else:     # bez pārkares (EZIZ 2026-11-29): pilns kores dēlis no frontona virsotnes (spāres apakša korē) līdz spāres augšai, augša pa slīpumu
+                    zb_ = zf(r0 * lx + s_r * dx, r0 * ly + s_r * dy)
+                    pl = [(s_r - B, zb_), (s_r, zb_), (s_r, zb_ + DJ * nn), (s_r - B, zb_ + DJ * nn - B * gl)]
                 rafs.append({'pan': f'{pref}{k_ + 1}', 'nos': 'HOR.STATNIS', 'loma': 'ridge_beam', 'w': _r(r1 - r0), 'o': [_r(r0 * lx), _r(r0 * ly)], 'd': [round(dx, 5), round(dy, 5)], 'n': [round(lx, 5), round(ly, 5)], 'poly': [[_r(a__), _r(b__)] for a__, b__ in pl]})
         pos = []
         for k_ in range(npan):
