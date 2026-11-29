@@ -4357,6 +4357,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       <label>Jumta slīpne dalīta paneļos<select id="ksJ"><option value="0">Automātiski</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(k => `<option value="${k}">${k}</option>`).join("")}</select></label>
       <label>Vidējo jumta paneļu platums, mm (0 = visi vienādi)<input type="number" id="ksJM" min="0" max="6000" step="100" value="${+S.jumta_vid_pl || 0}"></label>
       <small id="ksJI" style="color:var(--muted);margin-top:-6px;line-height:1.45">No 3 paneļiem: vidējie apaļā platumā, malējie = atlikums / 2.</small>
+      <div style="display:grid;gap:6px;font-size:13px">C24 pirkšanas garumi (tāmē; neatzīmēts nekas = visi)<div id="ksC" style="display:flex;flex-wrap:wrap;gap:4px 12px">${[3000, 3600, 4200, 4800, 5400, 6000].map(L => `<label style="gap:4px"><input type="checkbox" value="${L}"${(S.c24_garumi || []).includes(L) ? " checked" : ""}>${(L / 1000).toFixed(1).replace(".", ",")} m</label>`).join("")}</div></div>
       <div class="btns"><button type="button" id="ksX">Atcelt</button><button type="submit" class="pri">Saglabāt un pārbūvēt</button></div></form>`;
     d.querySelector("#ksB").value = S.apaksgulsni === 1 ? "1" : S.apaksgulsni === 2 ? "2" : "0";   // 0: plātnei 2, stabveida 1
     d.querySelector("#ksD").value = S.logu_dubulti === false ? "0" : "1";
@@ -4396,8 +4397,9 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       const n = clone(model); n.projekts = n.projekts || {};
       const v = { uzlaide_w: +d.querySelector("#ksW").value || 0, uzlaide_h: +d.querySelector("#ksH").value || 0, apaksgulsni: +d.querySelector("#ksB").value,
         logu_dubulti: d.querySelector("#ksD").value === "1", logu_pastiprinajums: d.querySelector("#ksP").value === "1", jumta_paneli: +d.querySelector("#ksJ").value || 0, jumta_vid_pl: +d.querySelector("#ksJM").value || 0,
-        grida_platuma: +d.querySelector("#ksGW").value || 0, grida_garuma: +d.querySelector("#ksGL").value || 0, mansards_garuma: +d.querySelector("#ksML").value || 0 };
-      const def = !v.uzlaide_w && !v.uzlaide_h && !v.apaksgulsni && v.logu_dubulti && v.logu_pastiprinajums && !v.jumta_paneli && !v.jumta_vid_pl && !v.grida_platuma && !v.grida_garuma && !v.mansards_garuma;
+        grida_platuma: +d.querySelector("#ksGW").value || 0, grida_garuma: +d.querySelector("#ksGL").value || 0, mansards_garuma: +d.querySelector("#ksML").value || 0, c24_garumi: [...d.querySelectorAll("#ksC input:checked")].map(x => +x.value) };
+      if (!v.c24_garumi.length || v.c24_garumi.length === 6) delete v.c24_garumi;
+      const def = !v.uzlaide_w && !v.uzlaide_h && !v.apaksgulsni && v.logu_dubulti && v.logu_pastiprinajums && !v.jumta_paneli && !v.jumta_vid_pl && !v.grida_platuma && !v.grida_garuma && !v.mansards_garuma && !v.c24_garumi;
       if (def) delete n.projekts.karkass_iest; else n.projekts.karkass_iest = v;
       commit(n); setTimeout(razBuild, 50);
     };

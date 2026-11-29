@@ -227,6 +227,13 @@ C24_STOCK = (3000, 3600, 4200, 4800, 5400, 6000)
 KERF = 5.0                # zāģa griezums starp detaļām, mm
 
 
+def c24_stock(m):
+    """Izvēlētie pirkšanas garumi (karkass_iest.c24_garumi, mm); tukšs = visi C24_STOCK."""
+    v = (((m.get('projekts') or {}).get('karkass_iest') or {}).get('c24_garumi')) or []
+    st = sorted({int(x) for x in v if isinstance(x, (int, float)) and 1000 <= x <= 12000})
+    return tuple(st) or C24_STOCK
+
+
 def _pack(pieces, stock):
     """Detaļas (mm, dilstoši) → pirkšanas garumi: katram jaunam dēlim izvēlas garumu, kurā alkatīgi saliek lielāko daļu atlikušo detaļu (mazāk atgriezumu)."""
     rest = sorted(pieces, reverse=True)
@@ -254,12 +261,13 @@ def _pack(pieces, stock):
 def stock_plan(m, res):
     """C24 pirkšana pēc garumiem: visas karkasa detaļas (sienas, starpsienas, spāres, kores dēļi, grīdas un mansarda paneļi) pa šķērsgriezumiem,
     saliktas tirgū pieejamos garumos. Detaļas > 6 m sadala vienādās daļās (salaidums). → [(šķērsgriezums, [(garums, gab., tm, m³)], detaļas tm, salaidumi)]."""
+    stock = c24_stock(m)
     by = {}
     def put(b, h, g, c=1):
         g = float(g)
         if g < 20:
             return
-        n_ = max(1, math.ceil(g / C24_STOCK[-1] - 1e-9))
+        n_ = max(1, math.ceil(g / stock[-1] - 1e-9))
         by.setdefault((int(b), int(h)), [[], 0])
         by[(int(b), int(h))][0].extend([g / n_] * (n_ * c))
         by[(int(b), int(h))][1] += (n_ - 1) * c
@@ -277,7 +285,7 @@ def stock_plan(m, res):
                 put(45, q.get('w') or P.get('T') or 195, q['garums'])
     out = []
     for (b, h), (pcs, joins) in sorted(by.items()):
-        bars = _pack(pcs, C24_STOCK)
+        bars = _pack(pcs, stock)
         cnt = {}
         for L, _ in bars:
             cnt[L] = cnt.get(L, 0) + 1
@@ -309,10 +317,10 @@ def stock_page(D, m, res, cenas=None):
         body.append(('', 'kopā ' + f'{b}×{h}', str(sum(r[1] for r in rows)), _fmt(round(tm_, 1)), f'{m3_:.3f}'.replace('.', ','),
                      f'atgriezumi {max(0, (1 - net / tm_) * 100):.0f} %' if tm_ else '', _eur(st) if st else ''))
         if joins:
-            body.append(('', f'  {joins} salaidumi (detaļas > 6 m)', '', '', '', '', ''))
+            body.append(('', f'  {joins} salaidumi (detaļas > {c24_stock(m)[-1] / 1000:g} m)'.replace('.', ','), '', '', '', '', ''))
         tot += st; tot_m3 += m3_; tot_tm += tm_; tot_net += net
     g = [f'<text x="14" y="34" font-family="Barlow,Arial" font-size="4.6" font-weight="700" fill="{INK}">C24 kokmateriāli pēc pirkšanas garumiem</text>'
-         f'<text x="{PW - 14}" y="34" font-family="Barlow,Arial" font-size="2.8" text-anchor="end" fill="{MUT}">garumi {", ".join(f"{L / 1000:.1f}".replace(".", ",") for L in C24_STOCK)} m; griezums {KERF:g} mm</text>']
+         f'<text x="{PW - 14}" y="34" font-family="Barlow,Arial" font-size="2.8" text-anchor="end" fill="{MUT}">garumi {", ".join(f"{L / 1000:.1f}".replace(".", ",") for L in c24_stock(m))} m (karkasa iestatījumos); griezums {KERF:g} mm</text>']
     t, yy = table_svg(14, 36, body, cols, widths, fs=3.0, rh=4.4)
     g.append(t)
     g.append(f'<g font-family="Barlow,Arial"><rect x="14" y="{PH - 46}" width="{PW - 28}" height="20" fill="#f4f7fd" stroke="{ACC}" stroke-width=".4"/>'
