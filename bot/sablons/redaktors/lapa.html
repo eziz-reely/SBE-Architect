@@ -4353,6 +4353,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       <label>Grīdas paneļi platumā (stabveida)<select id="ksGW"><option value="0">Automātiski</option>${[1, 2, 3, 4].map(k => `<option value="${k}">${k}</option>`).join("")}</select></label>
       <label>Grīdas paneļi garumā<select id="ksGL"><option value="0">Automātiski</option>${[1, 2, 3, 4].map(k => `<option value="${k}">${k}</option>`).join("")}</select></label>
       <small id="ksGI" style="color:var(--muted);margin-top:-6px"></small>
+      <label>Mansarda paneļi garumā (platumā nedala)<select id="ksML"><option value="0">Nedalīt</option>${[2, 3, 4].map(k => `<option value="${k}">${k}</option>`).join("")}</select></label>
       <label>Jumta slīpne dalīta paneļos<select id="ksJ"><option value="0">Automātiski</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(k => `<option value="${k}">${k}</option>`).join("")}</select></label>
       <label>Vidējo jumta paneļu platums, mm (0 = visi vienādi)<input type="number" id="ksJM" min="0" max="6000" step="100" value="${+S.jumta_vid_pl || 0}"></label>
       <small id="ksJI" style="color:var(--muted);margin-top:-6px;line-height:1.45">No 3 paneļiem: vidējie apaļā platumā, malējie = atlikums / 2.</small>
@@ -4361,7 +4362,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     d.querySelector("#ksD").value = S.logu_dubulti === false ? "0" : "1";
     d.querySelector("#ksP").value = S.logu_pastiprinajums === false ? "0" : "1";
     d.querySelector("#ksJ").value = String(+S.jumta_paneli || 0);
-    d.querySelector("#ksGW").value = String(+S.grida_platuma || 0); d.querySelector("#ksGL").value = String(+S.grida_garuma || 0);
+    d.querySelector("#ksGW").value = String(+S.grida_platuma || 0); d.querySelector("#ksGL").value = String(+S.grida_garuma || 0); d.querySelector("#ksML").value = String(+S.mansards_garuma || 0);
     const gInfo = () => {   // grīdas paneļa izmērs pēc izvēles (karkasa ārmalas: fasāde mīnus slāņi ārpus karkasa)
       const S1 = (((model.projekts || {}).piragi_layers || {}).S1 || LAYERS0.S1.layers) || []; let off = 0;
       for (const l of S1) { if (l[2] === "i" || /^C24/.test(l[0])) break; if (l[2] !== "n") off += +l[1] || 0; }
@@ -4395,8 +4396,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       const n = clone(model); n.projekts = n.projekts || {};
       const v = { uzlaide_w: +d.querySelector("#ksW").value || 0, uzlaide_h: +d.querySelector("#ksH").value || 0, apaksgulsni: +d.querySelector("#ksB").value,
         logu_dubulti: d.querySelector("#ksD").value === "1", logu_pastiprinajums: d.querySelector("#ksP").value === "1", jumta_paneli: +d.querySelector("#ksJ").value || 0, jumta_vid_pl: +d.querySelector("#ksJM").value || 0,
-        grida_platuma: +d.querySelector("#ksGW").value || 0, grida_garuma: +d.querySelector("#ksGL").value || 0 };
-      const def = !v.uzlaide_w && !v.uzlaide_h && !v.apaksgulsni && v.logu_dubulti && v.logu_pastiprinajums && !v.jumta_paneli && !v.jumta_vid_pl && !v.grida_platuma && !v.grida_garuma;
+        grida_platuma: +d.querySelector("#ksGW").value || 0, grida_garuma: +d.querySelector("#ksGL").value || 0, mansards_garuma: +d.querySelector("#ksML").value || 0 };
+      const def = !v.uzlaide_w && !v.uzlaide_h && !v.apaksgulsni && v.logu_dubulti && v.logu_pastiprinajums && !v.jumta_paneli && !v.jumta_vid_pl && !v.grida_platuma && !v.grida_garuma && !v.mansards_garuma;
       if (def) delete n.projekts.karkass_iest; else n.projekts.karkass_iest = v;
       commit(n); setTimeout(razBuild, 50);
     };

@@ -697,12 +697,17 @@ def build_panel(P, opens, junctions, rot_ends):
                 zh_ = zp0
         for u_ in (RU_ if zh_ is not None else ()):
             stud(u_, 'ridge', z0=zh_, z1=zr_ - 2 * B if getattr(P, 'gov', False) else zr_, cut='kores mezgls virs pārsedzes, ' + ('zem ligzdas šķērša' if getattr(P, 'gov', False) else 'virsū kores dēļi'))
+        if getattr(P, 'gov', False) and zh_ is not None and xb_ and r_open.get('gw'):   # vēl divi balsti sānos starp šķēršiem, taisni gali (EZIZ 2026-11-29)
+            for sg_ in (-1, 1):
+                c_ = up + sg_ * (abs((xb_[0] if sg_ < 0 else xb_[1]) - up) + B / 2) / 2
+                if abs(c_ - up) >= B + 5:
+                    stud(c_ - B / 2, 'ridge', z0=zh_, z1=zr_ - 2 * B, cut='sānu balsts starp šķēršiem, taisni gali')
     if apex_ng:   # bez pārkares: zem kores slīpais logs -> horizontāls šķērsis uz pārsedžu virsotnes, pārsedzes piegrieztas zem tā; citādi viens centra statnis
         go_ = next((o for o in ops if o.get('gw') and o.get('htop') and o['u0'] - B <= up <= o['u1'] + B), None)
         if go_ is not None:
             hp_ = [b_ for q in P.m if q['loma'] == 'header' and q.get('poly') and q['u0'] <= up + 1 and q['u1'] >= up - 1 for _, b_ in q['poly']]
             zp0 = max(hp_) if hp_ else max(t_ for ua_, ub_, ta_, tb_ in go_['htop'] for t_ in (ta_, tb_))   # slīpo pārsedžu virsotne (augšmala korē)
-            zc_ = zp0 - B                                                              # šķērša apakša: pārsedzes nogriež šeit
+            zc_ = zp0 - 2 * B                                                          # dubults šķērsis 2×45 (EZIZ 2026-11-29): apakšējā apakša, pārsedzes nogriež šeit
             und = lambda u: P.top_at(u) - NT * B * sl(u)
             def edge_(z, d):
                 u = up
@@ -719,9 +724,14 @@ def build_panel(P, opens, junctions, rot_ends):
                     q.update(z0=_r(zp0), garums=_r(q['garums'] - (zp0 - q['z0'])))
                 keep.append(q)
             P.m = keep
-            P.add('HOR.STATNIS', 'ridge_plate', la, ra, zc_, zp0, length=ra - la, cut='abi gali slīpi pa augšgulsni; uz slīpo pārsedžu virsotnes')
-            P.m[-1]['poly'] = [[_r(la), _r(zc_)], [_r(ra), _r(zc_)], [_r(rb), _r(zp0)], [_r(lb), _r(zp0)]]
+            for j_ in (0, 1):
+                za_, zt_ = zc_ + j_ * B, zc_ + (j_ + 1) * B
+                l0_, l1_, r0_, r1_ = edge_(za_, -1), edge_(zt_, -1), edge_(za_, 1), edge_(zt_, 1)
+                P.add('HOR.STATNIS', 'ridge_plate', l0_, r0_, za_, zt_, length=r0_ - l0_, cut='abi gali slīpi pa augšgulsni; ' + ('guļ pārsedzēs' if j_ == 0 else 'virsū centra balsts'))
+                P.m[-1]['poly'] = [[_r(l0_), _r(za_)], [_r(r0_), _r(za_)], [_r(r1_), _r(zt_)], [_r(l1_), _r(zt_)]]
             fixed.append((la, ra))
+            if und(up) - zp0 >= 40:   # centra balsts no šķērša līdz augšgulšņu virsotnei
+                stud(up - B / 2, 'ridge', z0=zp0, cut='centra balsts virs šķērša')
         elif not any(o['u0'] - B <= up <= o['u1'] + B for o in ops):
             stud(up - B / 2, 'ridge', cut='centra statnis zem kores')
             fixed.append((up - B / 2, up + B / 2))
@@ -1320,13 +1330,13 @@ def loft_panels(m, res):
         T = 195.0
         note = 'Mansarda grīdas pīrāgā (S-02) nav karkasa slāņa (C24 45x…): sijas pieņemtas 45×195, ieliec pīrāgu projektā.'
     along_x = (max(xs) - min(xs)) >= (max(ys) - min(ys))   # malu sijas gar mājas garo asi, sijas pāri īsajai
+    ML = max(1, min(8, int(((m.get('projekts') or {}).get('karkass_iest') or {}).get('mansards_garuma') or 0) or 1))
     out = []
     for r in sorted(rects, key=lambda r: (r[1], r[0]) if along_x else (r[0], r[1])):
-        short = (r[1], r[3]) if along_x else (r[0], r[2])
-        n = max(1, math.ceil((short[1] - short[0]) / FLOOR_W - 1e-9))
-        for a, b in _split(*short, n):
+        long_ = (r[0], r[2]) if along_x else (r[1], r[3])   # platumā nedala (EZIZ 2026-11-29), garumā pēc iestatījuma karkass_iest.mansards_garuma
+        for a, b in _split(*long_, ML):
             pid = f'M{len(out) + 1}'
-            out.append(_hpanel(pid, r[0], a, r[2], b, True, T) if along_x else _hpanel(pid, a, r[1], b, r[3], False, T))
+            out.append(_hpanel(pid, a, r[1], b, r[3], True, T) if along_x else _hpanel(pid, r[0], a, r[2], b, False, T))
     return out, note
 
 
