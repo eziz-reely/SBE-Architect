@@ -126,8 +126,9 @@ def panel_svg(P, x0, y0, bw, bh, chain=True):
     nest = getattr(P, 'nest', None)
     if nest:   # jumta paneļu kores dēļi 2×45 frontona ligzdā (nav frontona detaļa, tikai norāde)
         a_, b_, z0_, z1_ = nest
-        g.append(f'<rect x="{X(a_):.2f}" y="{Y(z1_):.2f}" width="{X(b_) - X(a_):.2f}" height="{Y(z0_) - Y(z1_):.2f}" fill="#eef3fb" stroke="{INK}" stroke-width=".18" stroke-dasharray="1 .6"/>'
-                 f'<line x1="{X((a_ + b_) / 2):.2f}" y1="{Y(z1_):.2f}" x2="{X((a_ + b_) / 2):.2f}" y2="{Y(z0_):.2f}" stroke="{INK}" stroke-width=".12" stroke-dasharray="1 .6"/>')
+        g.append(f'<rect x="{X(a_):.2f}" y="{Y(z1_):.2f}" width="{X(b_) - X(a_):.2f}" height="{Y(z0_) - Y(z1_):.2f}" fill="none" stroke="{INK}" stroke-width=".12" stroke-dasharray="1 .6"/>'
+                 f'<line x1="{X((a_ + b_) / 2):.2f}" y1="{Y(z1_):.2f}" x2="{X((a_ + b_) / 2):.2f}" y2="{Y(z0_):.2f}" stroke="{INK}" stroke-width=".12" stroke-dasharray="1 .6"/>'
+                 f'<text x="{X((a_ + b_) / 2):.2f}" y="{Y(z1_) - 1:.2f}" font-size="2.2" text-anchor="middle" fill="{INK}">{"ligzda" if getattr(P, "gov", False) else "kores dēļi"} {b_ - a_:.0f}×{z1_ - z0_:.0f}</text>')
     for q in sorted(P.m, key=lambda q: 0 if q['loma'] in ('bottom_plate', 'top_plate') else 1):
         if q['nos'] == 'SLIPAIS' and not q.get('poly'):   # augšgulsnis: zīmē zemāk pa augšmalu
             continue
@@ -141,10 +142,12 @@ def panel_svg(P, x0, y0, bw, bh, chain=True):
             g.append(f'<polygon points="{" ".join(f"{X(u):.2f},{Y(z):.2f}" for u, z in pp)}" fill="{WOOD}" stroke="{LINE_C}" stroke-width=".06"/>')
             continue
         g.append(f'<rect x="{X(q["u0"]):.2f}" y="{Y(q["z1"]):.2f}" width="{max((q["u1"] - q["u0"]) * k, .15):.2f}" height="{max((q["z1"] - q["z0"]) * k, .15):.2f}" fill="{WOOD}" stroke="{LINE_C}" stroke-width=".06"/>')
-    for (u0, z0), (u1, z1) in zip(P.top, P.top[1:]):
-        if abs(z1 - z0) > 1:
-            kk = math.sqrt(1 + ((z1 - z0) / (u1 - u0)) ** 2)
-            pp = [(u0, z0), (u1, z1), (u1, z1 - KK.NT * KK.B * kk), (u0, z0 - KK.NT * KK.B * kk)]
+    for q in P.m:   # slīpie augšgulšņi pa augšmalu, pēc to faktiskā garuma (korē ligzda paliek vaļā)
+        if q['nos'] == 'SLIPAIS' and q['loma'] == 'top_plate' and not q.get('poly'):
+            u0, u1 = q['u0'], q['u1']
+            kk = math.sqrt(1 + P.slope_at((u0 + u1) / 2) ** 2)
+            d0 = max(P.top_at(u0), P.top_at(u1)) - q['z1']
+            pp = [(u0, P.top_at(u0) - d0), (u1, P.top_at(u1) - d0), (u1, P.top_at(u1) - d0 - KK.B * kk), (u0, P.top_at(u0) - d0 - KK.B * kk)]
             g.append(f'<polygon points="{" ".join(f"{X(u):.2f},{Y(z):.2f}" for u, z in pp)}" fill="{WOOD}" stroke="{LINE_C}" stroke-width=".06"/>')
     # ailu izmēri iekšā ailā: platums pie apakšas, augstums rotēts, parapets
     for o in P.opens:
