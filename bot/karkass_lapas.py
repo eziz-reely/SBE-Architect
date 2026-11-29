@@ -974,6 +974,90 @@ def roof_page(D, res, m):
     D.frame('JUMTS', ''.join(g) + t + kv, 'spāru plāns ar c/c 600, viena spāre ar slīpumu un garumu, saraksts')
 
 
+def hpanel_page(D, title, sub, panels, note=''):
+    """Grīdas / mansarda paneļu lapa: paneļu plāns (malu sijas + sijas c/c 600), siju koordinātes no paneļa gala, paneļu platumi, saraksts, kvadratūra."""
+    if not panels:
+        return
+    bxs = [p['box'] for p in panels]
+    x0, y0, x1, y1 = min(b[0] for b in bxs), min(b[1] for b in bxs), max(b[2] for b in bxs), max(b[3] for b in bxs)
+    bw, bh = 245.0, 205.0
+    s = math.ceil(max((x1 - x0 + 2600) / bw, (y1 - y0 + 2600) / bh) / 5) * 5
+    k = 1 / s
+    ox, oy = 16 + 30 + (bw - (x1 - x0) * k) / 2 - x0 * k, 30 + 22 + (bh - (y1 - y0) * k) / 2 - y0 * k
+    X = lambda x: ox + x * k
+    Y = lambda y: oy + y * k
+    g = [f'<g font-family="{FONT}">']
+    for p in panels:
+        b = p['box']
+        g.append(f'<rect x="{X(b[0]):.2f}" y="{Y(b[1]):.2f}" width="{(b[2] - b[0]) * k:.2f}" height="{(b[3] - b[1]) * k:.2f}" fill="#fff" stroke="{INK}" stroke-width=".35"/>')
+        for q in p['m']:
+            g.append(f'<rect x="{X(q["x0"]):.2f}" y="{Y(q["y0"]):.2f}" width="{max((q["x1"] - q["x0"]) * k, .2):.2f}" height="{max((q["y1"] - q["y0"]) * k, .2):.2f}" fill="{WOOD}" stroke="{LINE_C}" stroke-width=".08"/>')
+        jl = next((q['garums'] for q in p['m'] if q['loma'] == 'joist'), None)
+        if jl:   # siju garums paneļa vidū
+            cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+            js = [q for q in p['m'] if q['loma'] == 'joist']
+            q = js[len(js) // 2]
+            if p['along_x']:
+                g.append(_txt(X((q['x0'] + q['x1']) / 2) + 2.2, Y(cy), f0(jl), 2.6, rot=-90))
+            else:
+                g.append(_txt(X(cx), Y((q['y0'] + q['y1']) / 2) - 2, f0(jl), 2.6))
+    def chain(vals, fixed, side, lab=True, fs=3.0, big=False):   # izmēru ķēde: side 't' augšā, 'l' kreisajā pusē, 'b' apakšā
+        out = []
+        for a_, b_ in zip(vals, vals[1:]):
+            if side in 't b':
+                out.append(_dash(X(a_), fixed, X(b_), fixed) + _tick(X(a_), fixed) + _tick(X(b_), fixed) + _txt((X(a_) + X(b_)) / 2, fixed + (-1.8 if side == 't' else 2.6), f0(b_ - a_), fs))
+            else:
+                out.append(_dash(fixed, Y(a_), fixed, Y(b_)) + _tick(fixed, Y(a_), False) + _tick(fixed, Y(b_), False) + _txt(fixed - 1.8, (Y(a_) + Y(b_)) / 2, f0(b_ - a_), fs, rot=-90))
+        return ''.join(out)
+    def uq(vs):
+        o = []
+        for v in sorted(vs):
+            if not o or v - o[-1] > 3:
+                o.append(v)
+        return o
+    ax = panels[0]['along_x']
+    if ax:   # malu sijas gar x: augšā siju koordinātes no paneļa kreisā gala, kreisajā pusē paneļu platumi, apakšā kopā
+        p0 = min(panels, key=lambda p: (p['box'][1], p['box'][0]))
+        for v in p0['pos'][1:]:
+            xx = X(p0['box'][0] + v)
+            g.append(_dash(xx, Y(p0['box'][1]) - .8, xx, Y(y0) - 3.2) + _txt(xx + .8, Y(y0) - 3.6, f0(v), 2.3, 'start', rot=-90))
+        g.append(chain(uq([v for p in panels for v in (p['box'][1], p['box'][3])]), X(x0) - 7, 'l'))
+        g.append(_dash(X(x0) - 14, Y(y0), X(x0) - 14, Y(y1)) + _tick(X(x0) - 14, Y(y0), False) + _tick(X(x0) - 14, Y(y1), False) + _txt(X(x0) - 16.4, (Y(y0) + Y(y1)) / 2, f0(y1 - y0), 3.8, rot=-90))
+        xb_ = uq([v for p in panels for v in (p['box'][0], p['box'][2])])
+        if len(xb_) > 2:
+            g.append(chain(xb_, Y(y1) + 7, 'b'))
+        g.append(_dash(X(x0), Y(y1) + 14, X(x1), Y(y1) + 14) + _tick(X(x0), Y(y1) + 14) + _tick(X(x1), Y(y1) + 14) + _txt((X(x0) + X(x1)) / 2, Y(y1) + 17, f0(x1 - x0), 3.8))
+    else:
+        p0 = min(panels, key=lambda p: (p['box'][0], p['box'][1]))
+        for v in p0['pos'][1:]:
+            yy = Y(p0['box'][1] + v)
+            g.append(_dash(X(p0['box'][0]) - .8, yy, X(x0) - 3.2, yy) + _txt(X(x0) - 3.6, yy + .8, f0(v), 2.3, 'end'))
+        g.append(chain(uq([v for p in panels for v in (p['box'][0], p['box'][2])]), Y(y0) - 7, 't'))
+        g.append(_dash(X(x0), Y(y0) - 14, X(x1), Y(y0) - 14) + _tick(X(x0), Y(y0) - 14) + _tick(X(x1), Y(y0) - 14) + _txt((X(x0) + X(x1)) / 2, Y(y0) - 16, f0(x1 - x0), 3.8))
+        xr = X(x1) + 7
+        g.append(''.join(_dash(xr, Y(a_), xr, Y(b_)) + _tick(xr, Y(a_), False) + _tick(xr, Y(b_), False) + _txt(xr + 2.2, (Y(a_) + Y(b_)) / 2, f0(b_ - a_), 3.0, rot=-90)
+                         for a_, b_ in zip(*(lambda v: (v, v[1:]))(uq([v for p in panels for v in (p['box'][1], p['box'][3])])))))
+    for p in panels:
+        b = p['box']
+        g.append(_txt(X((b[0] + b[2]) / 2), Y((b[1] + b[3]) / 2) + 4, p['id'], 3.4, fill=MUT))
+    g.append(f'<text x="{16 + 30 + bw:.2f}" y="30" font-size="2.6" text-anchor="end" fill="{MUT}">M 1:{s}</text></g>')
+    cnt = {}
+    for p in panels:
+        for q in p['m']:
+            key = ('Malas sija' if q['loma'] == 'rim' else 'Sija', f"45×{p['T']:.0f}", q['garums'])
+            cnt[key] = cnt.get(key, 0) + 1
+    rows = [(n, sec, gl, c) for (n, sec, gl), c in sorted(cnt.items(), key=lambda t: (t[0][0], -t[0][2]))]
+    tot = sum(r[2] * r[3] for r in rows) / 1000
+    rows = [(n, sec, f0(gl), c) for n, sec, gl, c in rows]
+    t, ye = table_svg(300, 52, rows[:40], ('Detaļa', 'Šķērsgr.', 'Garums', 'Gab.'), (40, 22, 22, 14), fs=2.8, rh=3.8, hdr_right=(2, 3))
+    area = sum((b[2] - b[0]) * (b[3] - b[1]) for b in bxs) / 1e6
+    ex = ''.join(f'<text x="304" y="{PH - 33 + i * 3.2:.1f}" font-size="2.4" fill="{INK}">{esc(ln)}</text>' for i, ln in enumerate(wrap(note, 70))) if note else ''
+    kv = (f'<g font-family="{FONT}"><rect x="300" y="{PH - 52}" width="106" height="26" fill="#fff" stroke="{INK}" stroke-width=".4"/>'
+          f'<text x="304" y="{PH - 44}" font-size="4.2" font-weight="700">KVADRATŪRA: {fm2(area)} m²</text>'
+          f'<text x="304" y="{PH - 38}" font-size="2.8" fill="{MUT}">{len(panels)} paneļi · sijas C24 45×{panels[0]["T"]:.0f} c/c 600 · {fm2(tot)} tm</text>{ex}</g>')
+    D.frame(title, ''.join(g) + t + kv, sub)
+
+
 def summary_page(D, res):
     """Kopsavilkums pa detaļu veidiem (garumi katrai detaļai ir sienu lapās)."""
     body = []
@@ -1039,6 +1123,10 @@ def build(mp, out=None, cenas=None, profils=''):
             wall_page(D, P)
     partitions_pages(D, [P for P in res['paneli'] if P.kind != 'arsiena'])
     section_page(D, res, m)
+    fp_, fn_ = (KK.floor_panels(m, res) or ([], ''))
+    hpanel_page(D, 'GRĪDA', 'grīdas paneļi stabveida pamatiem: malu sijas visā garumā, sijas c/c 600 no gala (pīrāgs S-01)', fp_, fn_)
+    lp_, ln_ = KK.loft_panels(m, res)
+    hpanel_page(D, 'MANSARDS', 'mansarda grīdas paneļi: 4 mm uzlaide (2 mm katrā pusē no karkasa), lai neplēš membrānas; sijas c/c 600 (pīrāgs S-02)', lp_, ln_)
     roof_page(D, res, m)
     summary_page(D, res)
     TM.pages(D, m, res, cenas, profils)

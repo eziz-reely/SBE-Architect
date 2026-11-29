@@ -4349,18 +4349,33 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       <label>Apakšgulšņi (augšgulsnis vienmēr viens)<select id="ksB"><option value="0">Pēc pamatiem</option><option value="2">Dubulti</option><option value="1">Viens</option></select></label>
       <label>Logu malās vertikāli statņi<select id="ksD"><option value="1">Dubulti</option><option value="0">Viens pilnais</option></select></label>
       <label>Loga pārsedze un palodze<select id="ksP"><option value="1">Pastiprinātas</option><option value="0">Vienkāršas</option></select></label>
+      <label>Grīdas paneļi platumā (stabveida)<select id="ksGW"><option value="0">Automātiski</option>${[1, 2, 3, 4].map(k => `<option value="${k}">${k}</option>`).join("")}</select></label>
+      <label>Grīdas paneļi garumā<select id="ksGL"><option value="0">Automātiski</option>${[1, 2, 3, 4].map(k => `<option value="${k}">${k}</option>`).join("")}</select></label>
+      <small id="ksGI" style="color:var(--muted);margin-top:-6px"></small>
       <label>Jumta slīpne dalīta paneļos<select id="ksJ"><option value="0">Automātiski</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(k => `<option value="${k}">${k}</option>`).join("")}</select></label>
       <div class="btns"><button type="button" id="ksX">Atcelt</button><button type="submit" class="pri">Saglabāt un pārbūvēt</button></div></form>`;
     d.querySelector("#ksB").value = S.apaksgulsni === 1 ? "1" : S.apaksgulsni === 2 ? "2" : "0";   // 0: plātnei 2, stabveida 1
     d.querySelector("#ksD").value = S.logu_dubulti === false ? "0" : "1";
     d.querySelector("#ksP").value = S.logu_pastiprinajums === false ? "0" : "1";
     d.querySelector("#ksJ").value = String(+S.jumta_paneli || 0);
+    d.querySelector("#ksGW").value = String(+S.grida_platuma || 0); d.querySelector("#ksGL").value = String(+S.grida_garuma || 0);
+    const gInfo = () => {   // grīdas paneļa izmērs pēc izvēles (karkasa ārmalas: fasāde mīnus slāņi ārpus karkasa)
+      const S1 = (((model.projekts || {}).piragi_layers || {}).S1 || LAYERS0.S1.layers) || []; let off = 0;
+      for (const l of S1) { if (l[2] === "i" || /^C24/.test(l[0])) break; if (l[2] !== "n") off += +l[1] || 0; }
+      const P = model.poly && model.poly.length ? model.poly : [[0, 0], [model.W, 0], [model.W, model.D], [0, model.D]];
+      const xs = P.map(p => +p[0]), ys = P.map(p => +p[1]);
+      const a = Math.max(...xs) - Math.min(...xs) - 2 * off, b = Math.max(...ys) - Math.min(...ys) - 2 * off, lo = Math.max(a, b), sh = Math.min(a, b);
+      const nw = +d.querySelector("#ksGW").value || (sh <= 5000 ? 1 : Math.max(2, Math.ceil(sh / 3700))), nl = +d.querySelector("#ksGL").value || 1;
+      d.querySelector("#ksGI").textContent = `Grīdas panelis ${Math.round(sh / nw)} × ${Math.round(lo / nl)} mm, ${nw * nl} gab. (karkass ${Math.round(sh)} × ${Math.round(lo)})`;
+    };
+    d.querySelector("#ksGW").onchange = d.querySelector("#ksGL").onchange = gInfo; gInfo();
     d.querySelector("#ksX").onclick = () => d.close();
     d.querySelector("form").onsubmit = () => {
       const n = clone(model); n.projekts = n.projekts || {};
       const v = { uzlaide_w: +d.querySelector("#ksW").value || 0, uzlaide_h: +d.querySelector("#ksH").value || 0, apaksgulsni: +d.querySelector("#ksB").value,
-        logu_dubulti: d.querySelector("#ksD").value === "1", logu_pastiprinajums: d.querySelector("#ksP").value === "1", jumta_paneli: +d.querySelector("#ksJ").value || 0 };
-      const def = !v.uzlaide_w && !v.uzlaide_h && !v.apaksgulsni && v.logu_dubulti && v.logu_pastiprinajums && !v.jumta_paneli;
+        logu_dubulti: d.querySelector("#ksD").value === "1", logu_pastiprinajums: d.querySelector("#ksP").value === "1", jumta_paneli: +d.querySelector("#ksJ").value || 0,
+        grida_platuma: +d.querySelector("#ksGW").value || 0, grida_garuma: +d.querySelector("#ksGL").value || 0 };
+      const def = !v.uzlaide_w && !v.uzlaide_h && !v.apaksgulsni && v.logu_dubulti && v.logu_pastiprinajums && !v.jumta_paneli && !v.grida_platuma && !v.grida_garuma;
       if (def) delete n.projekts.karkass_iest; else n.projekts.karkass_iest = v;
       commit(n); setTimeout(razBuild, 50);
     };

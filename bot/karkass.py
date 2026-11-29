@@ -11,6 +11,7 @@ Pieņēmumi ir PIE sarakstā (redzami lapās). Prototips no projekta failiem kar
 import json
 import math
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1136,6 +1137,125 @@ def _roof_parts(res):
                     pl = [(s0, zb(s0)), (s1, zb(s1)), (s1, zb(s1) + dz), (s0, zb(s0) + dz)]
                 rafs.append({'pan': pan, 'o': [_r(t * lx), _r(t * ly)], 'd': [round(dx, 5), round(dy, 5)], 'n': [round(lx, 5), round(ly, 5)], 'poly': [[_r(a_), _r(b_)] for a_, b_ in pl]})
     return rafters, rafs
+
+
+FLOOR_W = 3500.0              # grīdas / mansarda paneļa max platums pāri sijām (transportam)
+LOFT_GAP = 2.0                # mansarda panelim atkāpe no karkasa iekšmalas katrā pusē (kopā 4 mm uzlaide, lai neplēš membrānas)
+
+
+def _beam_h(layers, default):
+    """Siju augstums no pīrāga karkasa slāņa: nosaukumā '45x195' -> 195, citādi slāņa biezums; 0, ja karkasa slāņa nav."""
+    for l in layers or []:
+        if (l[2] if len(l) > 2 else '') == 'i' or str(l[0]).upper().startswith('C24'):
+            mm = re.search(r'(\d{2,3})\s*[x×]\s*(\d{2,3})', str(l[0]))
+            return float(mm.group(2)) if mm else float(l[1] or default)
+    return 0.0
+
+
+def _hpanel(pid, x0, y0, x1, y1, along_x, T, cut_end=None):
+    """Horizontāls panelis (grīda / mansards): malu sijas visā garumā gar garo asi, starp tām sijas c/c 600 no gala (abos galos sija).
+    along_x: malu sijas paralēli x. Atgriež {'id','box','m':[{nos,loma,x0,y0,x1,y1,garums,w}]}."""
+    Lg = (x1 - x0) if along_x else (y1 - y0)   # malu siju garums
+    Wd = (y1 - y0) if along_x else (x1 - x0)   # sijas pāri
+    mem = []
+    def add(loma, u0, u1, v0, v1, ln):
+        if along_x:
+            mem.append({'nos': 'HOR.SIJA', 'loma': loma, 'x0': _r(x0 + u0), 'x1': _r(x0 + u1), 'y0': _r(y0 + v0), 'y1': _r(y0 + v1), 'garums': _r(ln), 'w': T})
+        else:
+            mem.append({'nos': 'HOR.SIJA', 'loma': loma, 'x0': _r(x0 + v0), 'x1': _r(x0 + v1), 'y0': _r(y0 + u0), 'y1': _r(y0 + u1), 'garums': _r(ln), 'w': T})
+    add('rim', 0, Lg, 0, B, Lg)
+    add('rim', 0, Lg, Wd - B, Wd, Lg)
+    pos = [CC * k for k in range(int((Lg - B) // CC) + 1)]
+    if pos and Lg - B - pos[-1] < MIN_GAP + B:   # pēdējā atstarpe par mazu: priekšpēdējo nelikt
+        pos = pos[:-1]
+    pos.append(Lg - B)
+    for p in pos:
+        add('joist', p, p + B, B, Wd - B, Wd - 2 * B)
+    return {'id': pid, 'box': (_r(x0), _r(y0), _r(x1), _r(y1)), 'along_x': along_x, 'm': mem, 'pos': [_r(p) for p in pos], 'T': T}
+
+
+def _split(a, b, n):
+    return [(a + (b - a) * i / n, a + (b - a) * (i + 1) / n) for i in range(n)]
+
+
+def floor_split(m, short):
+    """Grīdas paneļu skaits (platumā, garumā): karkass_iest.grida_platuma / grida_garuma; automātiski platumā nedala līdz 5 m, garumā nedala."""
+    s = (m.get('projekts') or {}).get('karkass_iest') or {}
+    nw = int(s.get('grida_platuma') or 0) or (1 if short <= 5000 else max(2, math.ceil(short / 3700 - 1e-9)))
+    nl = int(s.get('grida_garuma') or 0) or 1
+    return max(1, min(8, nw)), max(1, min(8, nl))
+
+
+def floor_panels(m, res):
+    """Grīdas paneļi (stabveida pamatiem): ārsienu karkasa ārmalu taisnstūris, dalīts gareniski ≤ FLOOR_W platos paneļos."""
+    if (m.get('projekts') or {}).get('pamati', 'stabveida') == 'platne':
+        return []
+    W, Dd = float(m.get('W') or 0), float(m.get('D') or 0)
+    poly = [tuple(map(float, p)) for p in (m.get('poly') or [[0, 0], [W, 0], [W, Dd], [0, Dd]])]
+    off = res['off']
+    xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+    x0, x1, y0, y1 = min(xs) + off, max(xs) - off, min(ys) + off, max(ys) - off
+    T = _beam_h((res['slani'].get('G1') or {}).get('layers'), 195.0) or 195.0
+    along_x = (x1 - x0) >= (y1 - y0)
+    short = (y0, y1) if along_x else (x0, x1)
+    long_ = (x0, x1) if along_x else (y0, y1)
+    nw, nl = floor_split(m, short[1] - short[0])
+    out = []
+    for a, b in _split(*short, nw):
+        for c, d in _split(*long_, nl):
+            pid = f'G{len(out) + 1}'
+            out.append(_hpanel(pid, c, a, d, b, True, T) if along_x else _hpanel(pid, a, c, b, d, False, T))
+    note = '' if len(poly) == 4 else 'grīdas paneļi rēķināti mājas gabarītu taisnstūrim (kontūra nav taisnstūris), pārbaudīt'
+    return out, note
+
+
+def loft_panels(m, res):
+    """Mansarda pārseguma paneļi: mansarda telpas (bez 'atvērts uz 1. stāvu'), malas līdz ārsienu karkasa iekšmalai − 2 mm katrā pusē;
+    sijas paralēli mājas īsajai asij, malu sijas gar garo asi; telpas, kuras šķir starpsiena (≤ 300), satiekas pa vidu."""
+    L = m.get('loft') or {}
+    rects = []
+    for rm in L.get('rooms') or []:
+        if rm.get('void'):
+            continue
+        for r in rm.get('r') or []:
+            if len(r) >= 4 and r[2] > 100 and r[3] > 100:
+                rects.append([float(r[0]), float(r[1]), float(r[0]) + float(r[2]), float(r[1]) + float(r[3])])
+    if not rects:
+        return [], ''
+    W, Dd = float(m.get('W') or 0), float(m.get('D') or 0)
+    poly = [tuple(map(float, p)) for p in (m.get('poly') or [[0, 0], [W, 0], [W, Dd], [0, Dd]])]
+    io = res['off'] + res['D']
+    xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+    IX0, IX1, IY0, IY1 = min(xs) + io, max(xs) - io, min(ys) + io, max(ys) - io   # karkasa iekšmala
+    SN = 300.0
+    for r in rects:   # malas pie sienām: līdz karkasa iekšmalai
+        if abs(r[0] - IX0) < SN: r[0] = IX0 + LOFT_GAP
+        if abs(r[2] - IX1) < SN: r[2] = IX1 - LOFT_GAP
+        if abs(r[1] - IY0) < SN: r[1] = IY0 + LOFT_GAP
+        if abs(r[3] - IY1) < SN: r[3] = IY1 - LOFT_GAP
+    for i, a in enumerate(rects):   # starp telpām (starpsiena): satiekas pa vidu
+        for b in rects[i + 1:]:
+            ox_ = min(a[2], b[2]) - max(a[0], b[0]) > 100
+            oy_ = min(a[3], b[3]) - max(a[1], b[1]) > 100
+            if ox_ and 0 <= b[1] - a[3] <= SN: a[3] = b[1] = (a[3] + b[1]) / 2
+            elif ox_ and 0 <= a[1] - b[3] <= SN: b[3] = a[1] = (b[3] + a[1]) / 2
+            elif oy_ and 0 <= b[0] - a[2] <= SN: a[2] = b[0] = (a[2] + b[0]) / 2
+            elif oy_ and 0 <= a[0] - b[2] <= SN: b[2] = a[0] = (b[2] + a[0]) / 2
+    P1 = res['slani'].get('P1')   # mansarda grīdas pīrāgs projektā (S-02): karkasa slānis nosaka siju augstumu
+    T = _beam_h(P1['layers'], 195.0) if P1 else 0.0
+    note = ''
+    if not T:
+        T = 195.0
+        note = 'Mansarda grīdas pīrāgā (S-02) nav karkasa slāņa (C24 45x…): sijas pieņemtas 45×195, ieliec pīrāgu projektā.'
+    along_x = (max(xs) - min(xs)) >= (max(ys) - min(ys))   # malu sijas gar mājas garo asi, sijas pāri īsajai
+    out = []
+    for r in sorted(rects, key=lambda r: (r[1], r[0]) if along_x else (r[0], r[1])):
+        short = (r[1], r[3]) if along_x else (r[0], r[2])
+        n = max(1, math.ceil((short[1] - short[0]) / FLOOR_W - 1e-9))
+        for a, b in _split(*short, n):
+            pid = f'M{len(out) + 1}'
+            out.append(_hpanel(pid, r[0], a, r[2], b, True, T) if along_x else _hpanel(pid, a, r[1], b, r[3], False, T))
+    return out, note
 
 
 def frame3d(m):
