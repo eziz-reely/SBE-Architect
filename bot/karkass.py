@@ -389,6 +389,24 @@ def gwin_frame(P, o, i, ops, fixed, stud, sl):
                     q_['garums'] = _r(max(pp[2][1] - pp[1][1], pp[3][1] - pp[0][1]))
 
 
+def _clip_headers(P, zc_, la, ra):
+    """Slīpās loga pārsedzes korē zem horizontālā šķērša: horizontāls zāģējums šķērša apakšā (šķērsis guļ pārsedzēs)."""
+    for q in P.m:
+        if q['loma'] == 'header' and q.get('poly') and max(b_ for _, b_ in q['poly']) > zc_ + .5 and q['u1'] > la and q['u0'] < ra:
+            pg_, cl = q['poly'], []
+            for j_, p_ in enumerate(pg_):
+                q2 = pg_[(j_ + 1) % len(pg_)]
+                if p_[1] <= zc_ + 1e-6:
+                    cl.append(p_)
+                if (p_[1] - zc_) * (q2[1] - zc_) < 0:
+                    t_ = (zc_ - p_[1]) / (q2[1] - p_[1])
+                    cl.append([p_[0] + (q2[0] - p_[0]) * t_, zc_])
+            if len(cl) >= 3:
+                q['poly'] = [[_r(a_), _r(b_)] for a_, b_ in cl]
+                q['u0'], q['u1'], q['z1'] = _r(min(a_ for a_, _ in cl)), _r(max(a_ for a_, _ in cl)), _r(zc_)
+                q['cut'] = (q.get('cut') or 'slīps griezums gar jumtu') + '; korē horizontāls zāģējums zem šķērša'
+
+
 def build_panel(P, opens, junctions, rot_ends):
     """Detaļas panelim P. opens: [{u0,u1,sill,head,tips}]; junctions: starpsienu asis u; rot_ends: (sākumā, beigās) pagriezts statnis stūrim."""
     L, D = P.L, P.D
@@ -415,6 +433,9 @@ def build_panel(P, opens, junctions, rot_ends):
     if r_open is not None and not r_open.get('gw') and r_open['head'] + 2 * B + P.D > zpk - 150:   # slīpajam logam pārbauda pēc pārsedzes
         ridge = False   # slīpais logs līdz jumtam korē: mezglam nav vietas
         P.warn.append('frontona kores mezglam traucē logs korē: kores dēļiem nav balsta, pārbaudīt')
+    apex_ng = ridge and not getattr(P, 'gov', False)   # bez pārkares (EZIZ 2026-11-29): kores mezgla nav, augšgulšņi satiekas korē
+    if apex_ng:
+        ridge = False
     # augšgulšņi pa augšmalas posmiem
     for (u0, z0), (u1, z1) in zip(P.top, P.top[1:]):
         k = (z1 - z0) / ((u1 - u0) or 1)
@@ -655,25 +676,55 @@ def build_panel(P, opens, junctions, rot_ends):
         if r_open.get('gw'):   # slīpais logs zem kores: horizontāls šķērsis uz slīpo pārsedžu virsotnes starp augšgulšņiem, mezgla statņi stāv uz tā
             zp0 = max(ta_ for ua_, ub_, ta_, tb_ in r_open.get('htop', []) for ta_ in (ta_, tb_))   # pārsedžu augstākais punkts (korē)
             ztop_ = zr_ - 2 * B if getattr(P, 'gov', False) else zr_   # mezgla statņu augša (ar pārkari zem ligzdas šķērša)
-            if getattr(P, 'gov', False) and ztop_ - (zp0 + B) < 40:
+            if getattr(P, 'gov', False) and ztop_ - zp0 < 40:
                 zh_ = None   # ligzdas šķērsis tieši virs pārsedzēm, statņu nevajag
                 if ztop_ < zp0 - 1:
                     P.warn.append('kores ligzdas šķērsis krustojas ar slīpā loga pārsedzi, pārbaudīt')
-            elif ztop_ - (zp0 + B) >= 40:
+            elif ztop_ - zp0 >= 40:   # šķērsis guļ pārsedzēs: apakša 45 zem virsotnes, pārsedzes piegrieztas (EZIZ 2026-11-29)
                 und = lambda u: P.top_at(u) - NT * B * sl(u)       # augšgulšņa apakša
                 def edge_(z, d):   # no kores uz sāniem līdz augšgulšņa apakšai augstumā z
                     u = up
                     while 0 < u < L and und(u) > z:
                         u += d
                     return u
-                la, lb, ra, rb = edge_(zp0, -1), edge_(zp0 + B, -1), edge_(zp0, 1), edge_(zp0 + B, 1)
-                pp = [(la, zp0), (ra, zp0), (rb, zp0 + B), (lb, zp0 + B)]
-                P.m = [q for q in P.m if not (q['loma'] == 'cripple' and q['u1'] > la and q['u0'] < ra and q['z1'] > zp0 - 1)]   # īsstatņi šķērša vietā
-                P.add('HOR.STATNIS', 'ridge_plate', la, ra, zp0, zp0 + B, length=ra - la, cut='abi gali slīpi pa augšgulsni; virsū kores mezgls')
+                zc_ = zp0 - B
+                la, lb, ra, rb = edge_(zc_, -1), edge_(zp0, -1), edge_(zc_, 1), edge_(zp0, 1)
+                pp = [(la, zc_), (ra, zc_), (rb, zp0), (lb, zp0)]
+                P.m = [q for q in P.m if not (q['loma'] == 'cripple' and q['u1'] > la and q['u0'] < ra and q['z1'] > zc_ - 1)]   # īsstatņi šķērša vietā
+                _clip_headers(P, zc_, la, ra)
+                P.add('HOR.STATNIS', 'ridge_plate', la, ra, zc_, zp0, length=ra - la, cut='abi gali slīpi pa augšgulsni; guļ pārsedzēs; virsū kores mezgls')
                 P.m[-1]['poly'] = [[_r(a_), _r(b_)] for a_, b_ in pp]
-                zh_ = zp0 + B
+                zh_ = zp0
         for u_ in (RU_ if zh_ is not None else ()):
             stud(u_, 'ridge', z0=zh_, z1=zr_ - 2 * B if getattr(P, 'gov', False) else zr_, cut='kores mezgls virs pārsedzes, ' + ('zem ligzdas šķērša' if getattr(P, 'gov', False) else 'virsū kores dēļi'))
+    if apex_ng:   # bez pārkares: zem kores slīpais logs -> horizontāls šķērsis uz pārsedžu virsotnes, pārsedzes piegrieztas zem tā; citādi viens centra statnis
+        go_ = next((o for o in ops if o.get('gw') and o.get('htop') and o['u0'] - B <= up <= o['u1'] + B), None)
+        if go_ is not None:
+            hp_ = [b_ for q in P.m if q['loma'] == 'header' and q.get('poly') and q['u0'] <= up + 1 and q['u1'] >= up - 1 for _, b_ in q['poly']]
+            zp0 = max(hp_) if hp_ else max(t_ for ua_, ub_, ta_, tb_ in go_['htop'] for t_ in (ta_, tb_))   # slīpo pārsedžu virsotne (augšmala korē)
+            zc_ = zp0 - B                                                              # šķērša apakša: pārsedzes nogriež šeit
+            und = lambda u: P.top_at(u) - NT * B * sl(u)
+            def edge_(z, d):
+                u = up
+                while 0 < u < L and und(u) > z:
+                    u += d
+                return u
+            la, lb, ra, rb = edge_(zc_, -1), edge_(zp0, -1), edge_(zc_, 1), edge_(zp0, 1)
+            _clip_headers(P, zc_, la, ra)
+            keep = []
+            for q in P.m:   # statņi šķērša vietā: virs tā sākas no šķērša augšas
+                if q['nos'].startswith('VERT') and q['u1'] > la and q['u0'] < ra and q['z0'] < zp0 - 1 and q['z1'] > zc_ + 1 and q['z0'] >= zc_ - P.D - 2 * B:
+                    if q['z1'] - zp0 < 40:
+                        continue
+                    q.update(z0=_r(zp0), garums=_r(q['garums'] - (zp0 - q['z0'])))
+                keep.append(q)
+            P.m = keep
+            P.add('HOR.STATNIS', 'ridge_plate', la, ra, zc_, zp0, length=ra - la, cut='abi gali slīpi pa augšgulsni; uz slīpo pārsedžu virsotnes')
+            P.m[-1]['poly'] = [[_r(la), _r(zc_)], [_r(ra), _r(zc_)], [_r(rb), _r(zp0)], [_r(lb), _r(zp0)]]
+            fixed.append((la, ra))
+        elif not any(o['u0'] - B <= up <= o['u1'] + B for o in ops):
+            stud(up - B / 2, 'ridge', cut='centra statnis zem kores')
+            fixed.append((up - B / 2, up + B / 2))
     if ridge and xb_:   # neviens statnis neiet cauri ligzdas šķērsim: beidzas zem tā (taisns augšgals)
         xa_, xr_, xz_ = xb_
         keep = []
