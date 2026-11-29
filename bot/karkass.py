@@ -465,6 +465,8 @@ def build_panel(P, opens, junctions, rot_ends):
         stud(L - 2 * B - KD, 'stud')
         fixed[-1] = (L - 2 * B - KD, L)
     end_l, end_r = fixed[0][1], fixed[1][0]
+    xb_ = None   # kores ligzdas šķērsis (u no, u līdz, apakša)
+    RU_ = (up - B / 2,) if getattr(P, 'gov', False) else (up - B, up)   # ar pārkari slodzi nes šķērsis: zem tā viens centra statnis (kā paraugā), bez pārkares dubultstatnis
     if ridge:
         tk = abs(P.slope_at(up - 1))
         zr_ = zpk - B * tk   # kores dēļa apakša = spāres apakša pie dēļa ārmalas (mezgls nav augstāks par frontona augšmalu)
@@ -480,8 +482,9 @@ def build_panel(P, opens, junctions, rot_ends):
             P.add('HOR.STATNIS', 'ridge_plate', la, ra, zr_ - B, zr_, length=ra - la, cut='abi gali slīpi pa augšgulsni; virsū kores dēļi (ligzda 90×145)')
             P.m[-1]['poly'] = [[_r(la), _r(zr_ - B)], [_r(ra), _r(zr_ - B)], [_r(rb), _r(zr_)], [_r(lb), _r(zr_)]]
             fixed.append((la, ra))
+            xb_ = (la, ra, zr_ - B)
         if r_open is None:
-            for u_ in (up - B, up):
+            for u_ in RU_:
                 stud(u_, 'ridge', z1=zr_ - B if getattr(P, 'gov', False) else zr_, cut='kores mezgls zem šķērša' if getattr(P, 'gov', False) else 'kores mezgls, virsū kores dēļi')
             fixed.append((up - B, up + B))
     for jn in sorted(junctions, key=lambda t: t[0] if isinstance(t, tuple) else t):
@@ -640,8 +643,19 @@ def build_panel(P, opens, junctions, rot_ends):
                 P.add('HOR.STATNIS', 'ridge_plate', la, ra, zp0, zp0 + B, length=ra - la, cut='abi gali slīpi pa augšgulsni; virsū kores mezgls')
                 P.m[-1]['poly'] = [[_r(a_), _r(b_)] for a_, b_ in pp]
                 zh_ = zp0 + B
-        for u_ in ((up - B, up) if zh_ is not None else ()):
+        for u_ in (RU_ if zh_ is not None else ()):
             stud(u_, 'ridge', z0=zh_, z1=zr_ - B if getattr(P, 'gov', False) else zr_, cut='kores mezgls virs pārsedzes, ' + ('zem ligzdas šķērša' if getattr(P, 'gov', False) else 'virsū kores dēļi'))
+    if ridge and xb_:   # neviens statnis neiet cauri ligzdas šķērsim: beidzas zem tā (taisns augšgals)
+        xa_, xr_, xz_ = xb_
+        keep = []
+        for q in P.m:
+            if q['nos'].startswith('VERT') and q['u1'] > xa_ + 1 and q['u0'] < xr_ - 1 and q['z1'] > xz_ + 1:
+                if q['z0'] >= xz_ - 40:
+                    continue
+                q.update(nos='VERT.STATNIS', z1=_r(xz_), garums=_r(xz_ - q['z0']), cut='zem kores ligzdas šķērša' + ('; grope pārsedzei' if 'grope' in (q.get('cut') or '') else ''))
+                q.pop('poly', None)
+            keep.append(q)
+        P.m = keep
     merged = []
     for a, b in sorted(fixed):
         if merged and a <= merged[-1][1] + 1e-6:
