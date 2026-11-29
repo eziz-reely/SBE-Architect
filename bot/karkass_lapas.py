@@ -831,7 +831,10 @@ def roof_page(D, res, m):
         o_, d_, n_ = r['o'], r['d'], r['n']
         P4 = [(o_[0] + d_[0] * a + n_[0] * b, o_[1] + d_[1] * a + n_[1] * b) for a, b in ((min(ss), 0), (max(ss), 0), (max(ss), w_), (min(ss), w_))]
         g.append(_poly_s(P4, X, Y, WOOD, .22))
-        pbox.setdefault(r['pan'], {'d': d_, 'p': []})['p'].extend(P4)
+        pb_ = pbox.setdefault(r['pan'], {'d': d_, 'p': [], 'raf': []})
+        pb_['p'].extend(P4)
+        if r.get('loma') != 'ridge_beam':
+            pb_['raf'].append(min(p[0] if abs(d_[1]) > .9 else p[1] for p in P4))
     g.extend(labs)
     # izmēri pēc jumta paneļu karkasa (spāru ārmalas, kores dēļi), nevis jumta kontūras: katrs panelis un kopā
     if pbox:
@@ -848,9 +851,20 @@ def roof_page(D, res, m):
         bxx = [b for b in bx_ if not b[4]] or bx_
         xs_ = _uniq([v for b in bxy for v in b[:2]] + [x0, x1])
         ys_ = _uniq([v for b in bxx for v in b[2:4]] + [y0, y1])
+        if not any(not b[4] for b in bx_):   # tikai garenslīpnes: sānos pārkare līdz karkasa ārmalai un horizontālais garums līdz korei
+            off_, py_ = res['off'], [p[1] for p in R['poly']]
+            ys_ = _uniq(ys_ + [min(py_) + off_, max(py_) - off_])
+        # spāru koordinātes no sava paneļa malas (kā Dārziņu paraugā): augšējās slīpnes paneļiem
+        top_ = sorted((v for v in pbox.values() if abs(v['d'][1]) > .9 and abs(min(p[1] for p in v['p']) - y0) < 5), key=lambda v: min(p[0] for p in v['p']))
+        for v in top_:
+            px0 = min(p[0] for p in v['p'])
+            for xr in _uniq(v['raf']):
+                dd_ = xr - px0
+                if dd_ > 5:
+                    g.append(_dash(X(xr), Y(y0) - .8, X(xr), Y(y0) - 3.2) + _txt(X(xr) + .8, Y(y0) - 3.6, f0(dd_), 2.3, 'start', rot=-90))
     else:
         xs_, ys_ = [x0, x1], [y0, y1]
-    yt, yt2 = Y(y0) - 6, Y(y0) - 13
+    yt, yt2 = Y(y0) - 14, Y(y0) - 21
     for a_, b_ in zip(xs_, xs_[1:]):
         g.append(_dash(X(a_), yt, X(b_), yt) + _tick(X(a_), yt) + _tick(X(b_), yt) + _txt((X(a_) + X(b_)) / 2, yt - 1.6, f0(b_ - a_), 3.0))
     for v in xs_:

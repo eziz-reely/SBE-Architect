@@ -4349,16 +4349,18 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       <label>Apakšgulšņi (augšgulsnis vienmēr viens)<select id="ksB"><option value="0">Pēc pamatiem</option><option value="2">Dubulti</option><option value="1">Viens</option></select></label>
       <label>Logu malās vertikāli statņi<select id="ksD"><option value="1">Dubulti</option><option value="0">Viens pilnais</option></select></label>
       <label>Loga pārsedze un palodze<select id="ksP"><option value="1">Pastiprinātas</option><option value="0">Vienkāršas</option></select></label>
+      <label>Jumta slīpne dalīta paneļos<select id="ksJ"><option value="0">Automātiski</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(k => `<option value="${k}">${k}</option>`).join("")}</select></label>
       <div class="btns"><button type="button" id="ksX">Atcelt</button><button type="submit" class="pri">Saglabāt un pārbūvēt</button></div></form>`;
     d.querySelector("#ksB").value = S.apaksgulsni === 1 ? "1" : S.apaksgulsni === 2 ? "2" : "0";   // 0: plātnei 2, stabveida 1
     d.querySelector("#ksD").value = S.logu_dubulti === false ? "0" : "1";
     d.querySelector("#ksP").value = S.logu_pastiprinajums === false ? "0" : "1";
+    d.querySelector("#ksJ").value = String(+S.jumta_paneli || 0);
     d.querySelector("#ksX").onclick = () => d.close();
     d.querySelector("form").onsubmit = () => {
       const n = clone(model); n.projekts = n.projekts || {};
       const v = { uzlaide_w: +d.querySelector("#ksW").value || 0, uzlaide_h: +d.querySelector("#ksH").value || 0, apaksgulsni: +d.querySelector("#ksB").value,
-        logu_dubulti: d.querySelector("#ksD").value === "1", logu_pastiprinajums: d.querySelector("#ksP").value === "1" };
-      const def = !v.uzlaide_w && !v.uzlaide_h && !v.apaksgulsni && v.logu_dubulti && v.logu_pastiprinajums;
+        logu_dubulti: d.querySelector("#ksD").value === "1", logu_pastiprinajums: d.querySelector("#ksP").value === "1", jumta_paneli: +d.querySelector("#ksJ").value || 0 };
+      const def = !v.uzlaide_w && !v.uzlaide_h && !v.apaksgulsni && v.logu_dubulti && v.logu_pastiprinajums && !v.jumta_paneli;
       if (def) delete n.projekts.karkass_iest; else n.projekts.karkass_iest = v;
       commit(n); setTimeout(razBuild, 50);
     };

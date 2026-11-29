@@ -24,6 +24,7 @@ KD = 145.0                   # karkasa statņa dziļums (kastes pagrieztā stat�
 MIN_GAP = 40.0               # mazākā atstarpe starp pēdējo statni un bloku; ja mazāka, pēdējo posmu dala uz pusēm
 HDR_BOT = 2130.0         # pārsedzes apakša (durvīm un logiem, kuru augša tuvu)
 SPARE_CC = 600.0
+JPAN = 0                      # jumta paneļu skaits slīpnē (karkass_iest.jumta_paneli; 0 = automātiski)
 ROOF_W = 2400.0               # jumta paneļa max platums gar sienu (GENERATE roof_w; LIKUMI S05 saka ≤ 3500)
 RDJ = 195.0                   # spāres augstums (generate() uzstāda no jumta pīrāga)
 RBH = 145.0                   # kores dēlis (jumta paneļa gals, ieiet frontona ligzdā) 45×145
@@ -45,7 +46,7 @@ SEAT = 50.0   # spāres iezāģis pa vertikāli (lietotāja likums); garensienas
 
 
 def apply_settings(m):
-    global NB, UZL_W, UZL_H, LOGU_DUBULTI, PASTIPR, SP
+    global NB, UZL_W, UZL_H, LOGU_DUBULTI, PASTIPR, SP, JPAN
     sp = (m.get('projekts') or {}).get('palodzes_prof') or {}
     SP = 0.0 if sp.get('on') is False else (float(sp.get('h')) if float(sp.get('h') or 0) > 0 else 30.0)
     s = (m.get('projekts') or {}).get('karkass_iest') or {}
@@ -56,6 +57,7 @@ def apply_settings(m):
     UZL_H = max(0.0, min(100.0, float(s.get('uzlaide_h') or 0)))
     LOGU_DUBULTI = bool(s.get('logu_dubulti', True))
     PASTIPR = bool(s.get('logu_pastiprinajums', True))
+    JPAN = max(0, min(12, int(s.get('jumta_paneli') or 0)))   # cik paneļos dala katru jumta slīpni (0: automātiski pēc ROOF_W)
 
 PIE = [
     "Karkasa ārmala = fasādes ārmala mīnus slāņi ārpus karkasa (pīrāgs S-04). Ārsienas karkass C24 45×{D:.0f}, statņi c/c 600 (tīrā atstarpe ≤ 555).",
@@ -1071,7 +1073,7 @@ def _roof_parts(res):
         b_ = l1 - PL_EDGE if l1 > f1 + 1 else min(l1, f1 - off)
         if b_ - a_ < 2 * B:
             continue
-        npan = max(1, math.ceil((b_ - a_) / ROOF_W - 1e-9))
+        npan = min(JPAN, max(1, int((b_ - a_) // 600))) if JPAN else max(1, math.ceil((b_ - a_) / ROOF_W - 1e-9))
         pw = (b_ - a_) / npan
         eave_w = max((P_ for P_ in res['paneli'] if P_.kind == 'arsiena' and hasattr(P_, 'nin') and P_.nin[0] * dx + P_.nin[1] * dy > .9), key=lambda P_: P_.L, default=None)
         pref = 'J' + (eave_w.id if eave_w else str(len(rafs)))
