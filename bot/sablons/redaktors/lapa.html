@@ -670,6 +670,15 @@ details.tr[data-pane="sel"] > .trb { background: var(--field); }
 #tray #confirm[hidden] { display: none; }
 #tray #confirm button { background: var(--field); color: var(--ink); border: 1px solid var(--line2); padding: 5px 12px; }
 #bExp { display: none !important; }
+#dExpAll { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 40px); border: 1px solid var(--line2); border-radius: 4px; padding: 0; background: var(--paper); color: var(--ink); box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+#dExpAll::backdrop { background: rgba(20,22,25,.45); }
+#dExpAll .ehd { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px 6px; } #dExpAll h3 { margin: 0; font-size: 16px; }
+#dExpAll .ebd { padding: 4px 18px 18px; display: grid; gap: 6px; overflow: auto; max-height: calc(100vh - 110px); }
+#dExpAll .ebd > div { display: grid; gap: 6px; } #dExpAll #exp.pop > .pcap:first-child { display: block; }
+#dExpAll .pcap { margin: 10px 0 2px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+#dExpAll .it { display: grid; text-align: left; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--field); color: var(--ink); cursor: pointer; } #dExpAll .it:hover { background: var(--hover); }
+#dExpAll .it small { color: var(--muted); font-size: 11px; }
+#tray #bExpSide { display: flex; align-items: center; justify-content: center; height: 32px; background: var(--field); color: var(--ink); border: 1px solid var(--line2); border-radius: 4px; }
 #exp.pop { position: static; width: auto; max-width: none; max-height: none; padding: 0; border: 0; box-shadow: none; background: none; overflow: visible; }
 #exp.pop[hidden] { display: none; }
 #exp.pop > .pcap:first-child { display: none; }
@@ -955,6 +964,8 @@ header .tb > #bRepl { margin-left: 6px; padding-left: 11px; border-left: 1px sol
       </div></span>
     </span>
     <button id="bTop3d" type="button" title="3D skats, references PNG un Gemini prompts" aria-label="3D skats"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10"/></svg><span>3D skats</span></button>
+    <button id="bTopCen" type="button" title="Cenas tāmei: noklusējuma tirgus cenas un tavi cenu profili (rediģējami)" aria-label="Cenas"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><path d="M7.5 7.5h.01"/></svg><span>Cenas</span></button>
+    <button id="bTopExp" type="button" title="Eksports: PDF, SVG, DXF, SketchUp, ArchiCAD, ražošanas komplekts" aria-label="Eksportēt" aria-haspopup="dialog"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/></svg><span>Eksportēt</span></button>
     <button id="bSave" class="pri" type="button"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-7H7v7M7 3v4h8"/></svg><span>Saglabāt</span></button>
   </div>
 </header>
@@ -982,10 +993,17 @@ header .tb > #bRepl { margin-left: 6px; padding-left: 11px; border-left: 1px sol
       <p class="cap">Valoda</p>
       <span class="tseg" id="topLang" role="radiogroup" aria-label="Valoda"><button type="button" data-lg="lv" role="radio">LV</button><button type="button" data-lg="en" role="radio">EN</button></span>
       <div id="lapaSets"></div>
-      <p class="cap">Komplekti</p>
-      <button type="button" id="bRazos" title="Ražošanas pakete: izvēlies lapas un izveido komplektu">Ražošanas komplekts</button>
-      <button type="button" id="bKarkass" title="A3 ražošanas lapas: 1. lapa skice, karkasa plāns, katra siena ar detaļām un kvadratūru, starpsienas, jumts, detaļu kopsavilkums un materiālu tāme">Karkass un tāme (A3)</button>
       <p class="cap">Eksports</p>
+      <button type="button" id="bExpSide" title="Atvērt eksporta logu (tas pats, kas augšējā joslā)">Eksportēt…</button>
+      <div id="expMove" hidden>
+      <p class="pcap">Ražošana</p>
+      <button type="button" class="it" id="bRazos" hidden title="Ražošanas pakete: izvēlies lapas un izveido komplektu"><b>Ražošanas komplekts</b><small>Skice, pamati, logu plāns un specifikācijas</small></button>
+      <button type="button" class="it" id="bRazPdfX"><b>Karkass (A3 PDF)</b><small>Karkasa lapas, sienas, jumts, detaļas, kopā ar tāmi</small></button>
+      <p class="pcap">Tāme un cenas</p>
+      <button type="button" class="it" id="bTamePdfX"><b>Tāme un izmaksas (A3 PDF)</b><small>Tikai materiālu tāme, kokmateriālu pirkšana un mājas izmaksas kopā</small></button>
+      <button type="button" class="it" id="bCenX"><b>Cenu lapa</b><small>Rediģē cenas (tukšs = noklusējuma tirgus cena); tas pats, kas poga „Cenas”</small></button>
+      </div>
+      <button type="button" id="bKarkass" title="A3 ražošanas lapas: 1. lapa skice, karkasa plāns, katra siena ar detaļām un kvadratūru, starpsienas, jumts, detaļu kopsavilkums un materiālu tāme">Karkass un tāme (A3)</button>
       <button id="bExp" type="button" hidden aria-haspopup="true" aria-expanded="false"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/></svg><span>Eksportēt</span></button>
       <div id="exp" class="pop" hidden role="dialog" aria-label="Eksports">
       <p class="pcap">PDF rasējums · A3</p>
@@ -3911,6 +3929,27 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   pop.addEventListener("click", e => { const b = e.target.closest("#bPdf, .it"); if (b) setTimeout(() => openPop(false), 0); });
   $("bSvg").onclick = async () => { try { const svs = sheetsAll(); if (svs.length > 1) await dl.save({ filename: `${model.id}_LV_AR_SVG.zip`, data: zipOf(svs.map((sv, i) => [model.id + "_LV" + arSuffix(sv, i) + ".svg", sheetSvg(sv)])) }); else await dl.save({ filename: `${model.id}_LV.svg`, data: sheetSvg() }); status("SVG (vektors) saglabāts."); } catch (e) { if (e && e.code !== "declined") status("SVG neizdevās: " + (e.message || e.code)); } };
   $("bPdf").onclick = exportPdf;
+  // ---- eksporta logs (augšējā josla „Eksportēt” un sānjoslas poga): visi formāti vienā vietā ----
+  const dExp = document.createElement("dialog"); dExp.id = "dExpAll";
+  dExp.innerHTML = `<div class="ehd"><h3>Eksports</h3><button type="button" class="it" id="dExpX" style="padding:4px 12px">Aizvērt</button></div><div class="ebd"></div>`;
+  document.body.appendChild(dExp);
+  { const bd = dExp.querySelector(".ebd"), mv = $("expMove"); bd.appendChild(pop); bd.appendChild($("expNo")); while (mv.firstChild) bd.appendChild(mv.firstChild); mv.remove(); }
+  const expOpen = () => { if (!dExp.open) dExp.showModal(); };
+  $("bTopExp").onclick = expOpen; $("bExpSide").onclick = expOpen; $("dExpX").onclick = () => dExp.close();
+  dExp.addEventListener("click", e => { if (e.target === dExp) { dExp.close(); return; } const b = e.target.closest("#bPdf, .it"); if (b && b.id !== "dExpX") setTimeout(() => dExp.close(), 0); });
+  const razPdfOf = async md => {   // atver ražošanas lapas (md "" = viss, "tame" = tikai tāme un izmaksas), sagaida, kamēr gatavas, un saglabā PDF
+    if (md) { razMode = md; razOpen(); } else $("bKarkass").click();
+    if ($("razView").hidden) return;
+    status("Gatavo karkasa un tāmes lapas PDF…");
+    for (let t = 0; t < 240; t++) {
+      const d = $("fRaz").contentDocument;
+      if (razAt === razMode + JSON.stringify(model) && d && d.readyState === "complete" && d.querySelector(".pg")) { setTimeout(() => $("razPdf").click(), 300); return; }
+      await new Promise(r => setTimeout(r, 500));
+    }
+    status("Karkasa lapas nepaspēja sagatavoties; spied „Lejupielādēt PDF” ražošanas skatā.");
+  };
+  $("bRazPdfX").onclick = () => razPdfOf(""); $("bTamePdfX").onclick = () => razPdfOf("tame");
+  $("bTopCen").onclick = () => cenDlg(); $("bCenX").onclick = () => cenDlg();
 
   // ---- rakstlaukums: modeļa nosaukums un logo vienā vietā ----
   const tbp = $("tbp"), openTb = o => { tbp.hidden = !o; $("bTb").setAttribute("aria-expanded", String(o)); if (o) syncTb(); };
@@ -4324,11 +4363,11 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     return r.json();
   }
   // ---- ražošanas režīms redaktorā: karkasa un tāmes lapas (bot/karkass_lapas.py) no pašreizējā modeļa, PDF eksports ----
-  let razUrl = "", razAt = null, razJSpan = null;
-  const razOld = () => $("razUpd").classList.toggle("old", !!razAt && razAt !== JSON.stringify(model));
+  let razUrl = "", razAt = null, razJSpan = null, razMode = "";   // razMode "tame": tikai tāme, pirkšana un izmaksas (eksporta logā atsevišķi)
+  const razOld = () => $("razUpd").classList.toggle("old", !!razAt && razAt !== razMode + JSON.stringify(model));
   async function razBuild() {
     $("razInfo").textContent = "Gatavo karkasa un tāmes lapas…";
-    try { const j = await acPost("razosana"); razAt = JSON.stringify(model);
+    try { const md = razMode, j = await acPost("razosana", md ? "?tikai=" + md : ""); razAt = md + JSON.stringify(model);
       if (j.jspan) razJSpan = j.jspan;
       razUrl = "/file/" + encodeURIComponent((window.MM_LOCAL || {}).key) + "/" + encodeURIComponent(j.name);
       $("fRaz").src = razUrl + "?t=" + Date.now(); razOld();
@@ -4374,7 +4413,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       d.querySelector("#ksGI").textContent = `Grīdas panelis ${Math.round(sh / nw)} × ${Math.round(lo / nl)} mm, ${nw * nl} gab. (karkass ${Math.round(sh)} × ${Math.round(lo)})`;
     };
     d.querySelector("#ksGW").onchange = d.querySelector("#ksGL").onchange = gInfo; gInfo();
-    let jspan = razAt === JSON.stringify(model) ? razJSpan : null;
+    let jspan = razAt && razAt.endsWith(JSON.stringify(model)) ? razJSpan : null;
     const jInfo = () => {   // jumta paneļu platumi pēc izvēles (tāpat kā karkass.py: vienādi vai vidējie apaļi, malējie = atlikums / 2)
       const el = d.querySelector("#ksJI");
       if (!jspan || !jspan.length) { el.textContent = "Jumta paneļu josla: rēķina…"; return; }
@@ -4415,10 +4454,10 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     $("razFont").value = ((model.projekts || {}).razosanas_fonts) || "Barlow";
     if (!(window.MM_LOCAL || {}).key) { status("Ražošanas lapas ir pieejamas programmā „SBE projekti”."); return; }
     $("razView").hidden = false; $("bTopRaz").setAttribute("aria-pressed", "true"); $("bTbMode").setAttribute("aria-pressed", "false");
-    if (!razAt || razAt !== JSON.stringify(model)) razBuild();
+    if (!razAt || razAt !== razMode + JSON.stringify(model)) razBuild();
   }
   function razClose() { $("razView").hidden = true; $("bTopRaz").setAttribute("aria-pressed", "false"); $("bTbMode").setAttribute("aria-pressed", "true"); }
-  $("bKarkass").onclick = razOpen; 
+  $("bKarkass").onclick = () => { razMode = ""; razOpen(); }; 
   const razFit = () => { const f = $("fRaz"), d = f.contentDocument; if (!d || !d.body) return; d.body.style.zoom = Math.min(1, Math.max(.2, (f.clientWidth - 40) / 1588)).toFixed(3); };   // lapas pa visu skata platumu (kā AR lapas)
   $("fRaz").addEventListener("load", razFit); addEventListener("resize", () => { if (!$("razView").hidden) razFit(); });
   $("razUpd").onclick = razBuild; $("razX").onclick = razClose; $("razTab").onclick = () => { if (razUrl) window.open(razUrl, "_blank"); };

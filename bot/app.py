@@ -769,9 +769,10 @@ class H(BaseHTTPRequestHandler):
                     td = os.path.join(d, 'eksports', '_razosana'); os.makedirs(td, exist_ok=True)
                     mp = os.path.join(td, 'model.json'); json.dump(b, open(mp, 'w', encoding='utf-8'), ensure_ascii=False)
                     build_model.build(mp, ['LV'])
-                    nm = f"{b.get('id', 'projekts')}_karkass_tame.html"; fp = os.path.join(d, 'eksports', nm)
+                    tikai = (urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get('tikai') or [''])[0]
+                    nm = f"{b.get('id', 'projekts')}_" + ('tame' if tikai == 'tame' else 'karkass_tame') + ".html"; fp = os.path.join(d, 'eksports', nm)
                     cen, prof = pick_prices(d, b)
-                    _, n = karkass_lapas.build(mp, fp, cen, prof)
+                    _, n = karkass_lapas.build(mp, fp, cen, prof, tame_only=(tikai == 'tame'))
                     g_ = karkass.generate(b)
                     notes = [w for P in g_['paneli'] for w in (P.id + ': ' + x for x in P.warn)][:8]
                     jspan = sorted(set(g_.get('jspan', [])), reverse=True)
