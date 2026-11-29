@@ -426,7 +426,7 @@ def pick_prices(d, m):
     pr, act = price_profiles(company_spec(company_dir_of(d)))
     want = ((m.get('projekts') or {}).get('cenu_profils') or act)
     if want == 'nav':
-        return {}, ''
+        return 'nav', ''   # tāme bez cenām (arī bez noklusējuma cenām)
     k = next((x for x in pr if x['id'] == want), None) or next((x for x in pr if x['id'] == act), None)
     return (k.get('cenas') or {}, k.get('nosaukums') or '') if k else ({}, '')
 

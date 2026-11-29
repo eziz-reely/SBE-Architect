@@ -145,9 +145,81 @@ def compute(m, res):
         if key not in LY:
             continue
         out.append((key, title, note, section_rows(key, title, LY[key]['layers'], Ao, Ai, ctx)))
+    orow = opening_rows(m)
+    if orow:
+        out.append(('LD', 'LOGI UN ĀRDURVIS', f'pēc modeļa: {sum(r[5] for r in orow)} gab.; cena = pamatcena + €/m² × laukums + €/vērtne', orow))
     tot_tm = sum(v[0] for v in timber.values())
     tot_m3 = sum(v[1] for v in timber.values())
     return {'sekcijas': out, 'kokmateriali': (tot_tm, tot_m3), 'laukumi': {'arsienas': A_ext, 'starpsienas': A_prt, 'grida': A_floor, 'jumts': A_roof}}
+
+
+# Noklusējuma cenas (bez PVN, € par pirkšanas vienību), LV tirgus 2026. g. novembris, aptuveni: veikalu cenas ar PVN / 1,21.
+# Avoti: OSB-3 12 mm ~16,5 € loksne (buvniecibas-abc.lv, silverwood.lv), C24 45×195 ~13,5 € / 4,8 m (patatimber.lv, prof.lv),
+# difūzijas membrāna 75 m² ~120 € (aio.lv), valcprofils 0,5 mm ~22,5 €/m² (prof.lv), apdares dēlis 21 mm ~15 €/m² (patatimber.lv),
+# minerālvate 150 mm ~5,6 €/m² (buvmateriali.com), ģipškartons 12,5 ~7 € loksne. Uzņēmuma cenu profils tās pārraksta.
+C24_M3 = 400.0            # C24 kalibrēts kokmateriāls, €/m³ → tm cena pēc šķērsgriezuma
+LATA_M3 = 320.0           # latas (zāģētas, kaltētas), €/m³
+DEF_RULES = [             # (regex pēc atslēgas, cena)
+    (r'^osb 2[0-9]|^osb.*22', 25.0), (r'^osb', 13.6), (r'durel|vējizol|softboard', 9.0),
+    (r'ģips|ģipš|gips', 5.8), (r'isover standart 35|standard 35', 46.0), (r'vate|izolācij.*m³|\|m³$', 36.0),
+    (r'difūz', 99.0), (r'tvaik', 50.0), (r'pretgrauz.*barjer', 45.0), (r'pretgrauz.*siet|siet', 2.5),
+    (r'segum', 18.6), (r'apdar|vagon|dēlis.*\|m²', 12.4), (r'lent', 0.45),
+]
+# logi un durvis (Verid / REHAU Synego piedāvājums 15.07.2026, 10 konstrukcijas, 11,2 m², 2620 € bez PVN):
+# loga cena ≈ 40 € + 95 €/m² + 65 € katrai verāmajai vērtnei (6 logi ±7 %); vidēji 234 €/m², 61 €/tm perimetra
+WIN_DEF = {'logi|pamatcena|gab': 40.0, 'logi|rāmis un stikls|m²': 95.0, 'logi|verāmā vērtne|gab': 65.0,
+           'logi|bīdāmā vērtne (papildus)|gab': 900.0, 'ārdurvis|siltinātas, ar paketi|gab': 1500.0}
+
+
+def default_price(k):
+    """Noklusējuma cena materiāla atslēgai (None, ja nav zināma)."""
+    if k in WIN_DEF:
+        return WIN_DEF[k]
+    q = re.match(r'c24 (\d+)x(\d+)\|tm', k)
+    if q:
+        return round(int(q.group(1)) * int(q.group(2)) / 1e6 * C24_M3, 2)
+    q = re.match(r'lata (\d+)x(\d+)\|gab', k)
+    if q:
+        return round(int(q.group(1)) * int(q.group(2)) / 1e6 * LATA_M * LATA_M3, 2)
+    for rx, v in DEF_RULES:
+        if re.search(rx, k):
+            return v
+    return None
+
+
+def opening_rows(m):
+    """Logi un ārdurvis no modeļa: rindas (nosaukums, izmērs, aprēķins, vien., rez., pirkt, pirkšanas vien., {cenas atslēga: daudzums uz 1 gab.})."""
+    KD = {'tilt': ('vēramais-gāžamais', 1, 0), 'turn': ('vēramais', 1, 0), 'hopper': ('gāžamais', 1, 0), 'casement2': ('divvērtņu', 2, 0),
+          'slide2': ('pacelšanas-bīdāmais', 1, 1), 'fixed': ('neverams', 0, 0)}
+    grp = {}
+    for w in m.get('windows') or []:
+        W_, H_ = float(w.get('len') or 0), float((w.get('head') or 2100) - (w.get('sill') or 0))
+        if w.get('parts'):
+            ns = sum(1 for p_ in w['parts'] if p_.get('kind') not in ('fixed', None))
+            nb = sum(1 for p_ in w['parts'] if p_.get('kind') == 'slide2')
+            lab = f'{len(w["parts"])}-daļīgs'
+        else:
+            lab, ns, nb = KD.get(w.get('kind'), (w.get('kind') or 'logs', 1, 0))
+        k = (round(W_), round(H_), lab, ns, nb, 'līdz grīdai' if not w.get('sill') else '')
+        grp[k] = grp.get(k, 0) + 1
+    for g in m.get('gableWins') or []:
+        W_ = abs(float(g['u1']) - float(g['u0']))
+        if g.get('win') and g.get('z1') is not None:
+            k = (round(W_), round(float(g['z1']) - float(g['z0'])), KD.get(g.get('kind') or 'hopper', ('gāžamais', 1, 0))[0], 1, 0, 'frontonā')
+        else:
+            k = (round(W_), 1500, 'neverams, augšmala pa jumtu', 0, 0, 'frontonā, augstums vidēji ~1500')
+        grp[k] = grp.get(k, 0) + 1
+    rows = []
+    for (W_, H_, lab, ns, nb, nt), n in sorted(grp.items(), key=lambda t: (-t[0][0] * t[0][1])):
+        A = W_ * H_ / 1e6
+        f = {'logi|pamatcena|gab': 1, 'logi|rāmis un stikls|m²': A, 'logi|verāmā vērtne|gab': ns}
+        if nb:
+            f['logi|bīdāmā vērtne (papildus)|gab'] = nb
+        rows.append((f'Logs, {lab}' + (f' ({nt})' if nt else ''), f'{W_}×{H_}, {A:.2f} m²'.replace('.', ','), n, 'gab.', 0, n, 'gab.', f))
+    nd = sum(1 for d in m.get('doors') or [] if d.get('entry') or float(d.get('th') or 0) >= 250)
+    if nd:
+        rows.append(('Ārdurvis, siltinātas, ar stikla paketi', '', nd, 'gab.', 0, nd, 'gab.', {'ārdurvis|siltinātas, ar paketi|gab': 1}))
+    return rows
 
 
 def mat_key(r):
@@ -172,6 +244,12 @@ def materials(T):
         for r in rows:
             if not r[0]:
                 continue
+            if len(r) > 7:   # logi: cenas sastāvdaļas (pamatcena, m², vērtnes) kā atsevišķas cenu profila pozīcijas
+                for k, q in r[7].items():
+                    nm, iz, vn = k.split('|')
+                    o_ = out.setdefault(k, {'key': k, 'nosaukums': 'Logi' if nm == 'logi' else 'Ārdurvis', 'izmers': iz, 'vieniba': vn, 'daudzums': 0, 'noklusejums': default_price(k)})
+                    o_['daudzums'] += q * r[5]
+                continue
             k = mat_key(r)
             q = r[5] if isinstance(r[5], (int, float)) else 0
             if k in out:
@@ -186,7 +264,7 @@ def materials(T):
                     nm, iz = r[0], ''
                 else:
                     nm, iz = r[0], r[1]
-                out[k] = {'key': k, 'nosaukums': nm, 'izmers': iz, 'vieniba': k.split('|')[-1], 'daudzums': q}
+                out[k] = {'key': k, 'nosaukums': nm, 'izmers': iz, 'vieniba': k.split('|')[-1], 'daudzums': q, 'noklusejums': default_price(k)}
     return list(out.values())
 
 
@@ -222,7 +300,19 @@ def pages(D, m, res, cenas=None, profils=''):
     widths = (10, 108, 44, 22, 12, 13, 18, 50, 28, 26)
     blocks = []
     nr = 0
-    cenas = clean_prices(cenas)
+    nav = cenas == 'nav'   # projektā izvēlēts „bez cenām”
+    cenas = {} if nav else clean_prices(cenas)
+    n_def = set()
+
+    def price(k):
+        if nav:
+            return None
+        if k in cenas:
+            return cenas[k]
+        v = default_price(k)
+        if v is not None:
+            n_def.add(k)
+        return v
     total, n_bez, sec_tot = 0.0, 0, []
     for key, title, note, rows in T['sekcijas']:
         body, st = [], 0.0
@@ -230,7 +320,11 @@ def pages(D, m, res, cenas=None, profils=''):
             pc = sm = ''
             if r[0]:
                 nr += 1
-                c = cenas.get(mat_key(r))
+                if len(r) > 7:
+                    ps_ = [price(k) for k in r[7]]
+                    c = None if any(v is None for v in ps_) else round(sum(v * q for v, q in zip(ps_, r[7].values())), 2)
+                else:
+                    c = price(mat_key(r))
                 if c is not None and isinstance(r[5], (int, float)):
                     v = c * r[5]
                     st += v
@@ -238,7 +332,7 @@ def pages(D, m, res, cenas=None, profils=''):
                 else:
                     n_bez += 1
             body.append((str(nr) if r[0] else '', r[0] or r[1], r[1] if r[0] else '', _fmt(r[2]), r[3], r[4], _fmt(r[5]) if isinstance(r[5], float) else r[5], r[6], pc, sm))
-        if cenas:
+        if not nav:
             body.append(('', 'Kopā sadaļā', '', '', '', '', '', '', '', _eur(st)))
         total += st
         sec_tot.append((title, st))
@@ -266,10 +360,10 @@ def pages(D, m, res, cenas=None, profils=''):
             g.append(f'<g font-family="Barlow,Arial"><rect x="14" y="{PH - 46}" width="{PW - 28}" height="20" fill="#f4f7fd" stroke="{ACC}" stroke-width=".4"/>'
                      f'<text x="19" y="{PH - 38}" font-size="4" font-weight="700" fill="{INK}">Kokmateriāli kopā (C24): {tm:.0f} tm · {m3:.2f} m³</text>'.replace(f'{m3:.2f}', f'{m3:.2f}'.replace('.', ','))
                      + f'<text x="19" y="{PH - 31.5}" font-size="2.8" fill="{MUT}">Daudzumi pēc projekta ģeometrijas; pirkšanas daudzums noapaļots uz augšu (loksnes, ruļļi, latu gabali {str(LATA_M).replace(".", ",")} m). '
-                     + (f'Cenas: profils „{esc(profils)}” (bez PVN, par pirkšanas vienību); summa = pirkt × cena.' + (f' {n_bez} pozīcijām cenas nav.' if n_bez else '') if cenas else 'Cenu kolonnas aizpildāmas; summa = pirkt × cena.') + '</text>'
+                     + ((f'Cenas bez PVN, par pirkšanas vienību: ' + (f'profils „{esc(profils)}”' if cenas else '') + (('; ' if cenas else '') + f'{len(n_def)} poz. noklusējuma tirgus cenas (LV, 11.2026, aptuveni)' if n_def else '') + '; summa = pirkt × cena.' + (f' {n_bez} pozīcijām cenas nav.' if n_bez else '')) if not nav else 'Cenu kolonnas aizpildāmas; summa = pirkt × cena.') + '</text>'
                      + (f'<text x="{PW - 19}" y="{PH - 38}" font-size="4" font-weight="700" text-anchor="end" fill="{INK}">KOPĀ: {_eur(total)} €' + (' *' if n_bez else '') + '</text>'
                         f'<text x="{PW - 19}" y="{PH - 31.5}" font-size="2.8" text-anchor="end" fill="{MUT}">' + esc(' · '.join(f'{t.split(" ")[0]} {_eur(v)}' for t, v in sec_tot)) + '</text>'
-                        if cenas else f'<text x="{PW - 19}" y="{PH - 38}" font-size="4" font-weight="700" text-anchor="end" fill="{INK}">KOPĀ: ________ €</text>') + '</g>')
+                        if not nav else f'<text x="{PW - 19}" y="{PH - 38}" font-size="4" font-weight="700" text-anchor="end" fill="{INK}">KOPĀ: ________ €</text>') + '</g>')
         D.frame('MATERIĀLU TĀME' + (f' ({pi + 1}/{len(pages_)})' if len(pages_) > 1 else ''), ''.join(g),
                 'pa pīrāgiem (slāņi no ārpuses uz iekšu); daudzums, rezerve un pirkšanas daudzums')
 
