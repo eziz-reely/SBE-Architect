@@ -152,7 +152,7 @@ def panel_svg(P, x0, y0, bw, bh, chain=True):
     # ailu izmēri iekšā ailā: platums pie apakšas, augstums rotēts, parapets
     for o in P.opens:
         w_, h_ = o['u1'] - o['u0'], o['head'] - o['sill']
-        yb = Y(o['sill']) - 1.4
+        yb = Y(max(o['sill'], KK.NB * KK.B)) - 1.4   # durvju ailā virs caurejošā apakšgulšņa
         g.append(_dash(X(o['u0']), yb, X(o['u1']), yb) + _tick(X(o['u0']), yb) + _tick(X(o['u1']), yb))
         g.append(f'<text x="{(X(o["u0"]) + X(o["u1"])) / 2:.2f}" y="{yb - 1:.2f}" font-size="{fs}" text-anchor="middle">{f0(w_)}</text>')
         xv = X(o['u1']) - 1.6
@@ -711,12 +711,12 @@ def section_page(D, res, m):
     Y = lambda z: gy - (z + 400) * k
     g = [f'<g font-family="{FONT}">']
     # zeme un grīda
-    g.append(f'<line x1="{X(xs0 - 600):.2f}" y1="{Y(-400):.2f}" x2="{X(xs1 + 600):.2f}" y2="{Y(-400):.2f}" stroke="{LINE_C}" stroke-width=".5"/>')
+    g.append(f'<line x1="{X(xs0 - 600):.2f}" y1="{Y(0):.2f}" x2="{X(xs1 + 600):.2f}" y2="{Y(0):.2f}" stroke="{LINE_C}" stroke-width=".5"/>')   # karkasa apakša (±0)
     # sienas (karkass): gulšņi 2×45, augšgulsnis 1×45, statņi; augšgulsnis ZP = spāres apakša karkasa ārmalā + iezāģis
     zp = res.get('zp') or eave + off * tan + res.get('seat', KK.SEAT)
     for x_in in (off, span - off - DK):
         g.append(_poly_s([(x_in, 0), (x_in + DK, 0), (x_in + DK, zp), (x_in, zp)], X, Y, WOOD, .3))
-        for z0, z1 in ((0, 2 * KK.B), (zp - KK.NT * KK.B, zp)):
+        for z0, z1 in ((0, KK.NB * KK.B), (zp - KK.NT * KK.B, zp)):
             g.append(_poly_s([(x_in, z0), (x_in + DK, z0), (x_in + DK, z1), (x_in, z1)], X, Y, WOOD, .3))
     # spāres: iezāģis 50 mm uz augšgulšņa; bez pārkares gals vertikāls karkasa ārmalā, ar pārkari spāre iet ārā; korē vertikāls zāģējums
     c = math.cos(th)
@@ -729,13 +729,17 @@ def section_page(D, res, m):
             pl = [(span - x, z) for x, z in pl]
         g.append(_poly_s(pl, X, Y, WOOD, .3))
     # izmēri
-    yb = Y(-400) + 7
-    g.append(_dash(X(xs0), yb, X(xs1), yb) + _tick(X(xs0), yb) + _tick(X(xs1), yb))
-    for u in (xs0, 0, span, xs1):
-        g.append(_dash(X(u), Y(-400), X(u), yb + 1))
-    g.append((_txt((X(xs0) + X(0)) / 2, yb + 3, f0(oN), 3.4) if oN > 1 else '') + _txt((X(0) + X(span)) / 2, yb + 3, f0(span), 3.8) + (_txt((X(span) + X(xs1)) / 2, yb + 3, f0(oS), 3.4) if oS > 1 else ''))
+    # ķēde: jumta mala | karkasa ārmala | karkasa ārmala | jumta mala (līnijas no pašām detaļām), zem tās kopējais
+    yb = Y(0) + 7
+    pts_ = [(xs0, Y(min(eave + tan * (-oN), eave)) if oN > 1 else Y(0)), (off, Y(0)), (span - off, Y(0)), (xs1, Y(eave) if oS > 1 else Y(0))]
+    g.append(_dash(X(xs0), yb, X(xs1), yb))
+    for u, y0_ in pts_:
+        g.append(_dash(X(u), y0_ + .8, X(u), yb + 1) + _tick(X(u), yb))
+    for (ua, _), (ub, _) in zip(pts_, pts_[1:]):
+        if ub - ua > 1:
+            g.append(_txt((X(ua) + X(ub)) / 2, yb + 3, f0(ub - ua), 3.8 if ub - ua > 1000 else 3.4))
     yb2 = yb + 8
-    g.append(_dash(X(xs0), yb2, X(xs1), yb2) + _tick(X(xs0), yb2) + _tick(X(xs1), yb2) + _dash(X(xs0), Y(-400), X(xs0), yb2 + 1) + _dash(X(xs1), Y(-400), X(xs1), yb2 + 1))
+    g.append(_dash(X(xs0), yb2, X(xs1), yb2) + _tick(X(xs0), yb2) + _tick(X(xs1), yb2) + _dash(X(xs0), yb, X(xs0), yb2 + 1) + _dash(X(xs1), yb, X(xs1), yb2 + 1))
     g.append(_txt((X(xs0) + X(xs1)) / 2, yb2 + 3, f0(W_), 3.8))
     xr = X(xs1) + 8
     for i, (zz, lab) in enumerate(((eave, f0(eave)), (hr, f0(hr)))):
@@ -786,6 +790,7 @@ def roof_page(D, res, m):
     Y = lambda y: oy + y * k
     g = [f'<g font-family="{FONT}">']
     labs = []
+    pbox = {}   # jumta paneļu karkasa gabarīti (spāres + kores dēļi) mēriem
     for i, (n, pts, t) in enumerate(R['planes']):
         p2 = [(p[0], p[1]) for p in pts]
         g.append(_poly_s(p2, X, Y, '#ffffff', .45))
@@ -826,14 +831,41 @@ def roof_page(D, res, m):
         o_, d_, n_ = r['o'], r['d'], r['n']
         P4 = [(o_[0] + d_[0] * a + n_[0] * b, o_[1] + d_[1] * a + n_[1] * b) for a, b in ((min(ss), 0), (max(ss), 0), (max(ss), w_), (min(ss), w_))]
         g.append(_poly_s(P4, X, Y, WOOD, .22))
+        pbox.setdefault(r['pan'], {'d': d_, 'p': []})['p'].extend(P4)
     g.extend(labs)
-    # kopējie izmēri
-    yt = Y(y0) - 6
-    g.append(_dash(X(x0), yt, X(x1), yt) + _tick(X(x0), yt) + _tick(X(x1), yt) + _dash(X(x0), Y(y0) - 1, X(x0), yt - 1) + _dash(X(x1), Y(y0) - 1, X(x1), yt - 1))
-    g.append(_txt((X(x0) + X(x1)) / 2, yt - 2.2, f0(x1 - x0), 3.8))
-    xl = X(x0) - 7
-    g.append(_dash(xl, Y(y0), xl, Y(y1)) + _tick(xl, Y(y0), False) + _tick(xl, Y(y1), False) + _dash(X(x0) - 1, Y(y0), xl - 1, Y(y0)) + _dash(X(x0) - 1, Y(y1), xl - 1, Y(y1)))
-    g.append(_txt(xl - 2.4, (Y(y0) + Y(y1)) / 2, f0(y1 - y0), 3.8, rot=-90))
+    # izmēri pēc jumta paneļu karkasa (spāru ārmalas, kores dēļi), nevis jumta kontūras: katrs panelis un kopā
+    if pbox:
+        bx_ = [(min(p[0] for p in v['p']), max(p[0] for p in v['p']), min(p[1] for p in v['p']), max(p[1] for p in v['p']), abs(v['d'][1]) > .9) for v in pbox.values()]
+        x0, x1, y0, y1 = min(b[0] for b in bx_), max(b[1] for b in bx_), min(b[2] for b in bx_), max(b[3] for b in bx_)
+        def _uniq(vs):
+            out = []
+            for v in sorted(vs):
+                if not out or v - out[-1] > 5:
+                    out.append(v)
+            return out
+        # augšā paneļu dalījums tiem paneļiem, kuru spāres iet pa y; sānos tiem, kuru spāres iet pa x (ja tādu nav, slīpņu dziļumi)
+        bxy = [b for b in bx_ if b[4]] or bx_
+        bxx = [b for b in bx_ if not b[4]] or bx_
+        xs_ = _uniq([v for b in bxy for v in b[:2]] + [x0, x1])
+        ys_ = _uniq([v for b in bxx for v in b[2:4]] + [y0, y1])
+    else:
+        xs_, ys_ = [x0, x1], [y0, y1]
+    yt, yt2 = Y(y0) - 6, Y(y0) - 13
+    for a_, b_ in zip(xs_, xs_[1:]):
+        g.append(_dash(X(a_), yt, X(b_), yt) + _tick(X(a_), yt) + _tick(X(b_), yt) + _txt((X(a_) + X(b_)) / 2, yt - 1.6, f0(b_ - a_), 3.0))
+    for v in xs_:
+        g.append(_dash(X(v), Y(y0) - 1, X(v), yt - 1))
+    if len(xs_) > 2:
+        g.append(_dash(X(x0), yt2, X(x1), yt2) + _tick(X(x0), yt2) + _tick(X(x1), yt2) + _dash(X(x0), yt, X(x0), yt2 - 1) + _dash(X(x1), yt, X(x1), yt2 - 1))
+        g.append(_txt((X(x0) + X(x1)) / 2, yt2 - 2.2, f0(x1 - x0), 3.8))
+    xl, xl2 = X(x0) - 7, X(x0) - 14
+    for a_, b_ in zip(ys_, ys_[1:]):
+        g.append(_dash(xl, Y(a_), xl, Y(b_)) + _tick(xl, Y(a_), False) + _tick(xl, Y(b_), False) + _txt(xl - 1.6, (Y(a_) + Y(b_)) / 2, f0(b_ - a_), 3.0, rot=-90))
+    for v in ys_:
+        g.append(_dash(X(x0) - 1, Y(v), xl - 1, Y(v)))
+    if len(ys_) > 2:
+        g.append(_dash(xl2, Y(y0), xl2, Y(y1)) + _tick(xl2, Y(y0), False) + _tick(xl2, Y(y1), False) + _dash(xl, Y(y0), xl2 - 1, Y(y0)) + _dash(xl, Y(y1), xl2 - 1, Y(y1)))
+        g.append(_txt(xl2 - 2.4, (Y(y0) + Y(y1)) / 2, f0(y1 - y0), 3.8, rot=-90))
     # viena spāre: leņķis, garums pa slīpumu
     if R['spares']:
         L0 = R['spares'][0][1]

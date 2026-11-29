@@ -391,8 +391,8 @@ def build_panel(P, opens, junctions, rot_ends):
         opens = [dict(o, u0=o['u0'] - UZL_W / 2, u1=o['u1'] + UZL_W / 2, head=o['head'] + (0 if o.get('fix') else UZL_H / 2),
                       sill=(o['sill'] - UZL_H / 2 if o['sill'] > 0 else 0)) for o in opens]
     sl = lambda u: math.sqrt(1 + P.slope_at(u) ** 2)
-    # apakšgulšņi (pārtraukti durvju ailās)
-    cuts = sorted((o['u0'], o['u1']) for o in opens if o['sill'] <= 0)
+    # apakšgulšņi: vienmēr caurejoši, arī durvju un līdz grīdai logu ailās (EZIZ 2026-11-29: ailu apakšas negriež, izgriež uz vietas)
+    cuts = []
     segs, cur = [], 0.0
     for c0, c1 in cuts:
         if c0 > cur:
