@@ -4324,11 +4324,12 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     return r.json();
   }
   // ---- ražošanas režīms redaktorā: karkasa un tāmes lapas (bot/karkass_lapas.py) no pašreizējā modeļa, PDF eksports ----
-  let razUrl = "", razAt = null;
+  let razUrl = "", razAt = null, razJSpan = null;
   const razOld = () => $("razUpd").classList.toggle("old", !!razAt && razAt !== JSON.stringify(model));
   async function razBuild() {
     $("razInfo").textContent = "Gatavo karkasa un tāmes lapas…";
     try { const j = await acPost("razosana"); razAt = JSON.stringify(model);
+      if (j.jspan) razJSpan = j.jspan;
       razUrl = "/file/" + encodeURIComponent((window.MM_LOCAL || {}).key) + "/" + encodeURIComponent(j.name);
       $("fRaz").src = razUrl + "?t=" + Date.now(); razOld();
       $("razInfo").textContent = j.lapas + " lapas · eksports/" + j.name + (j.notes && j.notes.length ? " · Piezīmes: " + j.notes.join("; ") : "");
@@ -4354,7 +4355,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       <small id="ksGI" style="color:var(--muted);margin-top:-6px"></small>
       <label>Jumta slīpne dalīta paneļos<select id="ksJ"><option value="0">Automātiski</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(k => `<option value="${k}">${k}</option>`).join("")}</select></label>
       <label>Vidējo jumta paneļu platums, mm (0 = visi vienādi)<input type="number" id="ksJM" min="0" max="6000" step="100" value="${+S.jumta_vid_pl || 0}"></label>
-      <small style="color:var(--muted);margin-top:-6px">No 3 paneļiem: vidējie apaļā platumā, malējie = atlikums / 2.</small>
+      <small id="ksJI" style="color:var(--muted);margin-top:-6px;line-height:1.45">No 3 paneļiem: vidējie apaļā platumā, malējie = atlikums / 2.</small>
       <div class="btns"><button type="button" id="ksX">Atcelt</button><button type="submit" class="pri">Saglabāt un pārbūvēt</button></div></form>`;
     d.querySelector("#ksB").value = S.apaksgulsni === 1 ? "1" : S.apaksgulsni === 2 ? "2" : "0";   // 0: plātnei 2, stabveida 1
     d.querySelector("#ksD").value = S.logu_dubulti === false ? "0" : "1";
@@ -4371,6 +4372,24 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       d.querySelector("#ksGI").textContent = `Grīdas panelis ${Math.round(sh / nw)} × ${Math.round(lo / nl)} mm, ${nw * nl} gab. (karkass ${Math.round(sh)} × ${Math.round(lo)})`;
     };
     d.querySelector("#ksGW").onchange = d.querySelector("#ksGL").onchange = gInfo; gInfo();
+    let jspan = razAt === JSON.stringify(model) ? razJSpan : null;
+    const jInfo = () => {   // jumta paneļu platumi pēc izvēles (tāpat kā karkass.py: vienādi vai vidējie apaļi, malējie = atlikums / 2)
+      const el = d.querySelector("#ksJI");
+      if (!jspan || !jspan.length) { el.textContent = "Jumta paneļu josla: rēķina…"; return; }
+      const sel = +d.querySelector("#ksJ").value, mid = +d.querySelector("#ksJM").value || 0;
+      el.innerHTML = jspan.map(L => {
+        const n = sel ? Math.min(sel, Math.max(1, Math.floor(L / 600))) : Math.max(1, Math.ceil(L / 2400 - 1e-9));
+        const eq = Math.round(L / n);
+        let t = `Josla ${Math.round(L)} mm: ${n} × ${eq} mm (vienādi)`;
+        if (n >= 3 && mid) {
+          const e = (L - (n - 2) * mid) / 2;
+          t = e >= 600 ? `Josla ${Math.round(L)} mm: ${Math.round(e)} + ${(n - 2)} × ${mid} + ${Math.round(e)} mm` : `Josla ${Math.round(L)} mm: vidējie ${mid} par platu (malējie < 600), paliek ${n} × ${eq} mm`;
+        } else if (n >= 3) t += ` · vidējo var noapaļot, piem. ${Math.round(eq / 100) * 100}`;
+        return t;
+      }).join("<br>");
+    };
+    d.querySelector("#ksJ").onchange = d.querySelector("#ksJM").oninput = jInfo; jInfo();
+    if (!jspan) acPost("jspan").then(j => { jspan = razJSpan = j.jspan || []; jInfo(); }).catch(() => { d.querySelector("#ksJI").textContent = "No 3 paneļiem: vidējie apaļā platumā, malējie = atlikums / 2."; });
     d.querySelector("#ksX").onclick = () => d.close();
     d.querySelector("form").onsubmit = () => {
       const n = clone(model); n.projekts = n.projekts || {};

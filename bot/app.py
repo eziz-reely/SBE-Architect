@@ -772,10 +772,21 @@ class H(BaseHTTPRequestHandler):
                     nm = f"{b.get('id', 'projekts')}_karkass_tame.html"; fp = os.path.join(d, 'eksports', nm)
                     cen, prof = pick_prices(d, b)
                     _, n = karkass_lapas.build(mp, fp, cen, prof)
-                    notes = [w for P in karkass.generate(b)['paneli'] for w in (P.id + ': ' + x for x in P.warn)][:8]
+                    g_ = karkass.generate(b)
+                    notes = [w for P in g_['paneli'] for w in (P.id + ': ' + x for x in P.warn)][:8]
+                    jspan = sorted(set(g_.get('jspan', [])), reverse=True)
                 except Exception as e:
                     return self.send(500, 'Karkasa lapas neizdevās: ' + str(e), 'text/plain; charset=utf-8')
-                return self.send(200, {'ok': True, 'name': nm, 'lapas': n, 'notes': notes})
+                return self.send(200, {'ok': True, 'name': nm, 'lapas': n, 'notes': notes, 'jspan': jspan})
+            if p.startswith('/api/jspan/'):   # jumta paneļu joslu garumi (karkasa iestatījumu logam): body = model.json
+                b = self.body()
+                if not isinstance(b, dict) or 'W' not in b:
+                    return self.send(400, 'Nederīgs modelis', 'text/plain; charset=utf-8')
+                try:
+                    import karkass
+                    return self.send(200, {'ok': True, 'jspan': sorted(set(karkass.generate(b).get('jspan', [])), reverse=True)})
+                except Exception as e:
+                    return self.send(500, 'Neizdevās: ' + str(e), 'text/plain; charset=utf-8')
             if p.startswith('/api/karkass-skp/'):   # tikai ražošanas karkass SketchUp (.rb: paneļu grupas, detaļas kā komponenti ar lomām); body = model.json no redaktora
                 d = path_for(p[17:]); b = self.body()
                 if not d or not isinstance(b, dict) or 'W' not in b:

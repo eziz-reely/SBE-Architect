@@ -1129,6 +1129,7 @@ def _roof_parts(res):
         b_ = l1 - PL_EDGE if l1 > f1 + 1 else min(l1, f1 - off)
         if b_ - a_ < 2 * B:
             continue
+        res.setdefault('jspan', []).append(round(b_ - a_))   # jumta paneļu josla gar sienu (iestatījumu logā rāda dalījuma mērus)
         npan = min(JPAN, max(1, int((b_ - a_) // 600))) if JPAN else max(1, math.ceil((b_ - a_) / ROOF_W - 1e-9))
         pw = (b_ - a_) / npan
         bnd = [a_ + k_ * pw for k_ in range(npan + 1)]
