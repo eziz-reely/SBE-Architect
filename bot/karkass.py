@@ -514,6 +514,27 @@ def build_panel(P, opens, junctions, rot_ends):
         if sh and abs(sh) <= 150 and not any(n is not o and n['u0'] < o['u1'] + sh + need and n['u1'] > o['u0'] + sh - need for n in ops if not (o.get('gw') or n.get('gw'))):
             o['u0'], o['u1'] = _r(o['u0'] + sh), _r(o['u1'] + sh)
             P.warn.append(f"aila pie sienas gala karkasā nobīdīta par {abs(sh):.0f} mm uz {'labo' if sh > 0 else 'kreiso'} pusi (malas statņi nesatilpa), plānā pārbaudīt")
+    for o in ops:   # ailas malu statņi daļēji uzkrīt esošam statnim (piem. starpsienas pieslēgumam): ailu nedaudz nobīda, lai esošais statnis kļūst par malas statni
+        if o.get('gw'):
+            continue
+        room_ = min(P.top_at(max(0, o['u0'] - B)), P.top_at(min(L, o['u1'] + B))) - NT * B
+        nohdr = P.kind == 'starpsiena' and o['sill'] <= 0 and o['head'] + B + D > room_ + 1
+        r_ = 0 if nohdr else (B if PASTIPR else 0)
+        need = (0 if nohdr else r_) + B + (B if LOGU_DUBULTI else 0)
+        gaps = [r_ + j * B for j in range(int(round((need - r_) / B)))]   # pieļaujamās atstarpes starp esošo statni un ailu
+        best = None
+        for q in P.m:
+            if not q['nos'].startswith('VERT') or q['z0'] > zb + 1 or q['z1'] < o['head'] - 1:
+                continue
+            for gcur, sgn in ((o['u0'] - q['u1'], -1), (q['u0'] - o['u1'], 1)):   # kreisajā / labajā malā
+                if -B < gcur < need - 1 and not any(abs(gcur - g_) < 1 for g_ in gaps):
+                    for g_ in gaps:
+                        sh_ = -sgn * (g_ - gcur)
+                        if best is None or abs(sh_) < abs(best):
+                            best = sh_
+        if best and abs(best) <= 150 and not any(n is not o and n['u0'] < o['u1'] + best + need and n['u1'] > o['u0'] + best - need for n in ops):
+            o['u0'], o['u1'] = _r(o['u0'] + best), _r(o['u1'] + best)
+            P.warn.append(f"aila karkasā nobīdīta par {abs(best):.0f} mm uz {'labo' if best > 0 else 'kreiso'} pusi (malas statnis sakrita ar esošu statni), plānā pārbaudīt")
     for o in ops:   # frontona slīpais logs virs durvīm / loga (nedalīts frontons): logs stāv uz apakšējās ailas pārsedzes
         if o.get('gw'):
             tops_ = [n['head'] + B + D for n in ops if not n.get('gw') and n['u0'] < o['u1'] + B and n['u1'] > o['u0'] - B and n['head'] + B + D > o['sill'] - B]
