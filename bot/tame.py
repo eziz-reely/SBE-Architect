@@ -475,6 +475,31 @@ def pages(D, m, res, cenas=None, profils=''):
                         if not nav else f'<text x="{PW - 19}" y="{PH - 38}" font-size="4" font-weight="700" text-anchor="end" fill="{INK}">KOPĀ: ________ €</text>') + '</g>')
         D.frame('MATERIĀLU TĀME' + (f' ({pi + 1}/{len(pages_)})' if len(pages_) > 1 else ''), ''.join(g),
                 'pa pīrāgiem (slāņi no ārpuses uz iekšu); daudzums, rezerve un pirkšanas daudzums')
+    return {'sec': sec_tot, 'total': total, 'nav': nav, 'n_bez': n_bez, 'laukumi': T['laukumi'], 'profils': profils if cenas else ''}
+
+
+def total_page(D, m, S):
+    """Pēdējā lapa: MĀJAS MATERIĀLU IZMAKSAS KOPĀ (sadaļu summas no tāmes, bez PVN, PVN 21 %, ar PVN, €/m²)."""
+    from karkass_lapas import table_svg, PH, PW, INK, MUT, ACC, esc
+    if not S or S['nav']:
+        return
+    A = S['laukumi'].get('grida') or 0
+    rows = [(t, _eur(v), f'{v / S["total"] * 100:.0f} %' if S['total'] else '') for t, v in S['sec']]
+    t, yy = table_svg(60, 50, rows, ('Sadaļa', 'Summa bez PVN, €', 'Daļa'), (190, 60, 50), fs=4.2, rh=7.5)
+    tot, pvn = S['total'], S['total'] * 0.21
+    big = lambda y, a, b, sz=6, w='700', c=INK: (f'<text x="66" y="{y}" font-family="Barlow,Arial" font-size="{sz}" font-weight="{w}" fill="{c}">{esc(a)}</text>'
+                                              f'<text x="{60 + 300 - 6}" y="{y}" font-family="Barlow,Arial" font-size="{sz}" font-weight="{w}" text-anchor="end" fill="{c}">{esc(b)}</text>')
+    y0 = yy + 14
+    g = [f'<text x="60" y="40" font-family="Barlow,Arial" font-size="7" font-weight="700" fill="{INK}">MĀJAS MATERIĀLU IZMAKSAS KOPĀ</text>', t,
+         f'<rect x="60" y="{y0}" width="300" height="46" fill="#f4f7fd" stroke="{ACC}" stroke-width=".5"/>',
+         big(y0 + 11, 'Kopā bez PVN', _eur(tot) + ' €', 5.2, '600'),
+         big(y0 + 21, 'PVN 21 %', _eur(pvn) + ' €', 4.4, '400', MUT),
+         big(y0 + 36, 'KOPĀ AR PVN', _eur(tot + pvn) + ' €', 8),
+         f'<text x="60" y="{y0 + 56}" font-family="Barlow,Arial" font-size="3.6" fill="{INK}">Uz 1 m² apbūves ({A:.1f} m²): {_eur(tot / A) if A else "–"} € bez PVN · {_eur((tot + pvn) / A) if A else "–"} € ar PVN</text>'.replace(f'{A:.1f}', f'{A:.1f}'.replace('.', ',')),
+         f'<text x="60" y="{y0 + 64}" font-family="Barlow,Arial" font-size="3" fill="{MUT}">Tikai materiāli pēc tāmes (pīrāgi, logi, ārdurvis); bez darba, transporta, pamatiem, inženiertīkliem un apdares iekšā. '
+         + (f'Cenas: profils „{esc(S["profils"])}” + noklusējuma tirgus cenas. ' if S['profils'] else 'Noklusējuma tirgus cenas (LV, 11.2026, aptuveni). ')
+         + (f'{S["n_bez"]} pozīcijām cenas nav.' if S['n_bez'] else '') + '</text>']
+    D.frame('IZMAKSAS KOPĀ', ''.join(g), 'mājas materiālu izmaksas pa sadaļām, ar un bez PVN')
 
 
 if __name__ == '__main__':

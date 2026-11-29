@@ -1132,8 +1132,9 @@ def build(mp, out=None, cenas=None, profils=''):
     hpanel_page(D, 'MANSARDS', 'mansarda grīdas paneļi: 4 mm uzlaide (2 mm katrā pusē no karkasa), lai neplēš membrānas; sijas c/c 600 (pīrāgs S-02)', lp_, ln_)
     roof_page(D, res, m)
     summary_page(D, res)
-    TM.pages(D, m, res, cenas, profils)
+    S_ = TM.pages(D, m, res, cenas, profils)
     TM.stock_page(D, m, res, cenas)
+    TM.total_page(D, m, S_)
     n = len(D.pages)
     css = ('<style>@page{size:420mm 297mm;margin:0}html,body{margin:0;background:#d9dbdf}body{font-family:Barlow,Arial,sans-serif}'
            '.pg{width:420mm;height:297mm;background:#fff;margin:8mm auto;box-shadow:0 1px 6px rgba(0,0,0,.2);overflow:hidden;position:relative;page-break-after:always;break-after:page}'
