@@ -222,6 +222,107 @@ def opening_rows(m):
     return rows
 
 
+# C24 pirkšanas garumi LV tirgū (kalibrēts, kaltēts; prof.lv, patatimber.lv, katesplates.lv): 3,0–6,0 m ik 0,6 m
+C24_STOCK = (3000, 3600, 4200, 4800, 5400, 6000)
+KERF = 5.0                # zāģa griezums starp detaļām, mm
+
+
+def _pack(pieces, stock):
+    """Detaļas (mm, dilstoši) → pirkšanas garumi: katram jaunam dēlim izvēlas garumu, kurā alkatīgi saliek lielāko daļu atlikušo detaļu (mazāk atgriezumu)."""
+    rest = sorted(pieces, reverse=True)
+    bars = []
+    while rest:
+        best = None
+        for L in stock:
+            if L < rest[0]:
+                continue
+            fill, left, used = 0.0, L, []
+            for j, g in enumerate(rest):
+                if g + (KERF if used else 0) <= left:
+                    left -= g + (KERF if used else 0)
+                    fill += g
+                    used.append(j)
+            sc = fill / L
+            if best is None or sc > best[0] + 1e-9:
+                best = (sc, L, used)
+        _, L, used = best
+        bars.append((L, [rest[j] for j in used]))
+        rest = [g for j, g in enumerate(rest) if j not in set(used)]
+    return bars
+
+
+def stock_plan(m, res):
+    """C24 pirkšana pēc garumiem: visas karkasa detaļas (sienas, starpsienas, spāres, kores dēļi, grīdas un mansarda paneļi) pa šķērsgriezumiem,
+    saliktas tirgū pieejamos garumos. Detaļas > 6 m sadala vienādās daļās (salaidums). → [(šķērsgriezums, [(garums, gab., tm, m³)], detaļas tm, salaidumi)]."""
+    by = {}
+    def put(b, h, g, c=1):
+        g = float(g)
+        if g < 20:
+            return
+        n_ = max(1, math.ceil(g / C24_STOCK[-1] - 1e-9))
+        by.setdefault((int(b), int(h)), [[], 0])
+        by[(int(b), int(h))][0].extend([g / n_] * (n_ * c))
+        by[(int(b), int(h))][1] += (n_ - 1) * c
+    for n, h, b, g, c in KK.cutlist(res['paneli']):
+        put(min(b, h), max(b, h), g, c)
+    for n, h, b, g, c in KK.spare_list(res['jumts'], res['DJ']):
+        put(min(b, h), max(b, h), g, c)
+    for fn in (getattr(KK, 'floor_panels', None), getattr(KK, 'loft_panels', None)):
+        try:
+            pn = (fn(m, res) or ([], ''))[0] if fn else []
+        except Exception:
+            pn = []
+        for P in pn:
+            for q in P['m']:
+                put(45, q.get('w') or P.get('T') or 195, q['garums'])
+    out = []
+    for (b, h), (pcs, joins) in sorted(by.items()):
+        bars = _pack(pcs, C24_STOCK)
+        cnt = {}
+        for L, _ in bars:
+            cnt[L] = cnt.get(L, 0) + 1
+        rows = [(L, k, L * k / 1000, L * k * b * h / 1e9) for L, k in sorted(cnt.items(), reverse=True)]
+        out.append(((b, h), rows, sum(pcs) / 1000, joins))
+    return out
+
+
+def stock_page(D, m, res, cenas=None):
+    """A3 lapa: C24 pirkšana pēc tirgus garumiem (gab., tm, m³ katram garumam un šķērsgriezumam), cena pēc tm cenas."""
+    from karkass_lapas import table_svg, PH, PW, INK, MUT, ACC, esc
+    SP = stock_plan(m, res)
+    if not SP:
+        return
+    nav = cenas == 'nav'
+    cen = {} if nav else clean_prices(cenas)
+    cols = ('Šķērsgriezums', 'Pirkšanas garums', 'Gab.', 'tm', 'm³', 'Cena / gab., €', 'Summa, €')
+    widths = (40, 34, 18, 22, 22, 30, 30)
+    body, tot, tot_m3, tot_tm, tot_net = [], 0.0, 0.0, 0.0, 0.0
+    for (b, h), rows, net, joins in SP:
+        k = f'c24 {b}x{h}|tm'
+        pt = None if nav else (cen.get(k) if k in cen else default_price(k))
+        st = m3_ = tm_ = 0.0
+        for i, (L, n, tm, m3) in enumerate(rows):
+            pc = pt * L / 1000 if pt else None
+            body.append((f'C24 {b}×{h}' if i == 0 else '', f'{L / 1000:.1f} m'.replace('.', ','), str(n), _fmt(round(tm, 1)), f'{m3:.3f}'.replace('.', ','),
+                         _eur(pc) if pc else '', _eur(pc * n) if pc else ''))
+            st += (pc or 0) * n; m3_ += m3; tm_ += tm
+        body.append(('', 'kopā ' + f'{b}×{h}', str(sum(r[1] for r in rows)), _fmt(round(tm_, 1)), f'{m3_:.3f}'.replace('.', ','),
+                     f'atgriezumi {max(0, (1 - net / tm_) * 100):.0f} %' if tm_ else '', _eur(st) if st else ''))
+        if joins:
+            body.append(('', f'  {joins} salaidumi (detaļas > 6 m)', '', '', '', '', ''))
+        tot += st; tot_m3 += m3_; tot_tm += tm_; tot_net += net
+    g = [f'<text x="14" y="34" font-family="Barlow,Arial" font-size="4.6" font-weight="700" fill="{INK}">C24 kokmateriāli pēc pirkšanas garumiem</text>'
+         f'<text x="{PW - 14}" y="34" font-family="Barlow,Arial" font-size="2.8" text-anchor="end" fill="{MUT}">garumi {", ".join(f"{L / 1000:.1f}".replace(".", ",") for L in C24_STOCK)} m; griezums {KERF:g} mm</text>']
+    t, yy = table_svg(14, 36, body, cols, widths, fs=3.0, rh=4.4)
+    g.append(t)
+    g.append(f'<g font-family="Barlow,Arial"><rect x="14" y="{PH - 46}" width="{PW - 28}" height="20" fill="#f4f7fd" stroke="{ACC}" stroke-width=".4"/>'
+             f'<text x="19" y="{PH - 38}" font-size="4" font-weight="700" fill="{INK}">Pirkt: {tot_tm:.0f} tm · {tot_m3:.2f} m³ (detaļās {tot_net:.0f} tm)</text>'.replace(f'{tot_m3:.2f}', f'{tot_m3:.2f}'.replace('.', ','))
+             + f'<text x="19" y="{PH - 31.5}" font-size="2.8" fill="{MUT}">Visas karkasa detaļas (sienas, starpsienas, spāres, kores dēļi, grīdas un mansarda paneļi) saliktas tirgus garumos ar mazāko atgriezumu; '
+             'cena = tm cena × garums (bez PVN). Informatīvi: tāmes kopsummā C24 jau ir pīrāgu sadaļās.</text>'
+             + (f'<text x="{PW - 19}" y="{PH - 38}" font-size="4" font-weight="700" text-anchor="end" fill="{INK}">C24 KOPĀ: {_eur(tot)} €</text>' if tot else '') + '</g>')
+    D.frame('KOKMATERIĀLU PIRKŠANA', ''.join(g), 'C24 pēc tirgū pieejamiem garumiem: gabali, tm un m³ katram garumam')
+
+
 def mat_key(r):
     """Materiāla atslēga cenu profilam (cena par pirkšanas vienību): C24 kokmateriāls pēc šķērsgriezuma (tm), latas pēc profila (gab.),
     siltumizolācija pēc nosaukuma (m³, neatkarīgi no biezuma), pārējais: nosaukums | izmērs | vienība."""

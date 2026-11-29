@@ -1133,6 +1133,7 @@ def build(mp, out=None, cenas=None, profils=''):
     roof_page(D, res, m)
     summary_page(D, res)
     TM.pages(D, m, res, cenas, profils)
+    TM.stock_page(D, m, res, cenas)
     n = len(D.pages)
     css = ('<style>@page{size:420mm 297mm;margin:0}html,body{margin:0;background:#d9dbdf}body{font-family:Barlow,Arial,sans-serif}'
            '.pg{width:420mm;height:297mm;background:#fff;margin:8mm auto;box-shadow:0 1px 6px rgba(0,0,0,.2);overflow:hidden;position:relative;page-break-after:always;break-after:page}'
