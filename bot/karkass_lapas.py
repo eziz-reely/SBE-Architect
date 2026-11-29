@@ -793,7 +793,8 @@ def roof_page(D, res, m):
     pbox = {}   # jumta paneļu karkasa gabarīti (spāres + kores dēļi) mēriem
     for i, (n, pts, t) in enumerate(R['planes']):
         p2 = [(p[0], p[1]) for p in pts]
-        g.append(_poly_s(p2, X, Y, '#ffffff', .45))
+        if not (R.get('rafs3d') or (0, 0))[1]:   # jumta kontūru zīmē tikai, ja nav jumta paneļu (tad redzams paneļu karkass)
+            g.append(_poly_s(p2, X, Y, '#ffffff', .45))
         # krituma virziens no 3D punktiem: z(x, y) = a + gx·x + gy·y
         A = pts[0]
         gx = gy = 0.0
