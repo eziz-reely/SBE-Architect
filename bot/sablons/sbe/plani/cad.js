@@ -863,17 +863,23 @@ function elevation(parent, v, side, opt = { levels: true }) {
       R(u0 - 15, u1 + 15, z0, z0 + 30, { fill: cc, ...ln });
     }
   };
-  v.windows.forEach(w => {
+  // logu apzīmējumi pēc specifikācijas (tie paši L-n kā logu specifikācijā) AR fasādēs; skices lapā tikai ar projekts.fasMarks === true, false izslēdz visur
+  const MKS = (window.AR && AR.projekts && AR.projekts.fasMarks === false) || (window.MODEL_SHEET && !(window.AR && AR.projekts && AR.projekts.fasMarks === true)) ? null : (() => { try { return marks(v); } catch (e) { return null; } })(), mkQ = [];
+  const mkTag = (t, x, z) => { const w = t.length * 92 + 110; el("rect", { x: x - w / 2, y: -z - 105, width: w, height: 210, rx: 30, fill: "#fff", stroke: C.ink, "stroke-width": 6 }, g); T_(g, x, -z + 52, t, { a: "middle", fs: 140, fw: 600 }); };
+  v.windows.forEach((w, i) => {
     const onSide = winSide(v, w) === side;
     if (!onSide) return;
     const a = w.o === "h" ? w.x : w.y, u0 = Math.min(map(a), map(a + w.len)), u1 = Math.max(map(a), map(a + w.len));
     win(u0, u1, w.sill ?? 0, w.head ?? 2100, panesOut(v, w), w.casing ?? (window.AR && window.AR.win && window.AR.win.casing) ?? 0);
+    if (MKS && MKS.win[i]) mkQ.push([MKS.win[i], (u0 + u1) / 2, ((w.sill ?? 0) + (w.head ?? 2100)) / 2]);
   });
+  const gwMark = MKS ? `L-${MKS.types.filter(r => r.mark[0] === "L").length + 1}` : "";   // frontona logi specifikācijā ir viens kopīgs tips aiz parastajiem
   // fixed clerestory windows in the gable, top edge parallel to the roof
   (v.gableWins || []).filter(gw => gw.side === side).forEach(gw => {
     const u0w = map(gw.u0), u1w = map(gw.u1), b0 = Math.min(u0w, u1w), b1 = Math.max(u0w, u1w);
     if (gw.win) {   // standard loft window (e.g. bottom-hung 1000 x 550) drawn like every facade window, with outside casing
       win(b0, b1, gw.z0, gw.z1, PANES(gw.kind || "hopper", true, false), (window.AR && window.AR.win && window.AR.win.casing) ?? 0);
+      if (gwMark) mkQ.push([gwMark, (b0 + b1) / 2, (gw.z0 + gw.z1) / 2]);
       return;
     }
     // fixed gable window with two sloping edges (pentagon), outside casing like the standard windows
@@ -906,6 +912,7 @@ function elevation(parent, v, side, opt = { levels: true }) {
       el("path", { d: dd(gl) + (lit.length > 2 ? " " + dd(lit) : ""), "fill-rule": "evenodd", fill: "rgba(20,40,52,.38)" }, gg);
     }
     el("rect", { x: a0 - 40 - cas, y: -z0, width: a1 - a0 + 80 + 2 * cas, height: 45, fill: "#2b2f32" }, gg);
+    if (gwMark) mkQ.push([gwMark, (a0 + a1) / 2, z0 + Math.min(700, Math.max(250, (gl.length > 2 ? Math.max(...gl.map(q => q[1])) - z0 : 600) * 0.4))]);
   });
   if (side === "south") v.doors.filter(d => d.entry).forEach(d => {
     const dc = (window.AR && window.AR.win && window.AR.win.casing) ?? 100;   // ārdurvju apmale tāda pati kā logiem (win.casing, mm)
@@ -916,7 +923,10 @@ function elevation(parent, v, side, opt = { levels: true }) {
     el("rect", { x: hl ? d.x + 120 : d.x + d.w - 280, y: -1950, width: 160, height: 1800, fill: "url(#glass)" }, g);
     sashSym(g, d.x, -2100, d.w, 2100, { turn: hl ? "l" : "r" }, { fill: "none", stroke: "#8c9296", "stroke-width": 7, "stroke-dasharray": "45 30" });
     reveal(g, d.x, d.x + d.w, 0, 2100);
+    const di = v.doors.indexOf(d);
+    if (MKS && MKS.door[di]) mkQ.push([MKS.door[di], d.x + d.w / 2, 1150]);
   });
+  mkQ.forEach(([t, x, z]) => mkTag(t, x, z));
 
   // shadow under the eaves
   if (LP || (MN && (MN.role === "prof" || MN.par))) { /* slīpa jumta mala, ēna nav vajadzīga */ } else if (!gable) el("rect", { x: 0, y: -eEdge, width: span, height: 420, fill: "url(#eaveShadow)" }, g);
