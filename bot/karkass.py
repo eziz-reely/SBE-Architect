@@ -1022,6 +1022,8 @@ def spare_list(roof, DJ):
         for r in rf:
             if r.get('loma') == 'ridge_beam':
                 k = ('KORES DĒLIS', int(round(DJ)), 45, int(round(r['w'] / 10) * 10))
+            elif r.get('loma') == 'eave_block':
+                k = ('NOSLĒDZOŠAIS ŠĶĒRSIS', int(round(DJ)), 45, int(round(r['w'])))
             else:
                 pl = r['poly']
                 k = ('SPARE', int(round(DJ)), 45, int(round(max(math.dist(a, b) for a, b in zip(pl, pl[1:] + pl[:1])) / 10) * 10))
@@ -1110,6 +1112,7 @@ def _roof_parts(res):
                 zl_, zh_ = new_[0][0] + B, new_[1][0]   # starp abām spārēm (frontons + atstarpes)
                 pos = [tp for tp in pos if not any(tp[0] < n_[0] + B - 1 and tp[0] + B > n_[0] + 1 for n_ in new_) and not (tp[0] < zh_ and tp[0] + B > zl_)] + new_
             pos.sort()
+        eaves = []   # bez pārkares pie teknes: (t, sw, zb, pan) spārēm, kuru gals vertikāls karkasa ārmalā
         for t, pan in pos:
             lc = t + B / 2
             xs = []
@@ -1139,9 +1142,20 @@ def _roof_parts(res):
                 if zb(s0) <= zlow + 1 and sw + res['seat'] / gl < s1:
                     sc = res['seat'] / gl
                     pl = ([(s0, zb(s0)), (sw, zb(sw))] if ovl > 1 else []) + [(sw, ZPf), (sw + sc, ZPf), (s1, zb(s1)), (s1, zb(s1) + dz), (sw if ovl <= 1 else s0, zb(sw if ovl <= 1 else s0) + dz)]
+                    if ovl <= 1:
+                        eaves.append((t, sw, zb, pan))
                 else:
                     pl = [(s0, zb(s0)), (s1, zb(s1)), (s1, zb(s1) + dz), (s0, zb(s0) + dz)]
                 rafs.append({'pan': pan, 'o': [_r(t * lx), _r(t * ly)], 'd': [round(dx, 5), round(dy, 5)], 'n': [round(lx, 5), round(ly, 5)], 'poly': [[_r(a_), _r(b_)] for a_, b_ in pl]})
+        # bez pārkares: noslēdzošie šķērši starp spārēm teknes galā (45 biezi, stāvus uz augšgulšņa, ārmala pa spāru galiem)
+        eaves.sort(key=lambda e: e[0])
+        for (ta, swa, zba, pa), (tb, swb, zbb, pb) in zip(eaves, eaves[1:]):
+            gap = tb - (ta + B)
+            if gap < 20 or gap > SPARE_CC + 50 or abs(swa - swb) > 1:
+                continue
+            pl = [(swa, ZPf), (swa + B, ZPf), (swa + B, zba(swa + B) + DJ * nn), (swa, zba(swa) + DJ * nn)]
+            rafs.append({'pan': pa, 'nos': 'HOR.STATNIS', 'loma': 'eave_block', 'w': _r(gap), 'o': [_r((ta + B) * lx), _r((ta + B) * ly)],
+                         'd': [round(dx, 5), round(dy, 5)], 'n': [round(lx, 5), round(ly, 5)], 'poly': [[_r(a_), _r(b_)] for a_, b_ in pl]})
     return rafters, rafs
 
 

@@ -834,7 +834,7 @@ def roof_page(D, res, m):
         g.append(_poly_s(P4, X, Y, WOOD, .22))
         pb_ = pbox.setdefault(r['pan'], {'d': d_, 'p': [], 'raf': []})
         pb_['p'].extend(P4)
-        if r.get('loma') != 'ridge_beam':
+        if r.get('loma') not in ('ridge_beam', 'eave_block'):
             pb_['raf'].append(min(p[0] if abs(d_[1]) > .9 else p[1] for p in P4))
     g.extend(labs)
     # izmēri pēc jumta paneļu karkasa (spāru ārmalas, kores dēļi), nevis jumta kontūras: katrs panelis un kopā
@@ -969,7 +969,7 @@ def roof_page(D, res, m):
     tot = sum(r[2] * r[3] for r in rows) / 1000
     kv = (f'<g font-family="{FONT}"><rect x="282" y="{PH - 52}" width="124" height="26" fill="#fff" stroke="{INK}" stroke-width=".4"/>'
           f'<text x="286" y="{PH - 44}" font-size="4.2" font-weight="700">KVADRATŪRA: {fm2(KK.roof_area(R))} m²</text>'
-          f'<text x="286" y="{PH - 38}" font-size="2.8" fill="{MUT}">spāres C24 45×{res["DJ"]:.0f} c/c 600 · {sum(1 for r in (R.get("rafs3d") or (0, []))[1] if r.get("loma") != "ridge_beam") or len(R["spares"])} gab. · {fm2(tot)} tm</text>'
+          f'<text x="286" y="{PH - 38}" font-size="2.8" fill="{MUT}">spāres C24 45×{res["DJ"]:.0f} c/c 600 · {sum(1 for r in (R.get("rafs3d") or (0, []))[1] if r.get("loma") not in ("ridge_beam", "eave_block")) or len(R["spares"])} gab. · {fm2(tot)} tm</text>'
           f'<text x="286" y="{PH - 32.5}" font-size="2.8" fill="{MUT}">kore {f0(R["ridge"])} mm no ±0,000 (jumta apakša)</text></g>')
     g.append(f'<text x="{16 + 22 + bw:.2f}" y="30" font-size="2.6" text-anchor="end" fill="{MUT}">M 1:{s}</text></g>')
     D.frame('JUMTS', ''.join(g) + t + kv, 'spāru plāns ar c/c 600, viena spāre ar slīpumu un garumu, saraksts')
