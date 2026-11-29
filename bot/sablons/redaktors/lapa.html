@@ -4353,6 +4353,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       <label>Grīdas paneļi garumā<select id="ksGL"><option value="0">Automātiski</option>${[1, 2, 3, 4].map(k => `<option value="${k}">${k}</option>`).join("")}</select></label>
       <small id="ksGI" style="color:var(--muted);margin-top:-6px"></small>
       <label>Jumta slīpne dalīta paneļos<select id="ksJ"><option value="0">Automātiski</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(k => `<option value="${k}">${k}</option>`).join("")}</select></label>
+      <label>Vidējo jumta paneļu platums, mm (0 = visi vienādi)<input type="number" id="ksJM" min="0" max="6000" step="100" value="${+S.jumta_vid_pl || 0}"></label>
+      <small style="color:var(--muted);margin-top:-6px">No 3 paneļiem: vidējie apaļā platumā, malējie = atlikums / 2.</small>
       <div class="btns"><button type="button" id="ksX">Atcelt</button><button type="submit" class="pri">Saglabāt un pārbūvēt</button></div></form>`;
     d.querySelector("#ksB").value = S.apaksgulsni === 1 ? "1" : S.apaksgulsni === 2 ? "2" : "0";   // 0: plātnei 2, stabveida 1
     d.querySelector("#ksD").value = S.logu_dubulti === false ? "0" : "1";
@@ -4373,9 +4375,9 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     d.querySelector("form").onsubmit = () => {
       const n = clone(model); n.projekts = n.projekts || {};
       const v = { uzlaide_w: +d.querySelector("#ksW").value || 0, uzlaide_h: +d.querySelector("#ksH").value || 0, apaksgulsni: +d.querySelector("#ksB").value,
-        logu_dubulti: d.querySelector("#ksD").value === "1", logu_pastiprinajums: d.querySelector("#ksP").value === "1", jumta_paneli: +d.querySelector("#ksJ").value || 0,
+        logu_dubulti: d.querySelector("#ksD").value === "1", logu_pastiprinajums: d.querySelector("#ksP").value === "1", jumta_paneli: +d.querySelector("#ksJ").value || 0, jumta_vid_pl: +d.querySelector("#ksJM").value || 0,
         grida_platuma: +d.querySelector("#ksGW").value || 0, grida_garuma: +d.querySelector("#ksGL").value || 0 };
-      const def = !v.uzlaide_w && !v.uzlaide_h && !v.apaksgulsni && v.logu_dubulti && v.logu_pastiprinajums && !v.jumta_paneli && !v.grida_platuma && !v.grida_garuma;
+      const def = !v.uzlaide_w && !v.uzlaide_h && !v.apaksgulsni && v.logu_dubulti && v.logu_pastiprinajums && !v.jumta_paneli && !v.jumta_vid_pl && !v.grida_platuma && !v.grida_garuma;
       if (def) delete n.projekts.karkass_iest; else n.projekts.karkass_iest = v;
       commit(n); setTimeout(razBuild, 50);
     };

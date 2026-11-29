@@ -25,6 +25,7 @@ KD = 145.0                   # karkasa statņa dziļums (kastes pagrieztā stat�
 MIN_GAP = 40.0               # mazākā atstarpe starp pēdējo statni un bloku; ja mazāka, pēdējo posmu dala uz pusēm
 HDR_BOT = 2130.0         # pārsedzes apakša (durvīm un logiem, kuru augša tuvu)
 SPARE_CC = 600.0
+JMID = 0.0                    # vidējo jumta paneļu platums (karkass_iest.jumta_vid_pl), malējie = atlikums / 2
 JPAN = 0                      # jumta paneļu skaits slīpnē (karkass_iest.jumta_paneli; 0 = automātiski)
 ROOF_W = 2400.0               # jumta paneļa max platums gar sienu (GENERATE roof_w; LIKUMI S05 saka ≤ 3500)
 RDJ = 195.0                   # spāres augstums (generate() uzstāda no jumta pīrāga)
@@ -47,7 +48,7 @@ SEAT = 50.0   # spāres iezāģis pa vertikāli (lietotāja likums); garensienas
 
 
 def apply_settings(m):
-    global NB, UZL_W, UZL_H, LOGU_DUBULTI, PASTIPR, SP, JPAN
+    global NB, UZL_W, UZL_H, LOGU_DUBULTI, PASTIPR, SP, JPAN, JMID
     sp = (m.get('projekts') or {}).get('palodzes_prof') or {}
     SP = 0.0 if sp.get('on') is False else (float(sp.get('h')) if float(sp.get('h') or 0) > 0 else 30.0)
     s = (m.get('projekts') or {}).get('karkass_iest') or {}
@@ -58,7 +59,8 @@ def apply_settings(m):
     UZL_H = max(0.0, min(100.0, float(s.get('uzlaide_h') or 0)))
     LOGU_DUBULTI = bool(s.get('logu_dubulti', True))
     PASTIPR = bool(s.get('logu_pastiprinajums', True))
-    JPAN = max(0, min(12, int(s.get('jumta_paneli') or 0)))   # cik paneļos dala katru jumta slīpni (0: automātiski pēc ROOF_W)
+    JPAN = max(0, min(12, int(s.get('jumta_paneli') or 0)))
+    JMID = max(0.0, float(s.get('jumta_vid_pl') or 0))   # vidējo jumta paneļu apaļais platums (0: visi vienādi)   # cik paneļos dala katru jumta slīpni (0: automātiski pēc ROOF_W)
 
 PIE = [
     "Karkasa ārmala = fasādes ārmala mīnus slāņi ārpus karkasa (pīrāgs S-04). Ārsienas karkass C24 45×{D:.0f}, statņi c/c 600 (tīrā atstarpe ≤ 555).",
@@ -1076,21 +1078,25 @@ def _roof_parts(res):
             continue
         npan = min(JPAN, max(1, int((b_ - a_) // 600))) if JPAN else max(1, math.ceil((b_ - a_) / ROOF_W - 1e-9))
         pw = (b_ - a_) / npan
+        bnd = [a_ + k_ * pw for k_ in range(npan + 1)]
+        if npan >= 3 and JMID and (b_ - a_) - (npan - 2) * JMID >= 2 * 600:   # vidējie paneļi apaļā platumā, malējie = atlikums / 2
+            e_ = ((b_ - a_) - (npan - 2) * JMID) / 2
+            bnd = [a_] + [a_ + e_ + k_ * JMID for k_ in range(npan - 1)] + [b_]
         eave_w = max((P_ for P_ in res['paneli'] if P_.kind == 'arsiena' and hasattr(P_, 'nin') and P_.nin[0] * dx + P_.nin[1] * dy > .9), key=lambda P_: P_.L, default=None)
         pref = 'J' + (eave_w.id if eave_w else str(len(rafs)))
         s_r = max(p[0] * dx + p[1] * dy for p in poly2)          # kores līnija (spāres augšgals)
         rl = [p[0] * lx + p[1] * ly for p in poly2 if abs(p[0] * dx + p[1] * dy - s_r) < 1]
         for k_ in range(npan):   # kores dēlis 45×145 katra paneļa augšmalā (abu slīpju dēļi kopā 90, guļ frontona kores mezglā)
-            r0, r1 = max(a_ + k_ * pw, min(rl)), min(a_ + (k_ + 1) * pw, max(rl))
+            r0, r1 = max(bnd[k_], min(rl)), min(bnd[k_ + 1], max(rl))
             if r1 - r0 > 50:
                 zt = (zf(r0 * lx + s_r * dx, r0 * ly + s_r * dy) + DJ * nn if GOV else zf(r0 * lx + (s_r - B) * dx, r0 * ly + (s_r - B) * dy) + RBH)   # ar pārkari: dēlis 45×145 zem kores frontona ligzdā; bez: apakša pa spāres apakšu
                 pl = [(s_r - B, zt - RBH), (s_r, zt - RBH), (s_r, zt), (s_r - B, zt)]
                 rafs.append({'pan': f'{pref}{k_ + 1}', 'nos': 'HOR.STATNIS', 'loma': 'ridge_beam', 'w': _r(r1 - r0), 'o': [_r(r0 * lx), _r(r0 * ly)], 'd': [round(dx, 5), round(dy, 5)], 'n': [round(lx, 5), round(ly, 5)], 'poly': [[_r(a__), _r(b__)] for a__, b__ in pl]})
         pos = []
         for k_ in range(npan):
-            ps = a_ + k_ * pw
-            ns = max(1, math.ceil((pw - B) / SPARE_CC - 1e-9))   # simetriski: spāre abās paneļa malās, vienāds solis ≤ 600
-            pos += [(ps + j * (pw - B) / ns, f'{pref}{k_ + 1}') for j in range(ns + 1)]
+            ps, pw_ = bnd[k_], bnd[k_ + 1] - bnd[k_]
+            ns = max(1, math.ceil((pw_ - B) / SPARE_CC - 1e-9))   # simetriski: spāre abās paneļa malās, vienāds solis ≤ 600
+            pos += [(ps + j * (pw_ - B) / ns, f'{pref}{k_ + 1}') for j in range(ns + 1)]
         if GOV:   # frontons ieiet jumta panelī: frontona zonā spāres nav, spāre abās frontona pusēs
             gz = []
             if l0 < f0 - 1:

@@ -1021,7 +1021,9 @@ def hpanel_page(D, title, sub, panels, note=''):
         for v in p0['pos'][1:]:
             xx = X(p0['box'][0] + v)
             g.append(_dash(xx, Y(p0['box'][1]) - .8, xx, Y(y0) - 3.2) + _txt(xx + .8, Y(y0) - 3.6, f0(v), 2.3, 'start', rot=-90))
-        g.append(chain(uq([v for p in panels for v in (p['box'][1], p['box'][3])]), X(x0) - 7, 'l'))
+        yb_ = uq([v for p in panels for v in (p['box'][1], p['box'][3])])
+        if len(yb_) > 2:
+            g.append(chain(yb_, X(x0) - 7, 'l'))
         g.append(_dash(X(x0) - 14, Y(y0), X(x0) - 14, Y(y1)) + _tick(X(x0) - 14, Y(y0), False) + _tick(X(x0) - 14, Y(y1), False) + _txt(X(x0) - 16.4, (Y(y0) + Y(y1)) / 2, f0(y1 - y0), 3.8, rot=-90))
         xb_ = uq([v for p in panels for v in (p['box'][0], p['box'][2])])
         if len(xb_) > 2:
