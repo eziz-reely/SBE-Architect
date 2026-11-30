@@ -361,6 +361,8 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
                  # loga puse pēc vietas pie ārsienas (x pie rietumu/austrumu malas), out tikai citur: kopēts out=-1 austrumu sienas logam apgrieza vēršanos uz āru
                  ('const winSide = (v, w) => (typeof w.side === "string" && w.side) || (w.o === "v" && w.out ?',
                   'const winSide = (v, w) => (typeof w.side === "string" && w.side) || (w.o === "v" && w.x < 600 ? "west" : w.o === "v" && w.x > v.W - 600 ? "east" : null) || (w.o === "v" && w.out ?'),
+                 # ķēdes izmēra teksts: atslēga posmam (rediģējams redaktorā: klikšķis uz izmēra un ieraksti jaunu)
+                 ('    if (inner) { t.setAttribute("stroke", "#fff");', '    t.setAttribute("data-seg", pts[i] + ":" + pts[i + 1]);\n    if (inner) { t.setAttribute("stroke", "#fff");'),
                  # atveru mēru ķēde: pārklājušos logu sākums tiek nogriezts līdz iepriekšējā loga beigām, lai katram logam paliek savs izmērs (nevis 1171 + 29)
                  ('const wins = (pred, a) => v.windows.filter(pred).flatMap(w => [a(w), a(w) + w.len]);',
                   'const wins = (pred, a) => { const iv = v.windows.filter(pred).map(w => [a(w), a(w) + w.len]).sort((p, q) => p[0] - q[0]), out = []; iv.forEach(q => { const l = out[out.length - 1]; if (l && q[0] < l[1]) { if (q[1] > l[1]) out.push([l[1], q[1]]); } else out.push(q.slice()); }); return out.flat(); };'),

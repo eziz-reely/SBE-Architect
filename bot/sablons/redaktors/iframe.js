@@ -1050,7 +1050,7 @@
   }
   // palīglīnijas pievilkšana vilkšanas laikā: vals = elementa malas/centrs attiecīgajā ass virzienā; atgriež labojumu mm vai null
   function gSnap(d, axis, vals) {
-    const m = d.h.bl.g.getScreenCTM(), thr = m && m.a ? 9 / Math.abs(m.a) : 60;
+    const m = d.h.bl.g.getScreenCTM(), thr = m && m.a ? 6 / Math.abs(m.a) : 40;
     let best = null;
     guidesLocal(d.h.bl.g, axis).forEach(at => { vals.forEach(v => { const df = at - v; if (Math.abs(df) <= thr && (best == null || Math.abs(df) < Math.abs(best.df))) best = { df, at }; }); });
     return best;
@@ -1202,9 +1202,9 @@
         }
         let v = o[key] + q; v = Math.max(T, Math.min(lim - T - len, v));
         d.snapLine = null;
-        if (!d.alt && !d.nudge) {   // logs / durvis pielīp telpas sienas vidum (ar Alt neliek)
+        if (!d.alt && !d.shift && !d.nudge) {   // logs / durvis pielīp telpas sienas vidum (ar Alt vai Shift neliek)
           const c = v + len / 2, cs = wallCenters(it.lv, o, it.k === "win" ? T : o.th), best = cs.sort((a, b2) => Math.abs(a - c) - Math.abs(b2 - c))[0];
-          if (best != null && Math.abs(best - c) < 220) { v = Math.max(T, Math.min(lim - T - len, +(best - len / 2).toFixed(1))); d.snapLine = [o.o === "h" ? "y" : "x", best]; }
+          if (best != null && Math.abs(best - c) < Math.min(60, pxmm(it.lv, 7, 60))) { v = Math.max(T, Math.min(lim - T - len, +(best - len / 2).toFixed(1))); d.snapLine = [o.o === "h" ? "y" : "x", best]; }   // pielipšana tikai tuvu (≈7 px, max 60 mm), nevis 220 mm
         }
         const gs = gSnap(d, key, [v, v + len, v + len / 2]);
         if (gs) v = Math.max(T, Math.min(lim - T - len, +(v + gs.df).toFixed(1)));
@@ -1779,6 +1779,38 @@
     sel = { k, i: h.it.i, lv: h.it.lv };
     post({ t: "edit", model: N, sel }); post({ t: "hint", text: "Iestatījumi uzlikti." }); return true;
   }
+  // ---- atveru mēru ķēdes izmērs: klikšķis uz skaitļa, ieraksti jaunu vērtību, Enter. Sprauga (starp malu/logu un logu) bīda blakus logu, loga platums maina loga garumu
+  { const SIDE_OF = { n: "north", e: "west", w: "east", s: "south" };
+    const segEdit = (txt, host) => {
+      const row = host.closest("g[data-dimrow]"); if (!row) return false;
+      const key = row.getAttribute("data-dimrow").split(":"), sd = SIDE_OF[key[0]]; if (key[1] !== "o" || !sd) return false;
+      const [a0, a1] = txt.getAttribute("data-seg").split(":").map(Number), old = Math.round(a1 - a0), H = sd === "north" || sd === "south", pk = H ? "x" : "y", lim = H ? M.W : M.D;
+      const idx = (M.windows || []).map((w, i) => i).filter(i => { const w = M.windows[i]; return (w.o === "h") === H && wSide(M, w) === sd && !w.shape; });
+      const near = (u, v) => Math.abs(u - v) <= 2;
+      const wi = idx.find(i => near(M.windows[i][pk], a0) && near(M.windows[i][pk] + M.windows[i].len, a1));   // visa atvere = loga platums
+      const nxt = idx.find(i => near(M.windows[i][pk], a1)), prv = idx.find(i => near(M.windows[i][pk] + M.windows[i].len, a0));
+      if (wi == null && nxt == null && prv == null) { post({ t: "hint", text: "Šo izmēru nevar mainīt (nav tieši saistīts ar vienu logu)." }); return true; }
+      const r = txt.getBoundingClientRect(), inp = document.createElement("input"); inp.type = "text"; inp.inputMode = "numeric"; inp.value = String(old);
+      inp.style.cssText = `position:fixed;z-index:99999;left:${Math.round(r.left + r.width / 2 - 36)}px;top:${Math.round(r.top + r.height / 2 - 12)}px;width:72px;height:24px;font:600 13px system-ui;text-align:center;border:2px solid #d9480f;border-radius:4px;background:#fff;color:#111;outline:none`;
+      let done = false; const close = () => { if (!done) { done = true; inp.remove(); } };
+      const apply = () => {
+        const v = Math.round(parseFloat(String(inp.value).replace(",", "."))); close(); if (!(v >= 0) || v === old) return;
+        const N = clone(M), W = N.windows, dl = v - old; let ok = true;
+        if (wi != null) { const w = W[wi], o = w.len; w.len = Math.max(300, v); if (w.parts && w.parts.length === 2) w.parts[1].len = Math.max(200, w.parts[1].len + (w.len - o)); if (w[pk] + w.len > lim - T) { post({ t: "hint", text: "Logs neietilpst sienā." }); ok = false; } }
+        else { const w = nxt != null ? W[nxt] : W[prv], sh = nxt != null ? dl : -dl, np = Math.round((w[pk] + sh) * 10) / 10; if (np < T || np + w.len > lim - T) { post({ t: "hint", text: "Logs iznāktu ārpus sienas." }); ok = false; } else w[pk] = np; }
+        if (ok) { post({ t: "edit", model: N, sel }); post({ t: "hint", text: "Izmērs mainīts." }); }
+      };
+      inp.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); apply(); } else if (e.key === "Escape") { e.preventDefault(); close(); } });
+      inp.addEventListener("blur", close); inp.addEventListener("mousedown", e => e.stopPropagation());
+      document.body.appendChild(inp); inp.focus(); inp.select(); return true;
+    };
+    document.addEventListener("mousedown", e => {
+      if (e.button !== 0 || e.altKey || place || pickMode) return;
+      for (const t of document.querySelectorAll("svg.a3 g[data-dimrow$=':o'] text[data-seg]")) {
+        const r = t.getBoundingClientRect(); if (e.clientX < r.left - 3 || e.clientX > r.right + 3 || e.clientY < r.top - 3 || e.clientY > r.bottom + 3) continue;
+        if (segEdit(t, t)) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); return; }
+      }
+    }, true); }
   // ---- izvēlēta siena: ierakstīts skaitlis + Enter. Ārsiena: garuma izmaiņa (kustas gals, kuram tuvāk uzklikšķināts); starpsiena: pārbīde. Bultiņas: pārbīde pa 10 / 100 mm
   let wBuf = "";
   function wallDone(N, nsel) {
