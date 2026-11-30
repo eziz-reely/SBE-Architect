@@ -3645,8 +3645,9 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         field("Daļas", two ? "2" : "1", (n, v) => {
           const w = S(n);
           if (v === "2") { const a = Math.round(w.len * .4 / 10) * 10; w.parts = [{ len: a, kind: "tilt", hinge: "l" }, { len: w.len - a, kind: "fixed", hinge: "l" }]; w.kind = "parts"; }
+          else if (v === "2s") { const a = Math.round(w.len / 2 / 10) * 10; w.parts = [{ len: a, kind: "tilt", hinge: "l" }, { len: w.len - a, kind: "tilt", hinge: "r" }]; w.kind = "parts"; }   // simetriskas daļas: vienāds platums un veids, eņģes uz ārpusi
           else { delete w.parts; w.kind = "tilt"; delete w.tilt; }
-        }, { 1: "Viena daļa", 2: "Divas daļas" }, "full"));
+        }, { 1: "Viena daļa", 2: "Divas daļas", "2s": "Divas simetriskas daļas" }, "full"));
       if (!two) {
         g.append(field("Veids", it.kind === "parts" ? "tilt" : it.kind, (n, v) => { S(n).kind = v; }, KIND));
         if (["turn", "tilt"].includes(it.kind)) g.append(field("Eņģes (no iekšpuses)", (it.hinge === "e") === sl ? "r" : "l", (n, v) => { S(n).hinge = (v === "l") === sl ? "s" : "e"; }, H));
@@ -3659,6 +3660,9 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
           if (pt.kind === "turn" || pt.kind === "tilt") box.append(field("Eņģes", pt.hinge || "l", (n, v) => { S(n).parts[j].hinge = v; }, H, "full"));
           g.appendChild(box);
         });
+        { const sb = document.createElement("button"); sb.type = "button"; sb.className = "add full"; sb.textContent = "Padarīt daļas simetriskas (50 / 50)";
+          sb.onclick = () => { const n = clone(model), w = S(n), a = Math.round(w.len / 2 / 10) * 10, k0 = w.parts[0].kind; w.parts[0].len = a; w.parts[1].len = w.len - a; w.parts[1].kind = k0; if (k0 === "turn" || k0 === "tilt") { w.parts[0].hinge = "l"; w.parts[1].hinge = "r"; } commit(n); };
+          g.appendChild(sb); }
       }
       g.append(field("Aplodas", it.casing === 0 ? "0" : it.casingAll ? "all" : "1", (n, v) => { const w = S(n); delete w.casing; delete w.casingAll; if (v === "0") w.casing = 0; if (v === "all") w.casingAll = true; },
         { 1: "Augšā un sānos", all: "Visapkārt (arī apakšā)", 0: "Bez aplodām" }, "full"));
