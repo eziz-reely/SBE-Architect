@@ -43,7 +43,7 @@
     return [((cx - r.left) / r.width * vw - b.tx) / b.k, ((cy - r.top) / r.height * vh - b.ty) / b.k];
   }
   // rokturu izmērs ekrānā nemainās, lai cik tuvināts: 1 vienība ≈ 4 px
-  const wSide = (v, w) => (typeof w.side === "string" && w.side) || (w.o === "v" && w.out ? (w.out < 0 ? "west" : "east") : null) || (w.o === "h" ? (w.y < v.D / 2 && !w.porch ? "north" : "south") : (w.x < v.W / 2 ? "west" : "east"));   // loga fasādes puse arī vecajiem logiem bez side (kā zīmējumā)
+  const wSide = (v, w) => (typeof w.side === "string" && w.side) || (w.o === "v" && w.x < 600 ? "west" : w.o === "v" && w.x > v.W - 600 ? "east" : null) || (w.o === "v" && w.out ? (w.out < 0 ? "west" : "east") : null) || (w.o === "h" ? (w.y < v.D / 2 && !w.porch ? "north" : "south") : (w.x < v.W / 2 ? "west" : "east"));   // loga fasādes puse arī vecajiem logiem bez side (kā zīmējumā)
   const ek = bl => { const sv = bl.g.ownerSVGElement || sheet(); return tr(bl.g).k * (sv.getBoundingClientRect().width / (sv.viewBox.baseVal.width || 297)) / 4; };
   const MP = () => (window.MODEL_SHEET ? "" : "ar:");   // fasāžu nobīdes atsevišķi Skicei un AR
   const blocks = () => {
@@ -1756,7 +1756,7 @@
     return true;
   };
   // iestatījumu pārnese: pozīcija, izmērs un virziens paliek, pārējie iestatījumi tiek pārņemti
-  const PK_SKIP = { win: ["x", "y", "o", "side", "len", "parts"], door: ["x", "y", "o", "w", "th", "entry", "side"] };
+  const PK_SKIP = { win: ["x", "y", "o", "side", "out", "len", "parts"], door: ["x", "y", "o", "w", "th", "entry", "side"] };
   const PK_TXT = { win: "logs", door: "durvis", furn: "mēbele", gw: "slīpais logs" };
   function pickObj(k, lvn, i) { return k === "gw" ? M.gableWins[i] : k === "furn" ? lv(lvn).furniture[i] : lv(lvn)[k === "win" ? "windows" : "doors"][i]; }
   function pickInject(h, inject) {
