@@ -787,8 +787,11 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
     for ln_ in cad.split('\n'):
         if ln_.startswith('  side([') and ln_.endswith(');'):
             ln_ = ln_[:-2] + ', "' + next(_ids) + '");'
+        if ln_.startswith('  side(['):   # [MM] ķēdes pusi nosaka loga vieta pie ārsienas, nevis atvēršanās virziens (out), citādi austrumu sienas logs ar out=-1 nokļūst rietumu ķēdē
+            ln_ = ln_.replace('winSide(v, w)', 'chSide(v, w)')
         _sl.append(ln_)
     cad = '\n'.join(_sl)
+    cad = cad.replace('function cadPlan(', 'const chSide = (v, w) => (typeof w.side === "string" && w.side) || (w.o === "h" ? (w.y < v.D / 2 && !w.porch ? "north" : "south") : (w.x < v.W / 2 ? "west" : "east"));\nfunction cadPlan(', 1)
     assert cad.count(', "s");') >= 1, 'cad.js: ķēžu izsaukumi bez atslēgām'
     # [MM] jumta plāns: pārkare pa malām (projekts.ov_side), nevis vienāda visām malām
     i_ = cad.index('function roofPlan(parent, v) {'); j_ = cad.index('\n}\n', i_) + 3
