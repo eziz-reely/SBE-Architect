@@ -267,7 +267,16 @@ def panel_svg(P, x0, y0, bw, bh, chain=True):
                     g.append(f'<text transform="translate({tx + nx * sh_:.2f} {ty + ny * sh_:.2f}) rotate({ang - 90 if ang > 0 else ang + 90:.2f})" font-size="{fc}" dominant-baseline="central" text-anchor="{"start" if ang > 0 else "end"}">{f0(d_)}</text>')
                     last = (d_, lv_)
     if chain:
-        us = sorted({round(q['u0']) for q in P.m if q['nos'].startswith('VERT') and q['z0'] <= KK.NB * KK.B + 1 and q['z1'] > 1400 and q['u0'] > 1})   # statņu pozīcijas no 0 punkta (kā Čarnikavā)
+        vs_ = [q for q in P.m if q['nos'].startswith('VERT') and q['z0'] <= KK.NB * KK.B + 1 and q['z1'] > 1400]
+        # savstarpēji saskarošies statņi (kaste, pastiprinātas ailas malas): tikai grupas sākums un beigas, bez statņiem pa vidu; atsevišķs statnis = viena pozīcija
+        grp = []
+        for q in sorted(vs_, key=lambda q: q['u0']):
+            if grp and q['u0'] - grp[-1][1] <= 1.5:
+                grp[-1][1] = max(grp[-1][1], q['u1'])
+                grp[-1][2] += 1
+            else:
+                grp.append([q['u0'], q['u1'], 1])
+        us = sorted({round(a_) for a_, b_, n_ in grp if a_ > 1} | {round(b_) for a_, b_, n_ in grp if n_ > 1 and b_ < P.L - 1})   # statņu pozīcijas no 0 punkta (kā Čarnikavā)
         yb = Y(0) + 10
         g.append(_dash(X(0), yb, X(P.L), yb))
         lastx = -1e9
