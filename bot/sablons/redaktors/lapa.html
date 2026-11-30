@@ -3586,7 +3586,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       h.textContent = "Mēru ķēde"; sub.textContent = ({ north: "ziemeļu", south: "dienvidu", east: "austrumu", west: "rietumu" }[{ n: "north", s: "south", e: "east", w: "west" }[sel.i.split(":")[0]]] || "") + " puse · Delete dzēš visu ķēdi · pārģenerē, ja logi vai sienas mainīti";
       p.append(h, sub);
       const r = document.createElement("div"); r.className = "row";
-      const b1 = document.createElement("button"); b1.type = "button"; b1.textContent = "Pārģenerēt šo ķēdi"; b1.onclick = () => { const n = clone(model); const k = sel.i; n.dimOff = (n.dimOff || []).filter(x => x !== k); if (n.projekts && n.projekts.chainOff) delete n.projekts.chainOff[k.split(":")[0]]; commit(n); };
+      const b1 = document.createElement("button"); b1.type = "button"; b1.textContent = "Pārģenerēt šīs puses ķēdes"; b1.onclick = () => { const n = clone(model); const k = sel.i; n.dimOff = (n.dimOff || []).filter(x => x.split(":")[0] !== k.split(":")[0]); if (!n.dimOff.length) delete n.dimOff; if (n.projekts && n.projekts.chainOff) delete n.projekts.chainOff[k.split(":")[0]]; commit(n); };
       const b2 = document.createElement("button"); b2.type = "button"; b2.textContent = "Pārģenerēt visas ķēdes"; b2.onclick = () => { const n = clone(model); delete n.dimOff; if (n.projekts) delete n.projekts.chainOff; commit(n); };
       const b3 = document.createElement("button"); b3.type = "button"; b3.className = "del"; b3.textContent = "Dzēst ķēdi"; b3.onclick = del;
       r.append(b1, b2, b3); p.append(r);
