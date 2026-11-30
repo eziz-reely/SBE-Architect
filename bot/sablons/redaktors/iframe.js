@@ -166,6 +166,8 @@
         out.push({ k: "axo", i: "n", lv: "main", b: [0, -AO.n - 300 - pb, X.W, -AO.n + pb * .4], pad: 0 }, { k: "axo", i: "s", lv: "main", b: [0, X.D + AO.s - pb * .4, X.W, X.D + AO.s + 300 + pb], pad: 0 },
           { k: "axo", i: "w", lv: "main", b: [-AO.w - 300 - pb, 0, -AO.w + pb * .4, X.D], pad: 0 }, { k: "axo", i: "e", lv: "main", b: [X.W + AO.e - pb * .4, 0, X.W + AO.e + 300 + pb, X.D], pad: 0 });
       }
+      { const inv = bl.g.getCTM().inverse(); bl.g.querySelectorAll("[data-pmk]").forEach(e => { let bb; try { bb = e.getBBox(); } catch (_) { return; } const m = inv.multiply(e.getCTM()), P = [[bb.x, bb.y], [bb.x + bb.width, bb.y + bb.height]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(m));
+          out.push({ k: "alvl", i: e.getAttribute("data-pmk"), lv: bl.lv, b: [Math.min(P[0].x, P[1].x), Math.min(P[0].y, P[1].y), Math.max(P[0].x, P[1].x), Math.max(P[0].y, P[1].y)], pad: 10 }); }); }   // plāna augstuma atzīmes: atlasāmas, Delete dzēš
       if (X === M) Object.entries(stampBoxes(bl)).forEach(([i, b]) => out.push({ k: "stamp", i: +i, lv: bl.lv, b, pad: 0 }));
     } else {
       const s = bl.side;
@@ -1707,6 +1709,7 @@
       if (sel) { sel = null; drawSel(); post({ t: "sel", sel: null }); } return false;
     }
     if (h.del) { post({ t: "delete" }); return true; }
+    if (h.it.k === "alvl" && String(h.it.i).startsWith("p:")) { sel = { k: "alvl", i: h.it.i, lv: h.it.lv }; drawSel(); post({ t: "sel", sel }); return true; }   // plāna atzīme: tikai atlase, Delete dzēš
     if (h.it.k === "alvl") {   // atzīme: klikšķis atlasa (Delete dzēš), vilkšana bīda visu automātisko atzīmju kolonnu tuvāk/tālāk no fasādes
       sel = { k: "alvl", i: h.it.i, lv: "main" }; drawSel(); post({ t: "sel", sel });
       drag = { alvl: true, h, x0: e.clientX, y0: e.clientY, off0: +(((M.projekts || {}).lvlOff || {})[MP() + h.bl.side]) || 0, dx: 0, moved: false };
