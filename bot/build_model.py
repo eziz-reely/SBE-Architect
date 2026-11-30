@@ -358,9 +358,9 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
                  ('el("line", { x1: -3150, y1: y, x2: v.W + (longPlan ? 1600 : 3150), y2: y, ...dash }, ag);\n      bub(-3450, y, n); bub(v.W + (longPlan ? 1900 : 3450), y, n);',
                   'const AX = axOffs(v, opt); const onW = true, XE = v.W + (longPlan ? 1600 : AX.e); if (onW) { el("line", { x1: -AX.w, y1: y, x2: -30, y2: y, ...dash }, ag); el("line", { x1: v.W + 30, y1: y, x2: XE, y2: y, ...dash }, ag); } else el("line", { x1: -AX.w, y1: y, x2: XE, y2: y, ...dash }, ag);\n      bub(-AX.w - 300, y, n); bub(v.W + (longPlan ? 1900 : AX.e + 300), y, n);'),
                  ('lvlMark(g, ...(v.levelAt || [7750, 8250]), lv(0)', 'lvlMark(g, ...(v.levelAt || [7750, 8250]), lv(v.level || 0)'),
-                 # atveru mēru ķēde: pārklājušies (vai saskārušies) logi tiek apvienoti vienā atverē, lai ķēde nerāda pārrautus izmērus (piem. 1171 + 29)
+                 # atveru mēru ķēde: pārklājušos logu sākums tiek nogriezts līdz iepriekšējā loga beigām, lai katram logam paliek savs izmērs (nevis 1171 + 29)
                  ('const wins = (pred, a) => v.windows.filter(pred).flatMap(w => [a(w), a(w) + w.len]);',
-                  'const wins = (pred, a) => { const iv = v.windows.filter(pred).map(w => [a(w), a(w) + w.len]).sort((p, q) => p[0] - q[0]), out = []; iv.forEach(q => { const l = out[out.length - 1]; if (l && q[0] < l[1]) l[1] = Math.max(l[1], q[1]); else out.push(q.slice()); }); return out.flat(); };'),
+                  'const wins = (pred, a) => { const iv = v.windows.filter(pred).map(w => [a(w), a(w) + w.len]).sort((p, q) => p[0] - q[0]), out = []; iv.forEach(q => { const l = out[out.length - 1]; if (l && q[0] < l[1]) { if (q[1] > l[1]) out.push([l[1], q[1]]); } else out.push(q.slice()); }); return out.flat(); };'),
                  # plāna augstuma atzīmes (terase, lievenis, ±0,000): atlasāmas un dzēšamas (projekts.lvlHide "p:x,y")
                  ('  const fs = o.fs || 160, w = txt.length * fs * .58 + 120, h = fs + 90;\n  el("rect"',
                   '  const pk = "p:" + Math.round(x) + "," + Math.round(y); if (((window.AR && AR.projekts && AR.projekts.lvlHide) || []).includes(pk)) return; g = el("g", { "data-pmk": pk }, g);\n  const fs = o.fs || 160, w = txt.length * fs * .58 + 120, h = fs + 90;\n  el("rect"'),
