@@ -1802,7 +1802,7 @@
       };
       inp.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); apply(); } else if (e.key === "Escape") { e.preventDefault(); close(); } });
       inp.addEventListener("blur", close); inp.addEventListener("mousedown", e => e.stopPropagation());
-      document.body.appendChild(inp); inp.focus(); inp.select(); return true;
+      document.documentElement.appendChild(inp); inp.focus(); inp.select(); return true;   // ne body: tam ir zoom transform, fixed elements aizmestos
     };
     document.addEventListener("mousedown", e => {
       if (e.button !== 0 || e.altKey || place || pickMode) return;
