@@ -8,7 +8,7 @@
   const r10 = v => Math.round(v / 10) * 10;
   const T = Math.min(...M.rooms.flatMap(r => r.r.map(q => q[0])));   // ārsienas biezums
   const SNAP = 60, MINR = 600, GWB = ED.gwBase || 0;                                       // mēbele pielīp sienai tuvāk par 150 mm; telpa ne šaurāka par 600 mm
-  let sel = ED.sel || null, drag = null, clip = ED.clip || null, pick = ED.pick || null;
+  let sel = ED.sel || null, drag = null, clip = ED.clip || null, pick = ED.pick || null, pickMode = !!(ED.pick && ED.pickOn);   // pickMode: pēc Alt+klikšķa (paņemt) kursors = šļirce, klikšķi uz tāda paša veida objektiem uzliek iestatījumus (kā ArchiCAD pipete)
   { const st = document.createElement("style"); st.textContent = "body{-webkit-user-select:none;user-select:none;touch-action:none}"; document.head.appendChild(st); }
 
   const sheet = () => document.querySelector("svg.a3");
@@ -816,7 +816,7 @@
         c24 = PPc.c24 != null ? +PPc.c24 : ik > 0 ? S1.slice(0, ik).reduce((q, l) => q + (+l[1] || 0), 0) : 0; } catch (_) { c24 = 0; }
       if (c24 > 5) c.push(c24, (X ? M.W : M.D) - c24);
     }
-    GUIDES().forEach(g => { if ((g.o === "v" && X) || (g.o === "h" && !X)) c.push(g.at); });   // palīglīnijas: viegli pielīp
+    { const bl = blocks().find(q => q.type === "plan" && q.lv === l); if (bl) c.push(...guidesLocal(bl.g, axis)); }   // palīglīnijas (lapas koordinātes → plāna): viegli pielīp
     return c;
   }
   window.MMSNAP = { pts: snapPts };   // pārbaudei (konsolē): visi pielipšanas punkti pa asi
@@ -1039,11 +1039,16 @@
     let N; try { N = apply(d, dx, dy); } finally { arr.pop(); }
     d.cpI = ni; return N;
   }
+  // palīglīnijas ir lapas koordinātās (mm uz papīra), elementi bloka (plāna) koordinātās: pārrēķina uz bloka g vietējām koordinātēm
+  function guidesLocal(g, axis) {
+    const b = g && tr(g); if (!b || !b.k) return [];
+    return GUIDES().filter(q => (q.o === "v" && axis === "x") || (q.o === "h" && axis === "y")).map(q => (q.at - (axis === "x" ? b.tx : b.ty)) / b.k);
+  }
   // palīglīnijas pievilkšana vilkšanas laikā: vals = elementa malas/centrs attiecīgajā ass virzienā; atgriež labojumu mm vai null
   function gSnap(d, axis, vals) {
     const m = d.h.bl.g.getScreenCTM(), thr = m && m.a ? 9 / Math.abs(m.a) : 60;
     let best = null;
-    GUIDES().forEach(g => { if (!((g.o === "v" && axis === "x") || (g.o === "h" && axis === "y"))) return; vals.forEach(v => { const df = g.at - v; if (Math.abs(df) <= thr && (best == null || Math.abs(df) < Math.abs(best.df))) best = { df, at: g.at }; }); });
+    guidesLocal(d.h.bl.g, axis).forEach(at => { vals.forEach(v => { const df = at - v; if (Math.abs(df) <= thr && (best == null || Math.abs(df) < Math.abs(best.df))) best = { df, at }; }); });
     return best;
   }
   // visas pārējās iekšējās sienas vienā virzienā: [lo, hi] (lai pārbīdot siena nostātos vienā taisnē ar citu)
@@ -1725,6 +1730,7 @@
       drag = { h, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, zone: "rot", c, a0: Math.atan2(h.p[1] - c[1], h.p[0] - c[0]), ang: 0, boxes: furnBoxes(h.bl), moved: false };
       document.body.style.cursor = "grabbing"; return true;
     }
+    if (pickMode && pick && !e.altKey && !e.ctrlKey && !e.metaKey && !h.wall && ["win", "door", "furn", "gw"].includes(h.it.k)) return pickInject(h, true);   // pipetes režīms: parasts klikšķis uzliek paņemtos iestatījumus
     if (e.altKey && !h.wall && ["win", "door", "furn", "gw"].includes(h.it.k)) return pickInject(h, e.ctrlKey || e.metaKey);   // [TRE] Alt+klikšķis paņem objekta iestatījumus, Ctrl+Alt+klikšķis uzliek tos citam tāda paša veida objektam (kā ArchiCAD pipete)
     const grpOk = h.bl.type === "plan" && !h.wall && GRP.includes(h.it.k) && h.it.lv !== "loft";
     const grpE = h.bl.type === "elev" && !h.wall && (h.it.k === "win" || h.it.k === "gw") && sel && (sel.k === "win" || sel.k === "gw");   // [TRE] fasādē logus var atlasīt grupā (Ctrl vai Shift + klikšķis) un mainīt kopīgus iestatījumus
@@ -1751,7 +1757,7 @@
     const k = h.it.k;
     if (!inject) {
       pick = { k, o: clone(pickObj(k, h.it.lv, h.it.i)) };
-      post({ t: "pick", pick }); post({ t: "hint", text: `Paņemti ${PK_TXT[k]} iestatījumi. Ctrl+Alt+klikšķis uz cita objekta tos uzliek.` }); return true;
+      pickMode = true; document.body.style.cursor = INJ; post({ t: "pick", pick, on: true }); post({ t: "hint", text: `Paņemti ${PK_TXT[k]} iestatījumi. Klikšķis uz cita tāda objekta tos uzliek, Alt+klikšķis paņem no jauna, Esc beidz.` }); return true;
     }
     if (!pick) { post({ t: "hint", text: "Vispirms ar Alt+klikšķi paņem iestatījumus no objekta." }); return true; }
     if (pick.k !== k) { post({ t: "hint", text: `Paņemti ${PK_TXT[pick.k]} iestatījumi; tos var uzlikt tikai tāda paša veida objektam.` }); return true; }
@@ -2002,7 +2008,7 @@
     if (place) { hover(null); return; }
     if (!drag) {
       const h = hit(e.clientX, e.clientY);
-      document.body.style.cursor = h ? (moveMode ? MVC : h.wall ? SELC : cur(zone(h))) : (moveMode ? MVC : SELC); hover(h);   // pēc noklusējuma atlases bulta (kā SketchUp); move kursors tikai ar M režīmu
+      document.body.style.cursor = pickMode ? (e.altKey ? PIC : INJ) : h ? (moveMode ? MVC : h.wall ? SELC : cur(zone(h))) : (moveMode ? MVC : SELC); hover(h);   // pēc noklusējuma atlases bulta (kā SketchUp); move kursors tikai ar M režīmu
       document.querySelectorAll("g.mm-ov .gph").forEach(x => x.remove());
       if (h && h.it.k === "post" && sel && sel.k === "post") { const pq = M.posts[h.it.i], q = nearestGrab([pq.x, pq.y, pq.x + pq.w, pq.y + pq.d], h.p); mk(overlay(h.bl.g), "circle", { class: "gph", cx: q[0], cy: q[1], r: 1.9 / ek(h.bl), fill: ACC, "fill-opacity": 0.35, stroke: ACC, "stroke-width": 0.5 / ek(h.bl) }); }
       return;
@@ -2200,6 +2206,7 @@
     if ((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z")) { e.preventDefault(); post({ t: e.shiftKey ? "redo" : "undo" }); return; }
     if ((e.ctrlKey || e.metaKey) && (e.key === "y" || e.key === "Y")) { e.preventDefault(); post({ t: "redo" }); return; }
     if (e.key === "Escape" && drag) { drag = null; document.body.style.cursor = ""; document.querySelectorAll("g.mm-ov .gh").forEach(x => x.remove()); drawSel(); return; }
+    if (e.key === "Escape" && pickMode && !drag && !place) { pickMode = false; document.body.style.cursor = ""; post({ t: "pick", pick, on: false }); post({ t: "hint", text: "Pipete izslēgta." }); return; }
     if (e.key === "Escape" && moveMode && !drag) { moveMode = false; document.body.style.cursor = ""; post({ t: "mvoff" }); }
     if (e.key === "Escape" && place) { place = null; document.body.style.cursor = ""; document.querySelectorAll("g.mm-ov .gh").forEach(x => x.remove()); drawGuides(); post({ t: "placed" }); return; }
     if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1) post({ t: "key", k: "combo", c: (e.shiftKey ? "shift+" : "") + e.key.toLowerCase() });   // taustiņus apstrādā ārējā lapa (pielāgojami)
@@ -3132,6 +3139,7 @@
   // krāsas spainis (SketchUp "Paint Bucket"): klikšķis uzliek materiālu, Alt+klikšķis paņem to no elementa
   const svgCur = (svg, x, y, fb) => `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}") ${x} ${y}, ${fb}`;
   const BKC = svgCur("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><g stroke='#fff' stroke-width='3.4' stroke-linejoin='round' fill='#fff'><path d='M10 8l12-3 5 14-11 6-6-10z'/></g><g stroke='#1d2733' stroke-width='1.5' stroke-linejoin='round' stroke-linecap='round'><path d='M10 8l12-3 5 14-11 6-6-10z' fill='#e9f1fb'/><path d='M13 8c1-5 8-6 9-3' fill='none'/><path d='M10 8l5 3 11-4' fill='none'/></g><path d='M6 18c1.6 2.2 2.4 3.6 2.4 4.6a2.4 2.4 0 0 1-4.8 0c0-1 .8-2.4 2.4-4.6z' fill='#2266d8' stroke='#fff' stroke-width='1'/></svg>", 6, 26, "cell");
+  const INJ = svgCur("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><g stroke='#fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round' fill='none'><path d='M5 27l3-1 11-11-3-3L5 23z'/><path d='M18 8l5-5 5 5-5 5M15 11l6 6'/></g><g stroke='#1d2733' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' fill='#fff'><path d='M5 27l3-1 11-11-3-3L5 23z'/><path d='M18 8l5-5 5 5-5 5M15 11l6 6' fill='none'/></g></svg>", 5, 27, "copy");
   const PIC = svgCur("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><g stroke='#fff' stroke-width='3.4' stroke-linecap='round' fill='none'><path d='M6 26l3-1 12-12-3-3L6 22z'/><path d='M19 8l5-5 5 5-5 5'/></g><g stroke='#1d2733' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' fill='none'><path d='M6 26l3-1 12-12-3-3L6 22z' fill='#e9f1fb'/><path d='M19 8l5-5 5 5-5 5z' fill='#2266d8'/></g></svg>", 5, 27, "copy");
   // spainis ↔ pipete: kursors mainās uzreiz, kad nospied/atlaiž Alt (nevis tikai pie nākamās peles kustības)
   const bktCur = alt => { if (place && place.t === "bucket") document.body.style.cursor = alt ? PIC : BKC; };
