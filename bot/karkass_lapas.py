@@ -1123,11 +1123,17 @@ FONTI = {'Barlow': 'Barlow,Arial,sans-serif', 'Verdana': 'Verdana,Arial,sans-ser
          'Sora': 'Sora,Arial,sans-serif', 'Georgia': 'Georgia,serif'}   # ražošanas lapu fonts (model.json projekts.razosanas_fonts)
 
 
-def build(mp, out=None, cenas=None, profils=''):
-    """cenas: {materiāla atslēga: €} no uzņēmuma cenu profila (tame.mat_key); profils: profila nosaukums tāmes kājenē."""
+def build(mp, out=None, cenas=None, profils='', tame_only=False):
+    """cenas: {materiāla atslēga: €} no uzņēmuma cenu profila (tame.mat_key); profils: profila nosaukums tāmes kājenē.
+    tame_only: tikai tāme, kokmateriālu pirkšana un izmaksas kopā (atsevišķi no ražošanas komplekta)."""
     m = json.load(open(mp, encoding='utf-8'))
     res = KK.generate(m)
     D = Doc(m)
+    if tame_only:
+        S_ = TM.pages(D, m, res, cenas, profils)
+        TM.stock_page(D, m, res, cenas)
+        TM.total_page(D, m, S_)
+        return _finish(D, m, mp, out)
     skice_page(D, mp, m)
     plan_page(D, res, m)
     for P in res['paneli']:
@@ -1144,6 +1150,11 @@ def build(mp, out=None, cenas=None, profils=''):
     S_ = TM.pages(D, m, res, cenas, profils)
     TM.stock_page(D, m, res, cenas)
     TM.total_page(D, m, S_)
+    return _finish(D, m, mp, out)
+
+
+def _finish(D, m, mp, out):
+    """Lapas → viens HTML fails (fonts no projekts.razosanas_fonts). → (ceļš, lapu skaits)."""
     n = len(D.pages)
     css = ('<style>@page{size:420mm 297mm;margin:0}html,body{margin:0;background:#d9dbdf}body{font-family:Barlow,Arial,sans-serif}'
            '.pg{width:420mm;height:297mm;background:#fff;margin:8mm auto;box-shadow:0 1px 6px rgba(0,0,0,.2);overflow:hidden;position:relative;page-break-after:always;break-after:page}'
