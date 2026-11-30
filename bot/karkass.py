@@ -1291,6 +1291,33 @@ def floor_panels(m, res):
     return out, note
 
 
+LOFT_MAXL = 3500.0            # mansarda paneļa max garums (EZIZ 2026-11-30): garāku dala, ja nav iestatīts citādi
+
+
+def _loft_cuts(a, b, sh, paneli, along_x):
+    """Mansarda paneļa [a,b] garuma dalījuma vietas, ja garums > LOFT_MAXL: 1. stāva starpsienu asīs (panelis balstās uz tām) tuvāk vidum, citādi vienādi."""
+    n = int(math.ceil((b - a) / LOFT_MAXL - 1e-9))
+    if n <= 1:
+        return []
+    cand = []
+    for P_ in paneli:   # starpsienas, kas šķērso garo asi un klāj pamatā visu paneļa īso malu
+        if P_.kind != 'starpsiena' or not hasattr(P_, 'axis') or P_.axis[0] == along_x:
+            continue
+        _, c, lo, hi = P_.axis
+        if min(hi, sh[1]) - max(lo, sh[0]) > 0.5 * (sh[1] - sh[0]) and a + 100 < c < b - 100:
+            cand.append(c)
+    cuts, lo_ = [], a
+    for i in range(1, n):   # katram griezumam: ne tālāk par LOFT_MAXL no iepriekšējā un atlikumam jāietilpst atlikušajos paneļos
+        left = n - i
+        lo_lim, hi_lim = max(lo_ + (b - lo_) - left * LOFT_MAXL, lo_ + 100) if False else b - left * LOFT_MAXL, lo_ + LOFT_MAXL
+        ideal = lo_ + (b - lo_) / (left + 1)
+        ok = [c for c in cand if lo_lim - 1e-6 <= c <= hi_lim + 1e-6 and c > lo_ + 100]
+        c = min(ok, key=lambda x: abs(x - ideal)) if ok else ideal
+        cuts.append(c)
+        lo_ = c
+    return cuts
+
+
 def loft_panels(m, res):
     """Mansarda pārseguma paneļi: mansarda telpas (bez 'atvērts uz 1. stāvu'), malas līdz ārsienu karkasa iekšmalai − 2 mm katrā pusē;
     sijas paralēli mājas īsajai asij, malu sijas gar garo asi; telpas, kuras šķir starpsiena (≤ 300), satiekas pa vidu."""
@@ -1330,11 +1357,17 @@ def loft_panels(m, res):
         T = 195.0
         note = 'Mansarda grīdas pīrāgā (S-02) nav karkasa slāņa (C24 45x…): sijas pieņemtas 45×195, ieliec pīrāgu projektā.'
     along_x = (max(xs) - min(xs)) >= (max(ys) - min(ys))   # malu sijas gar mājas garo asi, sijas pāri īsajai
-    ML = max(1, min(8, int(((m.get('projekts') or {}).get('karkass_iest') or {}).get('mansards_garuma') or 0) or 1))
+    ML = max(0, min(8, int(((m.get('projekts') or {}).get('karkass_iest') or {}).get('mansards_garuma') or 0)))   # 0 = automātiski, 1 = nedalīt, 2+ = vienādi
     out = []
     for r in sorted(rects, key=lambda r: (r[1], r[0]) if along_x else (r[0], r[1])):
-        long_ = (r[0], r[2]) if along_x else (r[1], r[3])   # platumā nedala (EZIZ 2026-11-29), garumā pēc iestatījuma karkass_iest.mansards_garuma
-        for a, b in _split(*long_, ML):
+        long_ = (r[0], r[2]) if along_x else (r[1], r[3])   # platumā nedala (EZIZ 2026-11-29); garumā: iestatījums vai automātiski, ja garāks par LOFT_MAXL
+        sh_ = (r[1], r[3]) if along_x else (r[0], r[2])      # panela īsā mala
+        if ML:
+            cuts = [long_[0] + (long_[1] - long_[0]) * i / ML for i in range(1, ML)]
+        else:
+            cuts = _loft_cuts(long_[0], long_[1], sh_, res['paneli'], along_x)
+        edges = [long_[0]] + cuts + [long_[1]]
+        for a, b in zip(edges, edges[1:]):
             pid = f'M{len(out) + 1}'
             out.append(_hpanel(pid, a, r[1], b, r[3], True, T) if along_x else _hpanel(pid, r[0], a, r[2], b, False, T))
     return out, note
