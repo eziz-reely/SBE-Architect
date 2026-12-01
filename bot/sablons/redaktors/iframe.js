@@ -56,7 +56,15 @@
   const span = side => (side === "east" || side === "west" ? M.D : M.W);
   const mapU = (side, a) => (side === "north" ? M.W - a : side === "east" ? M.D - a : a);
   const sgn = side => (side === "north" || side === "east" ? -1 : 1);
-  const rects = (l, X = M) => (lv(l, X).rooms || []).flatMap(rm => rm.r.map(q => [q[0], q[1], q[0] + q[2], q[1] + q[3]]));
+  function mergeBoxes(B) {   // vienas telpas taisnstūri ar kopīgu pilnu malu (bez sienas starp tiem) = viens taisnstūris: mēbeles un snap redz īsto sienu
+    B = B.map(b => b.slice()); let ch = true;
+    while (ch) { ch = false;
+      for (let i = 0; i < B.length && !ch; i++) for (let j = i + 1; j < B.length; j++) { const a = B[i], b = B[j], e = (u, v) => Math.abs(u - v) < 1;
+        if ((e(a[0], b[0]) && e(a[2], b[2]) && (e(a[3], b[1]) || e(b[3], a[1]))) || (e(a[1], b[1]) && e(a[3], b[3]) && (e(a[2], b[0]) || e(b[2], a[0])))) {
+          B[i] = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]; B.splice(j, 1); ch = true; break; } } }
+    return B;
+  }
+  const rects = (l, X = M) => (lv(l, X).rooms || []).flatMap(rm => mergeBoxes(rm.r.map(q => [q[0], q[1], q[0] + q[2], q[1] + q[3]])));
 
   // furniture: rendered bbox per model entry (one model entry can draw several shapes)
   function furnBoxes(bl) {
@@ -2508,6 +2516,7 @@
       }
     }
     dead.forEach(e => { N.rooms[e.ri].r = N.rooms[e.ri].r.filter(q => q !== e.q); });
+    [...new Set(hits.map(e => e.ri))].forEach(ri => { const rm = N.rooms[ri]; if (rm.r.every(q => q.length === 4)) rm.r = mergeBoxes(rm.r.map(q => [q[0], q[1], q[0] + q[2], q[1] + q[3]])).map(b => [b[0], b[1], +(b[2] - b[0]).toFixed(1), +(b[3] - b[1]).toFixed(1)]); });   // apvieno telpas gabalus
     return { N };
   }
   function addPartitionAcross(N, vertical, c, a, b) {

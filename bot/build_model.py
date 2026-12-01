@@ -171,6 +171,16 @@ def _mm_extra(cad):
          '    window.MM_NOSILL = mmNoSill(v, w); window.__WO = { out: w.col || null, cas: w.cascol || null }; try { win(u0, u1, w.sill ?? 0, w.head ?? 2100, panesOut(v, w), cs0, nz ? Math.max(0, Math.min(cs0, u0 - nz[0])) : cs0, nz ? Math.max(0, Math.min(cs0, nz[1] - u1)) : cs0); } finally { window.__WO = null; }'),
         ('p[0] === a && q[0] === a : p[1] === a && q[1] === a);\n    if (!E.length) return a;\n    const [p, q] = E[0], m = dir === "x" ? (p[1] + q[1]) / 2 : (p[0] + q[0]) / 2;\n    return dir === "x" ? (inside(a + 5, m) ? a + off : a - off) : (inside(m, a + 5) ? a + off : a - off);',
          'Math.abs(p[0] - a) <= 120 && p[0] === q[0] : Math.abs(p[1] - a) <= 120 && p[1] === q[1]);\n    if (!E.length) return a;\n    E.sort(([p], [q]) => Math.abs(p[dir === "x" ? 0 : 1] - a) - Math.abs(q[dir === "x" ? 0 : 1] - a));\n    const [p, q] = E[0], m = dir === "x" ? (p[1] + q[1]) / 2 : (p[0] + q[0]) / 2, e = dir === "x" ? p[0] : p[1];   // [MM] ass tuvu ārsienas malai (±120 mm) tiek pielīdzināta C24 ārmalai\n    return dir === "x" ? (inside(e + 5, m) ? e + off : e - off) : (inside(m, e + 5) ? e + off : e - off);'),
+        # [MM] starpsienas gals pie ārsienas: baltais savienojums aptver arī telpu kontūras biezo līniju (14·WL, MM), citādi ārsienas iekšējā līnijā paliek robs un pakāpieni
+        ('      const [x, y, w, h, o] = wl, v = o === "v", c = 14, [cx, cy, cw, ch] = core(wl);',
+         '      const [x, y, w, h, o] = wl, v = o === "v", fT = 14 * WL("inner"), c = Math.ceil(fT) + 14, [cx, cy, cw, ch] = (() => { const q = core(wl); return v ? [x + fT, q[1], w - 2 * fT, q[3]] : [q[0], y + fT, q[2], h - 2 * fT]; })();'),
+        ('        const rx = v ? cx : (dr < 0 ? e - c : e - 1), ry = v ? (dr < 0 ? e - c : e - 1) : cy, rw = v ? cw : c + 1, rh = v ? c + 1 : ch;',
+         '        const rx = v ? cx : (dr < 0 ? e - c : e - 10), ry = v ? (dr < 0 ? e - c : e - 10) : cy, rw = v ? cw : c + 10, rh = v ? c + 10 : ch;   // [MM] arī ārsienas iekšējās līnijas puse sienas galā'),
+        # [MM] telpu koordinātes noapaļo līdz 0,1 mm (redaktora vilkšanā rodas 303.50002…): citādi vienas līnijas sienas nesavienojas un T mezglā starpsiena iet cauri
+        ('  // partitions: strips between neighbouring rooms\n  const R = v.rooms.flatMap(rm => rm.r);',
+         '  // partitions: strips between neighbouring rooms\n  v.rooms.forEach(rm => rm.r.forEach(q => { for (let i = 0; i < 4; i++) q[i] = Math.round(q[i] * 10) / 10; }));\n  const R = v.rooms.flatMap(rm => rm.r);'),
+        ('    if (A[l] !== B[l] || A[m] !== B[m] || B[p] > A[p] + A[q] + 260',
+         '    if (Math.abs(A[l] - B[l]) > 1 || Math.abs(A[m] - B[m]) > 1 || B[p] > A[p] + A[q] + 260'),
         # [MM] spraugu starp telpām, ko jau aizpilda telpas taisnstūris (izdzēsts starpsienas posms), par sienu nezīmē: citādi pie ārsienas paliek balts robs
         ('  (v.freeWalls || []).forEach(f => walls.push([f[0], f[1], f[2], f[3], f[4]]));',
          '  for (let i = walls.length - 1; i >= 0; i--) {\n'
@@ -436,10 +446,10 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
         # [MM] palodze visiem logiem vienāda: ar aplodām 10 mm aiz ailas (ieiet aplodā), bez aplodām 100 mm aiz rāmja; arī logiem līdz grīdai
         ('    if (z0 > 0) {\n      // sill: plate wider than the casing', '    if (true) {\n      z0 -= CB;\n      // sill: plate wider than the casing'),
         ('      const s0 = u0 - (cas || 0) - 45, s1 = u1 + (cas || 0) + 45;', '      const SO = cas ? 10 : 100, s0 = u0 - SO, s1 = u1 + SO;'),
-        # [MM] durvīm plānā 35 mm kārba ailas iekšpusē abos sānos (balta); vērtne un loks no kārbas
+        # [MM] durvīm plānā 35 mm kārba ailas iekšpusē abos sānos (balta), bez atsevišķas ailas gala līnijas (tā izlīda pāri kārbai); vērtne un loks no kārbas
         ('  v.doors.forEach(d => {\n    const { x, y, w, th, o, hinge, side } = d, lt = 40;', '  v.doors.forEach(d => {\n    const { th, o, hinge, side } = d, KB = 35, x = o === "h" ? d.x + KB : d.x, y = o === "h" ? d.y : d.y + KB, w = d.w - 2 * KB, lt = 40, frm = (a, b, c, e) => el("rect", { x: a, y: b, width: c, height: e, fill: "#fff", stroke: C.line, "stroke-width": 6 }, g);'),
-        ('      gap(x, y - 14, w, th + 28); jamb(x, y, x, y + th); jamb(x + w, y, x + w, y + th);\n      const py', '      gap(x - KB, y - 14, w + 2 * KB, th + 28); jamb(x - KB, y, x - KB, y + th); jamb(x + w + KB, y, x + w + KB, y + th); frm(x - KB, y, KB, th); frm(x + w, y, KB, th);\n      const py'),
-        ('      gap(x - 14, y, th + 28, w); jamb(x, y, x + th, y); jamb(x, y + w, x + th, y + w);\n      const px', '      gap(x - 14, y - KB, th + 28, w + 2 * KB); jamb(x, y - KB, x + th, y - KB); jamb(x, y + w + KB, x + th, y + w + KB); frm(x, y - KB, th, KB); frm(x, y + w, th, KB);\n      const px'),
+        ('      gap(x, y - 14, w, th + 28); jamb(x, y, x, y + th); jamb(x + w, y, x + w, y + th);\n      const py', '      gap(x - KB, y - 14, w + 2 * KB, th + 28); frm(x - KB, y, KB, th); frm(x + w, y, KB, th);\n      const py'),
+        ('      gap(x - 14, y, th + 28, w); jamb(x, y, x + th, y); jamb(x, y + w, x + th, y + w);\n      const px', '      gap(x - 14, y - KB, th + 28, w + 2 * KB); frm(x, y - KB, th, KB); frm(x, y + w, th, KB);\n      const px'),
         # [MM] ārdurvis (entry) mēru ķēdē visās četrās pusēs (nevis tikai dienvidos): attālums no ārsienas līdz durvīm
         ('  const S = opt.axes ? 1 : 0, E = opt.tags ? 300 : 0;',
          '  const ent = sd => v.entryInChain !== false ? v.doors.filter(d => d.entry && (d.o === "h" ? (d.y < v.D / 2 ? "north" : "south") : (d.x < v.W / 2 ? "west" : "east")) === sd).flatMap(d => d.o === "h" ? [d.x, d.x + d.w] : [d.y, d.y + d.w]) : [];\n  const S = opt.axes ? 1 : 0, E = opt.tags ? 300 : 0;'),
