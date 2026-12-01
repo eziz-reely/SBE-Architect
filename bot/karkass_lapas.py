@@ -108,13 +108,38 @@ def _tick(x, y, horiz=True):
             f'<line x1="{x:.2f}" y1="{y - d:.2f}" x2="{x:.2f}" y2="{y + d:.2f}" stroke="{LINE_C}" stroke-width=".18"/>')
 
 
+def _slash(x, y, d=.9):
+    """Slīpa izmēra atzīme (kā paraugā)."""
+    return f'<line x1="{x - d:.2f}" y1="{y + d:.2f}" x2="{x + d:.2f}" y2="{y - d:.2f}" stroke="{INK}" stroke-width=".18"/>'
+
+
+def _fan(ps, gap, lo=-1e9, hi=1e9):
+    """Blīvi mēri (kā paraugā): etiķetes izbīda vēdeklī ap savām atzīmēm, lai starp tām ir vismaz gap; atgriež jaunās pozīcijas tajā pašā secībā."""
+    ix = sorted(range(len(ps)), key=lambda i: ps[i])
+    cl = []   # [summa, skaits, pirmā pozīcija]
+    for i in ix:
+        cl.append([ps[i], 1, ps[i]])
+        while len(cl) > 1 and cl[-2][2] + cl[-2][1] * gap > cl[-1][2]:
+            b_ = cl.pop()
+            a_ = cl[-1]
+            a_[0] += b_[0]
+            a_[1] += b_[1]
+            a_[2] = min(max(a_[0] / a_[1] - (a_[1] - 1) * gap / 2, lo), hi - (a_[1] - 1) * gap)
+    out, j = [0.0] * len(ps), 0
+    for c in cl:
+        for n in range(c[1]):
+            out[ix[j]] = c[2] + n * gap
+            j += 1
+    return out
+
+
 def panel_svg(P, x0, y0, bw, bh, chain=True):
     """Paneļa skats no ārpuses (Čarnikavas noformējums: dzeltens koks, melnas līnijas, raustītas izmēru ķēdes).
     Mērogs tiek rēķināts tā, lai panelis ar izmēriem ietilptu lodziņā bw×bh (mm uz lapas) pēc iespējas lielāks.
     Atgriež (svg, mērogs 1:s, apakšas y)."""
     Ht = max(z for _, z in P.top)
     slp = any(abs(z1 - z0) > 1 for (_, z0), (_, z1) in zip(P.top, P.top[1:]))   # slīpa augšmala: augstumu ķēde kreisajā malā un ķēde gar slīpumu
-    mt, mb, mr, ml = (21.0 if slp else 10.0), (62.0 if chain else 6.0), 20.0, (32.0 if slp and chain else 4.0)   # apakšā arī griezums (16 mm)
+    mt, mb, mr, ml = (21.0 if slp else 10.0), (70.0 if chain else 6.0), 20.0, (32.0 if slp and chain else 4.0)   # apakšā arī griezums (16 mm)
     k = min((bw - mr - ml) / P.L, (bh - mt - mb) / Ht)
     s = 1 / k
     ox = x0 + ml + (bw - mr - ml - P.L * k) / 2
@@ -175,7 +200,7 @@ def panel_svg(P, x0, y0, bw, bh, chain=True):
     for (p0, p1), (q0, q1) in zip(vs, vs[1:]):
         gp = q0 - p1
         gf = min(fs, max(fc, gp * k / 2.4))      # tīrās atstarpes teksts līdz 5 mm (Čarnikavā 4,99), mazākam laukumam mazāks
-        if gp < 100 or gp * k < fc * 2.4 or any(o['u0'] - KK.B < (p1 + q0) / 2 < o['u1'] + KK.B for o in P.opens):
+        if chain or gp < 100 or gp * k < fc * 2.4 or any(o['u0'] - KK.B < (p1 + q0) / 2 < o['u1'] + KK.B for o in P.opens):
             continue
         g.append(_dash(X(p1), zg, X(q0), zg) + _tick(X(p1), zg) + _tick(X(q0), zg))
         g.append(f'<text x="{(X(p1) + X(q0)) / 2:.2f}" y="{zg - 1:.2f}" font-size="{gf:.2f}" text-anchor="middle">{f0(gp)}</text>')
@@ -212,20 +237,17 @@ def panel_svg(P, x0, y0, bw, bh, chain=True):
             hz.append(z_)
         xc = X(0) - 7
         g.append(_dash(xc, Y(zb0), xc, Y(hz[-1])) + _dash(xc - 1, Y(zb0), X(0), Y(zb0), w=.1))
-        cols = []   # pēdējā etiķetes y katrā kolonnā (blīvās vietās etiķetes pa kolonnām uz kreiso pusi)
+        zl = [z_ for z_ in hz if z_ > zb0 + 1]
+        yl = _fan([Y(z_) for z_ in zl], fc * 1.1)      # blīvi augstumi: etiķetes vēdeklī ar slīpu izvadlīniju (kā paraugā)
         for z_ in hz:
             u_ = hp.get(z_, 0)
             g.append(_dash(xc - 1, Y(z_), X(u_), Y(z_), w=.1) + _tick(xc, Y(z_), False))
-            if z_ <= zb0 + 1:
-                continue
-            ci = next((c for c, ly in enumerate(cols) if ly - Y(z_) >= fc * 1.05), min(len(cols), 2))
-            if ci == len(cols):
-                cols.append(0)
-            cols[ci] = Y(z_)   # ne vairāk par 3 kolonnām
-            xt = xc - 1.2 - ci * fc * 2.6
-            if ci:
-                g.append(_dash(xt + .3, Y(z_), xc - 1, Y(z_), w=.1))
-            g.append(f'<text x="{xt:.2f}" y="{Y(z_) + fc * .35:.2f}" font-size="{fc}" text-anchor="end">{f0(z_ - zb0)}</text>')
+        for z_, yt_ in zip(zl, yl):
+            xt = xc - 1.2
+            if abs(yt_ - Y(z_)) > .2:
+                xt = xc - 3.6
+                g.append(f'<polyline points="{xc - 1:.2f},{Y(z_):.2f} {xt + .3:.2f},{yt_:.2f}" fill="none" stroke="{INK}" stroke-width=".1"/>')
+            g.append(f'<text x="{xt:.2f}" y="{yt_ + fc * .35:.2f}" font-size="{fc}" text-anchor="end">{f0(z_ - zb0)}</text>')
         # ķēde gar slīpumu: katrai slīpai augšmalas daļai (labā slīpne vai vienslīpa), attālumi no zemākā gala
         for (a0, za), (a1, zb) in zip(P.top, P.top[1:]):
             if abs(zb - za) <= 1 or (not mono and a1 <= up_ + 1):
@@ -267,30 +289,40 @@ def panel_svg(P, x0, y0, bw, bh, chain=True):
                     g.append(f'<text transform="translate({tx + nx * sh_:.2f} {ty + ny * sh_:.2f}) rotate({ang - 90 if ang > 0 else ang + 90:.2f})" font-size="{fc}" dominant-baseline="central" text-anchor="{"start" if ang > 0 else "end"}">{f0(d_)}</text>')
                     last = (d_, lv_)
     if chain:
+        # statņu ķēde kā paraugā (Smilgu): katra statņa abas malas uz vienas līnijas, slīpas atzīmes, posmu garumi virs līnijas
+        # (šauriem posmiem teksts paceļas pa līmeņiem), uzkrātās koordinātes zem līnijas vēdeklī ar izvadlīnijām
         vs_ = [q for q in P.m if q['nos'].startswith('VERT') and q['z0'] <= KK.NB * KK.B + 1 and q['z1'] > 1400]
-        # savstarpēji saskarošies statņi (kaste, pastiprinātas ailas malas): tikai grupas sākums un beigas, bez statņiem pa vidu; atsevišķs statnis = viena pozīcija
-        grp = []
-        for q in sorted(vs_, key=lambda q: q['u0']):
-            if grp and q['u0'] - grp[-1][1] <= 1.5:
-                grp[-1][1] = max(grp[-1][1], q['u1'])
-                grp[-1][2] += 1
-            else:
-                grp.append([q['u0'], q['u1'], 1])
-        us = sorted({0} | {round(a_) for a_, b_, n_ in grp if a_ > 1} | {round(b_) for a_, b_, n_ in grp if n_ > 1 and b_ < P.L - 1})   # statņu pozīcijas no 0 punkta (kā Čarnikavā), arī pats 0
-        yb = Y(0) + 10
-        g.append(_dash(X(0), yb, X(P.L), yb))
-        lastx = -1e9
+        us = []
+        for u in sorted([0.0, float(P.L)] + [float(q[e]) for q in vs_ for e in ('u0', 'u1')]):   # mm daļas paliek, lai posmi sanāk 45, nevis 44/46
+            if not us or u - us[-1] > 1:
+                us.append(u)
+        yb = Y(0) + 15
+        g.append(f'<line x1="{X(0):.2f}" y1="{yb:.2f}" x2="{X(P.L):.2f}" y2="{yb:.2f}" stroke="{INK}" stroke-width=".15"/>')
         for u in us:
-            g.append(_dash(X(u), Y(0), X(u), yb + 1) + _tick(X(u), yb))
-            if X(u) - lastx >= fc * 1.15:      # koordināta rakstīta rotēti pie atzīmes; blīvos mezglos izlaiž
-                g.append(f'<text transform="translate({X(u):.2f} {yb + 1.8:.2f}) rotate(90)" font-size="{fc}" dominant-baseline="central">{u}</text>')   # teksts centrēts uz atzīmes līnijas
-                lastx = X(u)
+            g.append(_dash(X(u), Y(0) + .6, X(u), yb, w=.1) + _slash(X(u), yb))
+        lv = []   # katrā līmenī aizņemtie intervāli
+        for u0_, u1_ in zip(us, us[1:]):
+            t_, xm = str(math.floor(u1_ - u0_ + .5)), X((u0_ + u1_) / 2)
+            hw = len(t_) * fc * .29 + .35
+            L_ = next((n for n in range(4) if n >= len(lv) or all(xm + hw <= a or xm - hw >= b for a, b in lv[n])), 3)
+            while len(lv) <= L_:
+                lv.append([])
+            lv[L_].append((xm - hw, xm + hw))
+            g.append(f'<text x="{xm:.2f}" y="{yb - .9 - L_ * fc * 1.15:.2f}" font-size="{fc}" text-anchor="middle">{t_}</text>')
+        xl = _fan([X(u) for u in us], fc * 1.1)
+        for u, xt_ in zip(us, xl):
+            if abs(xt_ - X(u)) > .2:
+                g.append(f'<polyline points="{X(u):.2f},{yb:.2f} {X(u):.2f},{yb + 1.2:.2f} {xt_:.2f},{yb + 3.2:.2f} {xt_:.2f},{yb + 3.6:.2f}" fill="none" stroke="{INK}" stroke-width=".1"/>')
+            else:
+                g.append(f'<line x1="{X(u):.2f}" y1="{yb:.2f}" x2="{X(u):.2f}" y2="{yb + 3.6:.2f}" stroke="{INK}" stroke-width=".1"/>')
+            g.append(f'<text transform="translate({xt_:.2f} {yb + 4:.2f}) rotate(-90)" font-size="{fc}" dominant-baseline="central" text-anchor="end">{math.floor(u + .5)}</text>')
+        yb += 6   # ailu ķēde zem koordinātēm
         # ailu posmu ķēde: sienas posmi un ailas pa vidu, teksts posma vidū
-        ya = yb + 14
+        ya = yb + 16
         oc = sorted({0, round(P.L)} | {round(o['u0']) for o in P.opens} | {round(o['u1']) for o in P.opens})
         g.append(_dash(X(0), ya, X(P.L), ya))
         for u in oc:
-            g.append(_dash(X(u), yb, X(u), ya + 1) + _tick(X(u), ya))
+            g.append(_dash(X(u), ya - 4, X(u), ya + 1) + _tick(X(u), ya))
         for u0_, u1_ in zip(oc, oc[1:]):
             xm = X((u0_ + u1_) / 2)
             if (u1_ - u0_) * k >= fs * 3.4:
@@ -315,7 +347,6 @@ def panel_svg(P, x0, y0, bw, bh, chain=True):
                 g.append(f'<rect x="{rx:.2f}" y="{yh + d0:.2f}" width="{rw:.2f}" height="{d1 - d0:.2f}" fill="url(#{hid})" stroke="{LINE_C}" stroke-width=".12"/>')
         for o in P.opens:
             xm = (X(o['u0']) + X(o['u1'])) / 2
-            g.append(f'<rect x="{X(o["u0"]):.2f}" y="{yh - .1:.2f}" width="{(o["u1"] - o["u0"]) * k:.2f}" height="{dh + .2:.2f}" fill="#fff" stroke="none"/>')
             g.append(f'<text x="{xm:.2f}" y="{yh + dh + 2.6:.2f}" font-size="{fc * .85:.2f}" text-anchor="middle" fill="{ACC}">{f0(o["u1"] - o["u0"])} / {f0(o["head"] - o["sill"])} / {f0(max(o["sill"], 0))}</text>')
         g.append(f'<text x="{X(P.L):.2f}" y="{yh - .8:.2f}" font-size="{fc * .8:.2f}" text-anchor="end" fill="{MUT}">griezums 1,3 m augstumā</text>')
         bottom = yh + dh + (4.0 if P.opens else 1.5)
