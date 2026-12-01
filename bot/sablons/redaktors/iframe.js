@@ -1420,6 +1420,38 @@
     const sName = { n: "Augšējā siena", e: "Labā siena", s: "Apakšējā siena", w: "Kreisā siena" }[scrSide];
     label(g, hc[0] + 3 / k, hc[1] - 3 / k, `${sName} · ${r.pos ? (r.pos > 0 ? "+" : "−") + Math.abs(r.pos) + " mm" : "vidū"}`, k);
   }
+  // [UI3] spoks mēriem un būvasīm: pašu zīmējumu (līnijas, skaitļi, asu apļi) puscaurspīdīgi rāda jaunajā vietā
+  const GHK = ["chn", "axo", "dim", "idim"];
+  function ghostEls(bl, it) {   // zīmējuma elementi, kas pilnībā ir elementa joslā (bloka koordinātās)
+    const inv = bl.g.getCTM().inverse(), b = it.b, pd = 40, ov = overlay(bl.g), out = [];
+    const ch = it.k !== "axo" && bl.g.querySelector("[data-chain]"), host = ch ? ch.parentNode : bl.g;   // mēriem: tikai mēru grupa (tajā ir ārējās ķēdes ar data-chain), lai neķer mēbeles vai sienas
+    host.querySelectorAll("line,path,text,circle,ellipse,rect,polygon,polyline").forEach(e => {
+      if (ov.contains(e)) return;
+      let bb; try { bb = e.getBBox(); } catch (_) { return; }
+      const m = inv.multiply(e.getCTM()), P = [[bb.x, bb.y], [bb.x + bb.width, bb.y + bb.height]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(m));
+      const x0 = Math.min(P[0].x, P[1].x), x1 = Math.max(P[0].x, P[1].x), y0 = Math.min(P[0].y, P[1].y), y1 = Math.max(P[0].y, P[1].y);
+      if (x0 >= b[0] - pd && x1 <= b[2] + pd && y0 >= b[1] - pd && y1 <= b[3] + pd) out.push([e, m]);
+    });
+    return out;
+  }
+  function ghostShift(it, N) {   // cik tālu zīmējums pārvietojas (mm plānā)
+    const sd = it.i, v = sd === "n" || sd === "s", sg = sd === "n" || sd === "w" ? -1 : 1;
+    if (it.k === "chn") { const a = ((M.projekts || {}).chainOff || {})[sd] || 0, b2 = ((N.projekts || {}).chainOff || {})[sd] || 0, q = sg * (b2 - a); return v ? [0, q] : [q, 0]; }
+    if (it.k === "axo") { const q = sg * (axO(N)[sd] - axO(M)[sd]); return v ? [0, q] : [q, 0]; }
+    const A = it.k === "dim" ? (lv(it.lv, M).userDims || [])[it.i] : (idims(it.lv, M) || [])[it.i], B2 = it.k === "dim" ? (lv(it.lv, N).userDims || [])[it.i] : (lv(it.lv, N).innerDims || idims(it.lv, N) || [])[it.i];
+    if (!A || !B2) return [0, 0]; const q = B2[1] - A[1]; return A[0] === "x" ? [0, q] : [q, 0];
+  }
+  function ghostDraw(g, d, N, k) {
+    const it = d.h.it; if (!d.ghEls) d.ghEls = ghostEls(d.h.bl, it);
+    const [gx, gy] = ghostShift(it, N), w = mk(g, "g", { transform: `translate(${gx} ${gy})`, opacity: 0.6 });
+    d.ghEls.forEach(([e, m]) => { const c = e.cloneNode(true), h = mk(w, "g", { transform: `matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})` });
+      if (c.getAttribute("stroke") && c.getAttribute("stroke") !== "none") c.setAttribute("stroke", ACC);
+      if (c.tagName === "text" || (c.getAttribute("fill") && !/none|#fff|white/i.test(c.getAttribute("fill")))) c.setAttribute("fill", ACC);
+      c.removeAttribute("data-chain"); c.removeAttribute("data-dimrow"); h.appendChild(c); });
+    const dv = Math.round(gx || gy), out = it.k === "chn" || it.k === "axo" ? ((it.i === "n" || it.i === "w") ? -dv : dv) : null;   // ķēdēm un asīm: uz āru / uz iekšu no mājas
+    const tx = !dv ? "" : out != null ? `  ·  ${out > 0 ? "uz āru" : "uz iekšu"} ${Math.abs(out)} mm` : `  ·  ${dv > 0 ? "+" : "−"}${Math.abs(dv)} mm`;
+    label(g, it.b[0] + gx, it.b[1] + gy - 2.2 / k, (it.k === "axo" ? "Būvasis" : it.k === "chn" ? "Mēru ķēdes" : "Mērs") + tx, k);
+  }
   // ghost while dragging: the new outline and its numbers
   function showGhost(d, N) {
     const bl = d.h.bl, it = d.h.it, k = ek(bl), o = overlay(bl.g);
@@ -1441,6 +1473,10 @@
         if (gb) rect(g, gb, true, k, m.k === "furn" ? 0 : undefined); });
       label(g, d.h.it.b[0], d.h.it.b[1] - 2.2 / k, (d.copy ? "Kopija " : "") + d.ghost.length + " gab.  ·  Δx " + d.fdx + "  Δy " + d.fdy, k);
       return;
+    }
+    if (GHK.includes(it.k) && (it.k !== "dim" || d.zone === "move")) {   // [UI3] mēru ķēdes, būvasis, mēri: spoks no paša zīmējuma
+      if (d.snapLine) { const [ax, at] = d.snapLine; mk(g, "line", Object.assign(ax === "x" ? { x1: -1500, y1: at, x2: M.W + 1500, y2: at } : { x1: at, y1: -1500, x2: at, y2: M.D + 1500 }, { stroke: ACC, "stroke-width": 0.3 / k, "stroke-dasharray": `${1.2 / k} ${0.8 / k}` })); }
+      ghostDraw(g, d, N, k); return;
     }
     let b;
     if (d.snapLine) { const [ax, at] = d.snapLine; mk(g, "line", Object.assign(ax === "x" ? { x1: -1500, y1: at, x2: M.W + 1500, y2: at } : { x1: at, y1: -1500, x2: at, y2: M.D + 1500 }, { stroke: ACC, "stroke-width": 0.3 / k, "stroke-dasharray": `${1.2 / k} ${0.8 / k}` })); }
@@ -1812,7 +1848,10 @@
       if (sel) { sel = null; drawSel(); post({ t: "sel", sel: null }); } return false;
     }
     if (h.del) { post({ t: "delete" }); return true; }
-    if (h.it.k === "dchain") { sel = { k: "dchain", i: h.it.i, lv: h.it.lv }; drawSel(); post({ t: "sel", sel }); return true; }
+    if (h.it.k === "dchain") { sel = { k: "dchain", i: h.it.i, lv: h.it.lv }; drawSel(); post({ t: "sel", sel });
+      const sd = String(h.it.i).split(":")[0], cn = items(h.bl).find(x => x.k === "chn" && x.i === sd);   // [UI3] ķēdi var arī vilkt: velk visas šīs puses ārējās ķēdes (ar spoku)
+      if (cn) drag = { h: Object.assign({}, h, { it: cn }), x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, zone: "move", boxes: null, moved: false, keepSel: 1 };
+      return true; }
     if (h.it.k === "alvl" && String(h.it.i).startsWith("p:")) { sel = { k: "alvl", i: h.it.i, lv: h.it.lv }; drawSel(); post({ t: "sel", sel }); return true; }   // plāna atzīme: tikai atlase, Delete dzēš
     if (h.it.k === "alvl") {   // atzīme: klikšķis atlasa (Delete dzēš), vilkšana bīda visu automātisko atzīmju kolonnu tuvāk/tālāk no fasādes
       sel = { k: "alvl", i: h.it.i, lv: "main" }; drawSel(); post({ t: "sel", sel });
