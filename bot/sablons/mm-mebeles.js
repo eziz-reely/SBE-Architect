@@ -92,12 +92,13 @@
   const desk3 = (x, y, w, h, side) => { desk(x, y, w, h, side); R(x + w * .3, side === "w" ? y + 40 : y + 40, w * .4, 60, { rx: 10, sw: 3 }); Ci(side === "w" ? x + w - 120 : x + 120, y + 120, 70, { sw: 3 }); };
   // ---------- kāpnes: taisnas un L veida (v: 1 vienkāršas, 2 standarta ar kāpšanas bultu, 3 ar griezuma līniju un margu) ----------
   const GO = 250;   // pakāpiena dziļums plānā, mm
-  const stArrow = (pts, v) => {   // kāpšanas virziens: aplītis sākumā, bulta augšējā galā
+  const stArrow = (pts, v) => {   // kāpšanas virziens: smalka pelēka līnija, mazs aplītis sākumā, atvērts šaivrons galā
     if (v < 2) return;
-    Ci(pts[0][0], pts[0][1], 45, { sw: 3 });
-    Pth("M " + pts.map(p => p.join(" ")).join(" L "), { sw: 3, fill: "none" });
+    const g = { sw: 1.6, stroke: "#6b6b6b" };
+    Ci(pts[0][0], pts[0][1], 32, { ...g, fill: "none" });
+    Pth("M " + pts.map(p => p.join(" ")).join(" L "), { ...g, fill: "none" });
     const [a, b] = pts.slice(-2), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
-    Pth(`M ${b[0]} ${b[1]} L ${b[0] - ux * 170 - uy * 70} ${b[1] - uy * 170 + ux * 70} L ${b[0] - ux * 170 + uy * 70} ${b[1] - uy * 170 - ux * 70} Z`, { sw: 2, fill: "#5c5c5c" });
+    Pth(`M ${b[0] - ux * 120 - uy * 65} ${b[1] - uy * 120 + ux * 65} L ${b[0]} ${b[1]} L ${b[0] - ux * 120 + uy * 65} ${b[1] - uy * 120 - ux * 65}`, { ...g, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" });
   };
   // taisnas: garums w (pa x), platums h; up "e" kāpj uz x + w, "w" uz x; o = { n: pacēlumu skaits } (redaktors pēc kāpņu formulas), bez o pakāpieni pa GO
   const kapnesD = v => (x, y, w, h, up = "e", o) => {
@@ -140,13 +141,20 @@
   };
   const kapnesL = kapnesLD(2), kapnesL1 = kapnesLD(1), kapnesL3 = kapnesLD(3);
   // redeļu kāpnes (trepes, piem. uz mansardu): garums plānā w (pa x), platums h; divas sānu sijas, pakāpieni (šķērslīstes), kāpšanas bulta; o = { n: pakāpienu skaits }
-  const trepes = (x, y, w, h, up = "e", o) => {
-    const bw = Math.min(55, h / 6), n = o && +o.n > 1 ? +o.n : Math.max(2, Math.round(w / 230)), st = w / n;
-    R(x, y, w, bw, { sw: 4 }); R(x, y + h - bw, w, bw, { sw: 4 });
-    for (let k = 0; k < n; k++) { const c = up === "w" ? x + w - (k + .5) * st : x + (k + .5) * st; R(c - 22, y + bw, 44, h - 2 * bw, { sw: 3 }); }
+  // v=3: 1. stāva plāns ar griezuma līniju, daļa virs griezuma raustīta
+  const trepesD = v => (x, y, w, h, up = "e", o) => {
+    const bw = Math.min(55, h / 6), n = o && +o.n > 1 ? +o.n : Math.max(2, Math.round(w / 230)), st = w / n, cut = v === 3 ? Math.max(1, Math.floor(n * .55)) : n;
+    const xc = up === "w" ? x + w - cut * st : x + cut * st, d = up === "w" ? -1 : 1;
+    if (v === 3) {
+      const a0 = up === "w" ? xc : x, a1 = up === "w" ? x + w : xc, b0 = up === "w" ? x : xc, b1 = up === "w" ? xc : x + w;
+      [y, y + h - bw].forEach(yy => { R(a0, yy, a1 - a0, bw, { sw: 4 }); R(b0, yy, b1 - b0, bw, { sw: 4, dash: 1 }); });
+    } else { R(x, y, w, bw, { sw: 4 }); R(x, y + h - bw, w, bw, { sw: 4 }); }
+    for (let k = 0; k < n; k++) { const c = up === "w" ? x + w - (k + .5) * st : x + (k + .5) * st; R(c - 22, y + bw, 44, h - 2 * bw, { sw: 3, ...(k >= cut ? { dash: 1 } : {}) }); }
+    if (v === 3) Pth(`M ${xc - d * 120} ${y + h + 60} L ${xc} ${y + h * .58} L ${xc + d * 60} ${y + h * .42} L ${xc + d * 120} ${y - 60}`, { sw: 4, fill: "none" });
     const a = up === "w" ? x + w - st / 2 : x + st / 2, b = up === "w" ? x + 60 : x + w - 60;
     stArrow([[a, y + h / 2], [b, y + h / 2]], 2);
   };
+  const trepes = trepesD(2), trepes3 = trepesD(3);
   // ---------- televizors: sienas stiprinājums, izmērs pēc diagonāles collās (16:9); aizmugure pret sienu ("n") ----------
   const tvW = d => Math.round(d * 25.4 * 0.8716);
   const tv = (x, y, d = 55) => {

@@ -22,6 +22,36 @@ RAL = {'RAL 7016': '#383E42', 'RAL 7024': '#474A50', 'RAL 7021': '#2F3234', 'RAL
        'RAL 9010': '#F1ECE1', 'RAL 9016': '#F1F0EA', 'RAL 8017': '#45322E', 'RAL 8019': '#3D3635'}
 
 
+STAIRS = ('kapnes', 'kapnesL', 'trepes')
+
+
+def _kapnes_abos_stavos(m):
+    """[MM] Kāpnes (taisnas, L, redeļu) rāda abos stāvos: 1. stāvā ar griezuma līniju (v=3, raustīts virs griezuma), mansardā pilnas.
+    Ja ielikts tikai vienā stāvā, otrā parādās tajā pašā vietā. Bez mansarda nekas nemainās. Atgriež (m grozīts, mansarda lauki)."""
+    lf = m.get('loft')
+    if not lf:
+        return m, {}
+    def base(f):
+        return f[4] if f[0] == '_rot' else f
+    def is_st(f):
+        return base(f)[0] in STAIRS
+    def key(f):
+        b = base(f)
+        return (b[0], round(b[1]), round(b[2]), f[1] if f[0] == '_rot' else 0)
+    def cut(f):
+        if f[0] == '_rot':
+            return [f[0], f[1], f[2], f[3], cut(f[4])]
+        return [f[0] + '3'] + list(f[1:])
+    g_all, l_all = list(m.get('furniture', [])), list(lf.get('furniture', []))
+    st = {}
+    for f in g_all + l_all:
+        if is_st(f):
+            st.setdefault(key(f), f)
+    g_new = [f for f in g_all if not is_st(f)] + [cut(f) for f in st.values()]
+    l_new = [f for f in l_all if not is_st(f)] + list(st.values())
+    return {**m, 'furniture': g_new}, {'furniture': l_new}
+
+
 def rev_block(m, rev=REV):
     keys = ['level', 'W', 'D', 'rooms', 'doors', 'windows', 'axes', 'stampAt', 'stampScale', 'levelAt', 'innerDims', 'userDims',
             'wallTags', 'sections', 'gableWins', 'ceiling', 'ceilingNote', 'planNotes', 'winOk', 'noLeaf', 'decor', 'entryInChain', 'porch', 'terraces', 'axOff', 'posts', 'railings', 'freeWalls', 'apbuve', 'dimOff', 'wallCuts', 'wallPad']
@@ -312,9 +342,10 @@ def build(model_path, langs=None):
     sheet += '\n' + open(os.path.join(HERE, 'sablons', 'mm-pamati.js'), encoding='utf-8').read()   # [MM] pamatu un komunikāciju plāns
     anchor = '  // ---------- Rev. 8:'
     assert anchor in cad, 'SBE cad.js: nav atrasts Rev. 8 bloks'
+    m, lf_m = _kapnes_abos_stavos(m)
     blocks = open(os.path.join(HERE, 'sablons', 'mm-mebeles.js'), encoding='utf-8').read() + rev_block(m)
     if m.get('loft'):   # mansards: tās pašas ārsienas, savas telpas, logi un mēbeles
-        blocks += rev_block({**m, **m['loft'], 'id': m['id'] + ' mansards'}, REV + 1)
+        blocks += rev_block({**m, **lf_m, 'id': m['id'] + ' mansards'}, REV + 1)
     cad = cad.replace(anchor, blocks + anchor, 1)
     AXH = 'function padRects(v) {   // [MM] wallPad → taisnstūri [x, y, w, h, o] fasādēm\n  return (v.wallPad || []).map(q => { const L = q.b - q.a; return q.side === "west" ? [-q.t, q.a, q.t, L, "v"] : q.side === "east" ? [v.W, q.a, q.t, L, "v"] : q.side === "north" ? [q.a, -q.t, L, q.t, "h"] : [q.a, v.D, L, q.t, "h"]; });\n}\nfunction axOffs(v, opt) {   // [MM] asu galu attālums katrā pusē: pēc noklusējuma ārpus mērķēdēm un ārtelpām (lieveņa, terases), v.axOff to pārraksta\n  const base = opt.axOff || 3150, pts = [].concat((v.porch ? [v.porch.poly] : []), (v.terraces || []).map(t => t.poly)).flat();\n  const ex = { n: Math.max(0, ...pts.map(q => -q[1])), s: Math.max(0, ...pts.map(q => q[1] - v.D)), w: Math.max(0, ...pts.map(q => -q[0])), e: Math.max(0, ...pts.map(q => q[0] - v.W)) };\n  const r = {}; ["n", "s", "w", "e"].forEach(k => { r[k] = (v.axOff && v.axOff[k] != null) ? v.axOff[k] : base + (ex[k] > 0 ? ex[k] + 400 : 0); });\n  return r;\n}\nfunction terFix(t) {   // [MM] lietotāja terase: kopija ar stūru statņiem (t.corners), ja nav norādīti\n  const xs = t.poly.map(q => q[0]), ys = t.poly.map(q => q[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, sz = 300;\n  const posts = t.posts || (t.corners ? t.poly.map(q => [q[0] > cx ? q[0] - sz : q[0], q[1] > cy ? q[1] - sz : q[1], sz]) : []);\n  return Object.assign({}, t, { __ter: 1, posts });\n}\nfunction terPat(g, pc, x0, y0) {   // [MM] terases tekstūra (augšupielādēta), pagriežama: tekstūras platums texW mm\n  const id = "tp" + Math.random().toString(36).slice(2, 7), w = pc.texW || 1000, h = pc.texH || w;\n  const pat = el("pattern", { id, patternUnits: "userSpaceOnUse", width: w, height: h, patternTransform: `rotate(${pc.texRot || 0}) translate(${x0 || 0} ${y0 || 0})` }, g);\n  el("image", { href: pc.tex, width: w, height: h, preserveAspectRatio: "none" }, pat);\n  return id;\n}\nfunction postVisible(v, side, q) {   // [MM] brīvais stabs fasādē redzams tikai, ja māja to neaizsedz (stabi otrā mājas pusē nerādās)\n  const X = side === "west" || side === "east", pos = side === "south" || side === "east", c = X ? q.y + q.d / 2 : q.x + q.w / 2, front = X ? (pos ? q.x + q.w : q.x) : (pos ? q.y + q.d : q.y), P = v.poly;\n  let ext = null;\n  for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length], u0 = X ? A[1] : A[0], u1 = X ? B[1] : B[0], w0 = X ? A[0] : A[1], w1 = X ? B[0] : B[1];\n    if ((u0 - c) * (u1 - c) > 0 || u0 === u1) continue; const w = w0 + (w1 - w0) * (c - u0) / (u1 - u0); ext = ext == null ? w : (pos ? Math.max(ext, w) : Math.min(ext, w)); }\n  for (const f of (v.freeWalls || []).filter(f_ => f_[5] !== \"i\")) { const fu0 = X ? f[1] : f[0], fu1 = X ? f[1] + f[3] : f[0] + f[2], ff = X ? (pos ? f[0] + f[2] : f[0]) : (pos ? f[1] + f[3] : f[1]); if (c > fu0 && c < fu1 && (pos ? ff > front + 50 : ff < front - 50)) return false; }   // izbīdītā siena priekšā aizsedz stabu\n  return ext == null || (pos ? front >= ext - 50 : front <= ext + 50);\n}\nfunction terEdge(pc, side, v) {   // [MM] terases redzamā mala fasādē: tikai ja iziet aiz fasādes līnijas\n  const xs = pc.poly.map(q => q[0]), ys = pc.poly.map(q => q[1]), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...ys), d = Math.max(...ys);\n  const bx = b <= 1 || a >= v.W - 1, by = d <= 1 || c >= v.D - 1;   // terase blakus mājai: no sāniem redzama kā dēļu plātne\n  if ((side === "north" || side === "south") && bx) return [[a, c], [b, c]];\n  if ((side === "west" || side === "east") && by) return [[a, c], [b, c]];\n  // [MM] mala redzama tur, kur māja (ieliekumos, nišās) ir tālāk par terases malu: paraugs gar malu pret mājas kontūru\n  const X = side === "west" || side === "east", pos = side === "south" || side === "east", lo = X ? c : a, hi = X ? d : b, edge = side === "south" ? d : side === "north" ? c : side === "east" ? b : a, P = v.poly;\n  let m0 = null, m1 = null;\n  for (let u = lo; u <= hi + 0.5; u += Math.max(20, (hi - lo) / 400)) {\n    let ext = null;\n    for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length], u0 = X ? A[1] : A[0], u1 = X ? B[1] : B[0], w0 = X ? A[0] : A[1], w1 = X ? B[0] : B[1];\n      if ((u0 - u) * (u1 - u) > 0 || u0 === u1) continue; const w = w0 + (w1 - w0) * (u - u0) / (u1 - u0); ext = ext == null ? w : (pos ? Math.max(ext, w) : Math.min(ext, w)); }\n    if (ext == null || (pos ? edge > ext + 50 : edge < ext - 50)) { if (m0 == null) m0 = u; m1 = u; }\n  }\n  if (m0 == null) return [];\n  return X ? [[edge, m0], [edge, m1]] : [[m0, edge], [m1, edge]];\n}\n'
     NOSILL_JS = ('function mmNoSill(v, w) {   // [MM] terase loga priekšā ir vienā līmenī ar loga apakšu vai augstāk: palodzes un tās ēnas nav\n'
