@@ -518,7 +518,7 @@ def build_panel(P, opens, junctions, rot_ends):
             fixed.append((up - B, up + B))
     for jn in sorted(junctions, key=lambda t: t[0] if isinstance(t, tuple) else t):
         c, jw, jsd = jn if isinstance(jn, tuple) else (jn, KD, None)
-        jw = max(jw, KD)           # kastes pagrieztais statnis vienmēr pilnā karkasa statņa platumā (45×KD), arī ja pieslēgtā siena plānāka
+        jw = jw if jw >= 45 else KD   # pagrieztais statnis = pieslēgtās starpsienas karkasa biezums (45×145, 45×95…), ne ārsienas 195
         u0 = c - jw / 2
         if u0 - B < end_l or u0 + jw + B > end_r:
             P.warn.append(f'starpsienas pieslēgums u={_r(c)} pie gala bloka, pārbaudīt')
@@ -527,7 +527,7 @@ def build_panel(P, opens, junctions, rot_ends):
             P.warn.append(f'starpsienas pieslēgums u={_r(c)} ailā, pārbaudīt')
             continue
         stud(u0 - B, 'junction')
-        rot = stud(u0, 'junction_rot', w=jw)
+        rot = stud(u0, 'junction_rot', w=jw, depth=jw)   # šķērsgriezums 45×jw
         if rot and jsd:
             rot['sd'] = jsd
         stud(u0 + jw, 'junction')
