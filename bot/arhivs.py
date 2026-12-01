@@ -95,7 +95,8 @@ def entry(root, company, pdir, m, ed):
     return {
         'name': P.get('modela_nosaukums') or m.get('nosaukums') or m['id'], 'id': m['id'], 'company': company, 'href': rel(ed),
         'plan': th('plans'), 'fasade': th('fasade'), 'mtime': int(os.path.getmtime(os.path.join(pdir, 'model.json'))),
-        'area': round(apb_m2(m)),   # apbūves laukums 'w': round(m['W'] / 1000, 1), 'd': round(m['D'] / 1000, 1),
+        'area': round(apb_m2(m)), 'apb': f"{apb_m2(m):.2f}".replace('.', ','),   # apbūves laukums: grupai vesels, rādīšanai precīzs
+        'w': round(m['W']), 'd': round(m['D']),   # precīzie gabarīti, mm
         'foundation': 'Betona plātne' if P.get('pamati') == 'platne' else 'Stabu pamati',
         'pitch': (m.get('jumts') or {}).get('pitch') or 0, 'loft': 'Jā' if m.get('loft') else 'Nē',
         'rooms': len(m.get('rooms') or []), 'phase': txt(P.get('faze')), 'rev': txt(P.get('revizija')), 'address': txt(P.get('adrese')),
@@ -151,8 +152,8 @@ const img=(u)=>u?`<img loading="lazy" src="${esc(u)}" alt="">`:'<span class="no"
 let selId=null;
 function row(x){
   const th=`<div class="th"><div>${img(x.plan)}</div><div>${img(x.fasade)}</div></div>`;
-  if(st.view==='d')return `<a class="it" data-id="${esc(x.id+x.company)}" href="${esc(x.href)}">${th}<div class="col"><span class="nm">${esc(x.name)}</span><span class="mt">${dt(x.mtime)}</span><span class="mt">${x.area} m²</span><span class="mt">${x.w} × ${x.d} m</span><span class="mt">${esc(x.foundation)}</span><span class="mt">${x.pitch}° · mansards ${x.loft}</span><span class="mt">${esc(x.company)}</span></div></a>`;
-  return `<a class="it" data-id="${esc(x.id+x.company)}" href="${esc(x.href)}">${th}<div><div class="nm">${esc(x.name)}</div><div class="mt">${x.area} m² · ${x.w} × ${x.d} m · ${esc(x.foundation)}</div><div class="mt">${dt(x.mtime)} · ${esc(x.company)}</div></div></a>`;
+  if(st.view==='d')return `<a class="it" data-id="${esc(x.id+x.company)}" href="${esc(x.href)}">${th}<div class="col"><span class="nm">${esc(x.name)}</span><span class="mt">${dt(x.mtime)}</span><span class="mt">${x.apb} m²</span><span class="mt">${x.w} × ${x.d} mm</span><span class="mt">${esc(x.foundation)}</span><span class="mt">${x.pitch}° · mansards ${x.loft}</span><span class="mt">${esc(x.company)}</span></div></a>`;
+  return `<a class="it" data-id="${esc(x.id+x.company)}" href="${esc(x.href)}">${th}<div><div class="nm">${esc(x.name)}</div><div class="mt">${x.apb} m² · ${x.w} × ${x.d} mm · ${esc(x.foundation)}</div><div class="mt">${dt(x.mtime)} · ${esc(x.company)}</div></div></a>`;
 }
 function render(){
   const t=$('q').value.trim().toLowerCase(),k=st.sort,num=F[k][1]==='n';
@@ -165,7 +166,7 @@ function render(){
   $('list').querySelectorAll('.it').forEach(a=>{a.onmouseenter=()=>{if(st.hp)pane(a.dataset.id)};a.onclick=e=>{if(st.hp&&!e.detail||false){}};});
 }
 function pane(id){const x=D.find(y=>y.id+y.company===id);if(!x)return;
- $('pane').innerHTML=`<h2>${esc(x.name)}</h2><div class="mt">${esc(x.id)}</div><div class="big"><div>${img(x.plan)}</div><div>${img(x.fasade)}</div></div><dl class="dl"><dt>Uzņēmums</dt><dd>${esc(x.company)}</dd><dt>Izmaiņas</dt><dd>${dt(x.mtime)}</dd><dt>Platība</dt><dd>${x.area} m²</dd><dt>Izmēri</dt><dd>${x.w} × ${x.d} m</dd><dt>Pamati</dt><dd>${esc(x.foundation)}</dd><dt>Jumta leņķis</dt><dd>${x.pitch}°</dd><dt>Mansards</dt><dd>${x.loft}</dd><dt>Telpas</dt><dd>${x.rooms}</dd><dt>Fāze</dt><dd>${esc(x.phase)||'—'}</dd><dt>Versija</dt><dd>${esc(x.rev)||'—'}</dd><dt>Adrese</dt><dd>${esc(x.address)||'—'}</dd></dl><a class="o" href="${esc(x.href)}">Atvērt redaktoru</a>`}
+ $('pane').innerHTML=`<h2>${esc(x.name)}</h2><div class="mt">${esc(x.id)}</div><div class="big"><div>${img(x.plan)}</div><div>${img(x.fasade)}</div></div><dl class="dl"><dt>Uzņēmums</dt><dd>${esc(x.company)}</dd><dt>Izmaiņas</dt><dd>${dt(x.mtime)}</dd><dt>Apbūves laukums</dt><dd>${x.apb} m²</dd><dt>Izmēri</dt><dd>${x.w} × ${x.d} mm</dd><dt>Pamati</dt><dd>${esc(x.foundation)}</dd><dt>Jumta leņķis</dt><dd>${x.pitch}°</dd><dt>Mansards</dt><dd>${x.loft}</dd><dt>Telpas</dt><dd>${x.rooms}</dd><dt>Fāze</dt><dd>${esc(x.phase)||'—'}</dd><dt>Versija</dt><dd>${esc(x.rev)||'—'}</dd><dt>Adrese</dt><dd>${esc(x.address)||'—'}</dd></dl><a class="o" href="${esc(x.href)}">Atvērt redaktoru</a>`}
 [['q','input'],['sort','change'],['dir','change'],['view','change'],['hp','change'],['fcom','change'],['ffnd','change'],['floft','change']].forEach(([id,ev])=>$(id).addEventListener(ev,()=>{st.sort=$('sort').value;st.dir=+$('dir').value;st.view=$('view').value;st.hp=$('hp').checked;st.com=$('fcom').value;st.fnd=$('ffnd').value;st.loft=$('floft').value;save();render();if(st.hp&&D[0])pane(D[0].id+D[0].company)}));
 render();if(st.hp&&D[0])pane(D[0].id+D[0].company);
 </script></body></html>"""
