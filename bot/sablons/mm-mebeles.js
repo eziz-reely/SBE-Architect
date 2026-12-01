@@ -99,10 +99,10 @@
     const [a, b] = pts.slice(-2), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
     Pth(`M ${b[0]} ${b[1]} L ${b[0] - ux * 170 - uy * 70} ${b[1] - uy * 170 + ux * 70} L ${b[0] - ux * 170 + uy * 70} ${b[1] - uy * 170 - ux * 70} Z`, { sw: 2, fill: "#5c5c5c" });
   };
-  // taisnas: garums w (pa x), platums h; up "e" kāpj uz x + w, "w" uz x
-  const kapnes = (x, y, w, h, up = "e", v = 2) => {
+  // taisnas: garums w (pa x), platums h; up "e" kāpj uz x + w, "w" uz x; o = { n: pacēlumu skaits } (redaktors pēc kāpņu formulas), bez o pakāpieni pa GO
+  const kapnesD = v => (x, y, w, h, up = "e", o) => {
     R(x, y, w, h);
-    const n = Math.max(2, Math.round(w / GO)), st = w / n, cut = v === 3 ? Math.floor(n * .55) : n;
+    const n = o && +o.n > 2 ? o.n - 1 : Math.max(2, Math.round(w / GO)), st = w / n, cut = v === 3 ? Math.floor(n * .55) : n;
     for (let k = 1; k < n; k++) {
       const xx = up === "w" ? x + w - k * st : x + k * st;
       Ln(xx, y, xx, y + h, { sw: 3, ...(k > cut ? { dash: 1 } : {}) });
@@ -115,17 +115,18 @@
     const a = up === "w" ? x + w - st / 2 : x + st / 2, b = up === "w" ? x + 80 : x + w - 80;
     stArrow([[a, y + h / 2], [b, y + h / 2]], v);
   };
-  const kapnes1 = (x, y, w, h, up) => kapnes(x, y, w, h, up, 1);
-  const kapnes3 = (x, y, w, h, up) => kapnes(x, y, w, h, up, 3);
+  const kapnes = kapnesD(2), kapnes1 = kapnesD(1), kapnes3 = kapnesD(3);
   // L veida: kopējais izmērs w × h, marša platums b; pagrieziens labajā ("r") vai kreisajā ("l") apakšējā stūrī;
-  // turn "lauk" = starplaukums, "vij" = vītņu pakāpieni pagriezienā; rev = kāpj pretējā virzienā
-  const kapnesL = (x, y, w, h, b = 900, side = "r", turn = "lauk", rev = 0, v = 2) => {
+  // turn "lauk" = starplaukums, "vij" = vītņu pakāpieni pagriezienā; rev = kāpj pretējā virzienā; o = { n: pacēlumi, n1: pakāpieni 1. maršā }
+  const kapnesLD = v => (x, y, w, h, b = 900, side = "r", turn = "lauk", rev = 0, o) => {
     b = Math.min(b, w - 300, h - 300);
     const X = u => (side === "l" ? 2 * x + w - u : u), P = pts => "M " + pts.map(([u, z]) => `${X(u)} ${z}`).join(" L ");
     const x1 = x + w - b, y1 = y + h - b;   // pagrieziena laukuma iekšējais stūris
     Pth(P([[x, y1], [x1, y1], [x1, y], [x + w, y], [x + w, y + h], [x, y + h]]) + " Z", {});
     // 1. maršs gar apakšu (pa x), 2. maršs augšup (pa y)
-    const n1 = Math.max(2, Math.round((x1 - x) / GO)), s1 = (x1 - x) / n1, n2 = Math.max(2, Math.round((y1 - y) / GO)), s2 = (y1 - y) / n2;
+    let n1 = Math.max(2, Math.round((x1 - x) / GO)), n2 = Math.max(2, Math.round((y1 - y) / GO));
+    if (o && +o.n > 4 && +o.n1 > 0) { n1 = o.n1; n2 = Math.max(1, o.n - 1 - (turn === "vij" ? 4 : 1) - n1); }
+    const s1 = (x1 - x) / n1, s2 = (y1 - y) / n2;
     for (let k = 1; k <= n1; k++) Pth(P([[x + k * s1, y1], [x + k * s1, y + h]]), { sw: 3, fill: "none" });
     for (let k = 0; k < n2; k++) Pth(P([[x1, y + k * s2], [x + w, y + k * s2]]), { sw: 3, fill: "none" });
     if (turn === "vij") [[x1 + b * .5, y + h], [x + w, y + h], [x + w, y1 + b * .5]].forEach(p => Pth(P([[x1, y1], p]), { sw: 3, fill: "none" }));
@@ -137,8 +138,15 @@
     const pts = [[x + s1 / 2, y1 + b / 2], [x1 + b / 2, y1 + b / 2], [x1 + b / 2, y + 80]].map(([u, z]) => [X(u), z]);
     stArrow(rev ? [[pts[2][0], pts[2][1] + s2 / 2 - 80], pts[1], [X(x + 80), pts[0][1]]] : pts, v);
   };
-  const kapnesL1 = (x, y, w, h, b, side, turn, rev) => kapnesL(x, y, w, h, b, side, turn, rev, 1);
-  const kapnesL3 = (x, y, w, h, b, side, turn, rev) => kapnesL(x, y, w, h, b, side, turn, rev, 3);
+  const kapnesL = kapnesLD(2), kapnesL1 = kapnesLD(1), kapnesL3 = kapnesLD(3);
+  // redeļu kāpnes (trepes, piem. uz mansardu): garums plānā w (pa x), platums h; divas sānu sijas, pakāpieni (šķērslīstes), kāpšanas bulta; o = { n: pakāpienu skaits }
+  const trepes = (x, y, w, h, up = "e", o) => {
+    const bw = Math.min(55, h / 6), n = o && +o.n > 1 ? +o.n : Math.max(2, Math.round(w / 230)), st = w / n;
+    R(x, y, w, bw, { sw: 4 }); R(x, y + h - bw, w, bw, { sw: 4 });
+    for (let k = 0; k < n; k++) { const c = up === "w" ? x + w - (k + .5) * st : x + (k + .5) * st; R(c - 22, y + bw, 44, h - 2 * bw, { sw: 3 }); }
+    const a = up === "w" ? x + w - st / 2 : x + st / 2, b = up === "w" ? x + 60 : x + w - 60;
+    stArrow([[a, y + h / 2], [b, y + h / 2]], 2);
+  };
   // ---------- televizors: sienas stiprinājums, izmērs pēc diagonāles collās (16:9); aizmugure pret sienu ("n") ----------
   const tvW = d => Math.round(d * 25.4 * 0.8716);
   const tv = (x, y, d = 55) => {

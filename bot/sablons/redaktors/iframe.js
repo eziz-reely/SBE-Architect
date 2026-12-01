@@ -627,7 +627,7 @@
     const t = f[0].replace(/[13]$/, "");
     if (t === "bed") return f[5] === "n" || f[5] === "s" ? { x: 4, y: 3 } : { x: 3, y: 4 };
     if (t === "sofaL") return { x: 3, y: 5 };
-    if (t === "kapnes" || t === "kapnesL") return { x: 3, y: 4 };
+    if (t === "kapnes" || t === "kapnesL" || t === "trepes") return { x: 3, y: 4 };
     if (t === "shower") return { x: 3, y: 5 };   // duša: platums [3], dziļums [5] (nav = kvadrāts)
     if (t === "armchair") return { x: 3, y: 3 };
     if (t === "Ci") return { x: 3, y: 3, ci: true };
