@@ -148,7 +148,7 @@ def _mm_extra(cad):
     a = 'const shower = (x, y, sz, glass) => {'
     assert a in cad, 'SBE cad.js: nav atrasts shower'
     i0 = cad.index(a); i1 = cad.index('\n  };', i0) + 5
-    cad = cad[:i0] + '''const shower = (x, y, w, glass, d, o) => {   // [MM] d = dziļums (nav = kvadrāts); o = { stikls: 0 bez stikla, galva: "siena" | "griesti" }
+    cad = cad[:i0] + '''const shower = (x, y, w, glass, d, o) => {   // [MM] d = dziļums (nav = kvadrāts); o = { stikls: 0 bez stikla, galva: "siena" | "griesti", mais: 0 | 1, siena: "n"|"e"|"s"|"w", pos: mm nobīde gar sienu }
     d = +d || w; o = o || {}; glass = glass || []; const cx = x + w / 2, cy = y + d / 2, m = Math.min(w, d);
     R(x, y, w, d);
     R(x + 40, y + 40, w - 80, d - 80, { rx: 30, sw: 3 });
@@ -156,10 +156,48 @@ def _mm_extra(cad):
     Ln(x + 40, y + d - 40, cx - 40, cy + 40); Ln(x + w - 40, y + d - 40, cx + 40, cy + 40);
     R(cx - 55, cy - 55, 110, 110, { rx: 10, sw: 3 });
     if (o.stikls !== 0) glass.forEach(sd => { const g = { n: [x, y, x + w, y], s: [x, y + d, x + w, y + d], w: [x, y, x, y + d], e: [x + w, y, x + w, y + d] }[sd]; if (g) Ln(...g, { sw: 12, stroke: "#8f8f8f" }); });
-    if (o.galva === "griesti") { const r = Math.max(80, Math.min(150, m / 2 - 120)); Ci(cx, cy, r, { sw: 4, dash: true, fill: "none" }); }
-    else if (o.galva === "siena") {   // pie sienas, kurā nav stikla: turētājs un galva
-      const wl = ["n", "w", "e", "s"].find(q => !glass.includes(q)) || "n", k = { n: [cx, y, 0, 1], s: [cx, y + d, 0, -1], w: [x, cy, 1, 0], e: [x + w, cy, -1, 0] }[wl], P = t => [k[0] + k[2] * t, k[1] + k[3] * t];
-      Ln(...P(15), ...P(125), { sw: 10 }); Ci(...P(190), 70, { sw: 4 }); Ci(...P(190), 30, { sw: 3 });
+    const showMais = o.mais != null ? o.mais !== 0 : !!o.galva;
+    const wl = ["n", "e", "s", "w"].includes(o.siena) ? o.siena : (["n", "w", "e", "s"].find(q => !glass.includes(q)) || "n");
+    const hz = wl === "n" || wl === "s", L = hz ? w : d, inD = hz ? d : w, lim = Math.max(0, L / 2 - 160);
+    const off = Math.max(-lim, Math.min(lim, +o.pos || 0));
+    const ax = wl === "w" ? x : wl === "e" ? x + w : cx + off;
+    const ay = wl === "n" ? y : wl === "s" ? y + d : cy + off;
+    const tr = `translate(${ax.toFixed(1)} ${ay.toFixed(1)}) rotate(${{ n: 0, e: 90, s: 180, w: 270 }[wl]})`;
+    const sc = Math.max(0.68, Math.min(1, inD / 880)), hr = +(94 * sc).toFixed(1), hy = +(Math.max(122 + hr, Math.min(242, inD * 0.275))).toFixed(1);
+    if (showMais) {   // termostatiskais dušas maisītājs uz sienas (150 mm asis, rozetes, korpuss, sānu regulatori, centrālais mezgls)
+      const ms = Math.min(1, L / 560), X = v => +(v * ms).toFixed(1);
+      R(X(-96), 8, X(44), 17, { rx: 4, sw: 2.8, tr }); R(X(52), 8, X(44), 17, { rx: 4, sw: 2.8, tr });
+      R(X(-84), 24, X(20), 16, { sw: 2.4, tr }); R(X(64), 24, X(20), 16, { sw: 2.4, tr });
+      R(X(-106), 38, X(212), 34, { rx: 13, sw: 3.8, tr });
+      R(X(-126), 41, X(22), 28, { rx: 5, sw: 2.8, tr }); R(X(104), 41, X(22), 28, { rx: 5, sw: 2.8, tr });
+      R(X(-120), 68, X(10), 8, { rx: 3, sw: 2, tr }); R(X(110), 68, X(10), 8, { rx: 3, sw: 2, tr });
+      Ln(X(-115), 46, X(-115), 64, { sw: 1.8, tr }); Ln(X(115), 46, X(115), 64, { sw: 1.8, tr });
+      Ln(X(-94), 55, X(-22), 55, { sw: 1.6, tr }); Ln(X(22), 55, X(94), 55, { sw: 1.6, tr });
+      Ci(0, 55, 16, { sw: 2.8, tr });
+      if (o.galva !== "siena") {
+        Pth("M -7 58 L -4.5 102 Q 0 107 4.5 102 L 7 58 Z", { sw: 2.6, tr });
+        Ci(0, 55, 6.5, { sw: 2, tr });
+      }
+    }
+    if (o.galva === "griesti") {   // griestu lietus dušas galva (virs griezuma plaknes — raustīta līnija, sprauslu gredzeni)
+      const r = Math.max(85, Math.min(155, m / 2 - 115));
+      Ci(cx, cy, r, { sw: 4, dash: true, fill: "none" });
+      Ci(cx, cy, +(r * 0.78).toFixed(1), { sw: 2.2, dash: true, fill: "none" });
+      Ci(cx, cy, +(r * 0.16).toFixed(1), { sw: 2.5, dash: true, fill: "none" });
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; Ci(+(cx + Math.cos(a) * r * 0.48).toFixed(1), +(cy + Math.sin(a) * r * 0.48).toFixed(1), 4.5, { sw: 1.8, fill: "none" }); }
+    } else if (o.galva === "siena") {   // detalizēta sienas dušas galva ar kronšteinu un diviem sprauslu gredzeniem
+      const ay0 = showMais ? 55 : 22;
+      if (!showMais) { R(-26, 8, 52, 16, { rx: 4, sw: 3, tr }); Ci(0, 24, 13, { sw: 2.5, tr }); }
+      R(-8.5, ay0, 17, +(hy - ay0).toFixed(1), { rx: 6, sw: 2.8, tr });
+      Ln(0, ay0 + 12, 0, +(hy - hr + 4).toFixed(1), { sw: 1.6, tr });
+      if (showMais) { Ci(0, 55, 16, { sw: 2.8, tr }); Ci(0, 55, 7, { sw: 2, tr }); }
+      Ci(0, hy, hr, { sw: 4.2, tr });
+      Ci(0, hy, +(hr * 0.83).toFixed(1), { sw: 2.2, tr });
+      Ci(0, hy, +(hr * 0.56).toFixed(1), { sw: 1.4, fill: "none", tr });
+      for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; Ci(+(Math.cos(a) * hr * 0.69).toFixed(1), +(hy + Math.sin(a) * hr * 0.69).toFixed(1), +(hr * 0.046).toFixed(1), { sw: 1.2, fill: C.furn, tr }); }
+      for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6; Ci(+(Math.cos(a) * hr * 0.37).toFixed(1), +(hy + Math.sin(a) * hr * 0.37).toFixed(1), +(hr * 0.044).toFixed(1), { sw: 1.2, fill: C.furn, tr }); }
+      Ci(0, hy, +(hr * 0.17).toFixed(1), { sw: 2.6, tr });
+      Ci(0, hy, +(hr * 0.065).toFixed(1), { sw: 1.5, fill: C.furn, tr });
     }
   };''' + cad[i1:]
     cad = cad.replace('fill: roofSeams() ? "#40464b" : "url(#shingle)"', 'fill: mmRoofFill(roofSeams() ? "#40464b" : "url(#shingle)")')   # [MM] jumta toņa izvēle

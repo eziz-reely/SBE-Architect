@@ -263,6 +263,8 @@
         if (it.k === "decor") { for (const [z, q] of edgeHandles(it.b)) if (near(q, 2.4)) return { it, bl, p, rz: z }; continue; }   // [TRE] fasādes elementa malu rokturi
         if (it.k !== "furn") continue;
         if (near(handlePos(it.b, k), 3)) return { it, bl, p, rot: true };
+        const sh = shHandlePos(lv(it.lv).furniture[it.i], k);
+        if (sh && near(sh.pt, 2.8)) return { it, bl, p, shh: true };
         if (canSize(lv(it.lv).furniture[it.i])) for (const [z, q] of edgeHandles(it.b)) if (near(q, 2.4)) return { it, bl, p, rz: z };
       }
     }
@@ -298,6 +300,7 @@
   function zone(h) {   // facade: which edge is grabbed
     if (h.wall) return h.it.w.axis === "x" ? "wx" : "wy";
     if (h.rot) return "rot";
+    if (h.shh) return "shh";
     if (h.del) return "del";
     if (h.rz) return h.rz;
     if (h.it.k === "tvert") return "tc";
@@ -327,6 +330,28 @@
   const handlePos = (b, k) => [b[2] + 4 / k, b[1] - 4 / k];
   const delPos = (b, k) => [b[0] - 4 / k, b[1] - 4 / k];
   const edgeHandles = b => [["l", [b[0], (b[1] + b[3]) / 2]], ["r", [b[2], (b[1] + b[3]) / 2]], ["t", [(b[0] + b[2]) / 2, b[1]]], ["b", [(b[0] + b[2]) / 2, b[3]]]];
+  // dušas galvas un maisītāja rokturis (plānā): pārvilkšana uz jebkuru no 4 sienām un nobīde gar sienu
+  function shToWorld(f, pt) { return f && f[0] === "_rot" ? rotPt(shToWorld(f[4], pt), [f[2], f[3]], f[1]) : pt; }
+  function shToLocal(f, pt) { return f && f[0] === "_rot" ? shToLocal(f[4], rotPt(pt, [f[2], f[3]], -f[1])) : pt; }
+  function shInfo(f) {
+    const q = baseF(f); if (!q || String(q[0]).replace(/[13]$/, "") !== "shower") return null;
+    const o = q[6] && typeof q[6] === "object" ? q[6] : {}, showMais = o.mais != null ? o.mais !== 0 : !!o.galva;
+    if (!o.galva && !showMais) return null;
+    const x = q[1], y = q[2], w = +q[3] || 900, d = +q[5] || w, gl = q[4] || [];
+    const wl = DIRS.includes(o.siena) ? o.siena : (["n", "w", "e", "s"].find(s => !gl.includes(s)) || "n");
+    const hz = wl === "n" || wl === "s", L = hz ? w : d, inD = hz ? d : w, lim = Math.max(0, L / 2 - 160);
+    const off = Math.max(-lim, Math.min(lim, +o.pos || 0));
+    const ax = wl === "w" ? x : wl === "e" ? x + w : x + w / 2 + off;
+    const ay = wl === "n" ? y : wl === "s" ? y + d : y + d / 2 + off;
+    const nrm = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] }[wl];
+    const sc = Math.max(0.68, Math.min(1, inD / 880)), hr = 94 * sc, hy = Math.max(122 + hr, Math.min(242, inD * 0.275));
+    return { f, q, o, x, y, w, d, wl, off, lim, inD, ax, ay, nrm, hr, hy, showMais };
+  }
+  function shHandlePos(f, k) {
+    const s = shInfo(f); if (!s) return null;
+    const dist = Math.min(s.inD * 0.42, Math.max(s.o.galva === "siena" ? s.hy : 85, 4.8 / k));
+    return { pt: shToWorld(f, [s.ax + s.nrm[0] * dist, s.ay + s.nrm[1] * dist]), anchor: shToWorld(f, [s.ax, s.ay]), s };
+  }
 
   // ---- overlay drawing ----
   function overlay(g) {
@@ -439,6 +464,14 @@
   function sizeHandles(o, b, k) {
     const s = 2 / k;
     edgeHandles(b).forEach(([, q]) => mk(o, "rect", { x: q[0] - s / 2, y: q[1] - s / 2, width: s, height: s, fill: "#fff", stroke: ACC, "stroke-width": 0.35 / k }));
+  }
+  function shHandle(o, f, k) {   // zilais punkts uz dušas galvas/maisītāja: velkot maina sienu un vietu gar sienu
+    const h = shHandlePos(f, k); if (!h) return;
+    const [x, y] = h.pt, [ax, ay] = h.anchor, r = 2.0 / k, a = r * 0.45;
+    mk(o, "line", { x1: ax, y1: ay, x2: x, y2: y, stroke: "#2266d8", "stroke-width": 0.35 / k, "stroke-dasharray": `${0.9 / k} ${0.7 / k}` });
+    mk(o, "circle", { cx: ax, cy: ay, r: 0.7 / k, fill: "#2266d8" });
+    mk(o, "circle", { cx: x, cy: y, r, fill: "#2266d8", stroke: "#fff", "stroke-width": 0.35 / k });
+    mk(o, "path", { d: `M ${x - a} ${y} H ${x + a} M ${x} ${y - a} V ${y + a}`, stroke: "#fff", "stroke-width": 0.32 / k, "stroke-linecap": "round" });
   }
   // ---- palīglīnijas: lapas koordinātās (mm uz papīra), tikai redaktorā; pielīp elementu malām un stūriem ----
   const GC = "#1a9bd7", GUIDES = () => ((M.projekts || {}).guides || []);
@@ -575,7 +608,7 @@
       if (bl.type === "plan" && (it.k === "door" || it.k === "win")) openDims(o, bl.lv, it, k);
       if (bl.type === "elev" && (it.k === "win" || it.k === "gw" || it.k === "decor" || it.k === "door")) elevDims(o, bl, it, k);
       if (it.k === "decor") sizeHandles(o, it.b, k);
-      if (it.k === "furn") { rotHandle(o, it.b, k); if (canSize(lv(it.lv).furniture[it.i])) sizeHandles(o, it.b, k); }
+      if (it.k === "furn") { rotHandle(o, it.b, k); if (canSize(lv(it.lv).furniture[it.i])) sizeHandles(o, it.b, k); shHandle(o, lv(it.lv).furniture[it.i], k); }
       const t = sizeText(it);
       if (t) { const at = selPt && selPt.g === bl.g ? [selPt.p[0] + 4 / k, selPt.p[1] - 4 / k] : [it.b[0] + 7 / k, it.b[1] - 2.5 / k]; label(o, at[0], at[1], t, k); }
     }));
@@ -636,11 +669,18 @@
   }
   // grow one end of a piece along its own x or y by g mm (negative shrinks)
   function grow(f, sp, ax, end, g) {
-    if (f[0].replace(/[13]$/, "") === "shower" && !(+f[5])) { if (f[4] == null) f[4] = []; f[5] = f[3]; }
-    const i = sp[ax], pi = ax === "x" ? 1 : 2, min = sp.ci ? 100 : f[0].startsWith("sofaL") && ax === "y" ? 300 : 200;
+    const isSh = f[0].replace(/[13]$/, "") === "shower";
+    if (isSh && !(+f[5])) { if (f[4] == null) f[4] = []; f[5] = f[3]; }
+    const i = sp[ax], pi = ax === "x" ? 1 : 2, min = sp.ci ? 100 : isSh ? 600 : f[0].startsWith("sofaL") && ax === "y" ? 300 : 200;
     if (sp.ci) { const r = Math.max(min, f[3] + g / 2); g = (r - f[3]) * 2; f[3] = +r.toFixed(1); f[pi] = +(f[pi] + (end === "hi" ? g / 2 : -g / 2)).toFixed(1); return; }
     const v = Math.max(min, f[i] + g); g = v - f[i]; f[i] = +v.toFixed(1);
     if (end === "lo") f[pi] = +(f[pi] - g).toFixed(1);
+    if (isSh && f[6] && typeof f[6] === "object" && f[6].pos) {
+      const gl = f[4] || [], wl = DIRS.includes(f[6].siena) ? f[6].siena : (["n", "w", "e", "s"].find(q => !gl.includes(q)) || "n");
+      const L = wl === "n" || wl === "s" ? +f[3] : (+f[5] || +f[3]), lm = Math.max(0, Math.floor((L / 2 - 160) / 10) * 10);
+      const np = Math.max(-lm, Math.min(lm, Math.round(+f[6].pos / 10) * 10));
+      if (np) f[6].pos = np; else delete f[6].pos;
+    }
   }
   // a drawn edge of a turned piece is another edge of the piece itself (rotate about cx cy is rigid)
   const EDGE = { 0: { r: ["x", "hi"], l: ["x", "lo"], b: ["y", "hi"], t: ["y", "lo"] }, 90: { b: ["x", "hi"], t: ["x", "lo"], l: ["y", "hi"], r: ["y", "lo"] },
@@ -1342,6 +1382,43 @@
     mk(g, "polygon", { points: q.map(p => p.join(",")).join(" "), fill: "rgba(217,72,15,.10)", stroke: ACC, "stroke-width": 0.45 / k, "stroke-dasharray": `${1.4 / k} ${0.9 / k}` });
     label(g, d.c[0] + 3 / k, d.c[1] - 3 / k, (d.ang > 0 ? "+" : "") + d.ang + "°", k);
   }
+  function shPick(f, pt, alt) {
+    const s = shInfo(f); if (!s) return null;
+    const p = shToLocal(f, pt), { x, y, w, d } = s, cl = (v, a, b) => Math.max(a, Math.min(b, v));
+    const cands = [
+      ["n", Math.hypot(p[0] - cl(p[0], x, x + w), p[1] - y)],
+      ["e", Math.hypot(p[0] - (x + w), p[1] - cl(p[1], y, y + d))],
+      ["s", Math.hypot(p[0] - cl(p[0], x, x + w), p[1] - (y + d))],
+      ["w", Math.hypot(p[0] - x, p[1] - cl(p[1], y, y + d))],
+    ].sort((a, b) => a[1] - b[1]);
+    const wl = cands[0][0], hz = wl === "n" || wl === "s", L = hz ? w : d, inD = hz ? d : w;
+    const lim = Math.max(0, Math.floor((L / 2 - 160) / 10) * 10);
+    let raw = hz ? p[0] - (x + w / 2) : p[1] - (y + d / 2);
+    if (!alt && Math.abs(raw) < 55) raw = 0;
+    const pos = Math.max(-lim, Math.min(lim, r10(raw)));
+    const ax = wl === "w" ? x : wl === "e" ? x + w : x + w / 2 + pos;
+    const ay = wl === "n" ? y : wl === "s" ? y + d : y + d / 2 + pos;
+    const nrm = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] }[wl], tan = hz ? [1, 0] : [0, 1];
+    const sc = Math.max(0.68, Math.min(1, inD / 880)), hr = 94 * sc, hy = Math.max(122 + hr, Math.min(242, inD * 0.275));
+    return { wl, pos, ax, ay, nrm, tan, hr, hy, isWallHead: s.o.galva === "siena", s };
+  }
+  function shGhost(d) {
+    const bl = d.h.bl, k = ek(bl), o = overlay(bl.g), f = lv(d.h.it.lv).furniture[d.h.it.i], r = d.sh;
+    o.querySelectorAll(".gh").forEach(e => e.remove());
+    if (!r) return;
+    const g = mk(o, "g", { class: "gh" });
+    const p0 = shToWorld(f, [r.ax - r.tan[0] * 125, r.ay - r.tan[1] * 125]);
+    const p1 = shToWorld(f, [r.ax + r.tan[0] * 125, r.ay + r.tan[1] * 125]);
+    const anc = shToWorld(f, [r.ax, r.ay]);
+    const hc = shToWorld(f, [r.ax + r.nrm[0] * (r.isWallHead ? r.hy : 65), r.ay + r.nrm[1] * (r.isWallHead ? r.hy : 65)]);
+    mk(g, "line", { x1: p0[0], y1: p0[1], x2: p1[0], y2: p1[1], stroke: "#2266d8", "stroke-width": 2.4 / k, "stroke-linecap": "round" });
+    mk(g, "line", { x1: anc[0], y1: anc[1], x2: hc[0], y2: hc[1], stroke: "#2266d8", "stroke-width": 0.5 / k, "stroke-dasharray": `${1.2 / k} ${0.8 / k}` });
+    mk(g, "circle", { cx: hc[0], cy: hc[1], r: r.isWallHead ? r.hr : 2.2 / k, fill: "rgba(34,102,216,.16)", stroke: "#2266d8", "stroke-width": 0.55 / k, "stroke-dasharray": `${1.4 / k} ${0.9 / k}` });
+    const rotStep = ((Math.round(totDeg(f) / 90) % 4) + 4) % 4;
+    const scrSide = DIRS[(DIRS.indexOf(r.wl) + rotStep) % 4];
+    const sName = { n: "Augšējā siena", e: "Labā siena", s: "Apakšējā siena", w: "Kreisā siena" }[scrSide];
+    label(g, hc[0] + 3 / k, hc[1] - 3 / k, `${sName} · ${r.pos ? (r.pos > 0 ? "+" : "−") + Math.abs(r.pos) + " mm" : "vidū"}`, k);
+  }
   // ghost while dragging: the new outline and its numbers
   function showGhost(d, N) {
     const bl = d.h.bl, it = d.h.it, k = ek(bl), o = overlay(bl.g);
@@ -1405,7 +1482,7 @@
     }
   }
 
-  const cur = z => (z === "l" || z === "r" || z === "wx" ? "ew-resize" : z === "t" || z === "b" || z === "wy" ? "ns-resize" : z === "rot" ? "grab" : z === "del" ? "pointer" : z === "tc" ? "crosshair" : SELC);
+  const cur = z => (z === "l" || z === "r" || z === "wx" ? "ew-resize" : z === "t" || z === "b" || z === "wy" ? "ns-resize" : z === "rot" || z === "shh" ? "grab" : z === "del" ? "pointer" : z === "tc" ? "crosshair" : SELC);
 
   // lineāli kā ArchiCAD: izvelc palīglīniju no kreisās vai augšējās malas, atpakaļ uz lineālu to dzēš
   const RUL = 16;
@@ -1759,6 +1836,10 @@
       drag = { h, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, zone: "rot", c, a0: Math.atan2(h.p[1] - c[1], h.p[0] - c[0]), ang: 0, boxes: furnBoxes(h.bl), moved: false };
       document.body.style.cursor = "grabbing"; return true;
     }
+    if (h.shh) {   // dušas galvas un maisītāja pārvilkšana uz citu sienu vai gar sienu
+      drag = { h, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, zone: "shh", sh: null, moved: false };
+      document.body.style.cursor = "grabbing"; return true;
+    }
     if (pickMode && pick && !e.altKey && !e.ctrlKey && !e.metaKey && !h.wall && ["win", "door", "furn", "gw"].includes(h.it.k)) return pickInject(h, true);   // pipetes režīms: parasts klikšķis uzliek paņemtos iestatījumus
     if (e.altKey && !h.wall && ["win", "door", "furn", "gw"].includes(h.it.k)) return pickInject(h, e.ctrlKey || e.metaKey);   // [TRE] Alt+klikšķis paņem objekta iestatījumus, Ctrl+Alt+klikšķis uzliek tos citam tāda paša veida objektam (kā ArchiCAD pipete)
     const grpOk = h.bl.type === "plan" && !h.wall && GRP.includes(h.it.k) && h.it.lv !== "loft";
@@ -2110,6 +2191,11 @@
       const st = e.shiftKey ? 1 : 15; g = Math.round(g / st) * st; g = ((g % 360) + 540) % 360 - 180; drag.ang = g;
       if (drag.moved) rotGhost(drag); return;
     }
+    if (drag.zone === "shh") {
+      const f = lv(drag.h.it.lv).furniture[drag.h.it.i];
+      drag.sh = shPick(f, a, e.altKey);
+      if (drag.moved) shGhost(drag); return;
+    }
     if (drag.moved) showGhost(drag, applyC(drag, drag.dx, drag.dy));
     if (drag.moved && drag.gp0 && !drag.nudge) {   // kursors uz punkta ~0,6 s: tas kļūst par atsauci (SketchUp secinājums)
       clearTimeout(drag.dwT); const cp = a.slice();
@@ -2185,6 +2271,16 @@
     }
     const d = drag; drag = null; document.body.style.cursor = ""; clearTimeout(d.dwT);
     if (d.zone === "rot") { const deg = d.moved ? d.ang : 90; if (deg) post({ t: "edit", model: rotate(clone(M), d.h.it.lv, d.h.it.i, d.boxes, deg), sel }); else drawSel(); return; }
+    if (d.zone === "shh") {
+      document.querySelectorAll("g.mm-ov .gh").forEach(x => x.remove());
+      if (!d.moved || !d.sh) { post({ t: "hint", text: "Velc zilo punktu uz jebkuru dušas sienu, lai mainītu galvas un maisītāja vietu." }); drawSel(); return; }
+      const N = clone(M), f = baseF(lv(d.h.it.lv, N).furniture[d.h.it.i]);
+      if (f[4] == null) f[4] = []; if (!(+f[5])) f[5] = f[3];
+      if (!f[6] || typeof f[6] !== "object") f[6] = {};
+      f[6].siena = d.sh.wl;
+      if (d.sh.pos) f[6].pos = d.sh.pos; else delete f[6].pos;
+      post({ t: "edit", model: N, sel }); return;
+    }
     if (!d.moved && d.h && d.h.wall) {   // klikšķis uz sienas (bez vilkšanas): siena kļūst izvēlēta; tad var ierakstīt mm (piem. -1000 un Enter)
       const w = d.h.it.w; wBuf = "";
       sel = { k: "wall", i: w.axis + ":" + Math.round(w.lo), lv: d.h.it.lv, w: { axis: w.axis, lo: w.lo, hi: w.hi, ext: !!w.ext, poly: !!w.poly, v0: w.v0, v1: w.v1, free: w.free }, at: [Math.round(d.h.p[0]), Math.round(d.h.p[1])] };
