@@ -782,7 +782,9 @@ button, input, select, textarea { font-family: var(--f-ui); transition: backgrou
 /* virsraksta josla: gaiša, caurspīdīga, kā macOS loga rīkjosla */
 header { background: var(--brand); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--line2); color: var(--chrome-ink); min-height: 48px; position: relative; z-index: 10; }   /* izkrītošie logi (Rakstlaukums) virs labās joslas sticky virsrakstiem */
 header .mark { color: var(--chrome-mut); border-right-color: var(--line2); line-height: 48px; font-weight: 700; letter-spacing: .2em; }
-header h1 { color: var(--chrome-ink); font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+header h1 { color: var(--chrome-ink); font-size: 15px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis; padding: 4px 8px; margin: 0 -2px; border-radius: var(--r); cursor: pointer; flex: none; }
+header h1:hover, header h1:focus-visible { background: var(--hover); outline: none; }
+header #hNameEd { font: 600 15px/1.2 var(--f-ui); letter-spacing: -.01em; height: 30px; min-width: 120px; width: 180px; max-width: 280px; padding: 2px 8px; margin: 0 -2px; flex: none; background: var(--field); color: var(--chrome-ink); border: 1px solid var(--accent); border-radius: var(--r); box-shadow: 0 0 0 3px var(--acc-soft); }
 header .tag { color: var(--chrome-mut); border-left-color: var(--line2); }
 header .tb > button, header .tb > .expw > button { color: var(--chrome-ink); border-radius: var(--r); }
 header .tb > button:hover:not(:disabled), header .tb > .expw > button:hover, header .tb > .expw > button[aria-expanded="true"] { background: var(--hover); color: var(--chrome-ink); }
@@ -929,7 +931,7 @@ header .tb > #bRepl { margin-left: 6px; padding-left: 11px; border-left: 1px sol
 
 <header>
   <span class="mark">SBE</span>
-  <h1 id="hName">__MM_NAME__</h1>
+  <h1 id="hName" tabindex="0" title="Klikšķini, lai mainītu projekta nosaukumu">__MM_NAME__</h1>
   <span class="tag" id="hTag">Skices labošana</span>
   <span class="sp"></span>
   <div class="tb">
@@ -1619,7 +1621,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       } }
     { const ft = document.createElement("div"); ft.className = "rfoot"; const ca = document.createElement("button"); ca.type = "button"; ca.textContent = "Atcelt"; ca.title = "Atcelt izmaiņas, kas veiktas šajā panelī"; ca.onclick = ribCancel; const sv = document.createElement("button"); sv.type = "button"; sv.className = "sv"; sv.textContent = "Saglabāt noformējumu"; sv.onclick = () => ribToggle(false); ft.append(ca, sv); R.appendChild(ft); }
   }
-  function buttons() { try { varHead(); } catch (e) { console.error("varHead", e.message); } ribbon(); try { matsPane(); } catch (e) { console.error("matsPane", e.message); } try { topSync(); } catch (e) {} gClrSync(); $("bUndo").disabled = !undo.length; $("bRedo").disabled = !redo.length; const nm = (() => { const P = model.projekts || {}; return "modela_nosaukums" in P ? P.modela_nosaukums : (model.nosaukums || ""); })(); $("hName").textContent = nm || "Bez nosaukuma"; const A = (model.projekts || {}).ar; $("hTag").textContent = A && A.on ? `AR projekts · ${AR_ALL.length - (A.off || []).length} lapas` : "Skices labošana"; }
+  function buttons() { try { varHead(); } catch (e) { console.error("varHead", e.message); } ribbon(); try { matsPane(); } catch (e) { console.error("matsPane", e.message); } try { topSync(); } catch (e) {} gClrSync(); $("bUndo").disabled = !undo.length; $("bRedo").disabled = !redo.length; const nm = (() => { const P = model.projekts || {}; return "modela_nosaukums" in P ? P.modela_nosaukums : (model.nosaukums || ""); })(); $("hName").textContent = nm || "Bez nosaukuma"; document.title = (nm || "Bez nosaukuma") + " rasējuma redaktors"; const A = (model.projekts || {}).ar; $("hTag").textContent = A && A.on ? `AR projekts · ${AR_ALL.length - (A.off || []).length} lapas` : "Skices labošana"; }
   $("bRib").onclick = e => { e.stopPropagation(); ribToggle(!ribOpen); };
   $("bUndo").onclick = doUndo; $("bRedo").onclick = doRedo;
   { // [UI2] krāsu režīms: Auto (kā sistēmā) → Gaišs → Tumšs; izvēli atceras šajā pārlūkā
@@ -4528,6 +4530,32 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   document.querySelectorAll("#topLang button").forEach(b => b.onclick = () => { const n = clone(model); n.projekts = n.projekts || {}; n.projekts.lang = b.dataset.lg; view = null; commit(n); syncTb(); });
   $("tbAdr").onchange = () => { const n = clone(model); n.projekts = n.projekts || {}; n.projekts.adrese = $("tbAdr").value.split("\n").map(x => x.trim()).filter(Boolean); commit(n); syncTb(); };   // objekta adrese Skices rakstlaukumā; tukšs = bez adreses
   $("tbName").onchange = () => { const n = clone(model); n.projekts = n.projekts || {}; n.projekts.modela_nosaukums = $("tbName").value.trim(); commit(n); syncTb(); };
+  { // projekta nosaukuma labošana tieši galvenē (klikšķis uz #hName)
+    const hn = $("hName");
+    const editHName = () => {
+      if ($("hNameEd")) return;
+      const old = tbName(model), inp = document.createElement("input");
+      inp.id = "hNameEd"; inp.type = "text"; inp.value = old; inp.placeholder = "Projekta nosaukums";
+      inp.style.width = Math.max(120, Math.min(280, Math.round(hn.getBoundingClientRect().width) + 34)) + "px";
+      let done = false;
+      const close = save => {
+        if (done) return; done = true;
+        const nv = inp.value.trim();
+        inp.remove(); hn.hidden = false;
+        if (save && nv !== old) {
+          const n = clone(model); n.projekts = n.projekts || {}; n.projekts.modela_nosaukums = nv;
+          commit(n); syncTb();
+          if (!$("razView").hidden) setTimeout(razBuild, 50);
+          status("Projekta nosaukums mainīts.");
+        }
+      };
+      inp.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); close(true); } else if (e.key === "Escape") { e.preventDefault(); close(false); } });
+      inp.addEventListener("blur", () => close(true));
+      hn.hidden = true; hn.after(inp); inp.focus(); inp.select();
+    };
+    hn.onclick = editHName;
+    hn.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); editHName(); } };
+  }
   const setLogo = v => { const n = clone(model); n.projekts = n.projekts || {}; if (v) n.projekts.logo = v; else delete n.projekts.logo; commit(n); syncTb(); };
   // ---- ražošanas režīma rakstlaukums: tie paši projekta lauki kā skicei, tāpēc abi režīmi ir sinhroni ----
   const rzAfter = () => { syncTb(); if (!$("razView").hidden) setTimeout(razBuild, 50); };
