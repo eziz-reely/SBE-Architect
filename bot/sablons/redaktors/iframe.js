@@ -818,7 +818,7 @@
     ((M.axes || {})[axis] || []).forEach(a => c.push(a[0]));
     { // C24 karkasa ārmala (fasādes apdares biezums no sienas konstrukcijas): pielipšana pret karkasu, ne tikai pret apšuvuma virsmu
       let c24 = 0; try { const PPc = (AR.projekts || {}).pamatu_plans || {}, S1 = (AR.layers && AR.layers.S1 && AR.layers.S1.layers) || [], ik = S1.findIndex(l => /karkas/i.test(l[0]));
-        c24 = PPc.c24 != null ? +PPc.c24 : ik > 0 ? S1.slice(0, ik).reduce((q, l) => q + (+l[1] || 0), 0) : 0; } catch (_) { c24 = 0; }
+        c24 = PPc.c24 != null ? +PPc.c24 : ik > 0 ? S1.slice(0, ik).reduce((q, l) => q + (l[2] === "n" ? 0 : +l[1] || 0), 0) : 0; } catch (_) { c24 = 0; }
       if (c24 > 5) c.push(c24, (X ? M.W : M.D) - c24);
     }
     { const bl = blocks().find(q => q.type === "plan" && q.lv === l); if (bl) c.push(...guidesLocal(bl.g, axis)); }   // palīglīnijas (lapas koordinātes → plāna): viegli pielīp
@@ -842,7 +842,7 @@
   }
   function snapWallFirst(l, axis, v, rad0) {   // terases stūris/mala: vispirms pielīp mājas ārsienas malai (kontūra, C24 ārmala), tikai tad citiem punktiem (asis, logi, palīglīnijas)
     const X = axis === "x", wp = [0, X ? M.W : M.D]; (M.poly || []).forEach(q => wp.push(X ? q[0] : q[1]));
-    try { const PPc = (AR.projekts || {}).pamatu_plans || {}, S1 = (AR.layers && AR.layers.S1 && AR.layers.S1.layers) || [], ik = S1.findIndex(q => /karkas/i.test(q[0])), c24 = PPc.c24 != null ? +PPc.c24 : ik > 0 ? S1.slice(0, ik).reduce((q, a) => q + (+a[1] || 0), 0) : 0; if (c24 > 5) wp.push(c24, (X ? M.W : M.D) - c24); } catch (_) { /* nav karkasa */ }
+    try { const PPc = (AR.projekts || {}).pamatu_plans || {}, S1 = (AR.layers && AR.layers.S1 && AR.layers.S1.layers) || [], ik = S1.findIndex(q => /karkas/i.test(q[0])), c24 = PPc.c24 != null ? +PPc.c24 : ik > 0 ? S1.slice(0, ik).reduce((q, a) => q + (a[2] === "n" ? 0 : +a[1] || 0), 0) : 0; if (c24 > 5) wp.push(c24, (X ? M.W : M.D) - c24); } catch (_) { /* nav karkasa */ }
     const r1 = Math.max(pxmm(l, 10, 200), rad0 || 0); let best = null; wp.forEach(t => { if (Math.abs(t - v) < r1 && (best == null || Math.abs(t - v) < Math.abs(best - v))) best = t; });
     return best != null ? best : snapAx(l, axis, v, rad0 != null ? Math.min(rad0, pxmm(l, 6, 100)) : pxmm(l, 6, 100));
   }

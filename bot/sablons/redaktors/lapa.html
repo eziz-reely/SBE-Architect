@@ -1454,9 +1454,10 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     commit(n); $("hint").textContent = "Ievietotas " + add + " mēbeles visā mājā." + (skip.length ? " Izlaistas: " + skip.join(", ") + "." : "") + " Atsauc ar Ctrl+Z.";
   }
   // būvasu piesaiste (centrs | c24 | fasade): pirmā un pēdējā ass uz ārsienu, starpasis pie ārsienas (arī spārnu) uz tuvāko kontūras malu
+  // C24 karkasa ārmalas attālums no fasādes: ārsienas (S1) kārtas līdz pirmajai C24 / izolācijas kārtai, bez "n" kārtām (tās biezumā neskaita)
+  function c24Off(n) { const S1 = (((n.projekts || {}).piragi_layers || {}).S1 || LAYERS0.S1.layers) || []; let c = 0; for (const l of S1) { if (/^C24/.test(l[0]) || l[2] === "i") break; if (l[2] !== "n") c += +l[1] || 0; } return c; }
   function snapAxes(n, v) {
-    const T0 = Math.min(...n.rooms.flatMap(r => r.r.map(q => q[0]))), S1 = (((n.projekts || {}).piragi_layers || {}).S1 || LAYERS0.S1.layers) || [];
-    let c24 = 0; for (const l of S1) { if (/^C24/.test(l[0])) break; c24 += +l[1] || 0; }
+    const T0 = Math.min(...n.rooms.flatMap(r => r.r.map(q => q[0]))), c24 = c24Off(n);
     const off = v === "fasade" ? 0 : v === "c24" ? c24 : T0 / 2;
     [["x", n.W], ["y", n.D]].forEach(([k, S]) => { const A = (n.axes || {})[k]; if (!A || A.length < 2) return; A[0][0] = +off.toFixed(1); A[A.length - 1][0] = +(S - off).toFixed(1);
       // starpasis, kas atrodas pie ārsienas (arī mājas spārnu): pielīdzina tuvākajai kontūras malai ±off uz iekšu
@@ -1965,7 +1966,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     if (w && mode !== "cancel") { const e = { n: (name || "").trim() || (mode === "replace" ? "Dzīvojamā māja" : "Terase"), poly: w }; N.apbuve = mode === "replace" ? [e] : apbList(N).concat([e]); }
     commit(N);
   }
-  const axOff = snap => { if (snap === "fasade" || snap === "brivi") return 0; const S1 = (((model.projekts || {}).piragi_layers || {}).S1 || LAYERS0.S1.layers) || []; let c = 0; for (const l of S1) { if (/^C24/.test(l[0])) break; c += +l[1] || 0; } return c; };
+  const axOff = snap => (snap === "fasade" || snap === "brivi") ? 0 : c24Off(model);
   // ---- logu rīka josla: visas mājas logu iestatījumi (tie paši, kas sadaļā Materiāli) ----
   function winGlobal(box) {
     const P = model.projekts || {}, wt = winTone(P), opts = {}, SPq = P.palodzes_prof || {};
@@ -2593,8 +2594,16 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     g2.appendChild(field("Aplodas", co, (n, v) => { if (v === "mix") return; [...(n.windows || []), ...(n.gableWins || [])].forEach(w => setCas(w, v)); }, copts, "full"));
     { // mājas izmēri: garums, platums, kores augstums, jumta slīpums
       const I = model.ievade || {}, J = model.jumts || {}, gs = group("Mājas izmēri", host);
-      gs.appendChild(field("Garums, mm", model.W, (n, v) => { toFrame({ mmSize: { W: Math.round(v), D: model.D } }); throw "async"; }));
-      gs.appendChild(field("Platums, mm", model.D, (n, v) => { toFrame({ mmSize: { W: model.W, D: Math.round(v) } }); throw "async"; }));
+      { // izmērus var ievadīt pēc fasādes, C24 karkasa ārmalas vai būvasīm (apaļi skaitļi paneļu izstrādei); modelī vienmēr glabājas fasādes gabarīts
+        const P0 = model.projekts || {}, ref = P0.izmeru_ref || "fasade", T0 = Math.min(...model.rooms.flatMap(r => r.r.map(q => q[0]))), ap = P0.asu_piesaiste || "c24";
+        const off = ref === "c24" ? c24Off(model) : ref === "asis" ? (ap === "fasade" ? 0 : ap === "c24" ? c24Off(model) : T0 / 2) : 0, r1 = v => Math.round(v * 10) / 10;
+        const nm = { fasade: "fasāde", c24: "karkass", asis: "būvasis" }[ref];
+        gs.appendChild(field("Izmērus ievada pēc", ref, (n, v) => { n.projekts = n.projekts || {}; if (v === "fasade") delete n.projekts.izmeru_ref; else n.projekts.izmeru_ref = v; },
+          { fasade: "Fasādes ārmalas", c24: "C24 karkasa ārmalas", asis: "Būvasīm" }, "full"));
+        gs.appendChild(field(`Garums (${nm}), mm`, r1(model.W - 2 * off), (n, v) => { toFrame({ mmSize: { W: r1(v + 2 * off), D: model.D } }); throw "async"; }));
+        gs.appendChild(field(`Platums (${nm}), mm`, r1(model.D - 2 * off), (n, v) => { toFrame({ mmSize: { W: model.W, D: r1(v + 2 * off) } }); throw "async"; }));
+        if (off) { const nt = document.createElement("small"); nt.className = "full"; nt.textContent = `Fasādes gabarīts ${r1(model.W)} × ${r1(model.D)} mm (${nm} ${r1(off)} mm no fasādes katrā pusē).`; gs.appendChild(nt); }
+      }
       gs.appendChild(field("Kores augstums, mm", I.augstums || 0, (n, v) => { n.ievade = n.ievade || {}; n.ievade.augstums = Math.max(3000, Math.min(9000, Math.round(v))); roofFix(n); }));
       if (!monoNums(model)) gs.appendChild(field("Ārsienu augstums (dzega), mm", J.eave || 0, (n, v) => {   // sienu augstums zem jumta (tur, kur nav frontona); jumts nolaižas vai paceļas līdzi, slīpums paliek
         const pt = +(n.jumts || {}).pitch || 30, plat = ((n.projekts || {}).pamati || "stabveida") === "platne", ev = Math.max(2000, Math.min(5000, Math.round(v)));
