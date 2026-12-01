@@ -827,7 +827,7 @@
     { const bl = blocks().find(q => q.type === "plan" && q.lv === l); if (bl) c.push(...guidesLocal(bl.g, axis)); }   // palīglīnijas (lapas koordinātes → plāna): viegli pielīp
     return c;
   }
-  window.MMSNAP = { pts: snapPts, walls: (l, a) => wallEdges(l, a) };   // pārbaudei (konsolē): visi pielipšanas punkti pa asi
+  window.MMSNAP = { pts: snapPts, walls: (l, a) => wallEdges(l, a), mids: (l, a) => wallMids(l, a) };   // pārbaudei (konsolē): visi pielipšanas punkti pa asi
   function furnEdges(l, axis) {   // mēbeļu malas (mēram un sienu galiem)
     const bl = blocks().find(b => b.type === "plan" && b.lv === l); if (!bl) return [];
     let bx; try { bx = furnBoxes(bl); } catch (_) { return []; }
@@ -2431,6 +2431,8 @@
     { const E = [...new Set(P.map(t => +(+t).toFixed(1)))].sort((a, b) => a - b);   // esošās sienas ass (vidus): jaunā starpsiena turpina to pašā līnijā
       E.forEach((a, i) => { for (let j = i + 1; j < E.length && E[j] - a <= 320; j++) if (E[j] - a >= 90) C.push((a + E[j]) / 2); }); }
     C.forEach(cc => { if (Math.abs(cc - v) < 150 && (best == null || Math.abs(cc - v) < Math.abs(best - v))) best = cc; });
+    { const md = wallMids(l, axis); let bm = null; md.forEach(t => { if (Math.abs(t - v) < Math.max(150, pxmm(l, 10, 250)) && (bm == null || Math.abs(t - v) < Math.abs(bm - v))) bm = t; });   // sienas vidus: priekšroka pret citiem punktiem
+      if (bm != null) return { v: Math.round(bm * 10) / 10, hit: true, mid: true }; }
     return best != null ? { v: best, hit: true } : { v: r10(v), hit: false };
   }
   function roomRects(X) { return (X.rooms || []).flatMap((rm, ri) => rm.r.map((q, qi) => ({ ri, qi, b: [q[0], q[1], q[0] + q[2], q[1] + q[3]] }))); }
@@ -2485,7 +2487,31 @@
     if (!ok.length) { const e = partitionSpec(X, vertical, c, a, b); return { err: e.err || "Šeit starpsienu likt nevar." }; }
     return { segs: ok, a: ok[0][0], b: ok[ok.length - 1][1] };
   }
+  // starpsiena pāri zonu robežai bez sienas (piem. pēc kontūras maiņas vai dzēstas sienas): telpu malas tiek pārbīdītas līdz sienas virsmām, sprauga = siena
+  function trimAcross(N, vertical, c, a, b) {
+    if (b < a) [a, b] = [b, a];
+    const h = PTv() / 2, lo = c - h, hi = c + h, hits = [];
+    N.rooms.forEach((rm, ri) => (rm.r || []).forEach((q, qi) => {
+      const U0 = vertical ? q[0] : q[1], U1 = U0 + (vertical ? q[2] : q[3]), V0 = vertical ? q[1] : q[0], V1 = V0 + (vertical ? q[3] : q[2]);
+      if (Math.min(U1, hi) - Math.max(U0, lo) > 1 && Math.min(V1, b) - Math.max(V0, a) > 50) hits.push({ ri, qi, q, U0, U1, V0, V1 });
+    }));
+    if (hits.length < 2 || hits.some(e => (e.U0 < lo - 1 && e.U1 > hi + 1) || e.V0 < a - 300 || e.V1 > b + 300)) return null;   // kāda telpa iet pāri visai joslai: parastais ceļš
+    if (!hits.some(e => e.U0 < lo - 1) || !hits.some(e => e.U1 > hi + 1)) return null;   // vajag telpas abās pusēs
+    const set = (e, u0, u1) => { const q = e.q; if (vertical) { q[0] = +u0.toFixed(1); q[2] = +(u1 - u0).toFixed(1); } else { q[1] = +u0.toFixed(1); q[3] = +(u1 - u0).toFixed(1); } };
+    const dead = [];
+    for (const e of hits) {
+      if (e.U0 >= lo - 1 && e.U1 <= hi + 1) { dead.push(e); continue; }
+      if (e.U0 < lo) { set(e, e.U0, lo); e.U1 = lo; } else { set(e, hi, e.U1); e.U0 = hi; }
+      if (e.U1 - e.U0 < PMINR) {   // šaura josla drīkst palikt, ja tā pieslēdzas tās pašas telpas taisnstūrim
+        const edge = e.U1 === lo ? e.U0 : e.U1, ok = (N.rooms[e.ri].r || []).some(o => { if (o === e.q) return false; const oU0 = vertical ? o[0] : o[1], oU1 = oU0 + (vertical ? o[2] : o[3]), oV0 = vertical ? o[1] : o[0], oV1 = oV0 + (vertical ? o[3] : o[2]); return (Math.abs(oU1 - edge) < 1 || Math.abs(oU0 - edge) < 1) && oV0 <= e.V0 + 1 && oV1 >= e.V1 - 1; });
+        if (!ok) return { err: "Starpsiena par tuvu sienai: telpa kļūtu šaurāka par " + PMINR + " mm." };
+      }
+    }
+    dead.forEach(e => { N.rooms[e.ri].r = N.rooms[e.ri].r.filter(q => q !== e.q); });
+    return { N };
+  }
   function addPartitionAcross(N, vertical, c, a, b) {
+    { const t = trimAcross(N, vertical, c, a, b); if (t) return t; }
     const pl = acrossPlan(N, vertical, c, a, b); if (pl.err) return pl;
     for (const sg of pl.segs) { const r = addPartition(N, vertical, c, sg[0], sg[1]); if (r.err) return r; }
     return { N };
@@ -2666,7 +2692,17 @@
         const parts = []; if (a > s0 + 1) parts.push([s0, a]); if (b < s1 - 1) parts.push([b, s1]); return parts.map(([u0, u1]) => { const n = wl.slice(); n[p] = u0; n[q] = u1 - u0; return n; }); }); });
       (M.freeWalls || []).forEach(f => W.push([f[0], f[1], f[2], f[3], f[4]]));
     }
+    W = W.map(w => w.slice());
+    for (let i = 0; i < W.length; i++) for (let j = W.length - 1; j > i; j--) {   // vienas līnijas posmi pāri krustojumam = viena siena
+      const A = W[i], B = W[j]; if (A[4] !== B[4]) continue;
+      const [p, q, a, b] = A[4] === "v" ? [1, 3, 0, 2] : [0, 2, 1, 3];
+      if (Math.abs(A[a] - B[a]) > 1 || Math.abs(A[b] - B[b]) > 1 || B[p] > A[p] + A[q] + 200 || A[p] > B[p] + B[q] + 200) continue;
+      const s0 = Math.min(A[p], B[p]), s1 = Math.max(A[p] + A[q], B[p] + B[q]); A[p] = s0; A[q] = s1 - s0; W.splice(j, 1); j = W.length;
+    }
     return W;
+  }
+  function wallMids(l, axis) {   // sienu vidus punkti gar sienu (kā ArchiCAD vidus snap)
+    const X = axis === "x"; return wallStrips(l).filter(w => (w[4] === "h") === X).map(w => X ? w[0] + w[2] / 2 : w[1] + w[3] / 2);
   }
   function wallEdges(l, axis) {   // sienu virsmas un gali pa asi + ārsienas iekšpuse
     const X = axis === "x", c = [T, (X ? M.W : M.D) - T];
@@ -3150,10 +3186,11 @@
         rect(g, bb, true, k, 0); label(g, bb[0], bb[1] - 2.2 / k, place.w ? `${Math.round(b - a)} mm` : "klikšķis: sākums · otrs klikšķis tajā pašā vietā: visa siena", k); return;
       }
       const sx = place.p0 ? null : partC(bl.lv, "x", p[0]), sy = place.p0 ? null : partC(bl.lv, "y", p[1]);
-      if (!place.p0) { snapMark(g, [sx.hit ? sx.v : p[0], sy.hit ? sy.v : p[1]], sx.hit || sy.hit, k); label(g, p[0], p[1] - 2.2 / k, "Starpsiena: uzklikšķini sākumu (pie sienas)", k); return; }
+      if (!place.p0) { snapMark(g, [sx.hit ? sx.v : p[0], sy.hit ? sy.v : p[1]], sx.hit || sy.hit, k); label(g, p[0], p[1] - 2.2 / k, (sx.mid || sy.mid ? "Sienas vidus · " : "") + "Starpsiena: uzklikšķini sākumu (pie sienas)", k); return; }
       const a = place.p0, vertical = Math.abs(p[1] - a[1]) >= Math.abs(p[0] - a[0]), h = PTv() / 2;
       const c = partC(bl.lv, vertical ? "x" : "y", vertical ? a[0] : a[1]).v, v0 = snapAx(bl.lv, vertical ? "y" : "x", vertical ? a[1] : a[0], 300), v1 = snapAx(bl.lv, vertical ? "y" : "x", vertical ? p[1] : p[0], 300);
-      const sp = acrossPlan(M, vertical, c, v0, v1), A = sp.err ? Math.min(v0, v1) : sp.a, B = sp.err ? Math.max(v0, v1) : sp.b;
+      let sp = acrossPlan(M, vertical, c, v0, v1); if (sp.err) { const t = trimAcross(clone(M), vertical, c, v0, v1); if (t && !t.err) sp = { a: Math.min(v0, v1), b: Math.max(v0, v1) }; }
+      const A = sp.err ? Math.min(v0, v1) : sp.a, B = sp.err ? Math.max(v0, v1) : sp.b;
       const bb = vertical ? [c - h, A, c + h, B] : [A, c - h, B, c + h];
       rect(g, bb, true, k, 0); label(g, bb[0], bb[1] - 2.2 / k, sp.err ? sp.err : `${Math.round(B - A)} mm`, k); return;
     }
