@@ -114,6 +114,24 @@ def _mm_extra(cad):
     a = 'function cadPlan(parent, v, opt = {}) {'
     assert a in cad, 'SBE cad.js: nav atrasts cadPlan'
     cad = cad.replace(a, TINT + a, 1)
+    # [MM] duša: taisnstūris (platums × dziļums), stikla sienu var izslēgt, dušas galva uz sienas vai griestos
+    a = 'const shower = (x, y, sz, glass) => {'
+    assert a in cad, 'SBE cad.js: nav atrasts shower'
+    i0 = cad.index(a); i1 = cad.index('\n  };', i0) + 5
+    cad = cad[:i0] + '''const shower = (x, y, w, glass, d, o) => {   // [MM] d = dziļums (nav = kvadrāts); o = { stikls: 0 bez stikla, galva: "siena" | "griesti" }
+    d = +d || w; o = o || {}; glass = glass || []; const cx = x + w / 2, cy = y + d / 2, m = Math.min(w, d);
+    R(x, y, w, d);
+    R(x + 40, y + 40, w - 80, d - 80, { rx: 30, sw: 3 });
+    Ln(x + 40, y + 40, cx - 40, cy - 40); Ln(x + w - 40, y + 40, cx + 40, cy - 40);
+    Ln(x + 40, y + d - 40, cx - 40, cy + 40); Ln(x + w - 40, y + d - 40, cx + 40, cy + 40);
+    R(cx - 55, cy - 55, 110, 110, { rx: 10, sw: 3 });
+    if (o.stikls !== 0) glass.forEach(sd => { const g = { n: [x, y, x + w, y], s: [x, y + d, x + w, y + d], w: [x, y, x, y + d], e: [x + w, y, x + w, y + d] }[sd]; if (g) Ln(...g, { sw: 12, stroke: "#8f8f8f" }); });
+    if (o.galva === "griesti") { const r = Math.max(80, Math.min(150, m / 2 - 120)); Ci(cx, cy, r, { sw: 4, dash: true, fill: "none" }); }
+    else if (o.galva === "siena") {   // pie sienas, kurā nav stikla: turētājs un galva
+      const wl = ["n", "w", "e", "s"].find(q => !glass.includes(q)) || "n", k = { n: [cx, y, 0, 1], s: [cx, y + d, 0, -1], w: [x, cy, 1, 0], e: [x + w, cy, -1, 0] }[wl], P = t => [k[0] + k[2] * t, k[1] + k[3] * t];
+      Ln(...P(15), ...P(125), { sw: 10 }); Ci(...P(190), 70, { sw: 4 }); Ci(...P(190), 30, { sw: 3 });
+    }
+  };''' + cad[i1:]
     cad = cad.replace('fill: roofSeams() ? "#40464b" : "url(#shingle)"', 'fill: mmRoofFill(roofSeams() ? "#40464b" : "url(#shingle)")')   # [MM] jumta toņa izvēle
     # [MM] piezīmes plānā: projekts.notes_off sarakstā esošās netiek zīmētas; katra piezīme ir atsevišķa grupa ar data-note (dzēšanai redaktorā)
     a = '  notes.forEach((t, i) => { const ls = wrap(t, 64); T_(ex, 0, yL, `${i + 1}.`, { fs: 2.4, fill: "#333" }); ls.forEach((l, j) => T_(ex, 5, yL + j * 3.6, l, { fs: 2.4, fill: "#333" })); yL += ls.length * 3.6 + 1; });'

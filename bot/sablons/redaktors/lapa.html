@@ -3846,7 +3846,13 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         const nt = document.createElement("p"); nt.className = "note full"; nt.textContent = "Moduļi iet pa kreisi uz labi ar ◀ ▶ norādītajā secībā, brīvo vietu aizpilda skapīši. Garumu maina ar lauku vai velkot malu."; g.append(nt);
       }
       if (nm === "Ci") g.append(field("Rādiuss, mm", base[3], (n, v) => { B(n)[3] = v; }));
-      if (nm === "armchair" || nm === "shower") g.append(field("Izmērs, mm", base[3], (n, v) => { B(n)[3] = v; }));
+      if (nm === "armchair") g.append(field("Izmērs, mm", base[3], (n, v) => { B(n)[3] = v; }));
+      if (nm === "shower") {   // duša: platums, dziļums (garāku var arī pastiept aiz malas), stikla siena, dušas galva
+        const sh = f => { if (f[4] == null) f[4] = []; if (!(+f[5])) f[5] = f[3]; if (!f[6] || typeof f[6] !== "object") f[6] = {}; return f; }, o = base[6] && typeof base[6] === "object" ? base[6] : {};
+        g.append(field("Platums, mm", base[3], (n, v) => { const f = sh(B(n)); f[3] = Math.max(600, v); }), field("Dziļums, mm", +base[5] || base[3], (n, v) => { const f = sh(B(n)); f[5] = Math.max(600, v); }));
+        g.append(field("Stikla siena", o.stikls === 0 ? "0" : "1", (n, v) => { const f = sh(B(n)); if (v === "0") f[6].stikls = 0; else delete f[6].stikls; }, { 1: "Ir", 0: "Nav" }));
+        g.append(field("Dušas galva", o.galva || "", (n, v) => { const f = sh(B(n)); if (v) f[6].galva = v; else delete f[6].galva; }, { "": "Nav", siena: "Uz sienas", griesti: "Griestos (lietus)" }));
+      }
     }
     p.append(h, sub, g);
     const r = document.createElement("div"); r.className = "row";

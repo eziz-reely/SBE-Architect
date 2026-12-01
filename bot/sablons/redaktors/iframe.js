@@ -628,13 +628,15 @@
     if (t === "bed") return f[5] === "n" || f[5] === "s" ? { x: 4, y: 3 } : { x: 3, y: 4 };
     if (t === "sofaL") return { x: 3, y: 5 };
     if (t === "kapnes" || t === "kapnesL") return { x: 3, y: 4 };
-    if (t === "shower" || t === "armchair") return { x: 3, y: 3 };
+    if (t === "shower") return { x: 3, y: 5 };   // duša: platums [3], dziļums [5] (nav = kvadrāts)
+    if (t === "armchair") return { x: 3, y: 3 };
     if (t === "Ci") return { x: 3, y: 3, ci: true };
     if (["R", "wardrobe", "desk", "basin", "sofa", "galds", "kitchen", "mmF"].includes(t)) return { x: 3, y: 4 };
     return null;
   }
   // grow one end of a piece along its own x or y by g mm (negative shrinks)
   function grow(f, sp, ax, end, g) {
+    if (f[0].replace(/[13]$/, "") === "shower" && !(+f[5])) { if (f[4] == null) f[4] = []; f[5] = f[3]; }
     const i = sp[ax], pi = ax === "x" ? 1 : 2, min = sp.ci ? 100 : f[0].startsWith("sofaL") && ax === "y" ? 300 : 200;
     if (sp.ci) { const r = Math.max(min, f[3] + g / 2); g = (r - f[3]) * 2; f[3] = +r.toFixed(1); f[pi] = +(f[pi] + (end === "hi" ? g / 2 : -g / 2)).toFixed(1); return; }
     const v = Math.max(min, f[i] + g); g = v - f[i]; f[i] = +v.toFixed(1);
@@ -720,7 +722,7 @@
     const t = String(q[0]).replace(/[13]$/, ""); if (!BATH.includes(t)) return null;
     if (t === "toilet") { const w = q[4] || (q[3] < 0 ? "s" : "n"), dp = q[5] === "k" ? 660 : 540; return { t, q, al: 700, dp, wall: w, c: w === "e" ? [q[1] - dp / 2, q[2]] : w === "w" ? [q[1] + dp / 2, q[2]] : w === "n" ? [q[1], q[2] + dp / 2] : [q[1], q[2] - dp / 2] }; }
     if (t === "basin") { const w = q[5] || "n", H = w === "n" || w === "s"; return { t, q, al: H ? q[3] : q[4], dp: H ? q[4] : q[3], wall: w, c: [q[1] + q[3] / 2, q[2] + q[4] / 2] }; }
-    if (t === "shower") { const g = q[4] || []; return { t, q, al: q[3], dp: q[3], wall: DIRS.find(d => !g.includes(d)) || "n", c: [q[1] + q[3] / 2, q[2] + q[3] / 2] }; }
+    if (t === "shower") { const g = q[4] || [], d = +q[5] || q[3], wl = DIRS.find(x => !g.includes(x)) || "n", H = wl === "n" || wl === "s"; return { t, q, al: H ? q[3] : d, dp: H ? d : q[3], wall: wl, c: [q[1] + q[3] / 2, q[2] + d / 2] }; }
     return { t, q, al: 600, dp: 600, wall: DIRS[((Math.round(rot / 90) % 4) + 4) % 4], c: [q[1] + 300, q[2] + 300] };
   }
   const BATHMSG = "Tik šaurā telpā santehnika ar 600 mm brīvu vietu priekšā vairs nesaiet. Siena palika vietā: izdzēs kādu priekšmetu vai pabīdi mazāk.";
@@ -774,7 +776,7 @@
     const { sp, w, box } = P, q = sp.q, cx = (box[0] + box[2]) / 2, cy = (box[1] + box[3]) / 2, n = q[0], f1 = v => +v.toFixed(1);
     if (sp.t === "toilet") { const e = w === "e" ? [n, f1(r[2]), f1(cy), 1, "e"] : w === "w" ? [n, f1(r[0]), f1(cy), 1, "w"] : w === "n" ? [n, f1(cx), f1(r[1]), 1] : [n, f1(cx), f1(r[3]), -1]; if (q[5] === "k") { while (e.length < 5) e.push(null); e.push("k"); } return e; }
     if (sp.t === "basin") return [n, f1(box[0]), f1(box[1]), f1(box[2] - box[0]), f1(box[3] - box[1]), w, ...q.slice(6)];
-    if (sp.t === "shower") { const g = []; if (box[1] > r[1] + 1) g.push("n"); if (box[3] < r[3] - 1) g.push("s"); if (box[0] > r[0] + 1) g.push("w"); if (box[2] < r[2] - 1) g.push("e"); return [n, f1(box[0]), f1(box[1]), q[3], g, ...q.slice(5)]; }
+    if (sp.t === "shower") { const g = []; if (box[1] > r[1] + 1) g.push("n"); if (box[3] < r[3] - 1) g.push("s"); if (box[0] > r[0] + 1) g.push("w"); if (box[2] < r[2] - 1) g.push("e"); const bw = f1(box[2] - box[0]), bh = f1(box[3] - box[1]); return [n, f1(box[0]), f1(box[1]), bw, g, bw === bh && !(+q[5]) ? null : bh, ...q.slice(6)]; }
     const inner = [n, f1(cx - 300), f1(cy - 300), ...q.slice(3)], deg = { n: 0, e: 90, s: 180, w: 270 }[w];
     return deg ? ["_rot", deg, f1(cx), f1(cy), inner] : inner;
   }
