@@ -2144,6 +2144,36 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   let fid = 0;
   // viena loga augšmalu parasti maina kopīgajā laukā (Māja); atsevišķu logu atslēdz pēc apstiprinājuma
   let headUnlock = null;
+  // [MM] ārdurvju stili: sīktēls zīmēts ar to pašu funkciju kā fasādē (mmDoorFace rasējuma logā), tajā pašā rāmju tonī
+  const DSTIL = [["stikls", "Stikla josla", "garais rokturis"], ["metals", "Pilns metāls", "klasisks rokturis"], ["dekors", "Dekoratīvās", "stikla spraugas"]];
+  function doorOuter(m, d) { if (d.entry) return true; const th = +d.th || 0; return d.o === "h" ? (d.y <= 1 || d.y + th >= m.D - 1) : (d.x <= 1 || d.x + th >= m.W - 1) || th >= 250; }
+  function doorThumb(st, d) {
+    const W = d.w || 1000, H = d.h || 2100, dc = 100;
+    let inner = "";
+    try {
+      const cw = FR[live].contentWindow, sv = cw.document.createElementNS("http://www.w3.org/2000/svg", "svg"), C_ = cw.mmDoorCols();
+      cw.mmDoorFace(sv, 0, W, H, st, true, C_.leaf, C_.cas, dc);
+      inner = sv.innerHTML.replace(/url\(#glass\)/g, "#9fbccb");
+    } catch (_) {
+      inner = `<rect x="-100" y="${-H - dc}" width="${W + 200}" height="${H + dc}" fill="#2a2e31"/><rect x="0" y="${-H}" width="${W}" height="${H}" fill="#383E42" stroke="#111" stroke-width="10"/>`;
+    }
+    return `<svg viewBox="${-dc - 60} ${-H - dc - 60} ${W + 2 * dc + 120} ${H + dc + 120}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet"><rect x="${-dc - 60}" y="0" width="${W + 2 * dc + 120}" height="60" fill="#c7cbcf"/>${inner}</svg>`;
+  }
+  function doorStylePick(it, pick) {
+    const box = document.createElement("div"); box.className = "full";
+    const cap = document.createElement("p"); cap.className = "cap"; cap.textContent = "Ārdurvju stils (skats no ārpuses)"; box.appendChild(cap);
+    const row = document.createElement("div"); row.style.cssText = "display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px";
+    const cur = it.stils || "stikls";
+    DSTIL.forEach(([k, t, s2]) => {
+      const b = document.createElement("button"); b.type = "button"; b.title = t + " · " + s2;
+      const on = k === cur;
+      b.style.cssText = `display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border-radius:10px;cursor:pointer;background:${on ? "#eaf1fd" : "#fff"};border:${on ? "2px solid #2266d8" : "1px solid #d5d9de"}`;
+      b.innerHTML = `<div style="width:64px;height:118px">${doorThumb(k, it)}</div><b style="font-size:12px;font-weight:600">${t}</b><span style="font-size:11px;color:#6b7178">${s2}</span>`;
+      b.onclick = () => pick(k, t);
+      row.appendChild(b);
+    });
+    box.appendChild(row); return box;
+  }
   function headField(it, sel, set) {
     const key = sel.lv + ":" + sel.i, cur = it.head ?? 2100, glob = +((model.projekts || {}).logu_augsa) || 2100;
     const f = field("Augša, mm", cur, set, null, "full"), inp = f.querySelector("input");
@@ -3652,6 +3682,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       g.append(field("Platums, mm", it.len, (n, v) => { const w = S(n), c = w[key] + w.len / 2, old = w.len; w.len = Math.max(300, v); w[key] = Math.round(c - w.len / 2); if (w.parts && w.parts.length === 2) { w.parts[1].len = Math.max(200, w.parts[1].len + (w.len - old)); } fix(n); }),
         field("No stūra, mm", it[key], (n, v) => { S(n)[key] = v; fix(n); }),
         field("Palodze, mm", it.sill ?? 0, (n, v) => { S(n).sill = Math.max(sel.lv === "loft" ? gwBase(n) : 0, v); fix(n); }),
+        field("Augstums, mm", (it.head ?? 2100) - (it.sill ?? 0), (n, v) => { const w = S(n), hd = w.head ?? 2100; w.sill = Math.max(sel.lv === "loft" ? gwBase(n) : 0, hd - Math.max(200, v)); fix(n); }),   // loga augstums: augša paliek, mainās palodze
         headField(it, sel, (n, v) => { S(n).head = v; fix(n); }),
         field("Daļas", two ? "2" : "1", (n, v) => {
           const w = S(n);
@@ -3701,12 +3732,13 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       g.append(field("Aplodas", it.casing === 0 ? "0" : it.casingAll ? "all" : "1", (n, v) => { const w = S(n); delete w.casing; delete w.casingAll; if (v === "0") w.casing = 0; if (v === "all") w.casingAll = true; },
         { 1: "Augšā un sānos", all: "Visapkārt (arī apakšā)", 0: "Bez aplodām" }, "full"));
     } else if (sel.k === "door") {
-      h.textContent = it.entry ? "Ārdurvis" : "Durvis"; sub.textContent = where;
+      h.textContent = doorOuter(model, it) ? "Ārdurvis" : "Durvis"; sub.textContent = where;
       const key = it.o === "h" ? "x" : "y";
       const SW = it.o === "h" ? { 1: "Uz dienvidiem", "-1": "Uz ziemeļiem" } : { 1: "Uz austrumiem", "-1": "Uz rietumiem" };
       const HG = it.o === "h" ? { s: "Rietumu pusē", e: "Austrumu pusē" } : { s: "Ziemeļu pusē", e: "Dienvidu pusē" };
       void SW; void HG;
       g.append(field("Platums, mm", it.w, (n, v) => { S(n).w = Math.max(600, v); }), field("No stūra, mm", it[key], (n, v) => { S(n)[key] = v; }));
+      if (doorOuter(model, it)) g.append(doorStylePick(it, (k, t) => { const n = clone(model), d = S(n); if (k === "stikls") delete d.stils; else d.stils = k; commit(n); status("Ārdurvju stils: " + t.toLowerCase() + "."); }));   // ārdurvju stils ar sīktēliem (tāds pats zīmējums kā fasādē)
       { // ārsienas durvis: centrēt ārsienas posmā; ieejas robs ap durvīm (centrēts pret durvīm)
         const P = model.poly && model.poly.length > 2 ? model.poly : [[0, 0], [model.W, 0], [model.W, model.D], [0, model.D]], th = +it.th || wallTw(model), hz = it.o === "h", k = hz ? 1 : 0;
         const lo = hz ? it.y : it.x, E = P.map((a, i) => [a, P[(i + 1) % P.length]]).filter(([a, b]) => Math.abs(a[k] - b[k]) < 1);

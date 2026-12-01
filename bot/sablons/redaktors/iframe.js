@@ -227,7 +227,12 @@
         gut(LS, sd < 0 ? [ue - 170, -(ez + 330), ue + 10, -(ez - 40)] : [ue - 10, -(ez + 330), ue + 170, -(ez - 40)]);
         gut(LS[0] + s[0], [uc - 80, -(ez - 40), uc + 80, 250]);
       });
-      if (s === "south") (X.doors || []).forEach((d, i) => { if (d.entry) out.push({ k: "door", i, lv: "main", b: [d.x, -2100, d.x + d.w, 0], pad: 60, side: s }); });
+      (X.doors || []).forEach((d, i) => {   // visas ārdurvis savā fasādē (klikšķis atlasa, panelī stils)
+        const od = window.mmOutDoor ? window.mmOutDoor(X, d) : d.entry, sd = window.mmWinSide ? window.mmWinSide(X, d) : "south";
+        if (!od || sd !== s) return;
+        const a = d.o === "h" ? d.x : d.y, u0 = Math.min(mapU(s, a), mapU(s, a + d.w)), H = d.h || 2100;
+        out.push({ k: "door", i, lv: "main", b: [u0, -H, u0 + d.w, 0], pad: 60, side: s });
+      });
     }
     return out;
   }
@@ -407,6 +412,10 @@
       // tikai viens augstuma mērs (lielākais): malu augstumi (piem. 1059) nav vajadzīgi
       if (H.hMax > Math.max(H.hL, H.hR) + 1) vd((u0 + u1) / 2, H.hMax); else if (H.hL >= H.hR) vd(u0 + nx, H.hL); else vd(u1 - nx, H.hR);
     }
+    if (it.k === "win" || it.k === "door" || (it.k === "gw" && X.gableWins[it.i] && X.gableWins[it.i].z1)) {   // loga / durvju augstums ailā (kā palodzes mērs)
+      const x = u0 + (u1 - u0) * .22, hh = b[3] - b[1];
+      if (hh > 1) { mk(o, "line", Object.assign({ x1: x, y1: b[1], x2: x, y2: b[3] }, ln)); tick(x, b[1]); tick(x, b[3]); label(o, x + 1.2 / k, (b[1] + b[3]) / 2, `${Math.round(hh)}`, k); }
+    }
     if (zb > 1) {
       const x = u0 + (u1 - u0) * .78;
       mk(o, "line", Object.assign({ x1: x, y1: b[3], x2: x, y2: 0 }, ln)); tick(x, b[3]); tick(x, 0);
@@ -564,7 +573,7 @@
       if (it.k === "post" && bl.type === "plan") gpts(it.b).forEach((q, j) => mk(o, "circle", { cx: q[0], cy: q[1], r: 1.3 / k, fill: j === 4 ? ACC : "#fff", stroke: ACC, "stroke-width": 0.4 / k }));
       if (it.k !== "stamp" && it.k !== "axo" && it.k !== "chn") delHandle(o, it.b, k);
       if (bl.type === "plan" && (it.k === "door" || it.k === "win")) openDims(o, bl.lv, it, k);
-      if (bl.type === "elev" && (it.k === "win" || it.k === "gw" || it.k === "decor")) elevDims(o, bl, it, k);
+      if (bl.type === "elev" && (it.k === "win" || it.k === "gw" || it.k === "decor" || it.k === "door")) elevDims(o, bl, it, k);
       if (it.k === "decor") sizeHandles(o, it.b, k);
       if (it.k === "furn") { rotHandle(o, it.b, k); if (canSize(lv(it.lv).furniture[it.i])) sizeHandles(o, it.b, k); }
       const t = sizeText(it);
@@ -585,7 +594,7 @@
   function sizeText(it) {
     const L = lv(it.lv);
     if (it.k === "win") { const w = L.windows[it.i]; return `${Math.round(w.len)} × ${Math.round((w.head ?? 2100) - (w.sill ?? 0))} mm`; }
-    if (it.k === "door") { const d = L.doors[it.i]; return `${Math.round(d.w)} × 2100 mm`; }
+    if (it.k === "door") { const d = L.doors[it.i]; return `${Math.round(d.w)} × ${d.h || 2100} mm`; }
     if (it.k === "gw") { const g = M.gableWins[it.i], H = gwHeights(M, g); return g.z1 ? `${Math.round(g.u1 - g.u0)} × ${Math.round(g.z1 - g.z0)} mm` : `${Math.round(g.u1 - g.u0)} × ${H.hMax} mm`; }
     if (it.k === "decor") return `${Math.round(it.b[2] - it.b[0])} × ${Math.round(it.b[3] - it.b[1])} mm`;
     if (it.k === "post") { const q = M.posts[it.i]; return q ? `${Math.round(q.w)} × ${Math.round(q.d)} mm` + (it.side ? ` · ${+q.h > 0 && +q.h < 90000 ? "augstums " + Math.round(-it.b[1]) : "līdz pārkarei"}` : "") : ""; }
@@ -1247,7 +1256,7 @@
       D.pts = D.pts.map(q => { const uu = mapU(s, q[0]), nu = u0 + (uu - b[0]) * fu, nz = zb + (q[1] - (-b[3])) * fz; return [R(mapU(s, nu)), Math.max(0, R(nz))]; });
       d.decInfo = { u0, u1, zb, zt }; return N;
     }
-    if (it.k === "door") { const o = N.doors[it.i]; o.x = Math.max(T, Math.min(M.W - T - o.w, o.x + sgn(s) * r10(du))); return N; }
+    if (it.k === "door") { const o = N.doors[it.i], kk = o.o === "h" ? "x" : "y", Lm = o.o === "h" ? M.W : M.D; o[kk] = Math.max(T, Math.min(Lm - T - o.w, o[kk] + sgn(s) * r10(du))); return N; }   // durvis gar savu fasādi (arī gala fasādēs)
     if (it.k === "post") {   // stabs fasādē: pārvieto gar fasādi, sānu malas maina platumu, augšmala augstumu (virs pārkares: nogriežas pie tās)
       const q = N.posts[it.i], Hs = s === "north" || s === "south", ak = Hs ? "x" : "y", lk = Hs ? "w" : "d"; let u0 = it.b[0], u1 = it.b[2];
       const alt = !!d.alt, rad = alt || d.nudge ? 0 : decRad(d.h.bl), R = v => (alt ? Math.round(v) : r10(v)), P = decSnapPts(s, -1), tg = P.us.slice();
