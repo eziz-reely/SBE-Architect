@@ -498,6 +498,19 @@ def wrap(t, n):
     return out + ([cur] if cur else [])
 
 
+def _mark(tx, ty, ux, uy, lab, fill, L=6.0, r=2.7, fs=2.4):
+    """Sienas apzīmējums plānā: smalka bulta uz sienu (gals tx, ty; virziens ux, uy uz sienu) un aplis ar nosaukumu bultas sākumā."""
+    n = math.hypot(ux, uy) or 1
+    ux, uy = ux / n, uy / n
+    px, py = -uy, ux
+    cx, cy = tx - ux * (L + r), ty - uy * (L + r)
+    hx, hy = tx - ux * 1.7, ty - uy * 1.7
+    return (f'<line x1="{cx + ux * r:.2f}" y1="{cy + uy * r:.2f}" x2="{hx:.2f}" y2="{hy:.2f}" stroke="{INK}" stroke-width=".22"/>'
+            f'<polygon points="{tx:.2f},{ty:.2f} {hx + px * .7:.2f},{hy + py * .7:.2f} {hx - px * .7:.2f},{hy - py * .7:.2f}" fill="{INK}"/>'
+            f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{r:.2f}" fill="{fill}" stroke="{INK}" stroke-width=".22"/>'
+            f'<text x="{cx:.2f}" y="{cy + .05:.2f}" font-size="{fs if len(lab) < 3 else fs * .82:.2f}" font-weight="600" text-anchor="middle" dominant-baseline="central" fill="{INK}">{lab}</text>')
+
+
 def plan_page(D, res, m):
     W, Dd = float(m['W']), float(m['D'])
     poly = m.get('poly') or [[0, 0], [W, 0], [W, Dd], [0, Dd]]
@@ -566,15 +579,16 @@ def plan_page(D, res, m):
                         continue
                     m_ = pt((u0_ + u1_) / 2, dd + 170)
                     rot = f' transform="rotate(-90 {X(m_[0]):.2f} {Y(m_[1]):.2f})"' if vert else ''
-                    g.append(f'<text x="{X(m_[0]):.2f}" y="{Y(m_[1]):.2f}"{rot} font-size="4.99" text-anchor="middle" dominant-baseline="central" fill="{INK}">{f0(u1_ - u0_)}</text>')
+                    g.append(f'<text x="{X(m_[0]):.2f}" y="{Y(m_[1]):.2f}"{rot} font-size="3.9" text-anchor="middle" dominant-baseline="central" fill="{INK}">{f0(u1_ - u0_)}</text>')
             u_l = P.L / 2 if P.L < 5000 else min(P.L * .12, 1100) + 450
             for _try in range(4):          # burti nedrīkst pārklāties
-                lx, ly = pt(u_l, 2250)
+                lx, ly = pt(u_l, 1900)
                 if all(math.hypot(X(lx) - a_, Y(ly) - b_) > 14 for a_, b_ in LET):
                     break
                 u_l += P.L * .22
             LET.append((X(lx), Y(ly)))      # burts pie sienas kreisā gala (skatoties no ārpuses), aiz izmēru ķēdēm, kā Čarnikavā
-            g.append(f'<text x="{X(lx):.2f}" y="{Y(ly):.2f}" font-size="12" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="{wc_}" stroke="{LINE_C}" stroke-width=".35" paint-order="stroke">{P.id}</text>')
+            tx_, ty_ = pt(u_l, 1150)       # bulta beidzas aiz izmēru ķēdēm, aplis ar burtu ārpusē
+            g.append(_mark(X(tx_), Y(ty_), -ex_, -ey_, P.id, wc_, L=max(2.0, math.hypot(X(lx) - X(tx_), Y(ly) - Y(ty_)) - 3.4), r=3.4, fs=3.4))
         else:
             hz, c, lo, hi = P.axis
             if hz:
@@ -595,7 +609,7 @@ def plan_page(D, res, m):
             cl = [u for u in cl if 0 <= u <= P.L]
             def _tbox(u0_, u1_, side_, dd_):       # teksta aizņemtais laukums lapā (mm)
                 px, py = (lo + (u0_ + u1_) / 2, c + side_ * (dd_ + 170)) if hz else (c + side_ * (dd_ + 170), lo + (u0_ + u1_) / 2)
-                tw, th = len(f0(u1_ - u0_)) * 2.9 + 1.0, 5.6
+                tw, th = len(f0(u1_ - u0_)) * 2.3 + 1.0, 4.6
                 return (X(px) - (tw if hz else th) / 2, Y(py) - (th if hz else tw) / 2, X(px) + (tw if hz else th) / 2, Y(py) + (th if hz else tw) / 2)
             hit = lambda a, b: a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
             side_ = None
@@ -624,19 +638,22 @@ def plan_page(D, res, m):
                         continue
                     m_ = A((u0_ + u1_) / 2, dd_ + 170)
                     rot = '' if hz else f' transform="rotate(-90 {X(m_[0]):.2f} {Y(m_[1]):.2f})"'
-                    g.append(f'<text x="{X(m_[0]):.2f}" y="{Y(m_[1]):.2f}"{rot} font-size="4.99" text-anchor="middle" dominant-baseline="central" fill="{INK}">{f0(u1_ - u0_)}</text>')
+                    g.append(f'<text x="{X(m_[0]):.2f}" y="{Y(m_[1]):.2f}"{rot} font-size="3.9" text-anchor="middle" dominant-baseline="central" fill="{INK}">{f0(u1_ - u0_)}</text>')
             # skata virziena bulta un nosaukums (kā Čarnikavā): sienu skata no tās puses, kur izmēru ķēde
             sv_ = side_ if side_ is not None else 1
             al_ = lo + min(330, P.L * .2)                 # bultas vieta gar sienu
             tip_, h_, w_ = P.D / 2 + 40, 200, 170
             def _pp(a_, o_):
                 return (X(a_), Y(c + sv_ * o_)) if hz else (X(c + sv_ * o_), Y(a_))
-            tri_ = [_pp(al_, tip_), _pp(al_ - w_ / 2, tip_ + h_), _pp(al_ + w_ / 2, tip_ + h_)]
-            g.append(f'<polygon points="{" ".join(f"{a_:.2f},{b_:.2f}" for a_, b_ in tri_)}" fill="#dea884" stroke="{LINE_C}" stroke-width=".15"/>'
-                     f'<line x1="{_pp(al_ - w_ / 2, tip_ + h_ + 40)[0]:.2f}" y1="{_pp(al_ - w_ / 2, tip_ + h_ + 40)[1]:.2f}" x2="{_pp(al_ + w_ / 2, tip_ + h_ + 40)[0]:.2f}" y2="{_pp(al_ + w_ / 2, tip_ + h_ + 40)[1]:.2f}" stroke="{LINE_C}" stroke-width=".15"/>')
-            tx_, ty_ = _pp(al_ + w_ / 2 + 120, tip_ + h_ / 2)
-            rt = '' if hz else f' transform="rotate(-90 {tx_:.2f} {ty_:.2f})"'
-            g.append(f'<text x="{tx_:.2f}" y="{ty_:.2f}"{rt} font-size="3.2" font-weight="700" text-anchor="start" dominant-baseline="central" fill="#dea884" stroke="{LINE_C}" stroke-width=".22" paint-order="stroke">{P.id}</text>')
+            for a_try in (al_, lo + P.L / 2, hi - min(330, P.L * .2), lo + P.L * .35, lo + P.L * .65):   # vieta, kur aplis neuzkrīt uz izmēru tekstiem
+                cc_ = _pp(a_try, tip_ + 600)
+                if not any(t_[0] - 3 < cc_[0] < t_[2] + 3 and t_[1] - 3 < cc_[1] < t_[3] + 3 for t_ in TXT):
+                    al_ = a_try
+                    break
+            cc_ = _pp(al_, tip_ + 600)
+            TXT.append((cc_[0] - 3, cc_[1] - 3, cc_[0] + 3, cc_[1] + 3))
+            t0_, t1_ = _pp(al_, tip_), _pp(al_, tip_ + 100)     # bulta uz sienu no skata puses, aplis ar nosaukumu
+            g.append(_mark(t0_[0], t0_[1], t0_[0] - t1_[0], t0_[1] - t1_[1], P.id, '#f3dccb'))
     g.append(f'<text x="{PW - 14}" y="30" font-size="2.6" text-anchor="end" fill="{MUT}">M 1:{s}</text></g>')
     g.append(kaste_detail(20, 205, res['D']))
     D.frame('KARKASA PLĀNS', ''.join(g), f'ārsienas A… (C24 45×{res["D"]:.0f}), starpsienas S1…; karkasa ārmala {res["off"]:.0f} mm no fasādes')
