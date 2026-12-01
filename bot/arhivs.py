@@ -19,6 +19,7 @@ Miniatūras un redaktora lapa tiek uzbūvētas tikai tad, ja model.json ir jaun�
 Vajag Python 3, Node.js ar Playwright (kā pārējam botam).
 """
 import argparse, html, json, os, re, shutil, subprocess, sys, time
+from apbuve import apb_m2
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 THUMBS = 'miniaturas'
@@ -91,12 +92,10 @@ def entry(root, company, pdir, m, ed):
     P = m.get('projekts') or {}
     rel = lambda p: os.path.relpath(p, root).replace(os.sep, '/')
     th = lambda n: rel(os.path.join(pdir, THUMBS, n + '.png')) if os.path.exists(os.path.join(pdir, THUMBS, n + '.png')) else ''
-    mm = re.match(r'\d+', m.get('platiba_grupa') or '')
-    digits = mm.group(0) if mm else ''
     return {
         'name': P.get('modela_nosaukums') or m.get('nosaukums') or m['id'], 'id': m['id'], 'company': company, 'href': rel(ed),
         'plan': th('plans'), 'fasade': th('fasade'), 'mtime': int(os.path.getmtime(os.path.join(pdir, 'model.json'))),
-        'area': int(digits) if digits else 0, 'w': round(m['W'] / 1000, 1), 'd': round(m['D'] / 1000, 1),
+        'area': round(apb_m2(m)),   # apbūves laukums 'w': round(m['W'] / 1000, 1), 'd': round(m['D'] / 1000, 1),
         'foundation': 'Betona plātne' if P.get('pamati') == 'platne' else 'Stabu pamati',
         'pitch': (m.get('jumts') or {}).get('pitch') or 0, 'loft': 'Jā' if m.get('loft') else 'Nē',
         'rooms': len(m.get('rooms') or []), 'phase': txt(P.get('faze')), 'rev': txt(P.get('revizija')), 'address': txt(P.get('adrese')),

@@ -217,6 +217,9 @@ def build(model_path, langs=None):
     if not pr.get('datums'):
         pr['datums'] = datetime.date.today().strftime('%d.%m.%Y')
     pr['modelis'] = 'MM ' + m.get('platiba_grupa', '').replace('m2', '')   # rakstlaukumā tikai MM un m²
+    if pr.get('uznemums'):   # uzņēmuma (klienta) projektā skaitlis = apbūves laukums, ne MM modeļa grupa
+        from apbuve import apb_m2
+        pr['modelis'] = 'MM ' + str(round(apb_m2(m)))
     pr.update(nosaukums=m['nosaukums'], ievade=m.get('ievade', {}), pitch=cfg['roof']['pitch'])
     # projekta piezīmes no izvēlēm: pamati (+ cokols), griestu augstums, papildu teksts
     pam = cfg['pamati'][pr.get('pamati', 'stabveida')]

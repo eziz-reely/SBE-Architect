@@ -13,6 +13,7 @@ un fonā pārbūvē LV/EN lapas. Eksporti (PDF, DXF, …) lejupielādējas kā p
 """
 import hashlib, html, json, math, os, re, shutil, subprocess, sys, threading, time, urllib.parse, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from apbuve import apb_m2
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PORT = int(os.environ.get("SBE_PORT") or 8737)
@@ -90,10 +91,9 @@ def scan():
                 continue
             P = m.get('projekts') or {}
             rooms = [[round(v) for v in r[:4]] for rm in (m.get('rooms') or []) for r in (rm.get('r') or [])]   # r[4:] = sienu pielaides
-            mm = re.match(r'\d+', m.get('platiba_grupa') or '')
             out.append({'key': key_of(dp), 'company': co, 'ckey': key_of(base), 'id': m.get('id', os.path.basename(dp)),
                         'name': P.get('modela_nosaukums') or m.get('nosaukums') or m.get('id'),
-                        'W': m.get('W', 0), 'D': m.get('D', 0), 'area': int(mm.group(0)) if mm else round(m.get('W', 0) * m.get('D', 0) / 1e6),
+                        'W': m.get('W', 0), 'D': m.get('D', 0), 'area': round(apb_m2(m)),   # kartiņā apbūves laukums (ne modeļa grupa)
                         'loft': bool(m.get('loft')), 'rooms': rooms, 'poly': m.get('poly'), 'mtime': int(os.path.getmtime(mp)),
                         'rel': os.path.relpath(dp, base), 'tone': P.get('tonis') or 'peleks', **_counts(dp),
                         **media(dp, key_of(dp), os.path.getmtime(mp))})
@@ -930,6 +930,30 @@ class H(BaseHTTPRequestHandler):
                     dst = os.path.join(td, f'{stem}-{n}{ext}'); n += 1
                 shutil.move(fp, dst)
                 return self.send(200, {'ok': True})
+            if p.startswith('/api/rename/'):   # projekta nosaukums = mapes nosaukums = ID (failu vārdi rasejumi/)
+                d = path_for(p[12:]); nm = safe_name(b.get('name'))
+                mp = d and os.path.join(d, 'model.json')
+                if not d or not os.path.isfile(mp):
+                    return self.send(404, 'Projekts nav atrasts', 'text/plain; charset=utf-8')
+                if not nm:
+                    return self.send(400, 'Ieraksti nosaukumu', 'text/plain; charset=utf-8')
+                nd = os.path.join(os.path.dirname(d), nm)
+                same = os.path.normcase(os.path.abspath(nd)) == os.path.normcase(os.path.abspath(d))
+                if os.path.exists(nd) and not same:
+                    return self.send(409, f'Mape „{nm}” jau ir', 'text/plain; charset=utf-8')
+                with LOCK:
+                    m = json.load(open(mp, encoding='utf-8')); old = m.get('id') or os.path.basename(d)
+                    m['id'] = nm; m['nosaukums'] = nm; m.setdefault('projekts', {})['modela_nosaukums'] = nm
+                    json.dump(m, open(mp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+                    rd = os.path.join(d, 'rasejumi')
+                    for f in (os.listdir(rd) if os.path.isdir(rd) else []):
+                        if f.startswith(old + '_'):
+                            os.replace(os.path.join(rd, f), os.path.join(rd, nm + f[len(old):]))
+                    if os.path.basename(d) != nm:
+                        tmp = d + '.__ren'; os.rename(d, tmp); os.rename(tmp, nd)   # caur pagaidu vārdu: strādā arī, ja mainās tikai burtu lielums
+                KEYS.clear(); scan(); k = key_of(nd)
+                threading.Thread(target=rebuild_pages, args=(os.path.join(nd, 'model.json'),), daemon=True).start()
+                return self.send(200, {'ok': True, 'key': k})
             if p.startswith('/api/delete/'):   # projektu pārvieto uz <uzņēmums>/_dzestie (var atgūt, pārvelkot mapi atpakaļ)
                 d = path_for(p[12:])
                 if not d or not (os.path.isfile(os.path.join(d, 'model.json')) or os.path.isfile(os.path.join(d, 'lapa.html'))):
