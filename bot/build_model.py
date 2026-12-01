@@ -26,7 +26,7 @@ STAIRS = ('kapnes', 'kapnesL', 'trepes')
 
 
 def _kapnes_abos_stavos(m):
-    """[MM] Kāpnes (taisnas, L, redeļu) rāda abos stāvos: 1. stāvā ar griezuma līniju (v=3, raustīts virs griezuma), mansardā pilnas.
+    """[MM] Kāpnes (taisnas, L, redeļu) rāda abos stāvos: 1. stāvā ar griezuma līniju (v=3, raustīts virs griezuma), mansardā pilnas. Redeļu kāpnes abos stāvos pilnas.
     Ja ielikts tikai vienā stāvā, otrā parādās tajā pašā vietā. Bez mansarda nekas nemainās. Atgriež (m grozīts, mansarda lauki)."""
     lf = m.get('loft')
     if not lf:
@@ -41,6 +41,8 @@ def _kapnes_abos_stavos(m):
     def cut(f):
         if f[0] == '_rot':
             return [f[0], f[1], f[2], f[3], cut(f[4])]
+        if f[0] == 'trepes':   # redeļu kāpnes vienmēr pilnas, bez griezuma līnijas
+            return f
         return [f[0] + '3'] + list(f[1:])
     g_all, l_all = list(m.get('furniture', [])), list(lf.get('furniture', []))
     st = {}
@@ -530,6 +532,9 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
     cad = cad.replace(sc, 'if (!opt.noScale) ' + sc.replace('"M 1:100"', '"M 1:" + (window.MM_SCALE || 100)'), 1)
     cad = cad.replace('T_(svg, 26 + hd.length * 2.75 + 6, 197, "M 1:100"', 'T_(svg, 26 + hd.length * 2.75 + 6, 197, "M 1:" + (window.MM_SCALE || 100)', 1)
     for a, b in [
+        # [MM] daudzdaļu logs: imposts bez savas kontūras (tikai rāmja tonis), neveramajai daļai tāda pati rūts mala kā veramajai, lai stikli un sadalījums izskatās vienādi
+        ('      const p = PN[k], sash = p.turn || p.tilt || p.slide, i = sash ? sw : 25;\n      if (k) R(gx - fw, gx, b0, b1, { fill: fc, ...thin });   // mullion\n      if (sash) R(gx, gx + pw, b0, b1, { fill: fc, ...ln });',
+         '      const p = PN[k], sash = p.turn || p.tilt || p.slide, i = sash || panes > 1 ? sw : 25;\n      if (k) R(gx - fw, gx, b0, b1, { fill: fc });   // imposts\n      if (sash) R(gx, gx + pw, b0, b1, { fill: fc, ...ln }); else if (panes > 1) R(gx, gx + pw, b0, b1, { fill: fc, ...thin });'),
         # [MM] loga aplodas arī apakšā (w.casingAll); palodze tad zem aplodas
         ('    if (cas) {\n      R(u0 - cas, u1 + cas, z0, z1 + cas, { fill: cc, ...ln });\n      R(u0 - cas + 18, u1 + cas - 18, z0, z1 + cas - 18, { fill: "none", ...thin });',
          '    const CB = window.MM_CASB && cas ? cas : 0, NS = !!window.MM_NOSILL; window.MM_CASB = false; window.MM_NOSILL = false;   // [MM] NS: terase logam līdz apakšai: palodzes un ēnas nav\n    if (cas) {\n      R(u0 - cas, u1 + cas, z0 - CB, z1 + cas, { fill: cc, ...ln });   // [MM] bez liekās iekšējās līnijas'),
@@ -553,7 +558,7 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
         ('      win(b0, b1, gw.z0, gw.z1, PANES(gw.kind || "hopper", true, false), (window.AR && window.AR.win && window.AR.win.casing) ?? 0);', '      window.MM_CASB = !!gw.casingAll; win(b0, b1, gw.z0, gw.z1, PANES(gw.kind || "hopper", true, false), gw.casing ?? (window.AR && window.AR.win && window.AR.win.casing) ?? 0);'),
         ('k = 1 / Math.cos(ROOF.pitch * Math.PI / 180), cas = (window.AR && window.AR.win && window.AR.win.casing) ?? 0;', 'k = 1 / Math.cos(ROOF.pitch * Math.PI / 180), cas = gw.casing ?? (window.AR && window.AR.win && window.AR.win.casing) ?? 0, CBg = gw.casingAll && cas ? cas : 0;'),
         ('    if (cas) el("polygon", { points: shape(0, cas), fill: (typeof colHex === "function" ? colHex(WINC().cas, "#24282b") : "#24282b"), stroke: "#111", "stroke-width": 8 }, gg);', '    if (cas) el("polygon", { points: shape(0, cas), fill: (typeof colHex === "function" ? colHex(WINC().cas, "#24282b") : "#24282b"), stroke: "#111", "stroke-width": 8 }, gg);\n    if (CBg) el("rect", { x: a0 - cas, y: -z0, width: a1 - a0 + 2 * cas, height: cas, fill: colHex(WINC().cas, "#24282b"), stroke: "#111", "stroke-width": 8 }, gg);'),
-        ('    el("rect", { x: a0 - 40 - cas, y: -z0, width: a1 - a0 + 80 + 2 * cas, height: 45, fill: "#2b2f32" }, gg);', '    { const SO = cas ? 10 : 100, s0 = a0 - SO, s1 = a1 + SO, zs = z0, sc = colHex((window.AR && AR.win && AR.win.sillColor) || WINC().cas, "#24282b");   // [MM] palodze kā parastajiem logiem\n      el("polygon", { points: [P(s0, zs - 40), P(s1, zs - 40), P(s1 - 30, zs - 110), P(s0 + 30, zs - 110)].join(" "), fill: "rgba(0,0,0,.35)" }, gg);\n      el("rect", { x: s0, y: -(zs + 10), width: s1 - s0, height: 50, fill: sc, stroke: "#111", "stroke-width": 7 }, gg);\n      el("line", { x1: s0, y1: -(zs - 22), x2: s1, y2: -(zs - 22), stroke: "#111", "stroke-width": 4 }, gg); }'),
+        ('    el("rect", { x: a0 - 40 - cas, y: -z0, width: a1 - a0 + 80 + 2 * cas, height: 45, fill: "#2b2f32" }, gg);', '    if (!CBg) { const SO = cas ? 10 : 100, s0 = a0 - SO, s1 = a1 + SO, zs = z0, sc = colHex((window.AR && AR.win && AR.win.sillColor) || WINC().cas, "#24282b");   // [MM] palodze kā parastajiem logiem\n      el("polygon", { points: [P(s0, zs - 40), P(s1, zs - 40), P(s1 - 30, zs - 110), P(s0 + 30, zs - 110)].join(" "), fill: "rgba(0,0,0,.35)" }, gg);\n      el("rect", { x: s0, y: -(zs + 10), width: s1 - s0, height: 50, fill: sc, stroke: "#111", "stroke-width": 7 }, gg);\n      el("line", { x1: s0, y1: -(zs - 22), x2: s1, y2: -(zs - 22), stroke: "#111", "stroke-width": 4 }, gg); }'),
         ('    win(u0, u1, w.sill ?? 0, w.head ?? 2100, panesOut(v, w),', '    window.MM_CASB = !!w.casingAll; win(u0, u1, w.sill ?? 0, w.head ?? 2100, panesOut(v, w),'),
         # [MM] ārdurvīm smalka melna kontūra ap stikla joslu un rokturi
         ('width: 40, height: 1100, fill: "#b9bcbe" }, g);', 'width: 40, height: 1100, fill: "#b9bcbe", stroke: "#111", "stroke-width": 4 }, g);'),

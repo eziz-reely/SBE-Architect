@@ -1203,7 +1203,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   const STAIRS = ["kapnes", "kapnesL", "trepes"];
   const stB = f => (f && f[0] === "_rot" ? f[4] : f) || [];
   const isSt = f => STAIRS.includes(stB(f)[0]);
-  const stCut = f => f[0] === "_rot" ? [f[0], f[1], f[2], f[3], stCut(f[4])] : [f[0] + "3", ...f.slice(1)];
+  const stCut = f => f[0] === "_rot" ? [f[0], f[1], f[2], f[3], stCut(f[4])] : f[0] === "trepes" ? f : [f[0] + "3", ...f.slice(1)];   // redeļu kāpnes vienmēr pilnas (bez griezuma)
   const stKey = f => { const b = stB(f); return [b[0], Math.round(b[1]), Math.round(b[2]), f[0] === "_rot" ? f[1] : 0].join(); };
   function stairsBoth(m) {   // → [papildu kāpnes 1. stāvam, papildu kāpnes mansardam]
     if (!m.loft) return [[], []];
