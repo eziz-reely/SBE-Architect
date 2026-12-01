@@ -760,8 +760,9 @@
     return deg ? ["_rot", deg, f1(cx), f1(cy), inner] : inner;
   }
   // N: jaunais modelis pēc sienas pārbīdes; telpām, kas mainījās, santehniku izkārto no jauna (ja esošā vieta der, paliek)
+  let bathBad = [];   // telpas, kurās pēdējā bathFix santehnika nesaiet
   function bathFix(N) {
-    let bad = false;
+    let bad = false; bathBad = [];
     ["main", "loft"].forEach(l => {
       const L = lv(l, N), L0 = lv(l, M); if (!L || !L0 || !L.rooms || !L0.rooms) return;
       L.rooms.forEach((rm, i) => {
@@ -772,7 +773,7 @@
         (L0.furniture || []).forEach((f, j) => { const s0 = bathSpec(f); if (!s0) return; if (s0.c[0] < r0[0] || s0.c[0] > r0[2] || s0.c[1] < r0[1] || s0.c[1] > r0[3]) return; const sp = bathSpec(L.furniture[j]); if (sp) list.push({ j, sp }); });
         if (!list.length) return;
         const res = bathLayout(L, r, list);
-        if (!res) { bad = true; return; }
+        if (!res) { bad = true; bathBad.push(rm.n || "Telpa"); return; }
         res.forEach(P => { L.furniture[P.j] = bathEntry(P, r); });
       });
     });
@@ -1815,7 +1816,7 @@
   let wBuf = "";
   function wallDone(N, nsel) {
     if (!N) { post({ t: "hint", text: "Tā nevar: kāda telpa kļūtu šaurāka par 600 mm vai mainītos citas sienas biezums." }); return; }
-    if (bathFix(N)) { post({ t: "hint", text: BATHMSG }); return; }
+    if (bathFix(N)) { post({ t: "hint", text: (bathBad.length ? [...new Set(bathBad)].join(", ") + ": " : "") + BATHMSG }); return; }
     const w0 = sel && sel.k === "wall" && sel.w, g = (N.W || 0) - (M.W || 0), g2 = (N.D || 0) - (M.D || 0);
     sel = nsel || sel; post({ t: "edit", model: N, sel, resized: 1 });
     if (w0 && w0.ext && (g > 1 || g2 > 1)) {   // [S01] ārsiena izvilkta uz āru zem jumta pārkares: jautā, vai apgriezt ar jumtu vai pagarināt pārkari
@@ -1823,6 +1824,23 @@
       if (ov > 0) { pendTrim = { N, side, d, ov }; post({ t: "ask", id: "wtrim", text: "Siena iziet zem jumta pārkares. Trimot ar jumta pārkari?", opts: ["Jā, trimot ar jumta pārkari", "Nē, netrimot (siena iet līdz pārkares apakšējai slīpajai plaknei)"] }); }
     }
   }
+  // mājas izmēra maiņa (Māja → Izmēri): pārvieto austrumu / dienvidu ārsienu; N0 = bez santehnikas pārkārtošanas, N = ar to
+  function sizeTry(W, D) {
+    let N = M;
+    if (W && Math.abs(W - M.W) >= 10) N = moveWall({ axis: "x", lo: M.W - T, hi: M.W, ext: true }, W - M.W) || null;
+    if (N === M && D && Math.abs(D - M.D) >= 10) N = moveWall({ axis: "y", lo: M.D - T, hi: M.D, ext: true }, D - M.D) || null;
+    else if (N && D && Math.abs(D - N.D) >= 10) { const keep = Object.assign({}, M); Object.keys(M).forEach(k => delete M[k]); Object.assign(M, N);
+      const N2 = moveWall({ axis: "y", lo: M.D - T, hi: M.D, ext: true }, D - M.D); Object.keys(M).forEach(k => delete M[k]); Object.assign(M, keep); N = N2; }
+    if (!N || N === M) return { err: 1 };
+    const N0 = clone(N), bad = bathFix(N);
+    return { N, N0, bad, names: bathBad.slice() };
+  }
+  let pendSize = null;
+  addEventListener("message", e => { const a = e.data && e.data.mmAnswer; if (!a || a.id !== "wsize" || !pendSize) return; const h = pendSize; pendSize = null;
+    const k = h.map[a.i] || "cancel";
+    if (k === "ok") { post({ t: "edit", model: h.ok, sel, resized: 1 }); post({ t: "hint", text: `Izmērs ${h.okV} mm: santehnika izkārtota no jauna.` }); return; }
+    if (k === "force") { post({ t: "edit", model: h.N0, sel, resized: 1 }); post({ t: "hint", text: `Izmērs ${h.tgt} mm. Santehnikai nav ${CLR} mm brīvas vietas: sakārto to ar roku (noteikumu pārbaude to rāda).` }); return; }
+    post({ t: "edit", model: clone(M), sel }); });
   let pendTrim = null;
   addEventListener("message", e => { const a = e.data && e.data.mmAnswer; if (!a || a.id !== "wtrim" || !pendTrim) return; const h = pendTrim; pendTrim = null; const N2 = clone(h.N); N2.projekts = N2.projekts || {}; N2.projekts.wall_trim = Object.assign({}, N2.projekts.wall_trim); N2.projekts.wall_trim[h.side] = a.i === 0; post({ t: "edit", model: N2, sel }); });
   function wallLen(d) {   // ārsienas garums +d mm: pārbīda šķērsenisko ārsienu kustīgajā galā
@@ -1934,9 +1952,20 @@
     if (k === "Delete" || k === "Backspace") {
       const w = sel.w, X = w.axis === "x", padSide = ext && w.free == null ? (X ? (w.lo <= 0 ? "west" : "east") : (w.lo <= 0 ? "north" : "south")) : null, al = X ? sel.at[1] : sel.at[0];
       if (w.free != null || (padSide && (M.wallPad || []).some(q => q.side === padSide && al >= q.a && al <= q.b))) { e.preventDefault(); post({ t: "delete" }); return true; }   // brīvā siena vai izbīdījuma posms: dzēšas
-      post({ t: "hint", text: ext ? "Ārsienu dzēst nevar. Garumu maini ar skaitli un Enter." : "Starpsienu dzēš ar dzēšgumiju (X) vai Delete, turot kursoru virs sienas bez izvēles." }); return true; }
+      if (!ext && w.v0 != null) { e.preventDefault(); delSelWall(); return true; }
+      post({ t: "hint", text: "Ārsienu dzēst nevar. Garumu maini ar skaitli un Enter." }); return true; }
     return false;
   }
+  function delSelWall() {   // atlasīts starpsienas posms: Delete dzēš to pašu posmu kā dzēšgumija (posms līdz krustojumiem)
+    if (!sel || sel.k !== "wall" || sel.w.ext || sel.w.free != null || sel.w.v0 == null) return false;
+    const w = sel.w, X = w.axis === "x", pairs = linePairs(w.axis, w.lo, w.hi), segs = wallChains(pairs), u = X ? sel.at[1] : sel.at[0];
+    let seg = null, bd = 1e9; segs.forEach(q => { const d = u < q[0] ? q[0] - u : u > q[1] ? u - q[1] : 0; if (d < bd) { bd = d; seg = q; } });
+    const N = clone(M); let did = 0;
+    if (seg) pairs.forEach(q => { const a0 = Math.max(q.v0, seg[0]), b0 = Math.min(q.v1, seg[1]); if (b0 - a0 >= 100 && !cutWall(N, q, a0, b0).err) did++; });
+    if (did) { sel = null; post({ t: "edit", model: N, sel: null }); post({ t: "hint", text: "Starpsienas posms dzēsts." }); } else post({ t: "hint", text: "Šo posmu dzēst neizdevās." });
+    return true;
+  }
+  addEventListener("message", e => { if (e.data && e.data.mmWallDel) delSelWall(); });
   // piebūve ziemeļos vai rietumos: māja aug sākuma (0) pusē, viss pārējais pabīdās; spārna malas pēc tam izgriež ārējā lapa
   addEventListener("message", e => { const g = e.data && e.data.mmGrow; if (!g) return;
     const N = moveWall({ axis: g.side === "west" ? "x" : "y", lo: 0, hi: T, ext: true }, -Math.abs(+g.d));
@@ -2146,7 +2175,7 @@
     const N = applyC(d, d.dx, d.dy);
     if (N && d.grp && d.ghost) { if (d.copy) sel = Object.assign({}, d.ghost[0], { more: d.ghost.slice(1) }); post({ t: "edit", model: N, sel }); return; }
     if (N && d.cpI != null) { sel = { k: d.h.it.k, i: d.cpI, lv: d.h.it.lv }; if (d.h.it.k === "post") sel.from = d.it0.i; post({ t: "edit", model: N, sel }); return; }
-    if (N && (d.zone === "wx" || d.zone === "wy") && bathFix(N)) { post({ t: "hint", text: BATHMSG }); document.querySelectorAll("g.mm-ov .gh").forEach(x => x.remove()); return; }
+    if (N && (d.zone === "wx" || d.zone === "wy") && bathFix(N)) { post({ t: "hint", text: (bathBad.length ? [...new Set(bathBad)].join(", ") + ": " : "") + BATHMSG }); document.querySelectorAll("g.mm-ov .gh").forEach(x => x.remove()); return; }
     if (N) { post({ t: "edit", model: N, sel }); if (d.gwWarn) setTimeout(() => post({ t: "hint", text: "Uzmanību: logs iet zem mansarda paneļa augšas (" + GWB + " mm). Vari turpināt vilkt uz leju." }), 300); }
     else document.querySelectorAll("g.mm-ov .gh").forEach(x => x.remove());
   });
@@ -2317,14 +2346,19 @@
     if (m && m.mmKey) { dispatchEvent(new KeyboardEvent("keydown", { key: m.mmKey.key, shiftKey: !!m.mmKey.shiftKey })); return; }
     if (m && m.mmDesel) { sel = null; drawSel(); return; }
     if (m && m.mmSize) {   // ievadīts garums / platums: pārvieto austrumu un dienvidu ārsienu, telpas stiepjas līdzi
-      let N = M; const { W, D } = m.mmSize;
-      if (W && Math.abs(W - M.W) >= 10) N = moveWall({ axis: "x", lo: M.W - T, hi: M.W, ext: true }, W - M.W) || null;
-      if (N === M && D && Math.abs(D - M.D) >= 10) N = moveWall({ axis: "y", lo: M.D - T, hi: M.D, ext: true }, D - M.D) || null;
-      else if (N && D && Math.abs(D - N.D) >= 10) { const keep = Object.assign({}, M); Object.keys(M).forEach(k => delete M[k]); Object.assign(M, N);
-        const N2 = moveWall({ axis: "y", lo: M.D - T, hi: M.D, ext: true }, D - M.D); Object.keys(M).forEach(k => delete M[k]); Object.assign(M, keep); N = N2; }
-      if (!N || N === M) { post({ t: "hint", text: "Tik mazu māju nevar: kāda telpa kļūtu šaurāka par minimumu." }); post({ t: "edit", model: clone(M), sel }); return; }
-      if (bathFix(N)) { post({ t: "hint", text: BATHMSG }); post({ t: "edit", model: clone(M), sel }); return; }
-      post({ t: "edit", model: N, sel, resized: 1 }); return;
+      const { W, D } = m.mmSize, r = sizeTry(W, D);
+      if (r.err) { post({ t: "hint", text: "Tik mazu māju nevar: kāda telpa kļūtu šaurāka par minimumu." }); post({ t: "edit", model: clone(M), sel }); return; }
+      if (!r.bad) { post({ t: "edit", model: r.N, sel, resized: 1 }); return; }
+      // santehnikas likums: atrod tuvāko izmēru, kur santehnika vēl saiet, un ļauj izvēlēties (vai tomēr mainīt)
+      const dimW = !!(W && Math.abs(W - M.W) >= 10) && !(D && Math.abs(D - M.D) >= 10), cur = dimW ? M.W : M.D, tgt = dimW ? W : D, nm = dimW ? "garums" : "platums", nmG = dimW ? "garuma" : "platuma";
+      let ok = cur, bd = tgt;
+      for (let it = 0; it < 14 && Math.abs(ok - bd) > 10; it++) { const mid = Math.round((ok + bd) / 20) * 10; if (mid === ok || mid === bd) break; const t = dimW ? sizeTry(mid, M.D) : sizeTry(M.W, mid); if (!t.err && !t.bad) ok = mid; else bd = mid; }
+      const rooms = [...new Set(r.names)].join(", ");
+      pendSize = { N0: r.N0, ok: ok !== cur ? (dimW ? sizeTry(ok, M.D) : sizeTry(M.W, ok)).N : null, okV: ok, tgt };
+      const opts = (pendSize.ok ? [`Likt ${nm} ${ok} mm (santehnika saiet)`] : []).concat([`Tomēr ${tgt} mm (santehniku sakārtošu pats)`, "Atcelt"]);
+      pendSize.map = pendSize.ok ? ["ok", "force", "cancel"] : ["force", "cancel"];
+      post({ t: "ask", id: "wsize", text: `${rooms}: santehnika ar ${CLR} mm brīvu vietu priekšā pie ${nmG} ${tgt} mm nesaiet.` + (pendSize.ok ? ` Tuvākais ${nm}, kur saiet: ${ok} mm.` : tgt > cur ? ` Santehnika šajā telpā jau tagad neatbilst likumam (tagad ${cur} mm): sakārto to vai maini telpu.` : ` Mazāku ${nmG} ar šo santehniku nevar (tagad ${cur} mm).`), opts });
+      return;
     }
     if (m && "mmMove" in m) { moveMode = !!m.mmMove; document.body.style.cursor = moveMode ? MVC : ""; return; }
     if (!m || !("mmPlace" in m)) return;
@@ -2384,22 +2418,28 @@
   }
 
   // ---- starpsienas: telpas taisnstūris tiek sadalīts ar 195 mm sienu; sienas posmu var izgriezt (atvere bez durvīm) ----
-  const PT = 195; let PMIN = 600;
+  // starpsienas biezums no projekta pīrāga S2 (bez "n" kārtām), citādi MM 195; telpa blakus jaunai starpsienai ne šaurāka par PMINR
+  const PTv = () => { try { const L = (AR.layers && AR.layers.S2 && AR.layers.S2.layers) || []; const t = L.reduce((a, l) => a + (l[2] === "n" ? 0 : +l[1] || 0), 0); return t >= 50 && t <= 400 ? t : 195; } catch (_) { return 195; } };
+  let PMIN = 600; const PMINR = 300;
   function partC(l, axis, v) {   // sienas ass pielīp tā, lai viena virsma sakristu ar citas sienas virsmu
-    const h = PT / 2; let best = null;
-    snapPts(l, axis).forEach(t => [t + h, t - h].forEach(cc => { if (Math.abs(cc - v) < 150 && (best == null || Math.abs(cc - v) < Math.abs(best - v))) best = cc; }));
+    const h = PTv() / 2; let best = null;
+    const P = snapPts(l, axis), C = [];
+    P.forEach(t => C.push(t + h, t - h));
+    { const E = [...new Set(P.map(t => +(+t).toFixed(1)))].sort((a, b) => a - b);   // esošās sienas ass (vidus): jaunā starpsiena turpina to pašā līnijā
+      E.forEach((a, i) => { for (let j = i + 1; j < E.length && E[j] - a <= 320; j++) if (E[j] - a >= 90) C.push((a + E[j]) / 2); }); }
+    C.forEach(cc => { if (Math.abs(cc - v) < 150 && (best == null || Math.abs(cc - v) < Math.abs(best - v))) best = cc; });
     return best != null ? { v: best, hit: true } : { v: r10(v), hit: false };
   }
   function roomRects(X) { return (X.rooms || []).flatMap((rm, ri) => rm.r.map((q, qi) => ({ ri, qi, b: [q[0], q[1], q[0] + q[2], q[1] + q[3]] }))); }
   // kādā taisnstūrī ies starpsiena (centrs c, no a līdz b) un kā to sadalīt
   function partitionSpec(X, vertical, c, a, b) {
     if (b < a) [a, b] = [b, a];
-    const h = PT / 2, mid = (a + b) / 2;
+    const h = PTv() / 2, mid = (a + b) / 2;
     for (const e of roomRects(X)) {
       const [x0, y0, x1, y1] = e.b, U0 = vertical ? x0 : y0, U1 = vertical ? x1 : y1, V0 = vertical ? y0 : x0, V1 = vertical ? y1 : x1;
       if (c < U0 || c > U1 || mid < V0 || mid > V1) continue;
       const fLo = Math.abs(c - h - U0) < 1, fHi = Math.abs(c + h - U1) < 1;   // siena precīzi pie telpas malas: tur paliekošas joslas nav
-      if ((!fLo && c - h < U0 + MINR) || (!fHi && c + h > U1 - MINR)) return { err: "Starpsiena par tuvu sienai: telpa kļūtu šaurāka par 600 mm." };
+      if ((!fLo && c - h < U0 + PMINR) || (!fHi && c + h > U1 - PMINR)) return { err: "Starpsiena par tuvu sienai: telpa kļūtu šaurāka par " + PMINR + " mm." };
       let a2 = a <= V0 + 300 ? V0 : a, b2 = b >= V1 - 300 ? V1 : b, tA = a2 <= V0 + 1, tB = b2 >= V1 - 1;
       if (!tA && !tB) { if (a2 - V0 <= V1 - b2) { a2 = V0; tA = true; } else { b2 = V1; tB = true; } }   // siena pielīp tuvākajai telpas (zonas) malai; garumu vēlāk var pielāgot ar gala rokturi
       if (b2 - a2 < PMIN) return { err: "Siena par īsu." };
@@ -3078,7 +3118,7 @@
       }
       const sx = place.p0 ? null : partC(bl.lv, "x", p[0]), sy = place.p0 ? null : partC(bl.lv, "y", p[1]);
       if (!place.p0) { snapMark(g, [sx.hit ? sx.v : p[0], sy.hit ? sy.v : p[1]], sx.hit || sy.hit, k); label(g, p[0], p[1] - 2.2 / k, "Starpsiena: uzklikšķini sākumu (pie sienas)", k); return; }
-      const a = place.p0, vertical = Math.abs(p[1] - a[1]) >= Math.abs(p[0] - a[0]), h = PT / 2;
+      const a = place.p0, vertical = Math.abs(p[1] - a[1]) >= Math.abs(p[0] - a[0]), h = PTv() / 2;
       const c = partC(bl.lv, vertical ? "x" : "y", vertical ? a[0] : a[1]).v, v0 = snapAx(bl.lv, vertical ? "y" : "x", vertical ? a[1] : a[0], 300), v1 = snapAx(bl.lv, vertical ? "y" : "x", vertical ? p[1] : p[0], 300);
       const sp = acrossPlan(M, vertical, c, v0, v1), A = sp.err ? Math.min(v0, v1) : sp.a, B = sp.err ? Math.max(v0, v1) : sp.b;
       const bb = vertical ? [c - h, A, c + h, B] : [A, c - h, B, c + h];
@@ -3282,6 +3322,17 @@
     }
     post({ t: "edit", model: N, sel }); return true;
   }
+  // starpsienu var arī uzvilkt: nospied pie vienas sienas, atlaid pie otras (atlaišana strādā kā otrais klikšķis)
+  let lastDn = null;
+  addEventListener("pointerdown", e => { lastDn = [e.clientX, e.clientY]; }, true);
+  addEventListener("pointerup", e => {
+    if (!place || place.t !== "wall" || !place.p0 || !place.dn || Math.hypot(e.clientX - place.dn[0], e.clientY - place.dn[1]) < 12) return;
+    const r = placeAt(e.clientX, e.clientY);
+    if (r.miss) { post({ t: "hint", text: r.miss }); return; }
+    if (r.pending) { post({ t: "hint", text: r.pending }); return; }
+    place = null; document.body.style.cursor = ""; sel = r.sel;
+    post({ t: "edit", model: r.N, sel: r.sel, place: !!r.fit, placed: true, nameFocus: !!r.nameFocus });
+  });
   function placeAt(cx, cy) {
     const P = place, N = clone(M), eave = (M.jumts && M.jumts.eave) || 2600;
     for (const bl of blocks()) {
@@ -3312,7 +3363,7 @@
             if (r.err) { P.w = null; return { miss: r.err }; }
             return { N, sel: null };
           }
-          if (!P.p0) { P.p0 = [p[0], p[1]]; P.lv = bl.lv; return { pending: "Tagad uzklikšķini sienas otru galu (pie ārsienas vai citas sienas)." }; }
+          if (!P.p0) { P.p0 = [p[0], p[1]]; P.lv = bl.lv; P.dn = lastDn; return { pending: "Tagad uzklikšķini sienas otru galu (pie ārsienas vai citas sienas), vai velc." }; }
           const a = P.p0, vertical = Math.abs(p[1] - a[1]) >= Math.abs(p[0] - a[0]);
           const c = partC("main", vertical ? "x" : "y", vertical ? a[0] : a[1]).v, v0 = snapAx("main", vertical ? "y" : "x", vertical ? a[1] : a[0], 300), v1 = snapAx("main", vertical ? "y" : "x", vertical ? p[1] : p[0], 300);
           const r = addPartitionAcross(N, vertical, c, v0, v1);

@@ -3829,7 +3829,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       const w = sel.w, X = w.axis === "x", side = X ? (w.lo <= 0 ? "west" : "east") : (w.lo <= 0 ? "north" : "south"), al = X ? sel.at[1] : sel.at[0], pi = (model.wallPad || []).findIndex(q => q.side === side && al >= q.a && al <= q.b);
       if (pi >= 0) { const n = clone(model); n.wallPad.splice(pi, 1); if (!n.wallPad.length) delete n.wallPad; commit(n); status("Izbīdījuma posms dzēsts."); return; }
     }
-    if (sel.k === "wall") { status(sel.w.ext ? "Ārsienu dzēst nevar." : "Starpsienu dzēš ar dzēšgumiju (X)."); return; }
+    if (sel.k === "wall") { if (sel.w.ext) status("Ārsienu dzēst nevar."); else toFrame({ mmWallDel: 1 }); return; }
     const n = clone(model);
     if (sel.k === "post") n.posts.splice(sel.i, 1);
     if (sel.k === "rail") n.railings.splice(sel.i, 1);
