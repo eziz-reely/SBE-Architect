@@ -2740,19 +2740,22 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       { // atslēgvārdi: slānis ar šādu vārdu nosaukumā specifikācijā tiek zīmēts kā krāsaina līnija
         const MK0 = [{ k: "membrān", c: "#1f6fd1", d: 1 }, { k: "plēve", c: "#1f6fd1", d: 1 }, { k: "folij", c: "#1f6fd1", d: 1 }];
         const cur = ((model.projekts || {}).layer_marks || MK0).map(q => ({ ...q })), box = document.createElement("div"); box.className = "full spec";
-        const t = document.createElement("b"); t.textContent = "Slāņu atslēgvārdi (krāsaina līnija specifikācijā)"; box.appendChild(t);
+        const t = document.createElement("p"); t.className = "note"; t.style.cssText = "display:block;margin:0 0 6px;font-size:12px;line-height:1.35;color:var(--muted)";
+        t.textContent = "Sienu specifikācijas griezumos slānis, kura nosaukumā ir šis vārds (piem. membrāna, plēve), tiek zīmēts kā krāsaina līnija, nevis šrafēta josla."; box.appendChild(t);
         const sv = arr => { const n = clone(model); n.projekts = n.projekts || {}; n.projekts.layer_marks = arr; commit(n); };
+        { const hd = document.createElement("div"); hd.style.cssText = "display:grid;grid-template-columns:minmax(110px,1fr) 34px 78px 28px;gap:6px;font-size:11px;color:var(--muted)";
+          ["Vārds slāņa nosaukumā", "Krāsa", "Līnija", ""].forEach(s => { const e = document.createElement("span"); e.textContent = s; hd.appendChild(e); }); box.appendChild(hd); }
         cur.forEach((q, i) => {
-          const r = document.createElement("div"); r.style.cssText = "display:flex;gap:4px;align-items:center;margin:3px 0";
-          const k = document.createElement("input"); k.value = q.k; k.style.flex = "1"; k.title = "Vārds slāņa nosaukumā (neatkarīgi no lielajiem burtiem)";
-          const c = document.createElement("input"); c.type = "color"; c.value = q.c || "#1f6fd1"; c.style.width = "34px";
-          const d = document.createElement("input"); d.type = "checkbox"; d.checked = !!q.d; d.title = "Raustīta līnija";
-          const x = document.createElement("button"); x.type = "button"; x.className = "x"; x.textContent = "×";
+          const r = document.createElement("div"); r.style.cssText = "display:grid;grid-template-columns:minmax(110px,1fr) 34px 78px 28px;gap:6px;align-items:center;margin:4px 0";
+          const k = document.createElement("input"); k.type = "text"; k.value = q.k; k.style.cssText = "width:100%;min-width:0;height:28px;padding:0 8px"; k.title = "Vārds slāņa nosaukumā (lielie/mazie burti nav svarīgi)"; k.setAttribute("aria-label", "Atslēgvārds");
+          const c = document.createElement("input"); c.type = "color"; c.value = q.c || "#1f6fd1"; c.style.cssText = "width:34px;height:28px;padding:1px"; c.title = "Līnijas krāsa"; c.setAttribute("aria-label", "Līnijas krāsa");
+          const dl = document.createElement("label"); dl.style.cssText = "display:flex;align-items:center;gap:4px;font-size:12px;color:var(--ink);white-space:nowrap";
+          const d = document.createElement("input"); d.type = "checkbox"; d.checked = !!q.d; dl.append(d, document.createTextNode("raustīta")); dl.title = "Raustīta vai pilna līnija";
+          const x = document.createElement("button"); x.type = "button"; x.className = "x"; x.textContent = "×"; x.title = "Dzēst atslēgvārdu"; x.setAttribute("aria-label", "Dzēst atslēgvārdu " + q.k);
           const up = () => { const a = cur.map(z => ({ ...z })); a[i] = { k: k.value.trim(), c: c.value, d: d.checked ? 1 : 0 }; sv(a.filter(z => z.k)); };
           k.addEventListener("change", up); c.addEventListener("change", up); d.addEventListener("change", up);
           x.addEventListener("click", () => { const a = cur.map(z => ({ ...z })); a.splice(i, 1); sv(a); });
-          const dl = document.createElement("span"); dl.textContent = "raust."; dl.style.fontSize = "10px";
-          r.append(k, c, d, dl, x); box.appendChild(r);
+          r.append(k, c, dl, x); box.appendChild(r);
         });
         const ad = document.createElement("button"); ad.type = "button"; ad.className = "add"; ad.textContent = "+ atslēgvārds";
         ad.addEventListener("click", () => sv([...cur.map(z => ({ ...z })), { k: "jauns", c: "#1f6fd1", d: 1 }])); box.appendChild(ad);

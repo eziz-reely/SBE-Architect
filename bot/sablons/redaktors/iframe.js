@@ -141,8 +141,17 @@
   function axO(X) {   // asu galu attālums katrā pusē (kā build_model: ārpus mērķēdēm un ārtelpām), X.axOff to pārraksta
     const pts = [].concat(X.porch ? [X.porch.poly] : [], (X.terraces || []).map(t => t.poly)).flat();
     const ex = { n: Math.max(0, ...pts.map(q => -q[1])), s: Math.max(0, ...pts.map(q => q[1] - X.D)), w: Math.max(0, ...pts.map(q => -q[0])), e: Math.max(0, ...pts.map(q => q[0] - X.W)) }, r = {};
-    ["n", "s", "w", "e"].forEach(k => { r[k] = X.axOff && X.axOff[k] != null ? X.axOff[k] : 3150 + (ex[k] > 0 ? ex[k] + 400 : 0); });
+    ["n", "s", "w", "e"].forEach(k => { r[k] = X.axOff && X.axOff[k] != null ? X.axOff[k] : AXB + (ex[k] > 0 ? ex[k] + 400 : 0); });
     return r;
+  }
+  // [UI3] asu galu pamata attālums no lapas zīmējuma (Skicē 1650, AR lapās 3150): mēra pēc ziemeļu asu apļiem, lai josla un vilkšana sakrīt ar redzamo
+  let AXB = 3150;
+  function axBaseSync(bl) {
+    if (M.axOff && M.axOff.n != null) return;
+    const ys = [...bl.g.querySelectorAll("circle")].filter(c => Math.abs(+c.getAttribute("r") - 300) < 1 && +c.getAttribute("cy") < 0 && +c.getAttribute("cy") > -20000).map(c => -(+c.getAttribute("cy")) - 300);
+    if (!ys.length) return;
+    const pts = [].concat(M.porch ? [M.porch.poly] : [], (M.terraces || []).map(t => t.poly)).flat(), exn = Math.max(0, ...pts.map(q => -q[1]));
+    AXB = Math.min(...ys) - (exn > 0 ? exn + 400 : 0);
   }
   function items(bl, X = M) {
     const out = [];
@@ -171,6 +180,7 @@
           bl.g.querySelectorAll("[data-chain]").forEach(e => { const q = e.getAttribute("data-chain").split(":"), at = +q[1]; if (isNaN(at)) return; const sd = q[0] === "x" ? (at < 0 ? "n" : at > X.D ? "s" : null) : (at < 0 ? "w" : at > X.W ? "e" : null); if (sd) CH[sd].push(at); });
           Object.entries(CH).forEach(([sd, a]) => { if (!a.length) return; const lo = Math.min(...a) - 260, hi = Math.max(...a) + 260;
             out.push({ k: "chn", i: sd, lv: "main", b: sd === "n" || sd === "s" ? [0, lo, X.W, hi] : [lo, 0, hi, X.D], pad: 0 }); }); }
+        if (X === M) axBaseSync(bl);
         const AO = axO(X);   // asu galu josla katrā pusē: velc uz āru / iekšā, visas šīs puses asis pārvietojas kopā
         const pb = Math.max(300, ep0 ? 10 * ep0 / 7 : 300);   // josla ap asu galiem un burbuļiem ≈ 10 px katrā pusē
         out.push({ k: "axo", i: "n", lv: "main", b: [0, -AO.n - 300 - pb, X.W, -AO.n + pb * .4], pad: 0 }, { k: "axo", i: "s", lv: "main", b: [0, X.D + AO.s - pb * .4, X.W, X.D + AO.s + 300 + pb], pad: 0 },
@@ -722,7 +732,13 @@
   function wallSnap(N, l, it, d, dx, dy, grp) {
     if (!d.h.p || d.alt) return null;
     const L = lv(l, N), f = L.furniture[it.i], cur = backOf(f); if (!cur) return null;
-    const p = [d.h.p[0] + dx, d.h.p[1] + dy], R = rects(l), r = R.find(q => p[0] >= q[0] && p[0] <= q[2] && p[1] >= q[1] && p[1] <= q[3]); if (!r) return null;
+    const p = [d.h.p[0] + dx, d.h.p[1] + dy], R = rects(l);
+    let r = R.find(q => p[0] >= q[0] && p[0] <= q[2] && p[1] >= q[1] && p[1] <= q[3]);
+    if (!r) {   // kursors sienā vai ailā (piem. pie mansarda gala sienas loga): ņem tuvāko telpu WALLR attālumā un kursoru tajā
+      const dq = q => Math.hypot(Math.max(q[0] - p[0], 0, p[0] - q[2]), Math.max(q[1] - p[1], 0, p[1] - q[3]));
+      r = R.filter(q => dq(q) <= WALLR).sort((a, b2) => dq(a) - dq(b2))[0]; if (!r) return null;
+      p[0] = Math.max(r[0], Math.min(r[2], p[0])); p[1] = Math.max(r[1], Math.min(r[3], p[1]));
+    }
     const ds = { n: p[1] - r[1], s: r[3] - p[1], w: p[0] - r[0], e: r[2] - p[0] };
     const side = DIRS.slice().sort((a, b2) => ds[a] - ds[b2])[0]; if (ds[side] > WALLR) return null;
     const b = it.b, c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], turn = ((DIRS.indexOf(side) - DIRS.indexOf(cur)) % 4 + 4) % 4 * 90;
@@ -1422,10 +1438,14 @@
   }
   // [UI3] spoks mēriem un būvasīm: pašu zīmējumu (līnijas, skaitļi, asu apļi) puscaurspīdīgi rāda jaunajā vietā
   const GHK = ["chn", "axo", "dim", "idim"];
-  function ghostEls(bl, it) {   // zīmējuma elementi, kas pilnībā ir elementa joslā (bloka koordinātās)
-    const inv = bl.g.getCTM().inverse(), b = it.b, pd = 40, ov = overlay(bl.g), out = [];
-    const ch = it.k !== "axo" && bl.g.querySelector("[data-chain]"), host = ch ? ch.parentNode : bl.g;   // mēriem: tikai mēru grupa (tajā ir ārējās ķēdes ar data-chain), lai neķer mēbeles vai sienas
-    host.querySelectorAll("line,path,text,circle,ellipse,rect,polygon,polyline").forEach(e => {
+  function ghostEls(bl, it) {   // plāna mēri un asis: kuru zīmējumu ņemt spokam
+    const ch = it.k !== "axo" && bl.g.querySelector("[data-chain]"), row = ch && ch.closest("[data-dimrow]");
+    const host = row ? row.parentNode : ch ? ch.parentNode : bl.g;   // mēriem: visa mēru grupa (visas puses), lai neķer mēbeles vai sienas
+    return ghostIn(bl, it.b, host, it.k === "axo" || it.k === "chn" ? 420 : 220);   // ķēžu līnijas iziet 120 mm aiz galiem, asu apļi 300 mm
+  }
+  function ghostIn(bl, b, host, pd) {   // zīmējuma elementi, kas pilnībā ir taisnstūrī b (+pd), bloka koordinātās
+    const inv = bl.g.getCTM().inverse(), ov = overlay(bl.g), out = [];
+    (host || bl.g).querySelectorAll("line,path,text,circle,ellipse,rect,polygon,polyline").forEach(e => {
       if (ov.contains(e)) return;
       let bb; try { bb = e.getBBox(); } catch (_) { return; }
       const m = inv.multiply(e.getCTM()), P = [[bb.x, bb.y], [bb.x + bb.width, bb.y + bb.height]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(m));
@@ -1441,13 +1461,17 @@
     const A = it.k === "dim" ? (lv(it.lv, M).userDims || [])[it.i] : (idims(it.lv, M) || [])[it.i], B2 = it.k === "dim" ? (lv(it.lv, N).userDims || [])[it.i] : (lv(it.lv, N).innerDims || idims(it.lv, N) || [])[it.i];
     if (!A || !B2) return [0, 0]; const q = B2[1] - A[1]; return A[0] === "x" ? [0, q] : [q, 0];
   }
+  function ghostClone(g, els, gx, gy) {   // elementu kopijas akcenta krāsā, pārbīdītas par gx, gy
+    const w = mk(g, "g", { transform: `translate(${gx} ${gy})`, opacity: 0.6 });
+    els.forEach(([e, m]) => { const c = e.cloneNode(true), h = mk(w, "g", { transform: `matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})` });
+      if (c.getAttribute("stroke") && c.getAttribute("stroke") !== "none") c.setAttribute("stroke", ACC);
+      if (c.tagName === "text" || (c.getAttribute("fill") && !/none|#fff|white|url/i.test(c.getAttribute("fill")))) c.setAttribute("fill", ACC);
+      ["data-chain", "data-dimrow", "data-seg", "id"].forEach(a => c.removeAttribute(a)); h.appendChild(c); });
+  }
   function ghostDraw(g, d, N, k) {
     const it = d.h.it; if (!d.ghEls) d.ghEls = ghostEls(d.h.bl, it);
-    const [gx, gy] = ghostShift(it, N), w = mk(g, "g", { transform: `translate(${gx} ${gy})`, opacity: 0.6 });
-    d.ghEls.forEach(([e, m]) => { const c = e.cloneNode(true), h = mk(w, "g", { transform: `matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})` });
-      if (c.getAttribute("stroke") && c.getAttribute("stroke") !== "none") c.setAttribute("stroke", ACC);
-      if (c.tagName === "text" || (c.getAttribute("fill") && !/none|#fff|white/i.test(c.getAttribute("fill")))) c.setAttribute("fill", ACC);
-      c.removeAttribute("data-chain"); c.removeAttribute("data-dimrow"); h.appendChild(c); });
+    const [gx, gy] = ghostShift(it, N);
+    ghostClone(g, d.ghEls, gx, gy);
     const dv = Math.round(gx || gy), out = it.k === "chn" || it.k === "axo" ? ((it.i === "n" || it.i === "w") ? -dv : dv) : null;   // ķēdēm un asīm: uz āru / uz iekšu no mājas
     const tx = !dv ? "" : out != null ? `  ·  ${out > 0 ? "uz āru" : "uz iekšu"} ${Math.abs(out)} mm` : `  ·  ${dv > 0 ? "+" : "−"}${Math.abs(dv)} mm`;
     label(g, it.b[0] + gx, it.b[1] + gy - 2.2 / k, (it.k === "axo" ? "Būvasis" : it.k === "chn" ? "Mēru ķēdes" : "Mērs") + tx, k);
@@ -1849,7 +1873,8 @@
     }
     if (h.del) { post({ t: "delete" }); return true; }
     if (h.it.k === "dchain") { sel = { k: "dchain", i: h.it.i, lv: h.it.lv }; drawSel(); post({ t: "sel", sel });
-      const sd = String(h.it.i).split(":")[0], cn = items(h.bl).find(x => x.k === "chn" && x.i === sd);   // [UI3] ķēdi var arī vilkt: velk visas šīs puses ārējās ķēdes (ar spoku)
+      const ce = h.bl.g.querySelector(`[data-dimrow="${h.it.i}"] [data-chain]`), cq = ce ? ce.getAttribute("data-chain").split(":") : null, at = cq ? +cq[1] : NaN;   // puse pēc ķēdes vietas (rindas nosaukums var būt citā pusē)
+      const sd = isNaN(at) ? String(h.it.i).split(":")[0] : cq[0] === "x" ? (at < 0 ? "n" : "s") : (at < 0 ? "w" : "e"), cn = items(h.bl).find(x => x.k === "chn" && x.i === sd);   // [UI3] ķēdi var arī vilkt: velk visas šīs puses ārējās ķēdes (ar spoku)
       if (cn) drag = { h: Object.assign({}, h, { it: cn }), x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, zone: "move", boxes: null, moved: false, keepSel: 1 };
       return true; }
     if (h.it.k === "alvl" && String(h.it.i).startsWith("p:")) { sel = { k: "alvl", i: h.it.i, lv: h.it.lv }; drawSel(); post({ t: "sel", sel }); return true; }   // plāna atzīme: tikai atlase, Delete dzēš
@@ -1895,7 +1920,11 @@
     if (!h.wall && !inGrp && !inGrpP) { sel = h.it.k === "tedge" || h.it.k === "tvert" ? { k: "ter", i: Math.floor(h.it.i / 100), lv: "main" } : { k: h.it.k, i: h.it.i, lv: h.it.lv }; selPt = { g: h.bl.g, p: h.p }; drawSel(); post({ t: "sel", sel }); }
     drag = { h, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, zone: inGrp ? "move" : zone(h), boxes: h.bl.type === "plan" ? furnBoxes(h.bl) : null, moved: false, copy: (e.ctrlKey || e.metaKey) && ["furn", "win", "door", "post", "decor"].includes(h.it.k), grp: inGrp ? [sel, ...sel.more] : null };
     if (h.it.k === "post" && drag.zone === "move") { const pq = M.posts[h.it.i]; drag.gp0 = nearestGrab([pq.x, pq.y, pq.x + pq.w, pq.y + pq.d], h.p); drag.refs = []; }
-    if (h.it.k === "fdim") { drag = null; return true; }   // fasādes mēru tikai atlasa (Delete dzēš)
+    if (h.it.k === "fdim") {   // fasādes mērs: atlasa (Delete dzēš); lineāro mēru var vilkt, lai pārbīdītu līniju (spoks)
+      const fd = ((M.projekts || {}).fdims || [])[h.it.i];
+      drag = fd && fd.k === "lin" ? { fdmv: true, h, o: fd.o, x0: e.clientX, y0: e.clientY, dv: 0, moved: false } : null;
+      if (drag) document.body.style.cursor = fd.o === "h" ? "ns-resize" : "ew-resize";
+      return true; }
     document.body.style.cursor = drag.copy ? CPC : h.wall || drag.zone === "move" ? MVC : cur(drag.zone);
     return true;
   };
@@ -2161,7 +2190,22 @@
       if (drag.moved) {
         document.querySelectorAll("g.mm-ov .gh").forEach(x => x.remove());
         const o = overlay(bl.g), k = ek(bl), g = mk(o, "g", { class: "gh" }), q = drag.h.it.b;
-        rect(g, [q[0] + drag.dx, q[1] + drag.dy, q[2] + drag.dx, q[3] + drag.dy], true, k);
+        if (!drag.ghEls) drag.ghEls = ghostIn(bl, q, bl.g, 30);   // [UI3] spoks: pats mērs jaunajā vietā
+        if (drag.ghEls.length) ghostClone(g, drag.ghEls, drag.dx, drag.dy); else rect(g, [q[0] + drag.dx, q[1] + drag.dy, q[2] + drag.dx, q[3] + drag.dy], true, k);
+        label(g, q[0] + drag.dx, q[1] + drag.dy - 2.2 / k, `Mērs  ·  Δx ${drag.dx}  Δz ${-drag.dy}`, k);
+      }
+      return;
+    }
+    if (drag && drag.fdmv) {   // [UI3] lietotāja fasādes mērs: velkot pārbīda mēra līniju (spoks)
+      const bl = drag.h.bl, a = toLocal(bl.g, e.clientX, e.clientY), b0 = toLocal(bl.g, drag.x0, drag.y0), H = drag.o === "h";
+      drag.dv = H ? Math.round((a[1] - b0[1]) / 10) * 10 : Math.round((a[0] - b0[0]) / 10) * 10;
+      if (Math.abs(e.clientX - drag.x0) + Math.abs(e.clientY - drag.y0) > 3) drag.moved = true;
+      if (drag.moved) {
+        document.querySelectorAll("g.mm-ov .gh").forEach(x => x.remove());
+        const o = overlay(bl.g), k = ek(bl), g = mk(o, "g", { class: "gh" }), q = drag.h.it.b;
+        if (!drag.ghEls) drag.ghEls = ghostIn(bl, q, bl.g, 30);
+        ghostClone(g, drag.ghEls, H ? 0 : drag.dv, H ? drag.dv : 0);
+        label(g, q[0] + (H ? 0 : drag.dv), q[1] + (H ? drag.dv : 0) - 2.2 / k, `Mērs  ·  ${H ? (drag.dv < 0 ? "uz augšu " : "uz leju ") : (drag.dv < 0 ? "pa kreisi " : "pa labi ")}${Math.abs(drag.dv)} mm`, k);
       }
       return;
     }
@@ -2172,7 +2216,9 @@
       if (drag.moved) {
         document.querySelectorAll("g.mm-ov .gh").forEach(x => x.remove());
         const o = overlay(bl.g), k = ek(bl), g = mk(o, "g", { class: "gh" });
-        ((window.__FDL || {})[bl.side] || []).forEach(q => rect(g, [q.b[0] + drag.dx, q.b[1], q.b[2] + drag.dx, q.b[3]], true, k));
+        if (!drag.ghEls) drag.ghEls = ((window.__FDL || {})[bl.side] || []).flatMap(q => ghostIn(bl, q.b, bl.g, 30));   // [UI3] spoks: visa atzīmju kolonna
+        if (drag.ghEls.length) ghostClone(g, drag.ghEls, drag.dx, 0);
+        else ((window.__FDL || {})[bl.side] || []).forEach(q => rect(g, [q.b[0] + drag.dx, q.b[1], q.b[2] + drag.dx, q.b[3]], true, k));
         label(g, drag.h.it.b[0] + drag.dx, drag.h.it.b[1] - 2.2 / k, `Δ ${drag.dx} mm no fasādes`, k);
       }
       return;
@@ -2260,6 +2306,14 @@
       if (!d.moved) return;
       const N = clone(M); N.projekts = N.projekts || {}; N.projekts.fOff = Object.assign({}, N.projekts.fOff);
       const o = [d.off0[0] + d.dx, d.off0[1] + d.dy]; if (o[0] || o[1]) N.projekts.fOff[MP() + d.h.it.i] = o; else delete N.projekts.fOff[MP() + d.h.it.i];
+      post({ t: "edit", model: N, sel }); return;
+    }
+    if (drag.fdmv) {   // [UI3] fasādes lineārā mēra līnija jaunajā vietā (h: augstums at = z, v: at = u)
+      const d = drag; drag = null; document.body.style.cursor = "";
+      document.querySelectorAll("g.mm-ov .gh").forEach(x => x.remove());
+      if (!d.moved || !d.dv) return;
+      const N = clone(M), fd = ((N.projekts || {}).fdims || [])[d.h.it.i]; if (!fd) return;
+      fd.at = Math.round((fd.o === "h" ? fd.at - d.dv : fd.at + d.dv) * 10) / 10;
       post({ t: "edit", model: N, sel }); return;
     }
     if (drag.alvl) {
