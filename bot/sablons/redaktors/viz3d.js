@@ -190,7 +190,7 @@
       ringMesh(P3, o3, cw || 100, 0, 19, mat, out, skipBottom ? 0 : null, 0);
     }
     // ārdurvis: lapa ar ierobežotu stiklojuma izgriezumu, dubultā paketē (2 × 4 mm + 16 mm distancētājs), vāķi, rokturis, eņģes, aiļu odere
-    function doorDetail(P3, o3, hl, grp, leafM, steel, glM, revM, fac) {
+    function doorDetail(P3, o3, hl, grp, leafM, steel, glM, revM, fac, st) {
       const upv = new THREE.Vector3(0, 1, 0), u = new THREE.Vector3().crossVectors(upv, o3).normalize(), o = P3[0];
       const xs = P3.map(p => p.clone().sub(o).dot(u)), x0 = Math.min(...xs), O = o.clone().addScaledVector(u, x0), y0 = Math.min(...P3.map(p => p.y)); O.y = y0;
       const Wd = Math.max(...xs) - x0, Hd = Math.max(...P3.map(p => p.y)) - y0, SH = -65;   // lapa iestumta ailā kā logs (aila 150 mm dziļa)
@@ -201,15 +201,54 @@
       const bx = (cx, cy, w, h, d0, d1, m) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d1 - d0), m); me.applyMatrix4(new THREE.Matrix4().makeBasis(u, upv, o3).setPosition(O.clone().addScaledVector(u, cx).addScaledVector(upv, cy).addScaledVector(o3, (d0 + d1) / 2 + SH))); grp.add(me); return me; };
       { const rm = ringMesh(P3.map(p => p.clone().addScaledVector(o3, -150)), o3, -1, -20, 150, revM || leafM, grp, -1, -1);   // ailas odere (bez apakšas): aplodu tonī vai fasādes dēļi
         if (fac) revealUV(rm, o3); }
-      const gx = hl ? 120 : Wd - 280, gy0 = 150, gy1 = Math.min(Hd - 150, 1950), G = rect(gx, gy0, gx + 160, gy1);
-      ex(rect(20, 0, Wd - 20, Hd - 20), G, -85, -45, leafM);                                    // durvju lapa 40 mm ar stiklojuma izgriezumu (pati ir rāmis)
-      ex(G, null, -74, -70, glM); ex(G, null, -58, -54, glM);                                   // divi stikli 4 mm
-      ex(rect(gx - 2, gy0 - 2, gx + 162, gy1 + 2), rect(gx + 12, gy0 + 12, gx + 148, gy1 - 12), -70, -58, dark);   // distancētājs 12 mm
-      ex(rect(gx - 20, gy0 - 20, gx + 180, gy1 + 20), rect(gx + 6, gy0 + 6, gx + 154, gy1 - 6), -45, -38, leafM);  // stikla līste
-      const hx = hl ? Wd - 240 : 240;
-      [650, 1450].forEach(y => bx(hx, y, 16, 16, -45, 25, steel)); bx(hx, 1050, 26, 1100, 25, 45, steel);   // rokturis ar balstiem
-      bx(hl ? Wd - 40 : 40, 1050, 20, 180, -45, -36, steel);                                       // slēdzenes plāksne
-      [250, 1050, 1850].forEach(y => bx(hl ? 26 : Wd - 26, y, 16, 110, -45, -32, steel));          // eņģes
+      // [MM] durvju stils (d.stils) kā fasādē un specifikācijā: stikls (stikla josla), metals (pilns metāls), metlogs (metāls ar logu), dekors (stikla spraugas), bezramis (bezrāmja)
+      const ST = st || "stikls", BK = new THREE.MeshLambertMaterial({ color: "#141617" }), lk = hl ? Wd : 0, sg = hl ? -1 : 1;
+      const glass = (G) => {   // stikla pakete izgriezumā: 2 stikli, distancētājs, stikla līste
+        const [gx0, gy0, gx1, gy1] = [G[0][0], G[0][1], G[2][0], G[2][1]];
+        ex(G, null, -74, -70, glM); ex(G, null, -58, -54, glM);
+        ex(rect(gx0 - 2, gy0 - 2, gx1 + 2, gy1 + 2), rect(gx0 + 12, gy0 + 12, gx1 - 12, gy1 - 12), -70, -58, dark);
+        ex(rect(gx0 - 20, gy0 - 20, gx1 + 20, gy1 + 20), rect(gx0 + 6, gy0 + 6, gx1 - 6, gy1 - 6), -45, -38, leafM);
+      };
+      const leaf = (holes, a = 20, top = Hd - 20) => {   // vērtne 40 mm ar izgriezumiem
+        const sh = new THREE.Shape(rect(a, 0, Wd - a, top).map(p => new THREE.Vector2(p[0], p[1])));
+        holes.forEach(h => sh.holes.push(new THREE.Path(h.slice().reverse().map(p => new THREE.Vector2(p[0], p[1])))));
+        const me = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 40, bevelEnabled: false }), leafM); me.applyMatrix4(new THREE.Matrix4().makeBasis(u, upv, o3).setPosition(O.clone().addScaledVector(o3, -85 + SH))); grp.add(me);
+      };
+      const longBar = (w = 22, y0 = 500, y1 = 1600) => { const hx = hl ? Wd - 240 : 240; [y0 + 150, y1 - 150].forEach(y => bx(hx, y, 14, 14, -45, 25, steel)); bx(hx, (y0 + y1) / 2, w, y1 - y0, 25, 25 + w * .7, steel); };
+      const blackHandle = () => {   // melns rokturis: kvadrāta rozete + svira, zem tās cilindra rozete
+        const cx = lk + sg * 90;
+        bx(cx, 1050, 60, 60, -45, -37, BK); bx(cx, 1050, 14, 14, -37, 10, BK); bx(cx + sg * 70, 1050, 150, 16, 10, 26, BK);
+        bx(cx, 955, 60, 60, -45, -37, BK);
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(15, 15, 6, 20), steel); cyl.applyMatrix4(new THREE.Matrix4().makeBasis(u, o3, upv).setPosition(O.clone().addScaledVector(u, cx).addScaledVector(upv, 955).addScaledVector(o3, -34 + SH))); grp.add(cyl);
+      };
+      if (ST === "bezramis") {
+        leaf([], 12, Hd - 12);                                                                    // vērtne gandrīz līdz ailas malām, slēptā kārba
+        ex(rect(0, 0, Wd, Hd), rect(12, 0, Wd - 12, Hd - 12), -90, -60, dark);                    // ēnas sprauga ap vērtni
+        const hx = hl ? Wd - 200 : 200; [400, 1800].forEach(y => bx(hx, y, 12, 12, -45, 22, steel)); bx(hx, 1100, 18, 1600, 22, 36, steel);   // smalks garais rokturis
+        bx(hl ? Wd - 24 : 24, 1050, 14, 160, -45, -40, steel);
+      } else {
+        if (ST === "metals") {
+          leaf([]);
+          [110, 150].forEach((e, k) => { const t = k ? 4 : 7, m_ = k ? leafM : dark; ex(rect(e, e, Wd - e, Hd - e), rect(e + t, e + t, Wd - e - t, Hd - e - t), -45, -44, m_); });   // iefrēzētas rievas
+          blackHandle();
+        } else if (ST === "metlogs") {
+          const gw = Math.round(Wd * .2), gx = Wd / 2 - gw / 2 - sg * Wd * .06, G = rect(gx, 302, gx + gw, Math.min(Hd - 140, 1938));
+          leaf([G]); glass(G);
+          ex(rect(gx - 22, 280, gx + gw + 22, Math.min(Hd - 118, 1960)), rect(gx, 302, gx + gw, Math.min(Hd - 140, 1938)), -45, -36, BK);   // melns loga rāmis
+          blackHandle();
+        } else if (ST === "dekors") {
+          const gw = Math.round(Wd * .42), gx = hl ? 140 : Wd - 140 - gw, H_ = [1150, 1400, 1650, 1900].filter(z => z + 90 <= Hd - 100).map(z => rect(gx, z, gx + gw, z + 90));
+          leaf(H_); H_.forEach(glass);
+          [450, 700].forEach(z => bx(Wd / 2, z, Wd - 120, 9, -45, -42, steel));                 // nerūsējošās iestrādes
+          longBar(20);
+        } else {
+          const gx = hl ? 120 : Wd - 280, G = rect(gx, 150, gx + 160, Math.min(Hd - 150, 1950));
+          leaf([G]); glass(G);
+          longBar(20);
+        }
+        if (ST === "stikls" || ST === "dekors") bx(hl ? Wd - 40 : 40, 1050, 20, 180, -45, -36, steel);   // slēdzenes plāksne (melnajam rokturim tā ir rozetē)
+        [250, 1050, 1850].forEach(y => bx(hl ? 26 : Wd - 26, y, 16, 110, -45, -32, steel));        // eņģes
+      }
     }
     // fasādes detaļas kā rasējumā: aplodas, palodzes, dalījumi, durvju stikls un rokturis, notekas, stabi, terases, lievenis
     function details(m, geo, grp, mat, frameM, T, X) {
@@ -222,7 +261,7 @@
         if ((g.k !== "g" && g.k !== "d") || !g.n) return;
         const o = [-g.n[0], -g.n[1]], o3 = new THREE.Vector3(o[0], 0, o[1]), face = g.pts.map(p => T3([p[0] + o[0] * T / 2, p[1] + o[1] * T / 2, p[2]]));
         const w = g.k === "g" ? (g.ref.k === "win" ? (m.windows || [])[g.ref.i] : (m.gableWins || [])[g.ref.i]) : (m.doors || [])[g.ref.i], cas = w && w.casing != null ? +w.casing : ((window.AR && window.AR.win && window.AR.win.casing) ?? 100);
-        if (cas > 0) casingBoards(face, o3, casM, grp, !(w && w.casingAll), cas);
+        if (cas > 0 && !(g.k === "d" && w && w.stils === "bezramis")) casingBoards(face, o3, casM, grp, !(w && w.casingAll), cas);   // bezrāmja durvīm aplodu nav
         const z0 = Math.min(...g.pts.map(p => p[2])), z1 = Math.max(...g.pts.map(p => p[2])), bot = g.pts.filter(p => p[2] <= z0 + 1);
         if (bot.length >= 2) {
           const a = bot[0], b = bot[bot.length - 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2, at = (f, off, z) => [a[0] + (b[0] - a[0]) * f + o[0] * off, a[1] + (b[1] - a[1]) * f + o[1] * off, z];
@@ -233,7 +272,7 @@
             cuts.forEach(f => grp.add(obox(at(f, -155, (z0 + z1) / 2), t, 60, 60, z1 - z0, frameM)));   // dalījuma statnis
           } else {
             const sdD = sideOf(g.pts, W, D), hl = (g.hinge !== "e") !== (sdD === "north" || sdD === "east");   // viris kā 2D: eņģes kreisajā pusē (skatoties no ārpuses)
-            { const facD = (P.logu_odere === "fasade") && X.wallTex; doorDetail(face, o3, hl, grp, frameM, steel, mat("#5f808f", { transparent: true, opacity: .7 }), facD ? X.wallTex(sdD || "south") : casM, facD); }
+            { const facD = (P.logu_odere === "fasade") && X.wallTex; doorDetail(face, o3, hl, grp, frameM, steel, mat("#5f808f", { transparent: true, opacity: .7 }), facD ? X.wallTex(sdD || "south") : casM, facD, w && w.stils); }
             grp.add(obox([cx + o[0] * (T / 2 + 20), cy + o[1] * (T / 2 + 20), -10], t, L + 40, 120, 20, steel));   // slieksnis
           }
         }
