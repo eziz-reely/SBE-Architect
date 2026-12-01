@@ -1179,11 +1179,24 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   const call = f => f[0] === "_rot"
     ? `{ const i0 = F.length; ${call(f[4])} for (let i = i0; i < F.length; i++) F[i].tr = "rotate(${f[1]} ${f[2]} ${f[3]})" + (F[i].tr ? " " + F[i].tr : ""); }`
     : `${f[0]}(${f.slice(1).map(a => JSON.stringify(a)).join(", ")});`;
-  function revBlock(m, rev) {
+  // [MM] kāpnes (taisnas, L, redeļu) abos stāvos, kā build_model._kapnes_abos_stavos: 1. stāvā ar griezuma līniju (v=3), mansardā pilnas.
+  // Ielikts vienā stāvā → otrā stāvā zīmējas tajā pašā vietā (tikai zīmējums, rediģē tur, kur ielikts).
+  const STAIRS = ["kapnes", "kapnesL", "trepes"];
+  const stB = f => (f && f[0] === "_rot" ? f[4] : f) || [];
+  const isSt = f => STAIRS.includes(stB(f)[0]);
+  const stCut = f => f[0] === "_rot" ? [f[0], f[1], f[2], f[3], stCut(f[4])] : [f[0] + "3", ...f.slice(1)];
+  const stKey = f => { const b = stB(f); return [b[0], Math.round(b[1]), Math.round(b[2]), f[0] === "_rot" ? f[1] : 0].join(); };
+  function stairsBoth(m) {   // → [papildu kāpnes 1. stāvam, papildu kāpnes mansardam]
+    if (!m.loft) return [[], []];
+    const g = (m.furniture || []).filter(isSt), l = (m.loft.furniture || []).filter(isSt), gk = new Set(g.map(stKey)), lk = new Set(l.map(stKey));
+    return [l.filter(f => !gk.has(stKey(f))), g.filter(f => !lk.has(stKey(f)))];
+  }
+  function revBlock(m, rev, extra = [], cut = false) {
     const rv = { id: "A", rev, short: m.nosaukums, marks: true, openRooms: [], fixtures: [], openings: [], poly: m.poly || [[0, 0], [m.W, 0], [m.W, m.D], [0, m.D]], recess: m.recess || {} };
     KEYS.forEach(k => { if (k in m) rv[k] = m[k]; });
     if (m.loft && m.loft.level) rv.loftLevel = m.loft.level;   // margām fasādē un griezumā: mansarda paneļa augša
-    const calls = (m.furniture || []).map(f => `    { const n = F.length; ${call(f)} __fm.push([n, F.length]); }`).join("\n");
+    const fc = f => call(cut && isSt(f) ? stCut(f) : f);
+    const calls = (m.furniture || []).map(f => `    { const n = F.length; ${fc(f)} __fm.push([n, F.length]); }`).concat(extra.map(f => `    ${fc(f)}`)).join("\n");
     return `  // ---------- MM modelis: ${m.id} ----------\n  {\n    const rv = ${JSON.stringify(rv)};\n    const __fm = [];\n${calls}\n    rv.furn = F.splice(0);\n    (window.__FM = window.__FM || {})[${rev}] = __fm;\n    V.push(rv);\n  }\n`;
   }
   function withRoof(m) {   // title block and roof follow the edited size
@@ -1282,7 +1295,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const arView = arOn(m) && edit;   // AR lapas: arī rediģējamas (fasādes un mērs), pārējais iet caur Skici
     if (arOn(m) && !(m.sections && m.sections.length >= 2)) m = Object.assign({}, m, { sections: padSections(m) });
     else if (!arOn(m) && !(m.sections && m.sections.length)) m = Object.assign({}, m, { sections: [defaultSection(m)] });   // Skice: tas pats noklusētais griezums, ko rāda lapa, lai līniju var vilkt
-    const blocks = revBlock(m, 100) + (m.loft ? revBlock(Object.assign({}, m, m.loft, { id: m.id + " mansards" }), 101) : "");
+    const [stG, stL] = stairsBoth(m);
+    const blocks = revBlock(m, 100, stG, !!m.loft) + (m.loft ? revBlock(Object.assign({}, m, m.loft, { id: m.id + " mansards" }), 101, stL) : "");
     let h = TPL.split(MARK).join(blocks);
     h = h.replace("window.MM_LANG='lv'", "window.MM_LANG='" + ((m.projekts || {}).lang === "en" ? "en" : "lv") + "'");
     // roof eave and footprint can change when an outer wall moves
@@ -1294,7 +1308,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     void withRoof;
     { // aplodu tonis un notekas no modeļa (materiāli)
       const P = m.projekts || {}, tk = TONES[P.tonis] ? P.tonis : "peleks", tn = TONES[tk], lg = P.logu_tonis || tn.logi || "RAL 7016";
-      const X = { notekas_u: P.notekas_u || null, palodzes_prof: P.palodzes_prof || null, ievade: m.ievade || P.ievade || {}, pitch: (m.jumts || {}).pitch || P.pitch, sienas_hex: P.sienas_hex || null, wall_style: P.wall_style || null, fdims: P.fdims || null, fasMarks: P.fasMarks === undefined ? null : P.fasMarks, fasOff: P.fasOff || null, stampMode: P.stampMode || null, stampMul: P.stampMul || null, fHide: P.fHide || null, fOff: P.fOff || null, lvlHide: P.lvlHide || null, lvlOff: P.lvlOff || null, ov_side: P.ov_side || null, chainOff: P.chainOff || null, tblOff: P.tblOff || null, wallPad: m.wallPad || null, apdare_orient: P.apdare_orient || null, notes_off: P.notes_off || null, fasade_side: P.fasade_side || null, fasade_wall: P.fasade_wall || null, kompozicija: P.kompozicija || null, titul: P.titul || null, parkare_hex: P.parkare_hex || null, parkare_side: P.parkare_side || null, parkare_side_ral: P.parkare_side_ral || null, fascia_hex: P.fascia_hex || null, fascia_ral: P.fascia_ral || null, fascia_side: P.fascia_side || null, fascia_side_ral: P.fascia_side_ral || null, roofL: roofLGrid(m), parkare_ral: P.parkare_ral || null, ar_vizl: P.ar_vizl || null, fasade_lum: P.fasade_hex && P.fasade_tex ? [1, 3, 5].reduce((a, i, j) => a + [.299, .587, .114][j] * parseInt(P.fasade_hex.slice(i, i + 2), 16), 0) / 255 : (tn.lum || .25), layer_marks: P.layer_marks || null, fonts: P.fonts || null, ...("modela_nosaukums" in P ? { modela_nosaukums: P.modela_nosaukums } : {}), ...(Array.isArray(P.adrese) ? { adrese: P.adrese } : {}), logo: P.logo || null, arOn: arOn(m), arParts: arOn(m) ? arPartsOf(m) : null, pamatu_plans: P.pamatu_plans || null, arTb: (P.ar && P.ar.tb) || {}, arData: (P.ar && P.ar.data) || {}, uznemums: P.uznemums || (window.MM_LOCAL || {}).company || "", vejkaste: (m.jumts || {}).vejkaste !== false, palodzes: P.palodzes || null, aplodas: P.aplodas || null, notekas: P.notekas || {}, tonis: tk, tonis_lv: P.fasade_hex && P.fasade_ral ? P.fasade_ral : tn.lv, tonis_en: P.fasade_hex && P.fasade_ral ? P.fasade_ral : tn.en, tonis_sw: P.fasade_hex || tn.sw, sturi: P.sturi_opc ? (P.sturi_opc === "nav" ? 0 : 90) : (tn.sturi || 0), sturi_opc: P.sturi_opc || null, sturi_hex: P.sturi_opc ? ({ balts: "#F2F0EA", melns: "#1d1d1d", tonis: tn.sw }[P.sturi_opc] || "#F2F0EA") : null, fascia: tn.vejmala === "balta", logi: lg, logi_hex: P.logu_hex || (RAL[lg] || [0, "#383E42"])[1],
+      const X = { notekas_u: P.notekas_u || null, palodzes_prof: P.palodzes_prof || null, ievade: m.ievade || P.ievade || {}, pitch: (m.jumts || {}).pitch || P.pitch, sienas_hex: P.sienas_hex || null, wall_style: P.wall_style || null, fdims: P.fdims || null, fasMarks: P.fasMarks === undefined ? null : P.fasMarks, fasOff: P.fasOff || null, stampMode: P.stampMode || null, stampMul: P.stampMul || null, dimMul: P.dimMul || null, fHide: P.fHide || null, fOff: P.fOff || null, lvlHide: P.lvlHide || null, lvlOff: P.lvlOff || null, ov_side: P.ov_side || null, chainOff: P.chainOff || null, tblOff: P.tblOff || null, wallPad: m.wallPad || null, apdare_orient: P.apdare_orient || null, notes_off: P.notes_off || null, fasade_side: P.fasade_side || null, fasade_wall: P.fasade_wall || null, kompozicija: P.kompozicija || null, titul: P.titul || null, parkare_hex: P.parkare_hex || null, parkare_side: P.parkare_side || null, parkare_side_ral: P.parkare_side_ral || null, fascia_hex: P.fascia_hex || null, fascia_ral: P.fascia_ral || null, fascia_side: P.fascia_side || null, fascia_side_ral: P.fascia_side_ral || null, roofL: roofLGrid(m), parkare_ral: P.parkare_ral || null, ar_vizl: P.ar_vizl || null, fasade_lum: P.fasade_hex && P.fasade_tex ? [1, 3, 5].reduce((a, i, j) => a + [.299, .587, .114][j] * parseInt(P.fasade_hex.slice(i, i + 2), 16), 0) / 255 : (tn.lum || .25), layer_marks: P.layer_marks || null, fonts: P.fonts || null, ...("modela_nosaukums" in P ? { modela_nosaukums: P.modela_nosaukums } : {}), ...(Array.isArray(P.adrese) ? { adrese: P.adrese } : {}), logo: P.logo || null, arOn: arOn(m), arParts: arOn(m) ? arPartsOf(m) : null, pamatu_plans: P.pamatu_plans || null, arTb: (P.ar && P.ar.tb) || {}, arData: (P.ar && P.ar.data) || {}, uznemums: P.uznemums || (window.MM_LOCAL || {}).company || "", vejkaste: (m.jumts || {}).vejkaste !== false, palodzes: P.palodzes || null, aplodas: P.aplodas || null, notekas: P.notekas || {}, tonis: tk, tonis_lv: P.fasade_hex && P.fasade_ral ? P.fasade_ral : tn.lv, tonis_en: P.fasade_hex && P.fasade_ral ? P.fasade_ral : tn.en, tonis_sw: P.fasade_hex || tn.sw, sturi: P.sturi_opc ? (P.sturi_opc === "nav" ? 0 : 90) : (tn.sturi || 0), sturi_opc: P.sturi_opc || null, sturi_hex: P.sturi_opc ? ({ balts: "#F2F0EA", melns: "#1d1d1d", tonis: tn.sw }[P.sturi_opc] || "#F2F0EA") : null, fascia: tn.vejmala === "balta", logi: lg, logi_hex: P.logu_hex || (RAL[lg] || [0, "#383E42"])[1],
         pamati: P.pamati === "platne" ? "platne" : "stabveida", pamatu_augstums: +P.pamatu_augstums > 0 ? +P.pamatu_augstums : null, cokols: P.cokols || "RAL 9005", cokols_hex: P.cokols === "RAL 7016" ? "#383E42" : "#1d1d1d", cokols_k: P.cokols_k || null, cokols_plate: P.cokols_plate && P.cokols_plate !== "betons" ? P.cokols_plate : null, cokols_plate_hex: ({ "RAL 9005": "#2b2b2d", "RAL 7016": "#575c60" })[P.cokols_plate] || "#9b9c98" };
       const ov = `;window.MM_EDITOR=1;(function(){var P=AR.projekts=AR.projekts||{},X=${JSON.stringify(X)};for(var k in X)P[k]=X[k];var PL=${JSON.stringify(P.piragi_layers||null)};if(PL&&AR.layers)for(var lk in PL){if(AR.layers[lk])AR.layers[lk].layers=PL[lk];}var PN=${JSON.stringify(P.piragi_names||null)};if(PN&&AR.layers)for(var nk in PN){if(AR.layers[nk]&&PN[nk])AR.layers[nk].name=PN[nk];}var WT=${JSON.stringify((P.wall_types||[]).map(function(w){return{id:w.id,name:w.name,layers:w.layers}}))};if(AR.layers)WT.forEach(function(w){if(w.id&&w.layers)AR.layers[w.id]={name:w.name||w.id,layers:w.layers};});var F0=AR.floor||{},pg=X.pamatu_augstums||F0.posts_ground||(F0.foundation==="stabi"?F0.above:0)||600;AR.floor=X.pamati==="platne"?{foundation:"plate",above:180,posts_ground:pg}:{foundation:"stabi",above:pg,posts_ground:pg};var PZ={stabveida:[["Pamati: stabveida pamati.","Cokols: metāla apdare "+X.cokols+"."],["Foundation: post foundation.","Plinth: metal cladding "+X.cokols+"."]],platne:[["Pamati: pamatu plātne.",X.cokols_plate?"Cokols: tonēts betons "+X.cokols_plate+".":"Cokols: betons."],["Foundation: slab foundation.",X.cokols_plate?"Plinth: tinted concrete "+X.cokols_plate+".":"Plinth: concrete."]]}[X.pamati],fx=function(a,re,nw){a=(a||[]).filter(function(t){return !re.test(t)});return nw.concat(a)};P.piezimes=fx(P.piezimes,/^(Pamati|Cokols):/,PZ[0]);P.piezimes_en=fx(P.piezimes_en,/^(Foundation|Plinth):/,PZ[1]);AR.win=AR.win||{};AR.win.colorOut=X.logi;var tc=function(c){return c==="tonis"?X.tonis_sw:c};AR.win.casingColor=tc(X.aplodas)||X.logi;AR.win.sillColor=tc(X.palodzes);if(X.arOn){AR.parts=X.arParts;AR.tb=Object.assign({},AR.tb,X.arTb);AR.data=Object.assign({},AR.data,X.arData);AR.tb.logo=X.arTb&&X.arTb.logo?X.arTb.logo:X.logo==="none"?"":(X.logo||((!X.uznemums||X.uznemums==="MM Homes")&&window.MM_LOGO)||"");}})();`;
       if (P.fasade_hex && P.fasade_tex) h = h.replace(/const CLAD_TEX = "data:image\/jpeg;base64,[^"]*";/, () => `const CLAD_TEX = "data:image/jpeg;base64,${P.fasade_tex}";`);
@@ -1519,7 +1533,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   function check() { if (sel && !itemOf(model, sel)) sel = null; }
   // ---- noformējuma josla (ribbon): sienu izskats un fonts, saglabājas projektā ----
   var ribOpen = false, ribSnap = null;
-  const RIB_KEYS = ["wall_style", "sienas_hex", "fonts"];
+  const RIB_KEYS = ["wall_style", "sienas_hex", "fonts", "dimMul", "stampMode", "stampMul"];
   function ribToggle(o) {
     if (o && !ribOpen) { const P = model.projekts || {}; ribSnap = {}; RIB_KEYS.forEach(k => { ribSnap[k] = P[k] === undefined ? undefined : JSON.parse(JSON.stringify(P[k])); }); }
     ribOpen = o; $("bRib").setAttribute("aria-expanded", String(o)); ribbon();
@@ -1557,6 +1571,19 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     { const sv = +(WS.section) || 1, sk = n => `<svg viewBox="0 0 30 14"><path d="M1 7h28" stroke="currentColor" stroke-width="1.2"${n === 2 ? "" : ' stroke-dasharray="5 1.5 1 1.5"'}/>${n === 3 ? '<path d="M15 3 L11 -0 H19Z" fill="#aaa" stroke="currentColor" stroke-width=".8" transform="translate(0 4)"/>' : '<path d="M1 3v8M29 3v8" stroke="currentColor" stroke-width="2.4"/>'}</svg>`;
       const setS = v => { const n = clone(model); wsSet(n, "section", v === 1 ? null : v); commit(n); };
       grp("Griezuma līnija", ...[1, 2, 3].map(v => btn(["Bultiņas", "Melna zīme", "Pelēka zīme"][v - 1], ["Raustīta ar bultiņām", "Melns trijstūris ar apli", "Pelēks trijstūris ar apli un lapas numuru"][v - 1], sv === v, () => setS(v)))); }
+    // [MM] izmēru (procentos) lauks: − / skaitlis / + ; 100 % = standarta, glabā projekts[key]
+    const pctCtl = (key, title, min, max, step) => {
+      const cur = +P[key] > 0 ? +P[key] : 100;
+      const set = v => { v = Math.max(min, Math.min(max, Math.round(v))); const n = clone(model); n.projekts = n.projekts || {}; if (v === 100) delete n.projekts[key]; else n.projekts[key] = v; commit(n); };
+      const inp = document.createElement("input"); inp.type = "number"; inp.min = min; inp.max = max; inp.step = step; inp.value = cur; inp.title = title + ", %"; inp.setAttribute("aria-label", title + ", %");
+      inp.style.cssText = "width:64px;height:32px;text-align:center;background:var(--field);color:var(--ink);border:1px solid var(--line);font:600 12.5px/1 var(--f-ui)";
+      inp.onchange = () => { if (+inp.value > 0) set(+inp.value); else inp.value = cur; };
+      return [btn("−", "Mazāks", false, () => set(cur - step)), inp, btn("+", "Lielāks", false, () => set(cur + step)), btn("100 %", "Atgriezt standarta izmēru", cur === 100, () => set(100))];
+    };
+    grp("Mēru teksta izmērs, %", ...pctCtl("dimMul", "Mēru ķēžu skaitļu izmērs", 40, 300, 10));
+    { const sm = P.stampMode || "all", setM = v => { const n = clone(model); n.projekts = n.projekts || {}; if (v === "all") delete n.projekts.stampMode; else n.projekts.stampMode = v; commit(n); };
+      grp("Zonu zīmogi", ...[["all", "Pilns", "Nosaukums, Nr. un m²"], ["nonam", "Nr. un m²", "Bez nosaukuma: numurs un laukums"], ["num", "Tikai Nr.", "Tikai zonas numurs"], ["off", "Nerādīt", "Zonu zīmogus nerāda"]].map(([v, t, tt]) => btn(t, tt, sm === v, () => setM(v)))); }
+    grp("Zonu zīmogu izmērs, %", ...pctCtl("stampMul", "Visu zonu zīmogu izmērs", 30, 250, 10));
     { const FD = P.fdims || [];
       if (FD.length) {
         const SN = { south: "Dienvidu", north: "Ziemeļu", east: "Austrumu", west: "Rietumu" }, zt = z => (z > 0 ? "+" : z < 0 ? "−" : "±") + (Math.abs(z) / 1000).toFixed(3).replace(".", ",");
@@ -2831,7 +2858,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   }
   function stampGroup(host) {   // telpu zīmogi (nosaukums, Nr., m²): kopējais izmērs un slēpšana
     const P2 = model.projekts || {}, gz = group("Zonu zīmogi", host);
-    gz.appendChild(field("Zonu zīmogi", P2.stampMode || "all", (n, v) => { n.projekts = n.projekts || {}; if (v === "all") delete n.projekts.stampMode; else n.projekts.stampMode = v; }, { all: "Nosaukums, Nr., m²", nonam: "Tikai Nr. un m² (bez nosaukuma)", off: "Nerādīt" }, "full"));
+    gz.appendChild(field("Zonu zīmogi", P2.stampMode || "all", (n, v) => { n.projekts = n.projekts || {}; if (v === "all") delete n.projekts.stampMode; else n.projekts.stampMode = v; }, { all: "Nosaukums, Nr., m²", nonam: "Tikai Nr. un m² (bez nosaukuma)", num: "Tikai Nr.", off: "Nerādīt" }, "full"));
     gz.appendChild(field("Visu zīmogu izmērs, %", +P2.stampMul || 100, (n, v) => { n.projekts = n.projekts || {}; v = Math.max(30, Math.min(250, Math.round(v))); if (v === 100) delete n.projekts.stampMul; else n.projekts.stampMul = v; }));
     const nt = document.createElement("p"); nt.className = "note full"; nt.textContent = "Attiecas uz visām zonām plānos (arī AR). Atsevišķu zīmogu joprojām maina ar velkot vai paneli."; gz.appendChild(nt);
   }

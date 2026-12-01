@@ -118,6 +118,7 @@ function inset(poly, d) {
 // sienu kontūru biezuma reizinātājs no redaktora joslas (projekts.wall_style.outer / inner: 0 tieva … 3 bieza, 2 = parasts)
 const SWD = () => (((window.AR && AR.projekts && AR.projekts.wall_style) || {}).swing === "dash" ? { "stroke-dasharray": "70 45" } : {});   // vēršanās loks durvīm un logiem vienāds: pilns vai raustīts
 const DIMC = () => ((window.AR && AR.projekts && AR.projekts.wall_style) || {}).dim || null;   // vienota mēru krāsa
+const DIMK = () => { const v = +((window.AR && AR.projekts) || {}).dimMul; return v > 0 ? v / 100 : 1; };   // [MM] mēru teksta izmērs, % (noformējuma panelis)
 const FDIMC = () => ((window.AR && AR.projekts && AR.projekts.wall_style) || {}).fdim || C.ink;   // fasāžu lineāro mēru krāsa
 const WL = k => { const s = (window.AR && AR.projekts && AR.projekts.wall_style) || {}, i = s[k] == null ? 3 : s[k]; return [0.25, 0.55, 1, 1.8][i] || 1; };
 function drawWalls(g, v, cid) {
@@ -288,8 +289,8 @@ function chainCad(g, pts, axis, at, ext = 0, inner = false, hideWall = false) {
     let mm = m;
     if (len < 200) { if (i === 0) mm = pts[0] - 260; else if (i === pts.length - 2) mm = pts[i + 1] + 260; else continue; }
     const off = len < 700 && len >= 200 && i % 2 ? -230 : 0;
-    const txt = len.toLocaleString("lv-LV").replace(/\s/g, " ");
-    const t = axis === "x" ? T_(g, mm, at - 70 + off, txt, { a: "middle", fs: 190 }) : T_(g, at - 70 + off, mm, txt, { a: "middle", fs: 190, tr: `rotate(-90 ${at - 70 + off} ${mm})` });
+    const txt = len.toLocaleString("lv-LV").replace(/\s/g, " "), dfs = 190 * DIMK();
+    const t = axis === "x" ? T_(g, mm, at - 70 + off, txt, { a: "middle", fs: dfs }) : T_(g, at - 70 + off, mm, txt, { a: "middle", fs: dfs, tr: `rotate(-90 ${at - 70 + off} ${mm})` });
     if (inner) { t.setAttribute("stroke", "#fff"); t.setAttribute("stroke-width", 60); t.setAttribute("paint-order", "stroke"); t.setAttribute("stroke-linejoin", "round"); }
   }
   const dc = window.__dimC || DIMC();   // dimensiju ķēžu krāsa (noformējuma panelis)
@@ -371,10 +372,16 @@ function tag(g, x, y, t, rot = 0) {
 }
 
 function stamp(g, cx, cy, name, num, a, s = 1) {
-  // projekts.stampMode: "all" (noklusēti) | "nonam" (bez nosaukuma: Nr. un m²) | "off" (zīmogu nerāda); projekts.stampMul: visu zīmogu izmērs, % (noklusēti 100)
+  // projekts.stampMode: "all" (noklusēti) | "nonam" (bez nosaukuma: Nr. un m²) | "num" (tikai Nr.) | "off" (zīmogu nerāda); projekts.stampMul: visu zīmogu izmērs, % (noklusēti 100)
   const PJ = (window.AR && AR.projekts) || {}, mode = PJ.stampMode || "all", nn = mode === "nonam";
   if (mode === "off") return;
   s *= (+PJ.stampMul > 0 ? +PJ.stampMul : 100) / 100;
+  if (mode === "num") {   // [MM] tikai zonas numurs rāmītī
+    const fs = 190 * s, rh = 290 * s, w = Math.max(String(num).length * fs * 0.62, 300 * s) + 220 * s;
+    el("rect", { x: cx - w / 2, y: cy - rh / 2, width: w, height: rh, fill: "none", stroke: C.ink, "stroke-width": 9 }, g);
+    T_(g, cx, cy - rh / 2 + rh * .7, String(num), { a: "middle", fs });
+    return;
+  }
   const fs = 190 * s, rh = 290 * s, rows = nn ? 2 : 3;
   const w = (nn ? 1000 * s : Math.max(name.length * fs * 0.6, 1000 * s)) + 220 * s;
   const x = cx - w / 2, y = cy - rh * rows / 2;
@@ -751,7 +758,7 @@ function elevation(parent, v, side, opt = { levels: true }) {
     const dl = (x1, y1, x2, y2, sw = 7) => HG && el("line", { x1, y1, x2, y2, stroke: DIMC() || C.line, "stroke-width": sw }, HG);
     dl(hx, hy0 - 120, hx, hy1 + 120);
     [hy0, hy1].forEach(y => { dl(hx - 130, y, hx + 130, y, 6); dl(hx - 75, y + 75, hx + 75, y - 75, 16); dl(span + 80, y, hx + 130, y, 4); });
-    if (HG) T_(HG, hx - 70, (hy0 + hy1) / 2, Math.round(Ht).toLocaleString("lv-LV").replace(/\s/g, " "), { a: "middle", fs: 190, fill: DIMC() || undefined, tr: `rotate(-90 ${hx - 70} ${(hy0 + hy1) / 2})` });
+    if (HG) T_(HG, hx - 70, (hy0 + hy1) / 2, Math.round(Ht).toLocaleString("lv-LV").replace(/\s/g, " "), { a: "middle", fs: 190 * DIMK(), fill: DIMC() || undefined, tr: `rotate(-90 ${hx - 70} ${(hy0 + hy1) / 2})` });
   }
   if (fT) {
     // post foundation: floor build-up clad like the wall, shaded gap with posts down to the ground
