@@ -119,7 +119,9 @@
       for (const [o, c, a, b] of (M.wallCuts || [])) { if (o !== (X ? "v" : "h") || Math.abs(c - (w.lo + w.hi) / 2) > 3) continue;
         if (u > a - 20 && u < b + 20 && !(a <= w.v0 + 1 && b >= w.v1 - 1)) { if (u >= a && u <= b) return null; }
         if (a <= w.v0 + 1 && b > w.v0) w = Object.assign({}, w, { v0: b }); if (b >= w.v1 - 1 && a < w.v1) w = Object.assign({}, w, { v1: a }); }
-      return w.v1 - w.v0 < 1 || (u < w.v0 - 20 || u > w.v1 + 20) ? null : w; };
+      if (w.v1 - w.v0 < 1 || (u < w.v0 - 20 || u > w.v1 + 20)) return null;
+      const vs = wallSegs(w); if (!vs.some(q => u > q[0] - 20 && u < q[1] + 20)) return null;   // dzēsts posms (spraugu aizpilda telpa): tur sienas nav
+      return w; };
     for (const a of R) for (const b of R) {
       if (b[0] - a[2] > 0 && b[0] - a[2] <= 300 && x >= a[2] - 20 && x <= b[0] + 20 && y >= Math.max(a[1], b[1]) && y <= Math.min(a[3], b[3])) { const r = cl({ axis: "x", lo: a[2], hi: b[0], v0: Math.max(a[1], b[1]), v1: Math.min(a[3], b[3]) }); if (r) return r; }
       if (b[1] - a[3] > 0 && b[1] - a[3] <= 300 && y >= a[3] - 20 && y <= b[1] + 20 && x >= Math.max(a[0], b[0]) && x <= Math.min(a[2], b[2])) { const r = cl({ axis: "y", lo: a[3], hi: b[1], v0: Math.max(a[0], b[0]), v1: Math.min(a[2], b[2]) }); if (r) return r; }
@@ -816,6 +818,7 @@
     (L.windows || []).forEach(w => { if ((w.o === "h") === X) c.push(X ? w.x : w.y, (X ? w.x : w.y) + w.len); });
     (L.doors || []).forEach(d => { if ((d.o === "h") === X) c.push(X ? d.x : d.y, (X ? d.x : d.y) + d.w); });
     ((M.axes || {})[axis] || []).forEach(a => c.push(a[0]));
+    c.push(...wallEdges(l, axis));   // reālo sienu virsmas un gali (arī saīsinātām un brīvām sienām)
     { // C24 karkasa ārmala (fasādes apdares biezums no sienas konstrukcijas): pielipšana pret karkasu, ne tikai pret apšuvuma virsmu
       let c24 = 0; try { const PPc = (AR.projekts || {}).pamatu_plans || {}, S1 = (AR.layers && AR.layers.S1 && AR.layers.S1.layers) || [], ik = S1.findIndex(l => /karkas/i.test(l[0]));
         c24 = PPc.c24 != null ? +PPc.c24 : ik > 0 ? S1.slice(0, ik).reduce((q, l) => q + (l[2] === "n" ? 0 : +l[1] || 0), 0) : 0; } catch (_) { c24 = 0; }
@@ -824,7 +827,7 @@
     { const bl = blocks().find(q => q.type === "plan" && q.lv === l); if (bl) c.push(...guidesLocal(bl.g, axis)); }   // palīglīnijas (lapas koordinātes → plāna): viegli pielīp
     return c;
   }
-  window.MMSNAP = { pts: snapPts };   // pārbaudei (konsolē): visi pielipšanas punkti pa asi
+  window.MMSNAP = { pts: snapPts, walls: (l, a) => wallEdges(l, a) };   // pārbaudei (konsolē): visi pielipšanas punkti pa asi
   function furnEdges(l, axis) {   // mēbeļu malas (mēram un sienu galiem)
     const bl = blocks().find(b => b.type === "plan" && b.lv === l); if (!bl) return [];
     let bx; try { bx = furnBoxes(bl); } catch (_) { return []; }
@@ -2645,8 +2648,38 @@
     label(g, q[0] + 3 / k, q[1] - 3 / k, place.rect && pts.length ? `${Math.abs(Math.round(q[0] - pts[0][0]))} × ${Math.abs(Math.round(q[1] - pts[0][1]))} mm` : `${Math.round(q[0])} · augstums ${Math.round(-q[1])}`, k);
   }
   // [TRE] zona: jauns taisnleņķa punkts (pielīp pie asīm un iepriekšējā punkta x vai y)
+  // redzamās sienas (kā cad.js): spraugas 100–200 mm starp telpu taisnstūriem, mīnus izgrieztie posmi, plus brīvās sienas
+  function wallStrips(l) {
+    const L = lv(l); if (!L) return [];
+    const R = (L.rooms || []).flatMap(rm => rm.r || []), out = [];
+    R.forEach(a => R.forEach(b => {
+      if (a === b) return;
+      const gx = b[0] - (a[0] + a[2]), gy = b[1] - (a[1] + a[3]);
+      if (gx >= 100 && gx <= 200) { const y0 = Math.max(a[1], b[1]), y1 = Math.min(a[1] + a[3], b[1] + b[3]); if (y1 - y0 > 50) out.push([a[0] + a[2], y0, gx, y1 - y0, "v"]); }
+      if (gy >= 100 && gy <= 200) { const x0 = Math.max(a[0], b[0]), x1 = Math.min(a[0] + a[2], b[0] + b[2]); if (x1 - x0 > 50) out.push([x0, a[1] + a[3], x1 - x0, gy, "h"]); }
+    }));
+    let W = out.filter(wl => !R.some(r => wl[4] === "v" ? r[0] <= wl[0] + 1 && r[0] + r[2] >= wl[0] + wl[2] - 1 && r[1] <= wl[1] + 1 && r[1] + r[3] >= wl[1] + wl[3] - 1
+      : r[1] <= wl[1] + 1 && r[1] + r[3] >= wl[1] + wl[3] - 1 && r[0] <= wl[0] + 1 && r[0] + r[2] >= wl[0] + wl[2] - 1));   // sprauga, ko aizpilda telpa (dzēsta siena), nav siena
+    if (l !== "loft") {
+      (M.wallCuts || []).forEach(([o, c, a, b]) => { W = W.flatMap(wl => { if (wl[4] !== o) return [wl]; const v = o === "v", [p, q, i, j] = v ? [1, 3, 0, 2] : [0, 2, 1, 3];
+        if (Math.abs(wl[i] + wl[j] / 2 - c) > 3) return [wl]; const s0 = wl[p], s1 = wl[p] + wl[q]; if (b <= s0 || a >= s1) return [wl];
+        const parts = []; if (a > s0 + 1) parts.push([s0, a]); if (b < s1 - 1) parts.push([b, s1]); return parts.map(([u0, u1]) => { const n = wl.slice(); n[p] = u0; n[q] = u1 - u0; return n; }); }); });
+      (M.freeWalls || []).forEach(f => W.push([f[0], f[1], f[2], f[3], f[4]]));
+    }
+    return W;
+  }
+  function wallEdges(l, axis) {   // sienu virsmas un gali pa asi + ārsienas iekšpuse
+    const X = axis === "x", c = [T, (X ? M.W : M.D) - T];
+    wallStrips(l).forEach(w => c.push(X ? w[0] : w[1], X ? w[0] + w[2] : w[1] + w[3]));
+    return c;
+  }
+  function snapWallPt(l, axis, v, rad) {   // vispirms reālās sienas (virsma, gals), tikai tad pārējie punkti
+    const r1 = Math.max(pxmm(l, 10, 200), rad || 0); let best = null;
+    wallEdges(l, axis).forEach(t => { if (Math.abs(t - v) < r1 && (best == null || Math.abs(t - v) < Math.abs(best - v))) best = t; });
+    return best != null ? best : snapAx(l, axis, v, rad);
+  }
   function zonePt(p, pts, l) {
-    l = l || "main"; let x = snapAx(l, "x", p[0], 200), y = snapAx(l, "y", p[1], 200);
+    l = l || "main"; let x = snapWallPt(l, "x", p[0], 200), y = snapWallPt(l, "y", p[1], 200);
     if (pts.length) { const l = pts[pts.length - 1]; if (Math.abs(x - l[0]) >= Math.abs(y - l[1])) y = l[1]; else x = l[0]; }
     return [x, y];
   }
@@ -3185,7 +3218,7 @@
     for (const bl of blocks()) {
       if (bl.type !== "elev") continue;
       const p = toLocal(bl.g, e.clientX, e.clientY), sp = span(bl.side), rl = place.f2 ? 3500 : 200;
-      if (p[0] < -rl || p[0] > sp + rl || p[1] > (place.f2 ? 3500 : 300) || p[1] < -(eave + sp)) continue;
+      if (p[0] < -rl || p[0] > sp + rl || p[1] > (place.f2 ? 3500 : 300) || p[1] < -(Math.max(eave, +((M.ievade || {}).augstums) || 0) + ov + 1500)) continue;   // virs kores fasāde neķer (tur var būt plāns)
       const o = overlay(bl.g), k = ek(bl), g = mk(o, "g", { class: "gh" }), q = fSnap(bl, p), a = place.fp, st = { stroke: ACC, "stroke-width": 0.4 / k };
       if (a && place.fm && place.f2 && place.f2.side === bl.side) {   // mēra līnijas novietojums
         const f = place.f2, at = fdAt(f.H, p), X = f.H;
