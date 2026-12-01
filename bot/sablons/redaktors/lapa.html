@@ -2145,7 +2145,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   // viena loga augšmalu parasti maina kopīgajā laukā (Māja); atsevišķu logu atslēdz pēc apstiprinājuma
   let headUnlock = null;
   // [MM] ārdurvju stili: sīktēls zīmēts ar to pašu funkciju kā fasādē (mmDoorFace rasējuma logā), tajā pašā rāmju tonī
-  const DSTIL = [["stikls", "Stikla josla", "garais rokturis"], ["metals", "Pilns metāls", "klasisks rokturis"], ["dekors", "Dekoratīvās", "stikla spraugas"], ["bezramis", "Bezrāmja", "smalks rokturis"]];
+  const DSTIL = [["stikls", "Stikla josla", "garais rokturis"], ["metals", "Pilns metāls", "melns rokturis"], ["metlogs", "Metāls ar logu", "stikls vidū"], ["dekors", "Dekoratīvās", "stikla spraugas"], ["bezramis", "Bezrāmja", "smalks rokturis"]];
   function doorOuter(m, d) { if (d.entry) return true; const th = +d.th || 0; return d.o === "h" ? (d.y <= 1 || d.y + th >= m.D - 1) : (d.x <= 1 || d.x + th >= m.W - 1) || th >= 250; }
   function doorThumb(st, d) {
     const W = d.w || 1000, H = d.h || 2100, dc = 100;
@@ -2162,7 +2162,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   function doorStylePick(it, pick) {
     const box = document.createElement("div"); box.className = "full";
     const cap = document.createElement("p"); cap.className = "cap"; cap.textContent = "Ārdurvju stils (skats no ārpuses)"; box.appendChild(cap);
-    const row = document.createElement("div"); row.style.cssText = "display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:4px";
+    const row = document.createElement("div"); row.style.cssText = "display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:4px";
     const cur = it.stils || "stikls";
     DSTIL.forEach(([k, t, s2]) => {
       const b = document.createElement("button"); b.type = "button"; b.title = t + " · " + s2;
@@ -2714,7 +2714,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
           roofFix(n); }, { divslipju: "Divslīpju", cetrslipju: "Četrslīpju", vienslipa: "Vienslīpu", parapets: "Plakans ar parapetu" });
         gj.appendChild(jf);
         if (mo) {
-          const kp = document.createElement("div"); kp.className = "full"; kp.style.cssText = "display:grid;grid-template-columns:repeat(4,1fr);gap:4px;max-width:150px;margin:2px 0 6px";
+          const kp = document.createElement("div"); kp.className = "full"; kp.style.cssText = "display:grid;grid-template-columns:repeat(5,1fr);gap:4px;max-width:150px;margin:2px 0 6px";
           const cell = (k, t, rc) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.title = "Jumts krīt uz " + ({ north: "ziemeļiem", south: "dienvidiem", east: "austrumiem", west: "rietumiem" })[k]; b.style.cssText = "grid-area:" + rc + ";padding:6px 0;border:1px solid " + (mo.fall === k ? "#2266d8" : "#cfd3d8") + ";border-radius:6px;background:" + (mo.fall === k ? "#e6efff" : "#fff") + ";cursor:pointer;font-weight:600";
             b.addEventListener("click", () => { const n = clone(model); n.jumts = n.jumts || {}; n.jumts.krit = k; roofFix(n); commit(n); }); kp.appendChild(b); };
           cell("north", "↑", "1/2"); cell("west", "←", "2/1"); cell("east", "→", "2/3"); cell("south", "↓", "3/2");
