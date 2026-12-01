@@ -114,7 +114,7 @@ def panel_svg(P, x0, y0, bw, bh, chain=True):
     Atgriež (svg, mērogs 1:s, apakšas y)."""
     Ht = max(z for _, z in P.top)
     slp = any(abs(z1 - z0) > 1 for (_, z0), (_, z1) in zip(P.top, P.top[1:]))   # slīpa augšmala: augstumu ķēde kreisajā malā un ķēde gar slīpumu
-    mt, mb, mr, ml = (21.0 if slp else 10.0), (46.0 if chain else 6.0), 20.0, (32.0 if slp and chain else 4.0)
+    mt, mb, mr, ml = (21.0 if slp else 10.0), (62.0 if chain else 6.0), 20.0, (32.0 if slp and chain else 4.0)   # apakšā arī griezums (16 mm)
     k = min((bw - mr - ml) / P.L, (bh - mt - mb) / Ht)
     s = 1 / k
     ox = x0 + ml + (bw - mr - ml - P.L * k) / 2
@@ -276,7 +276,7 @@ def panel_svg(P, x0, y0, bw, bh, chain=True):
                 grp[-1][2] += 1
             else:
                 grp.append([q['u0'], q['u1'], 1])
-        us = sorted({round(a_) for a_, b_, n_ in grp if a_ > 1} | {round(b_) for a_, b_, n_ in grp if n_ > 1 and b_ < P.L - 1})   # statņu pozīcijas no 0 punkta (kā Čarnikavā)
+        us = sorted({0} | {round(a_) for a_, b_, n_ in grp if a_ > 1} | {round(b_) for a_, b_, n_ in grp if n_ > 1 and b_ < P.L - 1})   # statņu pozīcijas no 0 punkta (kā Čarnikavā), arī pats 0
         yb = Y(0) + 10
         g.append(_dash(X(0), yb, X(P.L), yb))
         lastx = -1e9
@@ -301,6 +301,24 @@ def panel_svg(P, x0, y0, bw, bh, chain=True):
         g.append(_dash(X(0), yb2, X(P.L), yb2) + _tick(X(0), yb2) + _tick(X(P.L), yb2) + _dash(X(P.L), Y(0), X(P.L), yb2 + 1))
         g.append(f'<text x="{(X(0) + X(P.L)) / 2:.2f}" y="{yb2 + 3.6:.2f}" font-size="{fs}" text-anchor="middle">{f0(P.L)}</text>')
         bottom = yb2 + 5
+        # griezums 1,3 m augstumā zem sienas: statņi šrafēti tieši zem saviem statņiem (ārpuse apakšā, kā skatoties no ārpuses), ailām platums / augstums / palodze
+        yh, dh = bottom + 2.5, max(P.D * k, 3.0)
+        hid = f'hh{abs(hash((P.id, round(x0), round(y0)))) % 10 ** 8}'
+        g.append(f'<defs><pattern id="{hid}" patternUnits="userSpaceOnUse" width="1.1" height="1.1" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="1.1" stroke="{LINE_C}" stroke-width=".12"/></pattern></defs>')
+        g.append(f'<rect x="{X(0):.2f}" y="{yh:.2f}" width="{P.L * k:.2f}" height="{dh:.2f}" fill="none" stroke="{LINE_C}" stroke-width=".15"/>')
+        for q in P.m:
+            if q['nos'].startswith('VERT') and q['loma'] != 'cripple' and q['z0'] <= 1300 <= q['z1']:
+                d0, d1 = 0.0, dh
+                if q['loma'] == 'junction_rot':           # pagrieztais statnis 45 dziļumā pieslēgtās sienas pusē (ārsienai iekšpuse = augšā)
+                    d0, d1 = (dh - min(dh, KK.B * k), dh) if (q.get('sd') or 1) < 0 else (0.0, min(dh, KK.B * k))
+                rx, rw = X(q['u0']), max((q['u1'] - q['u0']) * k, .15)
+                g.append(f'<rect x="{rx:.2f}" y="{yh + d0:.2f}" width="{rw:.2f}" height="{d1 - d0:.2f}" fill="url(#{hid})" stroke="{LINE_C}" stroke-width=".12"/>')
+        for o in P.opens:
+            xm = (X(o['u0']) + X(o['u1'])) / 2
+            g.append(f'<rect x="{X(o["u0"]):.2f}" y="{yh - .1:.2f}" width="{(o["u1"] - o["u0"]) * k:.2f}" height="{dh + .2:.2f}" fill="#fff" stroke="none"/>')
+            g.append(f'<text x="{xm:.2f}" y="{yh + dh + 2.6:.2f}" font-size="{fc * .85:.2f}" text-anchor="middle" fill="{ACC}">{f0(o["u1"] - o["u0"])} / {f0(o["head"] - o["sill"])} / {f0(max(o["sill"], 0))}</text>')
+        g.append(f'<text x="{X(P.L):.2f}" y="{yh - .8:.2f}" font-size="{fc * .8:.2f}" text-anchor="end" fill="{MUT}">griezums 1,3 m augstumā</text>')
+        bottom = yh + dh + (4.0 if P.opens else 1.5)
     else:
         bottom = Y(0) + 2
     g.append(f'<text x="{x0 + bw:.2f}" y="{y0 + 3:.2f}" font-size="2.4" text-anchor="end" fill="{MUT}">M ≈ 1:{round(s)}</text></g>')
