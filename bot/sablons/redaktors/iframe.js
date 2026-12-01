@@ -664,7 +664,7 @@
     if (t === "shower") return { x: 3, y: 5 };   // duša: platums [3], dziļums [5] (nav = kvadrāts)
     if (t === "armchair") return { x: 3, y: 3 };
     if (t === "Ci") return { x: 3, y: 3, ci: true };
-    if (["R", "wardrobe", "desk", "basin", "sofa", "galds", "kitchen", "mmF"].includes(t)) return { x: 3, y: 4 };
+    if (["R", "wardrobe", "desk", "basin", "ksink", "sofa", "galds", "kitchen", "mmF"].includes(t)) return { x: 3, y: 4 };
     return null;
   }
   // grow one end of a piece along its own x or y by g mm (negative shrinks)
@@ -841,9 +841,10 @@
     return bad;
   }
   // furniture does not go into other furniture: push out of the nearest overlap, and close a small gap
-  const NOCOL = ["Ln", "chair", "stool", "Pth", "Tx"];
+  const NOCOL = ["Ln", "chair", "stool", "Pth", "Tx", "ksink"];
   function collide(l, b, dx, dy, boxes, group, rm, fresh) {
     const L = lv(l), F2 = 120, inR = q => !rm || (q[0] >= rm[0] - 1 && q[1] >= rm[1] - 1 && q[2] <= rm[2] + 1 && q[3] <= rm[3] + 1);
+    if (group.length && (baseF(L.furniture[group[0]]) || [""])[0] === "ksink") return [dx, dy];   // virtuves izlietne stāv uz darba virsmas (R)
     let nb = [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy];
     const others = Object.entries(boxes || {}).filter(([j, o]) => !group.includes(+j) && !NOCOL.includes((baseF(L.furniture[+j]) || [""])[0])
       && !(!fresh && o[0] <= b[0] + 1 && o[1] <= b[1] + 1 && o[2] >= b[2] - 1 && o[3] >= b[3] - 1)).map(e => e[1]);   // ja jau stāv uz tās (paklājs), neatgrūž

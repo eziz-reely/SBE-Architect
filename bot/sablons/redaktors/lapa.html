@@ -701,7 +701,7 @@ details.tr[data-pane="sel"] > .trb { background: var(--field); }
 }
 
 /* S06: izvēlētā elementa īpašības augšējā joslā kā ArchiCAD (virs rasējuma) */
-#stage { --pb: 46px; }
+#stage { --pb: 59px; }   /* [UI3] nemainīgs: īpašību joslas pamata augstums (augstāka josla iet pāri rasējumam) */
 #propBar { position: absolute; left: 0; right: 0; top: 0; z-index: 5; min-height: 46px; max-height: min(46vh, 360px); overflow: auto; background: var(--paper); border-bottom: 1px solid var(--line2); box-shadow: 0 4px 10px -8px rgba(0,0,0,.35); display: flex; align-items: center; padding: 4px 14px; }
 #toolOpt { display: flex; align-items: center; gap: 6px; padding: 6px 0; width: 100%; }
 #toolOpt .tn { font-size: 13px; font-weight: 600; margin-right: 8px; }
@@ -846,6 +846,25 @@ button.del, #propBar button.del { color: #ff3b30 !important; }
 #propBar .seg button { height: 28px; padding: 0 8px; font-size: 11.5px; white-space: nowrap; }
 #propBar .seg button[aria-pressed="true"] { background: #2266d8; color: #fff; }
 #propBar #panel .grid > label.shseg { width: auto; }
+/* [UI3] izvēles kā pogas: virsrakstā pilns teksts, ikonas nemainīgā vietā; neaktīvās paliek pelēkas */
+#propBar #panel .grid > label.shseg { display: flex; flex-direction: column; gap: 3px; }
+#propBar .sgc { font-size: 11px; color: var(--muted); white-space: nowrap; display: grid; }
+#propBar .sgc > span { grid-area: 1 / 1; }
+#propBar .sgc > .sgh { visibility: hidden; }
+#propBar .seg { display: inline-flex; align-self: flex-start; }
+#propBar .seg button.ib { width: 34px; height: 28px; padding: 0; display: grid; place-items: center; }
+#propBar .seg button.ib svg { width: 22px; height: 22px; stroke-width: 1.3; }
+#propBar .seg button:disabled { opacity: .35; cursor: default; }
+#propBar #panel .grid > label.off { opacity: .6; }
+#propBar .seg button .dth { display: block; width: 16px; height: 26px; }
+#propBar button.ninfo { height: 28px; padding: 0 10px; font-size: 11.5px; white-space: nowrap; align-self: flex-end; }
+#propBar #panel .grid > label:not(.shseg) { width: auto; white-space: nowrap; display: flex; flex-direction: column; gap: 3px; }
+#propBar #panel .grid > label > input[type=number] { width: 84px; }
+#propBar #panel .grid > label > select { min-width: 120px; }
+#propBar #panel .grid > label:has(.hconf) > input { width: 150px; }
+#propBar .grid > .cswb { width: auto; max-width: none; }
+#propBar .cswb .csl, #propBar .cswb small { overflow: visible; text-overflow: clip; }
+#propBar #panel > .row { align-self: flex-end; margin: 0; }
 .lib button { background: var(--field) !important; border: 0 !important; border-radius: 10px !important; box-shadow: var(--sh1); }
 .lib button:hover { box-shadow: 0 0 0 2px var(--acc-line), var(--sh1); }
 .lib button.on { box-shadow: 0 0 0 2px var(--accent), var(--sh1); background: var(--acc-soft) !important; }
@@ -1678,6 +1697,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     { n: "Rakstāmgalds", s: "1200 × 600", e: ["desk", 0, 0, 1200, 600, "e"], w: 1200, h: 600, ic: "desk", vy: 1 },
     { n: "Virtuves virsma ar tehniku", s: "2600 × 600 · izlietne, trauku mašīna, plīts, ledusskapis", e: ["kitchen", 0, 0, 2600, 600, ["sink", "dish", "hob4", "fridge"]], w: 2600, h: 600, ic: "kit" },
     { n: "Virtuves virsma (tukša)", s: "2400 × 600", e: ["R", 0, 0, 2400, 600], w: 2400, h: 600, ic: "ctr" },
+    { n: "Virtuves izlietne", s: "800 × 520 · 6 veidi ar/bez žāvētāja", e: ["ksink", 0, 0, 800, 520, "sink"], w: 800, h: 520, ic: "ksink" },
     { n: "Televizors", s: "55″, uz sienas; diagonāli maina panelī", e: ["tv", 0, 0, 55], w: 1218, h: 70, ic: "tv" },
     { n: "Izlietne", s: "600 × 450", e: ["basin", 0, 0, 600, 450, "n"], w: 600, h: 450, ic: "bas" },
     { n: "Pods iebūvējams", s: "piekarams, 430 × 540", e: ["toilet", 0, 0, 1], center: true, ic: "wc" },
@@ -1728,6 +1748,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     tv: '<rect x="2.5" y="5" width="19" height="12" rx="1.5"/><path d="M9 20.5h6M12 17v3.5"/>',
     kit: '<rect x="2" y="7.5" width="20" height="9"/><path d="M7 7.5v9M15 7.5v9"/><circle cx="18.5" cy="10.5" r="1"/><circle cx="18.5" cy="13.5" r="1"/><rect x="9" y="9.5" width="4" height="5" rx="1.5"/>',
     ctr: '<rect x="2" y="7.5" width="20" height="9"/><circle cx="6" cy="12" r="1.8"/><circle cx="10.5" cy="12" r="1.8"/><rect x="14" y="9.5" width="6" height="5" rx="1"/>',
+    ksink: '<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><rect x="4.5" y="8.5" width="8.5" height="8" rx="1.5"/><path d="M15.5 9.5h4M15.5 12h4M15.5 14.5h4M8.7 6.5v3.5"/>',
     bas: '<rect x="4.5" y="5.5" width="15" height="13" rx="2"/><ellipse cx="12" cy="13" rx="4.5" ry="3.2"/><path d="M12 7.5v2"/>',
     wc: '<rect x="7.5" y="3" width="9" height="2" rx=".8"/><path d="M7.5 5c-.4 5 .3 10.5 2.2 13.3Q10.8 20.5 12 20.5t2.3-2.2C16.2 15.5 16.9 10 16.5 5z"/><path d="M9.7 8.5c-.3 3.5.3 7.5 2.3 9 2-1.5 2.6-5.5 2.3-9z"/>',
     wck: '<rect x="6.5" y="2.5" width="11" height="5" rx="1"/><circle cx="12" cy="5" r=".8"/><path d="M8 7.5c-.3 4.3.3 9 1.9 11.3Q10.9 21 12 21t2.1-2.2C15.7 16.5 16.3 11.8 16 7.5z"/><path d="M9.9 10.2c-.2 3 .3 6.3 2.1 7.6 1.8-1.3 2.3-4.6 2.1-7.6z"/>',
@@ -1919,7 +1940,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   $("bTopRaz").onclick = () => { if ($("razView").hidden) $("bKarkass").click(); };   // režīmu poga: ieslēdz ražošanu
   $("bTbMode").onclick = () => { if (!$("razView").hidden) $("razX").click(); };   // režīmu poga: atpakaļ uz skici   // ražošanas režīms (karkass un tāme) augšējā joslā   // 3D skats arī augšējā joslā blakus rakstlaukumam
   function startGuide(o) { const b = [...document.querySelectorAll("#libOpen button")].find(x => x.textContent.startsWith(o === "h" ? "Horiz." : "Vert.")); if (b && onBtn !== b) b.click(); }
-  { const GR = [["Guļamistaba", ["bed", "bed1", "ns", "wr"]], ["Dzīvojamā", ["sofa", "sofaL", "arm", "tbl", "ci", "ch", "desk", "tv"]], ["Virtuve un vannas istaba", ["kit", "ctr", "bas", "wc", "wck", "sh", "wm"]], ["Kāpnes", ["st", "stL", "stR"]], ["Glabāšana un priekšnams", "fx1"], ["Dzīvojamā, kabinets", "fx2"], ["Tehnika un vannas istaba", "fx3"], ["Apkure", "fx4"]], host = $("libFurn");
+  { const GR = [["Guļamistaba", ["bed", "bed1", "ns", "wr"]], ["Dzīvojamā", ["sofa", "sofaL", "arm", "tbl", "ci", "ch", "desk", "tv"]], ["Virtuve un vannas istaba", ["kit", "ctr", "ksink", "bas", "wc", "wck", "sh", "wm"]], ["Kāpnes", ["st", "stL", "stR"]], ["Glabāšana un priekšnams", "fx1"], ["Dzīvojamā, kabinets", "fx2"], ["Tehnika un vannas istaba", "fx3"], ["Apkure", "fx4"]], host = $("libFurn");
     GR.forEach(([gn, ics]) => { const h = document.createElement("p"); h.className = "grp"; h.textContent = gn; host.appendChild(h);
       FURN_LIB.filter(f => typeof ics === "string" ? f.grp === ics : ics.includes(f.ic)).forEach(f => libButton(host, f, { t: "furn", entry: f.e, w: f.w, h: f.h, center: !!f.center, vy: !!f.vy })); }); }
 
@@ -2213,7 +2234,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const L = lvOf(m, s); if (!L) return null;
     return (s.k === "win" ? L.windows : s.k === "door" ? L.doors : L.furniture || [])[s.i];
   }
-  const FURN = { kapnes: "Taisnas kāpnes", kapnesL: "L kāpnes", trepes: "Redeļu kāpnes", sofaL: "L dīvāns", galds: "Galds ar krēsliem", bed: "Gulta", nightstand: "Naktsgaldiņš", sofa: "Dīvāns", toilet: "Pods", shower: "Duša", basin: "Izlietne", washer: "Veļasmašīna", tv: "Televizors", kitchen: "Virtuves virsma ar tehniku", chair: "Krēsls", armchair: "Atpūtas krēsls", wardrobe: "Skapis", desk: "Rakstāmgalds", stool: "Taburete", R: "Taisnstūris (galds, virsma)", Ci: "Aplis (galds)", Ln: "Līnija" };
+  const FURN = { kapnes: "Taisnas kāpnes", kapnesL: "L kāpnes", trepes: "Redeļu kāpnes", sofaL: "L dīvāns", galds: "Galds ar krēsliem", bed: "Gulta", nightstand: "Naktsgaldiņš", sofa: "Dīvāns", toilet: "Pods", shower: "Duša", basin: "Izlietne", ksink: "Virtuves izlietne", washer: "Veļasmašīna", tv: "Televizors", kitchen: "Virtuves virsma ar tehniku", chair: "Krēsls", armchair: "Atpūtas krēsls", wardrobe: "Skapis", desk: "Rakstāmgalds", stool: "Taburete", R: "Taisnstūris (galds, virsma)", Ci: "Aplis (galds)", Ln: "Līnija" };
   const KIND = { fixed: "Neverams", turn: "Vēramais", tilt: "Vēramais-gāžamais", hopper: "Gāžamais", casement2: "Divvērtņu", slide2: "Bīdāmais" };
   const PKIND = { fixed: "Neverama", turn: "Vērama", tilt: "Vērama-gāžama", hopper: "Gāžama" };
   const SIDE = { north: "ziemeļu", south: "dienvidu", east: "austrumu", west: "rietumu" };
@@ -2241,6 +2262,11 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     return `<svg viewBox="${-dc - 60} ${-H - dc - 60} ${W + 2 * dc + 120} ${H + dc + 120}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet"><rect x="${-dc - 60}" y="0" width="${W + 2 * dc + 120}" height="60" fill="#c7cbcf"/>${inner}</svg>`;
   }
   function doorStylePick(it, pick) {
+    if (segMode) {   // [UI3] īpašību joslā: mazi sīktēli, pilns nosaukums virsrakstā un uznirstošajā tekstā
+      const cur = it.stils || "stikls";
+      const l = iconSeg("Ārdurvju stils", cur, DSTIL.map(([k, t, s2]) => [k, `<span class="dth">${doorThumb(k, it)}</span>`, t + " · " + s2]), null, { pick: k => { if (k !== cur) pick(k, (DSTIL.find(q => q[0] === k) || [])[1] || k); } });
+      return l;
+    }
     const box = document.createElement("div"); box.className = "full";
     const cap = document.createElement("p"); cap.className = "cap"; cap.textContent = "Ārdurvju stils (skats no ārpuses)"; box.appendChild(cap);
     const row = document.createElement("div"); row.style.cssText = "display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:4px";
@@ -2265,7 +2291,62 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     y.onclick = () => { headUnlock = key; inp.disabled = false; box.remove(); inp.focus(); };
     box.append(y); f.appendChild(box); return f;
   }
+  // [UI3] īpašību josla: izvēles kā pogas (ikonas vai pilns teksts), nemainīgā vietā; virsrakstā izvēlētā vērtība ar pilnu tekstu
+  let segMode = false, wPart = 0;   // segMode: panel() laikā mazās izvēlnes kļūst par pogām; wPart: aktīvā loga daļa (0 kreisā, 1 labā)
+  const WI = (body, x = 5, w = 14) => `<rect x="${x}" y="3.5" width="${w}" height="17"/>${body}`;   // loga rāmis (skats no iekšpuses)
+  Object.assign(IC, {
+    wk_fixed: WI('<path d="M9 12h6M12 9v6" stroke-width="1.1"/>'),
+    wk_turn: WI('<path d="M5 3.5 19 12 5 20.5"/>'),
+    wk_tilt: WI('<path d="M5 3.5 19 12 5 20.5M5 20.5 12 3.5 19 20.5"/>'),
+    wk_hopper: WI('<path d="M5 20.5 12 3.5 19 20.5"/>'),
+    wk_casement2: WI('<path d="M12 3.5v17M5 3.5 12 12 5 20.5M19 3.5 12 12 19 20.5"/>'),
+    wk_slide2: WI('<path d="M12 3.5v17M7 12h10M14.5 9.5 17 12l-2.5 2.5"/>'),
+    wp_1: WI(""), wp_2: WI('<path d="M10.6 3.5v17"/>'), wp_2s: WI('<path d="M12 3.5v17M8.5 10.5v3M15.5 10.5v3" stroke-width="1.1"/>'),
+    wpa_0: WI('<path d="M12 3.5v17"/><rect x="5" y="3.5" width="7" height="17" fill="currentColor" fill-opacity=".22" stroke="none"/>'),
+    wpa_1: WI('<path d="M12 3.5v17"/><rect x="12" y="3.5" width="7" height="17" fill="currentColor" fill-opacity=".22" stroke="none"/>'),
+    wh_l: WI('<path d="M5 3.5 19 12 5 20.5"/><path d="M5 3.5v17" stroke-width="3"/>'),
+    wh_r: WI('<path d="M19 3.5 5 12 19 20.5"/><path d="M19 3.5v17" stroke-width="3"/>'),
+    wc_1: '<rect x="7" y="6.5" width="10" height="14"/><path d="M4.5 21V4h15v17" stroke-width="2.6"/>',
+    wc_all: '<rect x="7" y="6.5" width="10" height="11"/><rect x="4.5" y="4" width="15" height="16" stroke-width="2.6"/>',
+    wc_0: '<rect x="7" y="6.5" width="10" height="14"/><path d="M4.5 21V4h15v17" stroke-width="1" stroke-dasharray="1.5 1.8"/>',
+    // kāpnes plānā: forma, kāpšanas gals, pagrieziens, sākums
+    sf_i: '<rect x="2.5" y="8" width="19" height="8"/><path d="M6.5 8v8M10.5 8v8M14.5 8v8M18.5 8v8" stroke-width="1.1"/>',
+    sf_r: '<path d="M2.5 13.5h14v-11h5v19h-19z"/><path d="M6.5 13.5v8M10.5 13.5v8M16.5 6.5h5M16.5 10h5" stroke-width="1.1"/>',   // pagrieziena laukums labajā apakšējā stūrī (kā kapnesL side "r")
+    sf_l: '<path d="M21.5 13.5h-14v-11h-5v19h19z"/><path d="M17.5 13.5v8M13.5 13.5v8M7.5 6.5h-5M7.5 10h-5" stroke-width="1.1"/>',
+    su_e: '<rect x="2.5" y="8" width="19" height="8" stroke-width="1.1"/><circle cx="5.5" cy="12" r="1.2"/><path d="M5.5 12h13M15.5 9.5l3 2.5-3 2.5"/>',
+    su_w: '<rect x="2.5" y="8" width="19" height="8" stroke-width="1.1"/><circle cx="18.5" cy="12" r="1.2"/><path d="M18.5 12h-13M8.5 9.5l-3 2.5 3 2.5"/>',
+    st_lauk: '<path d="M2.5 15.5h12v-13h7v19h-19z"/><rect x="14.5" y="15.5" width="7" height="6" fill="currentColor" fill-opacity=".22" stroke="none"/><path d="M14.5 15.5h7" stroke-width="1.1"/>',
+    st_vij: '<path d="M2.5 15.5h12v-13h7v19h-19z"/><path d="M14.5 15.5l3.5 6M14.5 15.5l7 3M14.5 15.5h7" stroke-width="1.1"/>',
+    sd_0: '<path d="M2.5 15.5h12v-13h7v19h-19z" stroke-width="1.1"/><circle cx="5" cy="18.5" r="1.2"/><path d="M5 18.5h13v-12M15.5 9l2.5-2.5 2.5 2.5"/>',
+    sd_1: '<path d="M2.5 15.5h12v-13h7v19h-19z" stroke-width="1.1"/><circle cx="18" cy="5" r="1.2"/><path d="M18 5v13.5H5M7.5 16 5 18.5 7.5 21"/>',
+  });
+  // durvju vēršanās plānā (tāpat orientēta kā rasējumā): o "h" | "v", sd 1 | -1 (uz +y / +x), hg "s" | "e" (eņģes plāna sākumā / beigās)
+  const doorIc = (o, sd, hg) => {
+    const hx = hg === "s" ? 7 : 17, ox = hg === "s" ? 17 : 7, ly = 12 + 10 * sd, sw = (hg === "s") === (sd > 0) ? 0 : 1;
+    const P = (x, y) => (o === "h" ? `${x} ${y}` : `${y} ${x}`);
+    return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M${P(2, 12)}L${P(7, 12)}M${P(17, 12)}L${P(22, 12)}" stroke-width="3"/><path d="M${P(hx, 12)}L${P(hx, ly)}"/><path d="M${P(hx, ly)}A10 10 0 0 ${o === "h" ? sw : 1 - sw} ${P(ox, 12)}" stroke-width="1" stroke-dasharray="1.6 1.4"/></svg>`;
+  };
+  // izvēle ar pogām: items [[vērtība, ikonas svg vai null, pilns teksts]]; set(n, v) maina modeli, o.pick(v) tikai pārzīmē paneli; o.off = neaktīvs (paliek vietā, pelēks)
+  function iconSeg(lab, val, items, set, o = {}) {
+    const l = document.createElement("label"); l.className = "shseg" + (o.off ? " off" : "");
+    const curIt = items.find(q => String(q[0]) === String(val));
+    // virsraksts: visi iespējamie teksti viens virs otra (redzams tikai izvēlētais), lai platums nemainās un josla nelēkā
+    const cap = document.createElement("span"); cap.className = "sgc"; const now = lab + (curIt && !o.off ? ": " + curIt[2] : "");
+    [lab, ...items.map(q => lab + ": " + q[2])].forEach(t => { const s = document.createElement("span"); s.textContent = t; if (t !== now) s.setAttribute("aria-hidden", "true"), s.className = "sgh"; cap.appendChild(s); });
+    l.appendChild(cap);
+    const box = document.createElement("div"); box.className = "seg"; box.setAttribute("role", "group"); box.setAttribute("aria-label", lab);
+    items.forEach(([v, svg, t, dis]) => {
+      const b = document.createElement("button"); b.type = "button"; b.title = t; b.setAttribute("aria-label", t);
+      b.setAttribute("aria-pressed", String(!o.off && String(v) === String(val))); b.disabled = !!(o.off || dis);
+      if (svg) { b.className = "ib"; b.innerHTML = svg; } else b.textContent = t;
+      b.onclick = e => { e.preventDefault(); if (o.pick) { o.pick(v); return; } if (String(v) === String(val)) return; const n = clone(model); try { set(n, v); } catch (er) { if (er === "async") { panel(); return; } throw er; } commit(n); };
+      box.appendChild(b);
+    });
+    l.appendChild(box); return l;
+  }
   function field(lab, val, set, opts, cls) {
+    if (segMode && opts && typeof opts === "object" && Object.keys(opts).length <= 4 && !Object.values(opts).some(t => String(t).length > 34))   // [UI3] īsa izvēle → pogas ar pilnu tekstu
+      return iconSeg(lab, val, Object.entries(opts).map(([v, t]) => [v, null, t]), set);
     const id = "fld-" + (++fid);
     const l = document.createElement("label"); l.htmlFor = id; l.textContent = lab; if (cls) l.className = cls;
     let inp;
@@ -3488,7 +3569,17 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     return true;
   }
   function panel() {
-    mats(); majaOrder(); try { syncSec(); } catch (_) {}
+    segMode = true; try { panel0(); } finally { segMode = false; }
+    // [UI3] garie paskaidrojumi joslā: īsa poga (ⓘ vai stāvoklis), pilns teksts uznirst un, uzklikšķinot, ir statusa rindā
+    document.querySelectorAll("#propBar #panel p.note").forEach(p => {
+      const t = p.textContent.trim(); if (!t) return;
+      const b = document.createElement("button"); b.type = "button"; b.className = "ninfo"; b.title = t; b.setAttribute("aria-label", t);
+      b.textContent = p.dataset.short || "ⓘ Info"; if (p.style.background) { b.style.background = p.style.background; b.style.color = p.style.color; }
+      b.onclick = () => status(t); p.replaceWith(b);
+    });
+  }
+  function panel0() {
+    segMode = false; mats(); majaOrder(); try { syncSec(); } catch (_) {} segMode = true;
     try { if (sel && sel.k === "win") toolOpt(); } catch (_) {}   // loga izmēri rīku joslā (logu rīks)
     const p = $("panel"); p.textContent = ""; fid = 0;
     if (pst && pstCard(p)) return;
@@ -3764,31 +3855,28 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         field("No stūra, mm", it[key], (n, v) => { S(n)[key] = v; fix(n); }),
         field("Palodze, mm", it.sill ?? 0, (n, v) => { S(n).sill = Math.max(sel.lv === "loft" ? gwBase(n) : 0, v); fix(n); }),
         field("Augstums, mm", (it.head ?? 2100) - (it.sill ?? 0), (n, v) => { const w = S(n), hd = w.head ?? 2100; w.sill = Math.max(sel.lv === "loft" ? gwBase(n) : 0, hd - Math.max(200, v)); fix(n); }),   // loga augstums: augša paliek, mainās palodze
-        headField(it, sel, (n, v) => { S(n).head = v; fix(n); }),
-        field("Daļas", two ? "2" : "1", (n, v) => {
-          const w = S(n);
-          if (v === "2") { const a = Math.round(w.len * .4 / 10) * 10; w.parts = [{ len: a, kind: "tilt", hinge: "l" }, { len: w.len - a, kind: "fixed", hinge: "l" }]; w.kind = "parts"; }
-          else if (v === "2s") { const a = Math.round(w.len / 2 / 10) * 10; w.parts = [{ len: a, kind: "tilt", hinge: "l" }, { len: w.len - a, kind: "tilt", hinge: "r" }]; w.kind = "parts"; }   // simetriskas daļas: vienāds platums un veids, eņģes uz ārpusi
-          else { delete w.parts; w.kind = "tilt"; delete w.tilt; }
-        }, { 1: "Viena daļa", 2: "Divas daļas", "2s": "Divas simetriskas daļas" }, "full"));
-      if (!two) {
-        g.append(field("Veids", it.kind === "parts" ? "tilt" : it.kind, (n, v) => { S(n).kind = v; }, KIND));
-        if (["turn", "tilt"].includes(it.kind)) g.append(field("Eņģes (no iekšpuses)", (it.hinge === "e") === sl ? "r" : "l", (n, v) => { S(n).hinge = (v === "l") === sl ? "s" : "e"; }, H));
-      } else {
-        it.parts.forEach((pt, j) => {
-          const box = document.createElement("div"); box.className = "part";
-          const t = document.createElement("p"); t.textContent = (j ? "Labā" : "Kreisā") + " daļa (skatoties no iekšpuses)"; box.appendChild(t);
-          box.append(field("Platums, mm", pt.len, (n, v) => { const w = S(n), o = 1 - j; v = Math.max(200, Math.min(w.len - 200, v)); w.parts[j].len = v; w.parts[o].len = w.len - v; }),
-            field("Veids", pt.kind, (n, v) => { S(n).parts[j].kind = v; }, PKIND));
-          if (pt.kind === "turn" || pt.kind === "tilt") box.append(field("Eņģes", pt.hinge || "l", (n, v) => { S(n).parts[j].hinge = v; }, H, "full"));
-          g.appendChild(box);
-        });
-        { const sb = document.createElement("button"); sb.type = "button"; sb.className = "add full"; sb.textContent = "Padarīt daļas simetriskas (50 / 50)";
-          sb.onclick = () => { const n = clone(model), w = S(n), a = Math.round(w.len / 2 / 10) * 10, k0 = w.parts[0].kind; w.parts[0].len = a; w.parts[1].len = w.len - a; w.parts[1].kind = k0; if (k0 === "turn" || k0 === "tilt") { w.parts[0].hinge = "l"; w.parts[1].hinge = "r"; } commit(n); };
-          g.appendChild(sb); }
-      }
-      g.append(field("Aplodas", it.casing === 0 ? "0" : it.casingAll ? "all" : "1", (n, v) => { const w = S(n); delete w.casing; delete w.casingAll; if (v === "0") w.casing = 0; if (v === "all") w.casingAll = true; },
-        { 1: "Augšā un sānos", all: "Visapkārt (arī apakšā)", 0: "Bez aplodām" }, "full"));
+        headField(it, sel, (n, v) => { S(n).head = v; fix(n); }));
+      // [UI3] vienmēr tās pašas vadīklas tajā pašā secībā; kas nav vajadzīgs, paliek pelēks (josla nelēkā)
+      const P2 = two ? it.parts : null, sym = two && Math.abs(P2[0].len - P2[1].len) <= 10 && P2[0].kind === P2[1].kind;
+      if (wPart > 1 || !two) wPart = 0;
+      const j = wPart, pt = two ? P2[j] : null;
+      g.append(iconSeg("Daļas", two ? (sym ? "2s" : "2") : "1", [["1", icon("wp_1"), "Viena daļa"], ["2", icon("wp_2"), "Divas daļas"], ["2s", icon("wp_2s"), "Divas simetriskas daļas (50 / 50)"]], (n, v) => {
+        const w = S(n), was2 = w.parts && w.parts.length === 2;
+        if (v === "2s" && was2) { const a = Math.round(w.len / 2 / 10) * 10, k0 = w.parts[0].kind; w.parts[0].len = a; w.parts[1].len = w.len - a; w.parts[1].kind = k0; if (k0 === "turn" || k0 === "tilt") { w.parts[0].hinge = "l"; w.parts[1].hinge = "r"; } }   // esošās daļas: vienāds platums un veids, eņģes uz ārpusi
+        else if (v === "2s") { const a = Math.round(w.len / 2 / 10) * 10; w.parts = [{ len: a, kind: "tilt", hinge: "l" }, { len: w.len - a, kind: "tilt", hinge: "r" }]; w.kind = "parts"; }
+        else if (v === "2") { if (!was2) { const a = Math.round(w.len * .4 / 10) * 10; w.parts = [{ len: a, kind: "tilt", hinge: "l" }, { len: w.len - a, kind: "fixed", hinge: "l" }]; w.kind = "parts"; } }
+        else { delete w.parts; w.kind = "tilt"; delete w.tilt; }
+      }));
+      g.append(iconSeg("Daļa (no iekšpuses)", String(j), [["0", icon("wpa_0"), "Kreisā daļa"], ["1", icon("wpa_1"), "Labā daļa"]], null, { off: !two, pick: v => { wPart = +v; panel(); } }));
+      { const f = field("Daļas platums, mm", two ? pt.len : it.len, (n, v) => { const w = S(n); if (!w.parts || w.parts.length !== 2) return; v = Math.max(200, Math.min(w.len - 200, v)); w.parts[j].len = v; w.parts[1 - j].len = w.len - v; });
+        if (!two) { f.classList.add("off"); f.querySelector("input").disabled = true; } g.append(f); }
+      const kd = two ? pt.kind : it.kind === "parts" ? "tilt" : it.kind;
+      g.append(iconSeg(two ? (j ? "Labās daļas veids" : "Kreisās daļas veids") : "Veids", kd, [["fixed", icon("wk_fixed"), "Neverams"], ["turn", icon("wk_turn"), "Vērams"], ["tilt", icon("wk_tilt"), "Vērams-gāžams"], ["hopper", icon("wk_hopper"), "Gāžams"], ["casement2", icon("wk_casement2"), "Divvērtņu", two], ["slide2", icon("wk_slide2"), "Bīdāms", two]],
+        (n, v) => { const w = S(n); if (two) w.parts[j].kind = v; else w.kind = v; }));
+      const hv = two ? (pt.hinge || "l") : ((it.hinge === "e") === sl ? "r" : "l");
+      g.append(iconSeg("Eņģes (no iekšpuses)", hv, [["l", icon("wh_l"), H.l], ["r", icon("wh_r"), H.r]], (n, v) => { const w = S(n); if (two) w.parts[j].hinge = v; else w.hinge = (v === "l") === sl ? "s" : "e"; }, { off: !["turn", "tilt"].includes(kd) }));
+      g.append(iconSeg("Aplodas", it.casing === 0 ? "0" : it.casingAll ? "all" : "1", [["1", icon("wc_1"), "Augšā un sānos"], ["all", icon("wc_all"), "Visapkārt (arī apakšā)"], ["0", icon("wc_0"), "Bez aplodām"]],
+        (n, v) => { const w = S(n); delete w.casing; delete w.casingAll; if (v === "0") w.casing = 0; if (v === "all") w.casingAll = true; }));
       if (sel.k === "win") { const CF = (lab, kc, kr, def) => { const set = fn => { const n = clone(model); fn(S(n)); commit(n); };   // [UI1] vienots krāsas lauks
           g.append(swatchBtn(lab, it[kc] || def, it[kc] ? (it[kr] || it[kc].toUpperCase()) : "kā visiem logiem", { ral: it[kr], tones: false, onPick: m => set(w => { w[kc] = m.col; if (m.ral) w[kr] = m.ral; else delete w[kr]; }), onClear: it[kc] ? () => set(w => { delete w[kc]; delete w[kr]; }) : null, clearLab: "Kā visiem logiem" })); };
         CF("Rāmja krāsa (šim logam)", "col", "colral", "#383E42"); CF("Aplodu krāsa (šim logam)", "cascol", "casral", "#383E42"); }
@@ -3809,16 +3897,18 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       }
       if (it.z0 < gwBase(model)) { const wn = document.createElement("p"); wn.className = "note full"; wn.style.color = "#c92a2a"; wn.textContent = `⚠ Logs iet zem mansarda paneļa augšas (${gwBase(model)} mm). Pārbaudi konstrukciju.`; g.append(wn); }
       if (it.z1) g.append(field("Augša, mm", it.z1, (n, v) => { S(n).z1 = v; fix(n); }));
-      if (it.win) g.append(field("Veids", it.kind || "hopper", (n, v) => { S(n).kind = v; }, KIND));
-      g.append(field("Aplodas", it.casing === 0 ? "0" : it.casingAll ? "all" : "1", (n, v) => { const w = S(n); delete w.casing; delete w.casingAll; if (v === "0") w.casing = 0; if (v === "all") w.casingAll = true; },
-        { 1: "Augšā un sānos", all: "Visapkārt (arī apakšā)", 0: "Bez aplodām" }, "full"));
+      if (it.win) g.append(iconSeg("Veids", it.kind || "hopper", ["fixed", "turn", "tilt", "hopper", "casement2", "slide2"].map(k => [k, icon("wk_" + k), KIND[k]]), (n, v) => { S(n).kind = v; }));
+      g.append(iconSeg("Aplodas", it.casing === 0 ? "0" : it.casingAll ? "all" : "1", [["1", icon("wc_1"), "Augšā un sānos"], ["all", icon("wc_all"), "Visapkārt (arī apakšā)"], ["0", icon("wc_0"), "Bez aplodām"]],
+        (n, v) => { const w = S(n); delete w.casing; delete w.casingAll; if (v === "0") w.casing = 0; if (v === "all") w.casingAll = true; }));
     } else if (sel.k === "door") {
       h.textContent = doorOuter(model, it) ? "Ārdurvis" : "Durvis"; sub.textContent = where;
       const key = it.o === "h" ? "x" : "y";
       const SW = it.o === "h" ? { 1: "Uz dienvidiem", "-1": "Uz ziemeļiem" } : { 1: "Uz austrumiem", "-1": "Uz rietumiem" };
       const HG = it.o === "h" ? { s: "Rietumu pusē", e: "Austrumu pusē" } : { s: "Ziemeļu pusē", e: "Dienvidu pusē" };
-      void SW; void HG;
       g.append(field("Platums, mm", it.w, (n, v) => { S(n).w = Math.max(600, v); }), field("No stūra, mm", it[key], (n, v) => { S(n)[key] = v; }));
+      { const cur = ((it.side ?? 1) < 0 ? "-1" : "1") + (it.hinge === "s" ? "s" : "e");   // [UI3] vēršanās: virziens un eņģu puse vienā izvēlē, ikonas kā plānā
+        g.append(iconSeg("Vēršanās", cur, ["1s", "1e", "-1s", "-1e"].map(c => { const sd = c[0] === "-" ? -1 : 1, hg = c.slice(-1); return [c, doorIc(it.o, sd, hg), SW[sd] + ", eņģes " + HG[hg].toLowerCase()]; }),
+          (n, v) => { const d = S(n); d.side = v[0] === "-" ? -1 : 1; d.hinge = v.slice(-1); })); }
       if (doorOuter(model, it)) g.append(doorStylePick(it, (k, t) => { const n = clone(model), d = S(n); if (k === "stikls") delete d.stils; else d.stils = k; commit(n); status("Ārdurvju stils: " + t.toLowerCase() + "."); }));   // ārdurvju stils ar sīktēliem (tāds pats zīmējums kā fasādē)
       { // ārsienas durvis: centrēt ārsienas posmā; ieejas robs ap durvīm (centrēts pret durvīm)
         const P = model.poly && model.poly.length > 2 ? model.poly : [[0, 0], [model.W, 0], [model.W, model.D], [0, model.D]], th = +it.th || wallTw(model), hz = it.o === "h", k = hz ? 1 : 0;
@@ -3861,20 +3951,22 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       }
       if (nm === "kapnes" || nm === "kapnesL") {   // kāpnes: forma, izmēri, pagrieziens, virziens
         const sfx = /[13]$/.test(nm0) ? nm0.slice(-1) : "";
-        g.append(field("Forma", nm === "kapnes" ? "i" : base[6] === "l" ? "l" : "r", (n, v) => {
+        g.append(iconSeg("Forma", nm === "kapnes" ? "i" : base[6] === "l" ? "l" : "r", [["i", icon("sf_i"), "Taisnas"], ["l", icon("sf_l"), "L, pagrieziens pa kreisi"], ["r", icon("sf_r"), "L, pagrieziens pa labi"]], (n, v) => {
           const f = B(n), L = f[0].startsWith("kapnesL");
           const nf = v === "i" ? ["kapnes" + sfx, f[1], f[2], L ? Math.max(f[3], f[4]) : f[3], L ? f[5] : f[4], "e"]
             : ["kapnesL" + sfx, f[1], f[2], L ? f[3] : Math.max(1800, Math.round(f[3] * .7)), L ? f[4] : Math.max(1800, Math.round(f[3] * .6)), L ? f[5] : f[4], v, L ? f[7] : "lauk", L ? f[8] : 0];
           f.length = 0; nf.forEach(x => f.push(x)); stairFit(f, stairH());
-        }, { i: "Taisnas", l: "L, pagrieziens pa kreisi", r: "L, pagrieziens pa labi" }, "full"));
+        }));
+        // [UI3] ikonas L kāpnēm spoguļo, ja pagrieziens ir kreisajā pusē (tāpat kā plānā)
+        const mir = k => nm === "kapnesL" && base[6] === "l" ? icon(k).replace('aria-hidden="true"', 'aria-hidden="true" style="transform:scaleX(-1)"') : icon(k);
         if (nm === "kapnes") {
           g.append(field("Garums, mm", base[3], (n, v) => { B(n)[3] = Math.max(600, v); }), field("Platums, mm", base[4], (n, v) => { B(n)[4] = Math.max(600, v); }));
-          g.append(field("Kāpj uz", base[5] === "w" ? "w" : "e", (n, v) => { B(n)[5] = v; }, { e: "Labo galu", w: "Kreiso galu" }, "full"));
+          g.append(iconSeg("Kāpj uz", base[5] === "w" ? "w" : "e", [["e", icon("su_e"), "Labo galu (plānā)"], ["w", icon("su_w"), "Kreiso galu (plānā)"]], (n, v) => { B(n)[5] = v; }));
         } else {
           g.append(field("Kopējais garums, mm", base[3], (n, v) => { B(n)[3] = Math.max(1200, v); }), field("Kopējais platums, mm", base[4], (n, v) => { B(n)[4] = Math.max(1200, v); }));
           g.append(field("Marša platums, mm", base[5], (n, v) => { B(n)[5] = Math.max(600, Math.min(1400, v)); }));
-          g.append(field("Pagriezienā", base[7] === "vij" ? "vij" : "lauk", (n, v) => { B(n)[7] = v; }, { lauk: "Starplaukums", vij: "Vītņu pakāpieni" }));
-          g.append(field("Kāpšanas virziens", base[8] ? "1" : "0", (n, v) => { B(n)[8] = +v; }, { 0: "No apakšējā marša", 1: "No augšējā marša" }, "full"));
+          g.append(iconSeg("Pagriezienā", base[7] === "vij" ? "vij" : "lauk", [["lauk", mir("st_lauk"), "Starplaukums"], ["vij", mir("st_vij"), "Vītņu pakāpieni"]], (n, v) => { B(n)[7] = v; }));
+          g.append(iconSeg("Kāpšanas virziens", base[8] ? "1" : "0", [["0", mir("sd_0"), "No apakšējā marša"], ["1", mir("sd_1"), "No augšējā marša"]], (n, v) => { B(n)[8] = +v; }));
         }
         // kāpņu formula (Blondel): 2R + G ≈ 630 mm (norma 600–650); R 150–200, G 250–320. Jaunās kāpnes un „Pēc formulas” liek optimālo; ja izmēru maina (velk malu vai lauku), rāda R un G un brīdina
         {
@@ -3885,7 +3977,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
           if (R < 150 || R > 200) bad.push("pacēlums R ārpus 150–200");
           if (Gm < 250 || GM > 320) bad.push("pakāpiens G ārpus 250–320");
           [Gm, GM].forEach(G => { const s = 2 * R + G; if ((s < 600 || s > 650) && !bad.some(x => x.startsWith("2R"))) bad.push("2R+G ārpus 600–650"); });
-          const fm = document.createElement("p"); fm.className = "note full";
+          const fm = document.createElement("p"); fm.className = "note full"; fm.dataset.short = bad.length ? "⚠ Kāpnes nav optimālas" : "✓ Kāpnes optimālas";
           fm.style.cssText = "margin:4px 0;padding:6px 8px;border-radius:6px;font-weight:500;background:" + (bad.length ? "#fdecea;color:#8a1f11" : "#e8f3ea;color:#1d5b2c");
           fm.textContent = `Stāva augstums ${f0(H)} mm: ${si.n} pacēlumi R ${f0(R)} mm, pakāpiens G ${Gm === GM ? f0(Gm) : f0(Gm) + "–" + f0(GM)} mm. 2R+G = ${Gm === GM ? f0(2 * R + Gm) : f0(2 * R + Gm) + "–" + f0(2 * R + GM)} mm (optimums ~630, norma 600–650). ` + (bad.length ? "⚠ Nav optimāls: " + bad.join(", ") + "." : "✓ Optimāls.");
           g.appendChild(fm);
@@ -3897,8 +3989,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       if (nm === "trepes") {   // redeļu kāpnes: garums plānā, platums, virziens, pakāpieni; slīpums no stāva augstuma
         const H = stairH(), n0 = base[6] && +base[6].n > 1 ? +base[6].n : Math.max(2, Math.round(base[3] / 230));
         g.append(field("Garums plānā, mm", base[3], (n, v) => { B(n)[3] = Math.max(400, v); }), field("Platums, mm", base[4], (n, v) => { B(n)[4] = Math.max(350, v); }));
-        g.append(field("Kāpj uz", base[5] === "w" ? "w" : "e", (n, v) => { B(n)[5] = v; }, { e: "Labo galu", w: "Kreiso galu" }), field("Pakāpieni", n0, (n, v) => { const f = B(n); if (f[5] == null) f[5] = "e"; f[6] = { n: Math.max(2, Math.round(v)) }; }));
-        const ang = Math.atan2(H, base[3]) * 180 / Math.PI, fm = document.createElement("p"); fm.className = "note full";
+        g.append(iconSeg("Kāpj uz", base[5] === "w" ? "w" : "e", [["e", icon("su_e"), "Labo galu (plānā)"], ["w", icon("su_w"), "Kreiso galu (plānā)"]], (n, v) => { B(n)[5] = v; }), field("Pakāpieni", n0, (n, v) => { const f = B(n); if (f[5] == null) f[5] = "e"; f[6] = { n: Math.max(2, Math.round(v)) }; }));
+        const ang = Math.atan2(H, base[3]) * 180 / Math.PI, fm = document.createElement("p"); fm.className = "note full"; fm.dataset.short = `Slīpums ${Math.round(ang)}°`;
         fm.textContent = `Stāva augstums ${Math.round(H)} mm: slīpums ${Math.round(ang)}°, pakāpiena augstums ~${Math.round(H / (n0 + 1))} mm. Redeļu kāpnēm parasti 65–75°.`; g.appendChild(fm);
         const fb = document.createElement("button"); fb.type = "button"; fb.className = "full"; fb.textContent = "Pēc standarta (70°, pakāpiens ~260 mm)";
         fb.onclick = () => { const n2 = clone(model), Lv = lvOf(n2, sel), f = baseF2(Lv.furniture[sel.i]); stairFit(f, H); commit(n2); }; g.appendChild(fb);
@@ -3909,13 +4001,48 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         const std = [24, 32, 40, 43, 50, 55, 65, 75, 85, 98]; if (!std.includes(base[3])) std.push(base[3]); std.sort((p, q) => p - q);
         g.append(field("Diagonāle, collas", base[3], (n, v) => { B(n)[3] = +v; }, Object.fromEntries(std.map(d => [d, `${d}″ · ${Math.round(d * 25.4 * 0.8716)} mm plats`])), "full"));
       }
+      const KSINK_OPT = { sink1: "1 bļoda, bez žāvētāja (550 mm)", sink1w: "1 plata bļoda, bez žāvētāja (700 mm)", sink: "1 bļoda ar žāvētāju (800 mm)", sink2: "2 bļodas, bez žāvētāja (850 mm)", sink15d: "1,5 bļodas ar žāvētāju (950 mm)", sink2d: "2 bļodas ar žāvētāju (1150 mm)" };
+      const KSINK_W = { sink1: 550, sink1w: 700, sink: 800, sink2: 850, sink15d: 950, sink2d: 1150 };
+      const KSINK_DR = ["sink", "sink15d", "sink2d"];
+      if (nm === "ksink") {
+        const kd = KSINK_OPT[base[5]] ? base[5] : "sink", o = base[6] && typeof base[6] === "object" ? base[6] : {};
+        g.append(field("Platums, mm", base[3], (n, v) => { B(n)[3] = Math.max(400, v); }), field("Dziļums, mm", base[4], (n, v) => { B(n)[4] = Math.max(380, v); }));
+        g.append(field("Izlietnes veids", kd, (n, v) => { const f = B(n); f[5] = v; if (KSINK_W[v]) f[3] = KSINK_W[v]; }, KSINK_OPT, "full"));
+        if (KSINK_DR.includes(kd)) {
+          const zLab = document.createElement("label"); zLab.className = "full shseg"; zLab.textContent = "Žāvētāja puse";
+          const zSeg = document.createElement("div"); zSeg.className = "seg"; zSeg.style.gridTemplateColumns = "repeat(2, 1fr)";
+          [["r", "Pa labi →"], ["l", "← Pa kreisi"]].forEach(([zv, txt]) => {
+            const b2 = document.createElement("button"); b2.type = "button"; b2.textContent = txt; b2.setAttribute("aria-pressed", String((o.zav === "l" ? "l" : "r") === zv));
+            b2.onclick = () => { const n2 = clone(model), f = B(n2); if (!f[5]) f[5] = kd; if (zv === "l") f[6] = Object.assign({}, f[6] && typeof f[6] === "object" ? f[6] : {}, { zav: "l" }); else if (f[6] && typeof f[6] === "object") { delete f[6].zav; if (!Object.keys(f[6]).length) f.length = 6; } commit(n2); };
+            zSeg.appendChild(b2);
+          });
+          zLab.appendChild(zSeg); g.append(zLab);
+        }
+      }
       if (nm === "kitchen") {
-        const mods = Array.isArray(base[5]) ? base[5] : [], yn = (k, t) => field(t, mods.some(m => m === k) ? "1" : "0", (n, v) => { const f = B(n); f[5] = (Array.isArray(f[5]) ? f[5] : []).filter(m => m !== k); if (v === "1") f[5].push(k); }, { 1: "Ir", 0: "Nav" });
-        g.append(yn("fridge", "Ledusskapis"), yn("sink", "Izlietne"), yn("dish", "Trauku mašīna"));
+        const mods = Array.isArray(base[5]) ? base[5] : [], curSk = mods.find(m => /^sink/.test(m)) || "0", o = base[6] && typeof base[6] === "object" ? base[6] : {};
+        const yn = (k, t) => field(t, mods.some(m => m === k) ? "1" : "0", (n, v) => { const f = B(n); f[5] = (Array.isArray(f[5]) ? f[5] : []).filter(m => m !== k); if (v === "1") f[5].push(k); }, { 1: "Ir", 0: "Nav" });
+        g.append(yn("fridge", "Ledusskapis"), yn("dish", "Trauku mašīna"));
+        g.append(field("Izlietne", curSk, (n, v) => {
+          const f = B(n), arr = Array.isArray(f[5]) ? f[5].slice() : [], si = arr.findIndex(m => /^sink/.test(m));
+          if (v === "0") f[5] = arr.filter(m => !/^sink/.test(m));
+          else if (si >= 0) { arr[si] = v; f[5] = arr; }
+          else { arr.push(v); f[5] = arr; }
+        }, Object.assign({ 0: "Nav" }, KSINK_OPT), "full"));
+        if (KSINK_DR.includes(curSk)) {
+          const zLab = document.createElement("label"); zLab.className = "full shseg"; zLab.textContent = "Žāvētāja puse";
+          const zSeg = document.createElement("div"); zSeg.className = "seg"; zSeg.style.gridTemplateColumns = "repeat(2, 1fr)";
+          [["r", "Pa labi →"], ["l", "← Pa kreisi"]].forEach(([zv, txt]) => {
+            const b2 = document.createElement("button"); b2.type = "button"; b2.textContent = txt; b2.setAttribute("aria-pressed", String((o.zav === "l" ? "l" : "r") === zv));
+            b2.onclick = () => { const n2 = clone(model), f = B(n2); if (!Array.isArray(f[5])) f[5] = mods.slice(); if (zv === "l") f[6] = Object.assign({}, f[6] && typeof f[6] === "object" ? f[6] : {}, { zav: "l" }); else if (f[6] && typeof f[6] === "object") { delete f[6].zav; if (!Object.keys(f[6]).length) f.length = 6; } commit(n2); };
+            zSeg.appendChild(b2);
+          });
+          zLab.appendChild(zSeg); g.append(zLab);
+        }
         g.append(field("Plīts virsma", mods.find(m => /^hob/.test(m)) || "0", (n, v) => { const f = B(n); f[5] = (Array.isArray(f[5]) ? f[5] : []).filter(m => !/^hob/.test(m)); if (v !== "0") f[5].push(v); }, { 0: "Nav", hob2: "2 riņķi", hob4: "4 riņķi" }, "full"));
         // moduļu secība pa kreisi uz labi: ◀ ▶ pārbīda, skapīšus var pievienot un noņemt
-        const KM = { fridge: "Ledusskapis", sink: "Izlietne", dish: "Trauku mašīna", hob2: "Plīts (2 riņķi)", hob4: "Plīts (4 riņķi)", cab: "Skapītis" };
-        const eff = (() => { if (mods.includes("cab")) return mods.filter(m => m === "cab" || KM[m]); const hb = mods.find(m => /^hob/.test(m)); return ["fridge", "cab", "sink", "dish", "cab", "hob", "cab"].map(k => k === "hob" ? hb : k).filter(k => k === "cab" || (k && mods.includes(k))); })();
+        const KM = { fridge: "Ledusskapis", sink: "Izlietne (1 + žāv.)", sink1: "Izlietne (1 bļoda)", sink1w: "Izlietne (1 plata)", sink2: "Izlietne (2 bļodas)", sink15d: "Izlietne (1,5 + žāv.)", sink2d: "Izlietne (2 + žāv.)", dish: "Trauku mašīna", hob2: "Plīts (2 riņķi)", hob4: "Plīts (4 riņķi)", cab: "Skapītis" };
+        const eff = (() => { if (mods.includes("cab")) return mods.filter(m => m === "cab" || KM[m]); const hb = mods.find(m => /^hob/.test(m)), sk = mods.find(m => /^sink/.test(m)); return ["fridge", "cab", "sink", "dish", "cab", "hob", "cab"].map(k => k === "hob" ? hb : k === "sink" ? sk : k).filter(k => k === "cab" || (k && mods.includes(k))); })();
         const ord = document.createElement("div"); ord.className = "full"; const cap = document.createElement("p"); cap.className = "sub-cap full"; cap.textContent = "Secība pa kreisi uz labi"; ord.appendChild(cap);
         const edit = fn => () => { const n = clone(model), f = B(n); const arr = eff.slice(); fn(arr); f[5] = arr; commit(n); };
         eff.forEach((m, i) => {
@@ -4047,8 +4174,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const d = document.querySelector(`details.tr[data-pane="${t}"]`); if (!d) return;
     d.open = true; try { d.scrollIntoView({ block: "nearest" }); } catch (_) {}
   }
-  { const pb = document.getElementById("propBar"), st = document.getElementById("stage");
-    if (pb && st && window.ResizeObserver) new ResizeObserver(() => { const h = Math.ceil(pb.getBoundingClientRect().height); if (st.style.getPropertyValue("--pb") !== h + "px") { st.style.setProperty("--pb", h + "px"); dispatchEvent(new Event("resize")); } }).observe(pb); }
+  // [UI3] rasējuma augšmala (--pb) ir nemainīga: kad īpašību josla kļūst augstāka, tā iet pāri rasējumam (caurspīdīga), rasējums neslīd
   { const TR = [...document.querySelectorAll("details.tr")], keep = () => { try { localStorage.setItem("mmTray", JSON.stringify(TR.filter(d => d.open).map(d => d.dataset.pane))); } catch (_) {} };
     try { const o = JSON.parse(localStorage.getItem("mmTray") || "null"); if (Array.isArray(o)) TR.forEach(d => { if (d.dataset.pane !== "sel" && d.dataset.pane !== "tool") d.open = o.includes(d.dataset.pane); }); } catch (_) {}
     TR.forEach(d => d.addEventListener("toggle", keep)); }

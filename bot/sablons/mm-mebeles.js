@@ -163,12 +163,78 @@
     R(x + 18, y + 9, w - 36, 27, { rx: 4, sw: 2.5 });
     R(x + w / 2 - 110, y + 45, 220, 25, { rx: 6, sw: 3 });
   };
+  // ---------- virtuves maisītājs (viens vienots krāna veids) un virtuves izlietņu veidi ----------
+  const kTap = (tx, ty, sc = 1) => {
+    const s = Math.max(0.7, Math.min(1.1, sc)), r = v => +(v * s).toFixed(1);
+    Ci(tx, ty, r(24), { sw: 2.8 });
+    Ci(tx, ty, r(17), { sw: 2.2 });
+    R(+(tx + r(10)).toFixed(1), +(ty - r(6)).toFixed(1), r(46), r(12), { rx: r(5), sw: 2.4 });
+    R(+(tx - r(8)).toFixed(1), +ty.toFixed(1), r(16), r(118), { rx: r(8), sw: 2.8 });
+    Ln(tx, +(ty + r(16)).toFixed(1), tx, +(ty + r(98)).toFixed(1), { sw: 1.4 });
+    Ci(tx, +(ty + r(108)).toFixed(1), r(6.5), { sw: 1.8 });
+    Ci(tx, ty, r(14), { sw: 2.4 });
+    Ci(tx, ty, r(5), { sw: 1.6, fill: C.furn });
+  };
+  const drawKSink = (x, y, w, h, kind = "sink", o = {}, inCounter = false) => {
+    const padX = inCounter ? Math.min(34, w * 0.05) : 0;
+    const padTop = inCounter ? Math.min(38, h * 0.07) : 0;
+    const padBot = inCounter ? Math.min(44, h * 0.08) : 0;
+    const sx = x + padX, sy = y + padTop, sw = Math.max(240, w - 2 * padX), sh = Math.max(260, h - padTop - padBot);
+    const flip = !!(o && o.zav === "l");
+    const mx = (u, bw = 0) => +(flip ? (sx + sw - (u - sx) - bw) : u).toFixed(1);
+    R(+sx.toFixed(1), +sy.toFixed(1), +sw.toFixed(1), +sh.toFixed(1), { rx: 22, sw: inCounter ? 3.5 : 4 });
+    const deck = Math.max(56, Math.min(82, sh * 0.165)), mSide = Math.max(22, Math.min(36, sw * 0.042)), mBot = Math.max(24, Math.min(38, sh * 0.072));
+    const by = sy + deck, bh = Math.max(150, sh - deck - mBot), inX = sx + mSide, inW = Math.max(180, sw - 2 * mSide);
+    const gap = Math.max(22, Math.min(34, inW * 0.038)), tapY = +(sy + deck * 0.5).toFixed(1), tapSc = Math.min(1.02, Math.max(0.72, sh / 510));
+    const bowl = (bx, bw, small = false) => {
+      const rx = +Math.min(42, bw * 0.14, bh * 0.14).toFixed(1), hh = small ? bh * 0.78 : bh, yy = small ? by + (bh - hh) * 0.35 : by, x0 = mx(bx, bw);
+      R(x0, +yy.toFixed(1), +bw.toFixed(1), +hh.toFixed(1), { rx, sw: 3.2 });
+      if (bw > 90 && hh > 110) R(+(x0 + 12).toFixed(1), +(yy + 12).toFixed(1), +(bw - 24).toFixed(1), +(hh - 24).toFixed(1), { rx: +Math.max(8, rx - 10).toFixed(1), sw: 1.5, fill: "none" });
+      const dcx = +(x0 + bw / 2).toFixed(1), dcy = +(yy + hh * (small ? 0.5 : 0.45)).toFixed(1), dr = +(Math.min(small ? 24 : 31, bw * 0.12)).toFixed(1);
+      Ci(dcx, dcy, dr, { sw: 2.2 });
+      Ci(dcx, dcy, +(dr * 0.5).toFixed(1), { sw: 1.5 });
+      Ln(+(dcx - dr * 0.34).toFixed(1), dcy, +(dcx + dr * 0.34).toFixed(1), dcy, { sw: 1.3 });
+      Ln(dcx, +(dcy - dr * 0.34).toFixed(1), dcx, +(dcy + dr * 0.34).toFixed(1), { sw: 1.3 });
+      if (!small && bw > 140) R(+(dcx - 16).toFixed(1), +(yy + 18).toFixed(1), 32, 6, { rx: 3, sw: 1.4 });
+    };
+    const drainer = (dx, dw) => {
+      const x0 = mx(dx, dw), ty = by + 10, th = bh - 20;
+      R(x0, +ty.toFixed(1), +dw.toFixed(1), +th.toFixed(1), { rx: 18, sw: 2.2 });
+      const ng = Math.max(4, Math.min(6, Math.round((th - 50) / 56))), padG = Math.min(24, dw * 0.11);
+      for (let i = 0; i < ng; i++) {
+        const gy = +(ty + 32 + (th - 64) * i / (ng - 1)).toFixed(1);
+        Ln(+(x0 + padG).toFixed(1), gy, +(x0 + dw - padG).toFixed(1), gy, { sw: 2 });
+      }
+    };
+    let tapX = +(sx + sw / 2).toFixed(1);
+    if (kind === "sink1" || kind === "sink1w") {
+      bowl(inX, inW);
+    } else if (kind === "sink2") {
+      const bw = (inW - gap) / 2;
+      bowl(inX, bw); bowl(inX + bw + gap, bw);
+    } else if (kind === "sink15d") {
+      const av = inW - 2 * gap, bw1 = av * 0.42, bw2 = av * 0.22, dw = av - bw1 - bw2;
+      bowl(inX, bw1); bowl(inX + bw1 + gap, bw2, true); drainer(inX + bw1 + gap + bw2 + gap, dw);
+      tapX = mx(inX + bw1 + gap / 2, 0);
+    } else if (kind === "sink2d") {
+      const av = inW - 2 * gap, bw = av * 0.33, dw = av - 2 * bw;
+      bowl(inX, bw); bowl(inX + bw + gap, bw); drainer(inX + 2 * bw + 2 * gap, dw);
+      tapX = mx(inX + bw + gap / 2, 0);
+    } else {   // "sink": 1 bļoda ar žāvētāju (noklusētais)
+      const av = inW - gap, bw = av * 0.54, dw = av - bw;
+      bowl(inX, bw); drainer(inX + bw + gap, dw);
+      tapX = mx(inX + bw / 2, 0);
+    }
+    kTap(tapX, tapY, tapSc);
+  };
+  const ksink = (x, y, w = 800, h = 520, kind = "sink", o) => drawKSink(x, y, w, h, kind, o, false);
   // ---------- virtuves virsma ar tehniku: moduļi pa kreisi uz labi (ledusskapis, izlietne, trauku mašīna, plīts virsma 2/4 riņķi), pārējais ir skapīši; aizmugure pret sienu ("n") ----------
-  const KMOD = { fridge: 600, sink: 800, dish: 600, hob2: 450, hob4: 600 };
-  const kitchen = (x, y, w, h, mods = ["sink", "dish", "hob4", "fridge"]) => {
-    const has = k => mods.find(m => m === k || (k === "hob" && /^hob/.test(m))), hb = mods.find(m => /^hob/.test(m));
+  const KMOD = { fridge: 600, sink: 800, sink1: 550, sink1w: 700, sink2: 850, sink15d: 950, sink2d: 1150, dish: 600, hob2: 450, hob4: 600 };
+  const kitchen = (x, y, w, h, mods = ["sink", "dish", "hob4", "fridge"], o) => {
+    const sk = mods.find(m => /^sink/.test(m)), hb = mods.find(m => /^hob/.test(m));
+    const has = k => mods.find(m => m === k || (k === "hob" && /^hob/.test(m)) || (k === "sink" && /^sink/.test(m)));
     // ja sarakstā ir "cab", tas ir paša lietotāja secība (pa kreisi uz labi); citādi vecā noklusētā secība
-    const order = mods.includes("cab") ? mods.filter(k => k === "cab" || KMOD[k]) : ["fridge", "cab", "sink", "dish", "cab", "hob", "cab"].map(k => k === "hob" ? hb : k).filter(k => k === "cab" || (k && has(k)));
+    const order = mods.includes("cab") ? mods.filter(k => k === "cab" || KMOD[k]) : ["fridge", "cab", "sink", "dish", "cab", "hob", "cab"].map(k => k === "hob" ? hb : k === "sink" ? sk : k).filter(k => k === "cab" || (k && has(k)));
     const tot = order.reduce((a, k) => a + (k === "cab" ? 0 : KMOD[k]), 0), k = tot > w ? w / tot : 1, left = Math.max(0, w - tot * k);
     const ncab = order.filter(q => q === "cab").length;
     let cx = x;
@@ -178,11 +244,9 @@
       if (m === "cab") { R(cx, y, mw, h, { sw: 3 }); Ln(cx, y + h - 30, cx + mw, y + h - 30, { dash: 1, sw: 2 }); }
       else if (m === "fridge") { R(cx, y, mw, h, { sw: 3 }); Ln(cx, y, cx + mw, y + h, { sw: 2 }); Ln(cx + mw, y, cx, y + h, { sw: 2 }); }
       else if (m === "dish") { R(cx, y, mw, h, { sw: 3 }); R(cx + 40, y + 40, mw - 80, h - 80, { rx: 10, sw: 2.5 }); Ln(cx + 80, y + h - 90, cx + mw - 80, y + h - 90, { sw: 3 }); Ci(cx + mw / 2, y + h / 2 - 20, 90, { sw: 2 }); }
-      else if (m === "sink") {
+      else if (/^sink/.test(m)) {
         R(cx, y, mw, h, { sw: 3 });
-        R(cx + 50, y + 70, mw * .5, h - 140, { rx: 50, sw: 3.5 }); Ci(cx + 50 + mw * .25, y + h / 2, 24, { sw: 2.5 });
-        for (let q = 0; q < 4; q++) Ln(cx + mw * .62 + q * 45, y + 100, cx + mw * .62 + q * 45, y + h - 100, { sw: 2.5 });
-        Ci(cx + 50 + mw * .25, y + 40, 20, { sw: 2.5 });
+        drawKSink(cx, y, mw, h, m, o, true);
       } else {
         R(cx, y, mw, h, { sw: 3 });
         const two = m === "hob2", hw = two ? 300 : 560, hd = two ? 520 : 520, hx = cx + (mw - hw) / 2, hy = y + (h - hd) / 2;
