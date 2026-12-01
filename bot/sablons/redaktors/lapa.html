@@ -1901,9 +1901,15 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   GRP.forEach(g => { const a0 = ACTIONS.find(a => (a.oi != null ? a.oi : /^t\d$/.test(a.id) ? +a.id.slice(1) : -1) === g.m[0]), k = a0 ? a0.k : "";   // grupas taustiņš = pirmās metodes taustiņš (W logs, S siena, G palīglīnija…)
     if (a0) a0.k = ""; ACTIONS.push({ id: "G_" + g.id, n: g.n, k, ic: g.ic, grp: g, run: () => grpRun(g) }); });
   // kreisā josla: Rīki (atlase, dzēšana, mēri, palīglīnijas, griezums, asis) | Elementi (ailas, sienas un telpas, plātnes, stabi un margas)
+  // kāpnes kreisajā joslā: ieliek pēdējo izmantoto veidu (taisnas vai L) no mēbeļu bibliotēkas; veidu maina augšējā joslā
+  const kapOn = () => !!(placing && placing.t === "furn" && /^kapnes/.test(String((placing.entry || [])[0])));
+  const kapPick = t => { const b = [...document.querySelectorAll("#lib button, button")].find(x => (x.title || "").startsWith(t === "kapnesL" ? "L kāpnes ·" : "Taisnas kāpnes ·")); if (b && onBtn !== b) b.click(); };
+  const kapRun = () => { if (kapOn()) { endPlace(); toFrame({ mmPlace: null }); return; } let t = "kapnes"; try { t = localStorage.getItem("mmKapM") || t; } catch (_) {} kapPick(t); };
+  ACTIONS.push({ id: "G_kap", n: "Kāpnes", k: "", ic: "st", run: kapRun });
   ACTIONS.push({ id: "v3d", n: "3D skats", k: "", ic: "v3d", run: () => $("b3d").click() }, { id: "viso", n: "Izolēt skatu (plāns vai fasāde pa visu logu)", k: "", ic: "viso", run: () => $("bIso").click() });
   // sadaļas kā ArchiCAD: augšā atlase; Dizains (būvelementi), Skati (griezums, 3D, izolēts skats), Dokumentēšana (mēri, palīglīnijas, asis, apbūves laukums). Sadaļas virsraksts sakļauj sadaļu
-  const RAIL = [["sel", "G_er"], "Dizains", ["G_wall", "G_cut", "G_win", "G_door"], ["G_zone", "G_ter", "G_dec", "G_post", "G_rail", "G_bk"], "Skati", ["G_sec", "v3d", "viso"], "Dokumentēšana", ["G_dim", "G_guide", "G_bva", "G_apb"]];
+  // Rīki: atlase, dzēšana, izgriešana, krāsošana (darbības ar esošiem elementiem); Dizains: būvelementi, arī kāpnes
+  const RAIL = ["Rīki", ["sel", "G_er"], ["G_cut", "G_bk"], "Dizains", ["G_wall", "G_win", "G_door", "G_kap"], ["G_zone", "G_ter", "G_dec", "G_post", "G_rail"], "Skati", ["G_sec", "v3d", "viso"], "Dokumentēšana", ["G_dim", "G_guide", "G_bva", "G_apb"]];
   let railC = {}; try { railC = JSON.parse(localStorage.getItem("mmRailC") || "{}") || {}; } catch (_) {}
   const OPEN_ID = ["t0", "t1", "t2", "t3", "t4", "t5", "t6", "gv", "gh", "gs", "er", "ter", "terp", "dec", "decp", "post", "zone", "zonep", "bk", "fwall", "hpoly", "sec", "apb", "bva", "rail"];
   IC.terp = '<path d="M3.5 18.5 5.5 9h7l1-4h6.5l-2 13.5z"/>';
@@ -1930,7 +1936,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   const saveKeys = () => { try { localStorage.setItem("mmKeys", JSON.stringify(keyMap)); } catch (_) {} };
   const comboOf = e => (e.shiftKey ? "shift+" : "") + e.key.toLowerCase().replace(/^shift\+/, "");
   const keyLbl = k => k ? k.replace("shift+", "⇧").toUpperCase() : "—";
-  const RLBL = { sel: "Atlase", G_er: "Dzēst", G_wall: "Siena", G_cut: "Izgriezt", G_win: "Logs", G_door: "Durvis", G_zone: "Telpa", G_ter: "Terase", G_dec: "Fasāde", G_post: "Stabs", G_rail: "Margas", G_bk: "Krāsot", G_sec: "Griezums", v3d: "3D", viso: "Izolēt", G_dim: "Mērs", G_guide: "Palīglīn.", G_bva: "Būvasis", G_apb: "Apbūve" };   // īsie nosaukumi zem rīku ikonām
+  const RLBL = { sel: "Atlase", G_er: "Dzēst", G_wall: "Siena", G_cut: "Izgriezt", G_win: "Logs", G_door: "Durvis", G_zone: "Telpa", G_ter: "Terase", G_dec: "Fasāde", G_post: "Stabs", G_rail: "Margas", G_kap: "Kāpnes", G_bk: "Krāsot", G_sec: "Griezums", v3d: "3D", viso: "Izolēt", G_dim: "Mērs", G_guide: "Palīglīn.", G_bva: "Būvasis", G_apb: "Apbūve" };   // īsie nosaukumi zem rīku ikonām
   function railBuild() {
     const r = $("railT"); r.innerHTML = "";
     let first = true, sec = "";
@@ -1953,7 +1959,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   const ISO_OF = s => !s ? null : s.side ? "elev-" + s.side : s.lv === "loft" ? "plan-loft" : "plan";
   $("bIso").onclick = () => { if (isoName) { toFrame({ mmIso: null }); return; } const b = ISO_OF(sel) || "plan"; toFrame({ mmIso: b }); };
   function railSync() {
-    const on = onBtn ? OPENB.indexOf(onBtn) : -1, g0 = on >= 0 ? grpOf(on) : null, id = moveOn && on < 0 ? "mv" : on >= 0 ? (g0 ? "G_" + g0.id : OPEN_ID[on]) : onBtn ? null : "sel";
+    const on = onBtn ? OPENB.indexOf(onBtn) : -1, g0 = on >= 0 ? grpOf(on) : null, id = kapOn() ? "G_kap" : moveOn && on < 0 ? "mv" : on >= 0 ? (g0 ? "G_" + g0.id : OPEN_ID[on]) : onBtn ? null : "sel";
+    if (kapOn()) try { localStorage.setItem("mmKapM", String(placing.entry[0]).replace(/[13]$/, "")); } catch (_) {}
     if (g0 && g0.m.length > 1 && GMODE[g0.id] !== on) { GMODE[g0.id] = on; try { localStorage.setItem("mmGMode", JSON.stringify(GMODE)); } catch (_) {} }   // atceras pēdējo metodi
     document.querySelectorAll("#rail button[data-id]").forEach(b => b.classList.toggle("on", b.dataset.id === id));
     syncBar();
@@ -2019,6 +2026,16 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         if (g.id === "win") winGlobal(box);
         return;
       } }
+    if (kapOn()) {   // kāpnes: veids augšējā joslā (taisnas vai L)
+      box.hidden = false; box.textContent = ""; box.style.flexWrap = ""; box.style.rowGap = ""; box.style.paddingRight = "";
+      const cur = String(placing.entry[0]).replace(/[13]$/, "");
+      const t = document.createElement("span"); t.className = "tn"; t.textContent = "Kāpnes"; box.appendChild(t);
+      const lb = document.createElement("span"); lb.className = "ta"; lb.style.marginLeft = "0"; lb.textContent = "Veids"; box.appendChild(lb);
+      [["kapnes", "st", "Taisnas kāpnes"], ["kapnesL", "stL", "L kāpnes"]].forEach(([v, ic, tt]) => { const b = document.createElement("button"); b.type = "button"; b.className = cur === v ? "on" : ""; b.title = tt; b.setAttribute("aria-label", tt); b.setAttribute("aria-pressed", String(cur === v)); b.innerHTML = icon(ic); b.onclick = () => { try { localStorage.setItem("mmKapM", v); } catch (_) {} kapPick(v); }; box.appendChild(b); });
+      const nm = document.createElement("span"); nm.className = "ta"; nm.style.fontWeight = "600"; nm.style.color = "var(--ink)"; nm.textContent = cur === "kapnesL" ? "L kāpnes" : "Taisnas kāpnes"; box.appendChild(nm);
+      const hs = document.createElement("span"); hs.className = "ta"; hs.textContent = "Uzklikšķini plānā, kur likt kāpnes. Izmērus, pagriezienu un kāpšanas virzienu maina pēc ielikšanas."; hs.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1"; box.appendChild(hs);
+      return;
+    }
     if (placing && placing.t === "section") {   // griezums: virziens un simbols augšējā joslā
       box.hidden = false; box.textContent = "";
       const mk2 = (txt, cls) => { const e = document.createElement("span"); e.textContent = txt; e.className = cls; return e; };
