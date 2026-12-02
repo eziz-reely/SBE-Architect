@@ -695,9 +695,113 @@
   // a drawn edge of a turned piece is another edge of the piece itself (rotate about cx cy is rigid)
   const EDGE = { 0: { r: ["x", "hi"], l: ["x", "lo"], b: ["y", "hi"], t: ["y", "lo"] }, 90: { b: ["x", "hi"], t: ["x", "lo"], l: ["y", "hi"], r: ["y", "lo"] },
     180: { l: ["x", "hi"], r: ["x", "lo"], t: ["y", "hi"], b: ["y", "lo"] }, 270: { t: ["x", "hi"], b: ["x", "lo"], r: ["y", "hi"], l: ["y", "lo"] } };
+  // telpas mēbelēm: katras īstās (ne void) telpas taisnstūru apvienojums [x0, y0, x1, y1], lai L formas un mansarda telpas redz īstās ārsienas bez iekšējās šuves
+  function furnRooms(l, X = M) {
+    const all = (lv(l, X).rooms || []).filter(rm => rm.r && rm.r.length), solid = all.filter(rm => !rm.void);
+    return (solid.length ? solid : all).map(rm => mergeBoxes(rm.r.map(q => [q[0], q[1], q[0] + q[2], q[1] + q[3]])));
+  }
+  const ptInR = (p, q, tol = 0.5) => p[0] >= q[0] - tol && p[0] <= q[2] + tol && p[1] >= q[1] - tol && p[1] <= q[3] + tol;
+  const distToR = (p, q) => Math.hypot(Math.max(q[0] - p[0], 0, p[0] - q[2]), Math.max(q[1] - p[1], 0, p[1] - q[3]));
+  const distToUnion = (p, RR) => Math.min(...RR.map(q => distToR(p, q)));
+  function clampPtToUnion(p, RR) {
+    let best = p, bd = 1e12;
+    RR.forEach(q => { const c = [Math.max(q[0], Math.min(q[2], p[0])), Math.max(q[1], Math.min(q[3], p[1]))], d = Math.hypot(c[0] - p[0], c[1] - p[1]); if (d < bd) { bd = d; best = c; } });
+    return best;
+  }
+  function uniqC(arr) {
+    const s = arr.slice().sort((a, b) => a - b), out = [];
+    for (const v of s) if (!out.length || v - out[out.length - 1] > 0.5) out.push(v);
+    return out;
+  }
+  function boxInUnion(b, RR, tol = 1) {
+    if (!RR || !RR.length) return true;
+    if (RR.length === 1) { const q = RR[0]; return b[0] >= q[0] - tol && b[1] >= q[1] - tol && b[2] <= q[2] + tol && b[3] <= q[3] + tol; }
+    const ex = Math.min(tol, (b[2] - b[0]) / 4), ey = Math.min(tol, (b[3] - b[1]) / 4);
+    const x0 = b[0] + ex, y0 = b[1] + ey, x1 = b[2] - ex, y1 = b[3] - ey;
+    if (x1 <= x0 || y1 <= y0) return RR.some(q => ptInR([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], q, tol));
+    const xs = uniqC([x0, x1, ...RR.flatMap(q => [q[0], q[2]]).filter(v => v > x0 + 0.2 && v < x1 - 0.2)]);
+    const ys = uniqC([y0, y1, ...RR.flatMap(q => [q[1], q[3]]).filter(v => v > y0 + 0.2 && v < y1 - 0.2)]);
+    for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < ys.length - 1; j++) {
+      const mx = (xs[i] + xs[i + 1]) / 2, my = (ys[j] + ys[j + 1]) / 2;
+      if (!RR.some(q => mx >= q[0] - 0.25 && mx <= q[2] + 0.25 && my >= q[1] - 0.25 && my <= q[3] + 0.25)) return false;
+    }
+    return true;
+  }
+  // telpas īstās robežsienas (bez iekšējās savienojuma līnijas starp vienas telpas taisnstūriem), apvienotas nepārtrauktos posmos
+  function roomWallSegs(RR) {
+    if (!RR || !RR.length) return [];
+    if (RR.length === 1) { const r = RR[0]; return [{ side: "n", at: r[1], lo: r[0], hi: r[2] }, { side: "s", at: r[3], lo: r[0], hi: r[2] }, { side: "w", at: r[0], lo: r[1], hi: r[3] }, { side: "e", at: r[2], lo: r[1], hi: r[3] }]; }
+    const xs = uniqC(RR.flatMap(q => [q[0], q[2]])), ys = uniqC(RR.flatMap(q => [q[1], q[3]]));
+    const nx = xs.length - 1, ny = ys.length - 1;
+    const cov = (i, j) => {
+      if (i < 0 || j < 0 || i >= nx || j >= ny) return false;
+      const mx = (xs[i] + xs[i + 1]) / 2, my = (ys[j] + ys[j + 1]) / 2;
+      return RR.some(q => mx >= q[0] - 0.1 && mx <= q[2] + 0.1 && my >= q[1] - 0.1 && my <= q[3] + 0.1);
+    };
+    const raw = [];
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+      if (!cov(i, j)) continue;
+      if (!cov(i, j - 1)) raw.push({ side: "n", at: ys[j], lo: xs[i], hi: xs[i + 1] });
+      if (!cov(i, j + 1)) raw.push({ side: "s", at: ys[j + 1], lo: xs[i], hi: xs[i + 1] });
+      if (!cov(i - 1, j)) raw.push({ side: "w", at: xs[i], lo: ys[j], hi: ys[j + 1] });
+      if (!cov(i + 1, j)) raw.push({ side: "e", at: xs[i + 1], lo: ys[j], hi: ys[j + 1] });
+    }
+    raw.sort((a, b) => a.side.localeCompare(b.side) || a.at - b.at || a.lo - b.lo);
+    const out = [];
+    for (const s of raw) {
+      const prev = out[out.length - 1];
+      if (prev && prev.side === s.side && Math.abs(prev.at - s.at) < 1 && Math.abs(prev.hi - s.lo) < 1) prev.hi = s.hi;
+      else out.push({ side: s.side, at: s.at, lo: s.lo, hi: s.hi });
+    }
+    return out;
+  }
+  // maksimālie iekšējie taisnstūri telpas taisnstūru apvienojumā (L formai 2 gab.)
+  function maxRects(RR) {
+    if (!RR || RR.length <= 1) return RR ? RR.slice() : [];
+    const xs = uniqC(RR.flatMap(q => [q[0], q[2]])), ys = uniqC(RR.flatMap(q => [q[1], q[3]]));
+    const nx = xs.length - 1, ny = ys.length - 1;
+    const cov = Array.from({ length: nx }, (_, i) => Array.from({ length: ny }, (_, j) => {
+      const mx = (xs[i] + xs[i + 1]) / 2, my = (ys[j] + ys[j + 1]) / 2;
+      return RR.some(q => mx >= q[0] - 0.1 && mx <= q[2] + 0.1 && my >= q[1] - 0.1 && my <= q[3] + 0.1);
+    }));
+    const all = [];
+    for (let i0 = 0; i0 < nx; i0++) for (let j0 = 0; j0 < ny; j0++) {
+      if (!cov[i0][j0]) continue;
+      let maxJ = ny;
+      for (let i1 = i0; i1 < nx; i1++) {
+        if (!cov[i1][j0]) break;
+        let j1 = j0;
+        while (j1 < maxJ && cov[i1][j1]) j1++;
+        maxJ = j1;
+        all.push([xs[i0], ys[j0], xs[i1 + 1], ys[maxJ]]);
+      }
+    }
+    return all.filter((a, i) => !all.some((b, j) => j !== i && b[0] <= a[0] + 0.5 && b[1] <= a[1] + 0.5 && b[2] >= a[2] - 0.5 && b[3] >= a[3] - 0.5 && (b[0] < a[0] - 0.5 || b[1] < a[1] - 0.5 || b[2] > a[2] + 0.5 || b[3] > a[3] + 0.5 || j < i)));
+  }
+  // posmi gar sienu seg, kuros bw × bh mēbele pilnībā ietilpst telpā RR (neiziet ārpus sienas vai kāpņu ailā)
+  function wallIntervals(seg, RR, bw, bh) {
+    const hz = seg.side === "n" || seg.side === "s", al = hz ? bw : bh;
+    const v0 = seg.side === "n" ? seg.at : seg.side === "s" ? seg.at - bh : seg.side === "w" ? seg.at : seg.at - bw;
+    const v1 = v0 + (hz ? bh : bw);
+    const us = uniqC([seg.lo, seg.hi, ...RR.flatMap(q => hz ? [q[0], q[2]] : [q[1], q[3]]).filter(v => v > seg.lo + 0.5 && v < seg.hi - 0.5)]);
+    const ivs = [];
+    for (let i = 0; i < us.length - 1; i++) {
+      const u0 = us[i], u1 = us[i + 1], strip = hz ? [u0, v0, u1, v1] : [v0, u0, v1, u1];
+      if (boxInUnion(strip, RR, 1)) {
+        if (ivs.length && Math.abs(ivs[ivs.length - 1][1] - u0) < 1) ivs[ivs.length - 1][1] = u1;
+        else ivs.push([u0, u1]);
+      }
+    }
+    return ivs.filter(([a, b]) => b - a >= al - 1);
+  }
   function roomOf(l, b) {
-    const c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], R = rects(l);
-    return R.find(q => c[0] >= q[0] && c[0] <= q[2] && c[1] >= q[1] && c[1] <= q[3]);
+    const c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], rooms = furnRooms(l);
+    const RR = rooms.find(R => R.some(q => ptInR(c, q, 0)));
+    if (!RR) return null;
+    if (RR.length === 1) return RR[0];
+    const cont = maxRects(RR).filter(m => b[0] >= m[0] - 1 && b[1] >= m[1] - 1 && b[2] <= m[2] + 1 && b[3] <= m[3] + 1);
+    if (cont.length) return [Math.min(...cont.map(m => m[0])), Math.min(...cont.map(m => m[1])), Math.max(...cont.map(m => m[2])), Math.max(...cont.map(m => m[3]))];
+    return RR.find(q => ptInR(c, q, 0));
   }
   // resize by dragging an edge: the opposite edge stays, the piece stays in its room
   function resizeFurn(N, l, i, b, z, dq) {
@@ -732,42 +836,50 @@
   function wallSnap(N, l, it, d, dx, dy, grp) {
     if (!d.h.p || d.alt) return null;
     const L = lv(l, N), f = L.furniture[it.i], cur = backOf(f); if (!cur) return null;
-    const p = [d.h.p[0] + dx, d.h.p[1] + dy], R = rects(l);
-    let r = R.find(q => p[0] >= q[0] && p[0] <= q[2] && p[1] >= q[1] && p[1] <= q[3]);
-    if (!r) {   // kursors sienā vai ailā (piem. pie mansarda gala sienas loga): ņem tuvāko telpu WALLR attālumā un kursoru tajā
-      const dq = q => Math.hypot(Math.max(q[0] - p[0], 0, p[0] - q[2]), Math.max(q[1] - p[1], 0, p[1] - q[3]));
-      r = R.filter(q => dq(q) <= WALLR).sort((a, b2) => dq(a) - dq(b2))[0]; if (!r) return null;
-      p[0] = Math.max(r[0], Math.min(r[2], p[0])); p[1] = Math.max(r[1], Math.min(r[3], p[1]));
+    const p = [d.h.p[0] + dx, d.h.p[1] + dy], rooms = furnRooms(l);
+    let RR = rooms.find(R => R.some(q => ptInR(p, q, 0)));
+    if (!RR) {   // kursors sienā vai ailā (piem. pie mansarda gala sienas loga): ņem tuvāko telpu WALLR attālumā un kursoru tajā
+      RR = rooms.filter(R => distToUnion(p, R) <= WALLR).sort((a, b2) => distToUnion(p, a) - distToUnion(p, b2))[0]; if (!RR) return null;
+      const cp = clampPtToUnion(p, RR); p[0] = cp[0]; p[1] = cp[1];
     }
-    const ds = { n: p[1] - r[1], s: r[3] - p[1], w: p[0] - r[0], e: r[2] - p[0] };
-    const side = DIRS.slice().sort((a, b2) => ds[a] - ds[b2])[0]; if (ds[side] > WALLR) return null;
-    const b = it.b, c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], turn = ((DIRS.indexOf(side) - DIRS.indexOf(cur)) % 4 + 4) % 4 * 90;
-    const rb = turn ? rotBox(b, c, turn) : b.slice(), bw = rb[2] - rb[0], bh = rb[3] - rb[1];
-    if ((side === "n" || side === "s") ? bw > r[2] - r[0] + 1 : bh > r[3] - r[1] + 1) return null;
-    if (turn) grp.forEach(j => {
-      const F = L.furniture[j];
-      if (F[0] === "_rot" && Math.abs(F[2] - c[0]) < 1 && Math.abs(F[3] - c[1]) < 1) { F[1] = (((F[1] + turn) % 360) + 360) % 360; if (!F[1]) L.furniture[j] = F[4]; }
-      else L.furniture[j] = ["_rot", turn, +c[0].toFixed(1), +c[1].toFixed(1), F];
-    });
-    const cl = (v, a, z) => Math.max(a, Math.min(z, v));
-    let x0, y0;
-    if (side === "n" || side === "s") { x0 = cl(p[0] - bw / 2, r[0], r[2] - bw); y0 = side === "n" ? r[1] : r[3] - bh; if (x0 - r[0] < SNAP) x0 = r[0]; else if (r[2] - x0 - bw < SNAP) x0 = r[2] - bw; }
-    else { y0 = cl(p[1] - bh / 2, r[1], r[3] - bh); x0 = side === "w" ? r[0] : r[2] - bw; if (y0 - r[1] < SNAP) y0 = r[1]; else if (r[3] - y0 - bh < SNAP) y0 = r[3] - bh; }
-    {   // pie sienas var slīdēt tikai pa sienu un neiebraukt citā mēbelē
-      const hz = side === "n" || side === "s", others = Object.entries(d.boxes || {}).filter(([j]) => !grp.includes(+j) && !NOCOL.includes((baseF(L.furniture[+j]) || [""])[0])).map(e => e[1]);
-      for (let pass = 0; pass < 4; pass++) {
+    const segDist = s => (s.side === "n" || s.side === "s")
+      ? Math.hypot(Math.max(s.lo - p[0], 0, p[0] - s.hi), Math.abs(p[1] - s.at))
+      : Math.hypot(Math.abs(p[0] - s.at), Math.max(s.lo - p[1], 0, p[1] - s.hi));
+    const cands = roomWallSegs(RR).map(s => ({ s, dist: segDist(s) })).filter(q => q.dist <= WALLR).sort((a, b2) => a.dist - b2.dist);
+    if (!cands.length) return null;
+    const b = it.b, c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], cl = (v, a, z) => Math.max(a, Math.min(z, v));
+    const others = Object.entries(d.boxes || {}).filter(([j]) => !grp.includes(+j) && !NOCOL.includes((baseF(L.furniture[+j]) || [""])[0])).map(e => e[1]);
+    for (const { s } of cands) {
+      const side = s.side, hz = side === "n" || side === "s";
+      const turn = ((DIRS.indexOf(side) - DIRS.indexOf(cur)) % 4 + 4) % 4 * 90;
+      const rb = turn ? rotBox(b, c, turn) : b.slice(), bw = rb[2] - rb[0], bh = rb[3] - rb[1];
+      const ivs = wallIntervals(s, RR, bw, bh);
+      if (!ivs.length) continue;
+      const pu = hz ? p[0] : p[1];
+      const iv = ivs.slice().sort((a, b2) => Math.max(a[0] - pu, 0, pu - a[1]) - Math.max(b2[0] - pu, 0, pu - b2[1]))[0];
+      let x0, y0;
+      if (hz) { x0 = cl(p[0] - bw / 2, iv[0], iv[1] - bw); y0 = side === "n" ? s.at : s.at - bh; if (x0 - iv[0] < SNAP) x0 = iv[0]; else if (iv[1] - x0 - bw < SNAP) x0 = iv[1] - bw; }
+      else { y0 = cl(p[1] - bh / 2, iv[0], iv[1] - bh); x0 = side === "w" ? s.at : s.at - bw; if (y0 - iv[0] < SNAP) y0 = iv[0]; else if (iv[1] - y0 - bh < SNAP) y0 = iv[1] - bh; }
+      let ok = true;
+      for (let pass = 0; pass < 4; pass++) {   // pie sienas var slīdēt tikai pa sienu un neiebraukt citā mēbelē
         const nb = [x0, y0, x0 + bw, y0 + bh], o = others.find(q => ovl(nb, q)); if (!o) break;
-        if (hz) { const c = [o[0] - bw, o[2]].filter(v => v >= r[0] - 1 && v + bw <= r[2] + 1).sort((m, n) => Math.abs(m - x0) - Math.abs(n - x0))[0]; if (c == null) return null; x0 = c; }
-        else { const c = [o[1] - bh, o[3]].filter(v => v >= r[1] - 1 && v + bh <= r[3] + 1).sort((m, n) => Math.abs(m - y0) - Math.abs(n - y0))[0]; if (c == null) return null; y0 = c; }
-        if (pass === 3) return null;
+        if (hz) { const q = [o[0] - bw, o[2]].filter(v => v >= iv[0] - 1 && v + bw <= iv[1] + 1).sort((m, n) => Math.abs(m - x0) - Math.abs(n - x0))[0]; if (q == null) { ok = false; break; } x0 = q; }
+        else { const q = [o[1] - bh, o[3]].filter(v => v >= iv[0] - 1 && v + bh <= iv[1] + 1).sort((m, n) => Math.abs(m - y0) - Math.abs(n - y0))[0]; if (q == null) { ok = false; break; } y0 = q; }
+        if (pass === 3) ok = false;
       }
+      if (!ok) continue;
+      if (turn) grp.forEach(j => {
+        const F = L.furniture[j];
+        if (F[0] === "_rot" && Math.abs(F[2] - c[0]) < 1 && Math.abs(F[3] - c[1]) < 1) { F[1] = (((F[1] + turn) % 360) + 360) % 360; if (!F[1]) L.furniture[j] = F[4]; }
+        else L.furniture[j] = ["_rot", turn, +c[0].toFixed(1), +c[1].toFixed(1), F];
+      });
+      let sx = r10(x0 - rb[0]), sy = r10(y0 - rb[1]);
+      if (hz) { sy = +(y0 - rb[1]).toFixed(1); if (Math.abs(x0 - iv[0]) < 1 || Math.abs(x0 + bw - iv[1]) < 1 || rb[0] + sx < iv[0] - 0.5 || rb[2] + sx > iv[1] + 0.5) sx = +(x0 - rb[0]).toFixed(1); }
+      else { sx = +(x0 - rb[0]).toFixed(1); if (Math.abs(y0 - iv[0]) < 1 || Math.abs(y0 + bh - iv[1]) < 1 || rb[1] + sy < iv[0] - 0.5 || rb[3] + sy > iv[1] + 0.5) sy = +(y0 - rb[1]).toFixed(1); }
+      grp.forEach(j => shiftF(L.furniture[j], sx, sy));
+      return { nb: [rb[0] + sx, rb[1] + sy, rb[2] + sx, rb[3] + sy], side };
     }
-    let sx = r10(x0 - rb[0]), sy = r10(y0 - rb[1]);
-    if (Math.abs(x0 - r[0]) < 1 || Math.abs(x0 + bw - r[2]) < 1) sx = +(x0 - rb[0]).toFixed(1);
-    if (Math.abs(y0 - r[1]) < 1 || Math.abs(y0 + bh - r[3]) < 1) sy = +(y0 - rb[1]).toFixed(1);
-    if (side === "n" || side === "s") sy = +(y0 - rb[1]).toFixed(1); else sx = +(x0 - rb[0]).toFixed(1);
-    grp.forEach(j => shiftF(L.furniture[j], sx, sy));
-    return { nb: [rb[0] + sx, rb[1] + sy, rb[2] + sx, rb[3] + sy], side };
+    return null;
   }
   // ---- WC / vannas istaba: pēc sienas pārbīdes santehnika pārkārtojas tā, lai priekšā paliek brīva vieta ----
   // pods: 700 platumā (350 no ass līdz sienai), 600 brīvi priekšā; duša, izlietne, veļasmašīna: 600 brīvi priekšā; durvju vēriens brīvs
@@ -859,7 +971,10 @@
   // furniture does not go into other furniture: push out of the nearest overlap, and close a small gap
   const NOCOL = ["Ln", "chair", "chair1", "chair3", "stool", "Pth", "Tx", "ksink"];
   function collide(l, b, dx, dy, boxes, group, rm, fresh) {
-    const L = lv(l), F2 = 120, inR = q => !rm || (q[0] >= rm[0] - 1 && q[1] >= rm[1] - 1 && q[2] <= rm[2] + 1 && q[3] <= rm[3] + 1);
+    const L = lv(l), F2 = 120, RR = !rm ? null : Array.isArray(rm[0]) ? rm : [rm];
+    const inR = q => !RR || boxInUnion(q, RR, 1);
+    const segs = RR ? roomWallSegs(RR) : [];
+    const onWall = (q, side) => segs.some(s => s.side === side && Math.abs((side === "w" ? q[0] : side === "e" ? q[2] : side === "n" ? q[1] : q[3]) - s.at) < 1 && (side === "w" || side === "e" ? s.lo < q[3] - 1 && s.hi > q[1] + 1 : s.lo < q[2] - 1 && s.hi > q[0] + 1));
     if (group.length && (baseF(L.furniture[group[0]]) || [""])[0] === "ksink") return [dx, dy];   // virtuves izlietne stāv uz darba virsmas (R)
     let nb = [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy];
     const others = Object.entries(boxes || {}).filter(([j, o]) => !group.includes(+j) && !NOCOL.includes((baseF(L.furniture[+j]) || [""])[0])
@@ -877,8 +992,8 @@
     }
     for (const o of others) {   // pielīp pie blakus mēbeles, ja sprauga mazāka par 120 mm
       const ovY = Math.min(nb[3], o[3]) - Math.max(nb[1], o[1]) > 0, ovX = Math.min(nb[2], o[2]) - Math.max(nb[0], o[0]) > 0;
-      if (ovY) { const g1 = o[0] - nb[2], g2 = nb[0] - o[2]; if (g1 > 0 && g1 < F2 && !(rm && nb[0] - rm[0] < 1)) { nb[0] += g1; nb[2] += g1; } else if (g2 > 0 && g2 < F2 && !(rm && rm[2] - nb[2] < 1)) { nb[0] -= g2; nb[2] -= g2; } }
-      if (ovX) { const g1 = o[1] - nb[3], g2 = nb[1] - o[3]; if (g1 > 0 && g1 < F2 && !(rm && nb[1] - rm[1] < 1)) { nb[1] += g1; nb[3] += g1; } else if (g2 > 0 && g2 < F2 && !(rm && rm[3] - nb[3] < 1)) { nb[1] -= g2; nb[3] -= g2; } }
+      if (ovY) { const g1 = o[0] - nb[2], g2 = nb[0] - o[2]; if (g1 > 0 && g1 < F2 && !onWall(nb, "w") && inR([nb[0] + g1, nb[1], nb[2] + g1, nb[3]])) { nb[0] += g1; nb[2] += g1; } else if (g2 > 0 && g2 < F2 && !onWall(nb, "e") && inR([nb[0] - g2, nb[1], nb[2] - g2, nb[3]])) { nb[0] -= g2; nb[2] -= g2; } }
+      if (ovX) { const g1 = o[1] - nb[3], g2 = nb[1] - o[3]; if (g1 > 0 && g1 < F2 && !onWall(nb, "n") && inR([nb[0], nb[1] + g1, nb[2], nb[3] + g1])) { nb[1] += g1; nb[3] += g1; } else if (g2 > 0 && g2 < F2 && !onWall(nb, "s") && inR([nb[0], nb[1] - g2, nb[2], nb[3] - g2])) { nb[1] -= g2; nb[3] -= g2; } }
     }
     return [+(nb[0] - b[0]).toFixed(1), +(nb[1] - b[1]).toFixed(1)];
   }
@@ -928,18 +1043,41 @@
   // keep a box inside the room it stands in, and pull it flush to a wall that is closer than SNAP
   function fit(l, b, dx, dy, free) {
     const nb = [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy], c = [(nb[0] + nb[2]) / 2, (nb[1] + nb[3]) / 2];
-    const R = rects(l);
-    let r = R.find(q => c[0] >= q[0] && c[0] <= q[2] && c[1] >= q[1] && c[1] <= q[3]);
-    if (!r) { let bd = 1e12; R.forEach(q => { const d = Math.hypot(Math.max(q[0] - c[0], 0, c[0] - q[2]), Math.max(q[1] - c[1], 0, c[1] - q[3])); if (d < bd) { bd = d; r = q; } }); }
-    if (!r) return [dx, dy, null];
+    const rooms = furnRooms(l);
+    let RR = rooms.find(R => R.some(q => ptInR(c, q, 0)));
+    if (!RR) { let bd = 1e12; rooms.forEach(R => { const d = distToUnion(c, R); if (d < bd) { bd = d; RR = R; } }); }
+    if (!RR) return [dx, dy, null];
     const w = nb[2] - nb[0], h = nb[3] - nb[1];
-    // a room made of several rectangles (L shape): allow the piece to reach into the neighbour rectangle
-    const ext = R.filter(q => q !== r && ((Math.abs(q[0] - r[0]) < 2 && Math.abs(q[2] - r[2]) < 2) || (Math.abs(q[1] - r[1]) < 2 && Math.abs(q[3] - r[3]) < 2)));
-    void ext;
-    let x0 = nb[0], y0 = nb[1];
-    if (w <= r[2] - r[0]) { x0 = Math.max(r[0], Math.min(r[2] - w, x0)); if (!free) { if (x0 - r[0] < SNAP) x0 = r[0]; else if (r[2] - (x0 + w) < SNAP) x0 = r[2] - w; } }
-    if (h <= r[3] - r[1]) { y0 = Math.max(r[1], Math.min(r[3] - h, y0)); if (!free) { if (y0 - r[1] < SNAP) y0 = r[1]; else if (r[3] - (y0 + h) < SNAP) y0 = r[3] - h; } }
-    return [x0 - b[0], y0 - b[1], r];
+    if (RR.length === 1) {
+      const r = RR[0];
+      let x0 = nb[0], y0 = nb[1];
+      if (w <= r[2] - r[0]) { x0 = Math.max(r[0], Math.min(r[2] - w, x0)); if (!free) { if (x0 - r[0] < SNAP) x0 = r[0]; else if (r[2] - (x0 + w) < SNAP) x0 = r[2] - w; } }
+      if (h <= r[3] - r[1]) { y0 = Math.max(r[1], Math.min(r[3] - h, y0)); if (!free) { if (y0 - r[1] < SNAP) y0 = r[1]; else if (r[3] - (y0 + h) < SNAP) y0 = r[3] - h; } }
+      return [x0 - b[0], y0 - b[1], RR];
+    }
+    // vairāku taisnstūru (L formas / mansarda) telpa: notur iekšā maksimālajos iekšējos taisnstūros un pielīp tikai īstajām robežsienām
+    const MR = maxRects(RR), fitR = MR.filter(m => w <= m[2] - m[0] + 1 && h <= m[3] - m[1] + 1);
+    const segs = roomWallSegs(RR);
+    let x0 = nb[0], y0 = nb[1], r = null;
+    if (fitR.length) {
+      let bd = 1e12;
+      fitR.forEach(m => {
+        const cx = Math.max(m[0], Math.min(m[2] - w, nb[0])), cy = Math.max(m[1], Math.min(m[3] - h, nb[1])), d = Math.hypot(cx - nb[0], cy - nb[1]);
+        if (d < bd) { bd = d; x0 = cx; y0 = cy; r = m; }
+      });
+    } else {
+      r = MR.slice().sort((a, b2) => distToR(c, a) - distToR(c, b2))[0] || RR[0];
+      if (w <= r[2] - r[0]) x0 = Math.max(r[0], Math.min(r[2] - w, x0));
+      if (h <= r[3] - r[1]) y0 = Math.max(r[1], Math.min(r[3] - h, y0));
+    }
+    if (!free && r) {
+      const hasW = (side, at, a, z) => segs.some(s => s.side === side && Math.abs(s.at - at) < 1 && s.lo < z - 1 && s.hi > a + 1);
+      if (x0 - r[0] < SNAP && hasW("w", r[0], y0, y0 + h) && boxInUnion([r[0], y0, r[0] + w, y0 + h], RR, 1)) x0 = r[0];
+      else if (r[2] - (x0 + w) < SNAP && hasW("e", r[2], y0, y0 + h) && boxInUnion([r[2] - w, y0, r[2], y0 + h], RR, 1)) x0 = r[2] - w;
+      if (y0 - r[1] < SNAP && hasW("n", r[1], x0, x0 + w) && boxInUnion([x0, r[1], x0 + w, r[1] + h], RR, 1)) y0 = r[1];
+      else if (r[3] - (y0 + h) < SNAP && hasW("s", r[3], x0, x0 + w) && boxInUnion([x0, r[3] - h, x0 + w, r[3]], RR, 1)) y0 = r[3] - h;
+    }
+    return [x0 - b[0], y0 - b[1], RR];
   }
   // pagriež mēbeli (un to, kas uz tās) ap tās centru par deg grādiem; pēc tam atpakaļ telpā
   const rotPt = (p, c, deg) => { const r = deg * Math.PI / 180, x = p[0] - c[0], y = p[1] - c[1]; return [c[0] + x * Math.cos(r) - y * Math.sin(r), c[1] + x * Math.sin(r) + y * Math.cos(r)]; };

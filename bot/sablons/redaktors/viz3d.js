@@ -268,8 +268,6 @@
           if (g.k === "g") {
             grp.add(obox([cx + o[0] * (T / 2 + 13), cy + o[1] * (T / 2 + 13), z0 - 12.5], t, L + 2 * cas + 30, 26, 25, sillM));   // palodze: izvirzījums max 7 mm aiz aplodām (19 + 7), sāniski max 15 mm
             if (cas > 0) dripFlash(face, o3, cas, sillM, grp);   // lāsenis virs aplodām (arī slīpajām malām)
-            const cuts = []; if (w && w.parts && w.parts.length > 1) { let u = 0; w.parts.slice(0, -1).forEach(q => { u += +q.len || 0; cuts.push(u / (w.len || L)); }); } else if (w && /^slide/.test(w.kind || "")) cuts.push(.5);
-            cuts.forEach(f => grp.add(obox(at(f, -155, (z0 + z1) / 2), t, 60, 60, z1 - z0, frameM)));   // dalījuma statnis
           } else {
             const sdD = sideOf(g.pts, W, D), hl = (g.hinge !== "e") !== (sdD === "north" || sdD === "east");   // viris kā 2D: eņģes kreisajā pusē (skatoties no ārpuses)
             { const facD = (P.logu_odere === "fasade") && X.wallTex; doorDetail(face, o3, hl, grp, frameM, steel, mat("#5f808f", { transparent: true, opacity: .7 }), facD ? X.wallTex(sdD || "south") : casM, facD, w && w.stils); }
@@ -332,7 +330,7 @@
     function roofDetail(roofs, c) {
       const { grp, poly, P, roofM, th0, vk } = c, up = new THREE.Vector3(0, 1, 0), SH = 2.5, BT = 50, RAF = 195;
       const M = (col, o) => new THREE.MeshLambertMaterial(Object.assign({ color: col, side: THREE.DoubleSide }, o || {}));
-      const dark = M("#3c4146"), fasM = M(P.fascia_hex || "#3c4146"), capM = M("#3c4146"), rafM = M(P.sparu_hex || "#8c6c48"), sofM = M(P.parkare_hex || "#3a4046");
+      const dark = M("#3c4146"), ceilM = M("#f4f1ea"), fasM = M(P.fascia_hex || "#3c4146"), capM = M("#3c4146"), rafM = M(P.sparu_hex || "#8c6c48"), sofM = M(P.parkare_hex || "#3a4046");
       const S = roofs.map(g => {
         const o = g.outer.map(T3), d = new THREE.Vector3(g.dir[0], g.dir[2], g.dir[1]).normalize(), b = basis(o, d), O = o[0];
         { const uh = new THREE.Vector3().crossVectors(up, b.n).normalize(); if (uh.lengthSq() > .5) { b.u = uh; b.v = new THREE.Vector3().crossVectors(b.n, uh); } }   // falču raksts vienmēr pa kritumlīniju, nevis pa pirmo kontūras malu
@@ -417,7 +415,7 @@
         edges.forEach(e => { if (e.mates.length || e.ov) return; const eaveE = Math.abs(e.za - e.zb) < 1 && s.zAt(cen[0], cen[1]) > e.za; if (eaveE || vk) { top = clip(top, e.a, e.ni, 4); inner = clip(inner, e.a, e.ni, 4); } });
         // pamatplaksne: viss pīrāgs [0..th], malas vertikālas
         slab(s, top, s.th - SH - BT, s.th, [roofM, dark], true);   // augšējā kārta (latojumi + segums) visai slīpnei vienā gabalā, lai jumtā nav šuvju līniju
-        slab(s, inner, 0, s.th - SH - BT, [dark, dark], true, true);   // spāru kārta: līnijas nav vajadzīgas (apakšā/sānos segta)
+        slab(s, inner, 0, s.th - SH - BT, [ceilM, dark], true, true);   // iekšējie griesti (silts balts) un spāru kārta
         edges.forEach(e => {
           const eave = !e.mates.length && Math.abs(e.za - e.zb) < 1 && s.zAt(cen[0], cen[1]) > e.za, out = [-e.ni[0], -e.ni[1]], ov = e.ov || 0, L3 = new THREE.Vector3(e.d[0], 0, e.d[1]), O3 = new THREE.Vector3(out[0], 0, out[1]);
           if (e.mates.length) {   // kore, grēda vai ieleja: metāla nosegs katrā pusē
@@ -448,24 +446,622 @@
       RE.forEach((a, i) => RE.slice(i + 1).forEach(b => { if (a.O3.distanceTo(b.O3) > .01 || Math.hypot(a.lo.x - b.lo.x, a.lo.z - b.lo.z) > 250 || Math.abs(a.lo.y - b.lo.y) > 150) return;   // vēja dēļu galu starpa pie kores
         const m2 = hexa([a.lo, b.lo, b.hi, a.hi], a.O3.clone().multiplyScalar(a.bt), a.tex, a.uv); m2.userData.noEdge = true; }));
     }
-    // ---------- logs kā realitātē: aplodas ārpusē, ailas odere, rāmis un spārns, dubultā stikla pakete 4-16-4 ar distancētāju ----------
+    // ---------- logs kā realitātē: aplodas ārpusē, ailas odere, rāmis, dalījumi (imposti), vērtnes, bīdāmie spārni, rokturi, dubultā stikla pakete ----------
     // dziļumi d mērīti no sienas ārējās virsmas uz iekšu: odere 0..120, rāmis 120..190, stikli 140..144 un 160..164, distancētājs 144..160
-    function windowDetail(g, T, grp, frameM, glassM, picks, revM, facade) {
-      const ni = new THREE.Vector3(g.n[0], 0, g.n[1]).normalize(), F = g.pts.map(T3).map(p => p.addScaledVector(ni, -T / 2));
-      const cen = F.reduce((r, p) => r.add(p), new THREE.Vector3()).multiplyScalar(1 / F.length), at = (p, d) => p.clone().addScaledVector(ni, d);
+    function windowDetail(g, T, grp, frameM, glassM, picks, revM, facade, w, steelM) {
+      const upv = new THREE.Vector3(0, 1, 0), ni = new THREE.Vector3(g.n[0], 0, g.n[1]).normalize();
+      const uR = new THREE.Vector3().crossVectors(upv, ni).normalize();
+      const F = g.pts.map(T3).map(p => p.addScaledVector(ni, -T / 2)), at = (p, d) => p.clone().addScaledVector(ni, d);
       const spM = new THREE.MeshLambertMaterial({ color: "#1b1d1f", side: THREE.DoubleSide });
-      const ring = (w, d0, d1, mat, inset) => ringMesh(F.map(p => p.clone().addScaledVector(ni, d0)), ni, -inset, -(inset + w), d1 - d0, mat, grp);
+      const hdlM = steelM || new THREE.MeshLambertMaterial({ color: "#c9cdd1", side: THREE.DoubleSide });
+      const ring = (w0, d0, d1, mat, inset) => ringMesh(F.map(p => p.clone().addScaledVector(ni, d0)), ni, -inset, -(inset + w0), d1 - d0, mat, grp);
       { const rm = ringMesh(F.map(p => p.clone()), ni, -1, -20, 120, revM || frameM, grp, -1, -1);   // ailas odere (bez apakšas): aplodu tonī vai fasādes dēļi (projekts.logu_odere)
         if (facade) revealUV(rm, ni);
         const low = F.slice().sort((p, q) => p.y - q.y).slice(0, 2); if (Math.abs(low[0].y - low[1].y) < 2) {   // ailas apakšējā palodze vienmēr loga rāmja tonī
           const t = low[1].clone().sub(low[0]), L = t.length(); t.normalize(); const bxm = new THREE.Mesh(new THREE.BoxGeometry(L, 19, 120), frameM);
-          bxm.applyMatrix4(new THREE.Matrix4().makeBasis(t, new THREE.Vector3(0, 1, 0), ni).setPosition(low[0].clone().add(low[1]).multiplyScalar(.5).addScaledVector(new THREE.Vector3(0, 1, 0), 9.5).addScaledVector(ni, 60))); grp.add(bxm); } }
-      ring(50, 120, 190, frameM, 0);    // ārējais rāmis 50 × 70
-      ring(35, 130, 182, frameM, 50);   // spārns
-      ring(14, 144, 160, spM, 85);      // stikla distancētājs
-      const pane = d => { const { n, u, v } = basis(F), to2 = p => new THREE.Vector2(p.clone().sub(F[0]).dot(u), p.clone().sub(F[0]).dot(v)), ge = new THREE.ExtrudeGeometry(new THREE.Shape(F.map(to2)), { depth: 4, bevelEnabled: false }), me = new THREE.Mesh(ge, glassM.clone());
-        me.applyMatrix4(new THREE.Matrix4().makeBasis(u, v, n).setPosition(at(F[0], n.dot(ni) > 0 ? d : d + 4))); me.material.opacity = .5; me.userData.ref = g.ref; picks.push(me); grp.add(me); };
+          bxm.applyMatrix4(new THREE.Matrix4().makeBasis(t, upv, ni).setPosition(low[0].clone().add(low[1]).multiplyScalar(.5).addScaledVector(upv, 9.5).addScaledVector(ni, 60))); grp.add(bxm); } }
+      // pārbauda, vai aila ir taisnstūris (visiem parastajiem un taisnstūra mansarda logiem)
+      const us = F.map(p => p.dot(uR)), vs = F.map(p => p.y), uMin = Math.min(...us), uMax = Math.max(...us), vMin = Math.min(...vs), vMax = Math.max(...vs);
+      const W = uMax - uMin, H = vMax - vMin;
+      const isRect = F.length === 4 && W > 80 && H > 80 && F.every(p => (Math.abs(p.dot(uR) - uMin) < 2 || Math.abs(p.dot(uR) - uMax) < 2) && (Math.abs(p.y - vMin) < 2 || Math.abs(p.y - vMax) < 2));
+      const O = F[0].clone().addScaledVector(uR, uMin - F[0].dot(uR)).addScaledVector(upv, vMin - F[0].y);
+      const bx = (u0, v0, bw, bh, d0, d1, mt, noEdge) => {
+        if (bw < 1 || bh < 1 || d1 - d0 < 1) return null;
+        const me = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, d1 - d0), mt);
+        me.applyMatrix4(new THREE.Matrix4().makeBasis(uR, upv, ni).setPosition(O.clone().addScaledVector(uR, u0 + bw / 2).addScaledVector(upv, v0 + bh / 2).addScaledVector(ni, (d0 + d1) / 2)));
+        if (noEdge) me.userData.noEdge = true;
+        grp.add(me); return me;
+      };
+      const rectFrame = (u0, v0, u1, v1, fw, d0, d1, mt, botFw) => {
+        const bf = botFw != null ? botFw : fw;
+        if (u1 - u0 <= fw * 2 + 4 || v1 - v0 <= fw + bf + 4) return;
+        bx(u0, v0, fw, v1 - v0, d0, d1, mt);
+        bx(u1 - fw, v0, fw, v1 - v0, d0, d1, mt);
+        bx(u0 + fw, v0, u1 - u0 - 2 * fw, bf, d0, d1, mt);
+        bx(u0 + fw, v1 - fw, u1 - u0 - 2 * fw, fw, d0, d1, mt);
+      };
+      const glassRect = (u0, v0, u1, v1, dA, dB, addPick) => {
+        if (u1 - u0 < 10 || v1 - v0 < 10) return;
+        [dA, dB].forEach((d, idx) => {
+          const gm = glassM.clone(); gm.opacity = .22; gm.depthWrite = false;
+          const me = bx(u0, v0, u1 - u0, v1 - v0, d, d + 4, gm, true);
+          if (me && idx === 0 && addPick) { me.userData.ref = g.ref; picks.push(me); }
+        });
+      };
+      const handleIn = (ux, vy, horiz, dIn) => {   // loga rokturis iekšpusē (rozete + svira)
+        bx(ux - 13, vy - 30, 26, 60, dIn, dIn + 8, hdlM, true);
+        bx(ux - 6, vy - 6, 12, 12, dIn + 8, dIn + 30, hdlM, true);
+        if (horiz) bx(ux - 55, vy - 7, 110, 14, dIn + 24, dIn + 36, hdlM, true);
+        else bx(ux - 7, vy - 105, 14, 112, dIn + 24, dIn + 36, hdlM, true);
+      };
+      if (isRect) {
+        const FW = 52;
+        rectFrame(0, 0, W, H, FW, 120, 190, frameM);   // ārējais rāmis 52 × 70
+        if (vMin > 120 && T > 195) {   // iekšējā baltā palodze logiem ar palodzes augstumu > 120 mm
+          const sillInM = new THREE.MeshLambertMaterial({ color: "#f2efe9", side: THREE.DoubleSide });
+          bx(-20, -20, W + 40, 20, 188, T + 26, sillInM);
+        }
+        // nosaka daļas (w.parts, casement2, slide2 vai viena daļa)
+        const planDir = Math.abs(ni.z) > .5 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
+        const uFlip = uR.dot(planDir) < 0;
+        let parts = null, isSlide = false;
+        if (w && w.parts && w.parts.length > 1) {
+          const sum = w.parts.reduce((s, q) => s + (+q.len || 0), 0) || W;
+          parts = w.parts.map(q => ({ f: (+q.len || W / w.parts.length) / sum, kind: q.kind || "fixed", hinge: q.hinge || "l" }));
+          if (uFlip) parts.reverse();
+        } else if (w && w.kind === "casement2") {
+          parts = [{ f: .5, kind: "tilt", hinge: "l" }, { f: .5, kind: "tilt", hinge: "r" }];
+        } else if (w && /^slide/.test(w.kind || "")) {
+          isSlide = true;
+        } else {
+          const kd = (w && w.kind) || (g.ref && g.ref.k === "gwin" ? "fixed" : "fixed");
+          const hg = w && w.hinge === "e" ? "r" : "l";
+          parts = [{ f: 1, kind: kd, hinge: hg }];
+        }
+        const inU0 = FW, inU1 = W - FW, inV0 = FW, inV1 = H - FW, inW = inU1 - inU0;
+        if (isSlide && inW > 300) {
+          // bīdāmais divdaļu logs/durvis: 2 dažāda dziļuma vērtnes ar pārlaidumu centrā, sliedes un vertikāls rokturis
+          const mid = (inU0 + inU1) / 2, ovl = 24, sw = 48;
+          bx(inU0, inV0, inW, 10, 124, 188, hdlM, true);   // apakšējā sliede
+          bx(inU0, inV1 - 10, inW, 10, 124, 188, hdlM, true);   // augšējā vadotne
+          // 1. vērtne (ārējā plakne d=126..160)
+          rectFrame(inU0, inV0 + 4, mid + ovl, inV1 - 4, sw, 126, 160, frameM, 56);
+          rectFrame(inU0 + sw, inV0 + 60, mid + ovl - sw, inV1 - 4 - sw, 10, 137, 149, spM);
+          glassRect(inU0 + sw, inV0 + 60, mid + ovl - sw, inV1 - 4 - sw, 134, 148, true);
+          // 2. vērtne (iekšējā plakne d=156..190) — dziļuma pakāpe skaidri redzama no ārpuses
+          rectFrame(mid - ovl, inV0 + 4, inU1, inV1 - 4, sw, 156, 190, frameM, 56);
+          rectFrame(mid - ovl + sw, inV0 + 60, inU1 - sw, inV1 - 4 - sw, 10, 167, 179, spM);
+          glassRect(mid - ovl + sw, inV0 + 60, inU1 - sw, inV1 - 4 - sw, 164, 178, true);
+          // bīdāmās vērtnes vertikālais rokturis (redzams no abām pusēm)
+          const hx = inU1 - sw / 2, hy = Math.min(inV1 - 240, Math.max(inV0 + 240, 1050 - vMin));
+          bx(hx - 10, hy - 130, 20, 260, 146, 156, hdlM, true);
+          bx(hx - 10, hy - 130, 20, 260, 190, 212, hdlM, true);
+        } else {
+          const MW = 56, nP = parts.length;
+          let uCur = inU0;
+          parts.forEach((pt, idx) => {
+            const pW = idx === nP - 1 ? (inU1 - uCur) : Math.round(inW * pt.f);
+            const uA = uCur + (idx > 0 ? MW / 2 : 0), uB = uCur + pW - (idx < nP - 1 ? MW / 2 : 0);
+            if (idx > 0) {   // vertikālais dalījuma statnis (imposts) pilnā dziļumā
+              bx(uCur - MW / 2, inV0, MW, inV1 - inV0, 122, 188, frameM);
+            }
+            const isOpen = ["turn", "tilt", "hopper"].includes(pt.kind);
+            if (isOpen && uB - uA > 120 && inV1 - inV0 > 120) {
+              const SW = 40, gap = 2;
+              rectFrame(uA + gap, inV0 + gap, uB - gap, inV1 - gap, SW, 128, 186, frameM);   // veramā vērtne ar ēnas šuvi
+              rectFrame(uA + gap + SW, inV0 + gap + SW, uB - gap - SW, inV1 - gap - SW, 12, 144, 160, spM);
+              glassRect(uA + gap + SW, inV0 + gap + SW, uB - gap - SW, inV1 - gap - SW, 140, 160, true);
+              if (pt.kind === "hopper") handleIn((uA + uB) / 2, inV1 - gap - SW / 2, true, 186);
+              else handleIn(pt.hinge === "l" ? (uB - gap - SW / 2) : (uA + gap + SW / 2), (inV0 + inV1) / 2, false, 186);
+            } else {
+              const BW = 16;   // neveramā daļa: šaurāka stikla līste bez biezās vērtnes
+              rectFrame(uA, inV0, uB, inV1, BW, 134, 178, frameM);
+              rectFrame(uA + BW, inV0 + BW, uB - BW, inV1 - BW, 12, 144, 160, spM);
+              glassRect(uA + BW, inV0 + BW, uB - BW, inV1 - BW, 140, 160, true);
+            }
+            uCur += pW;
+          });
+        }
+        return;
+      }
+      // slīpais / piecstūra / trijstūra frontona logs: neverams rāmis 46 mm + tīrs caurspīdīgs stikls (bez biezā iekšējā spārna)
+      ring(46, 120, 190, frameM, 0);
+      if (H > 260) ring(12, 144, 160, spM, 46);
+      const pane = d => { const { n, u, v } = basis(F), to2 = p => new THREE.Vector2(p.clone().sub(F[0]).dot(u), p.clone().sub(F[0]).dot(v)), ge = new THREE.ExtrudeGeometry(new THREE.Shape(F.map(to2)), { depth: 4, bevelEnabled: false }), gm = glassM.clone();
+        gm.opacity = .22; gm.depthWrite = false; const me = new THREE.Mesh(ge, gm);
+        me.applyMatrix4(new THREE.Matrix4().makeBasis(u, v, n).setPosition(at(F[0], n.dot(ni) > 0 ? d : d + 4))); me.userData.ref = g.ref; picks.push(me); grp.add(me); };
       pane(140); pane(160);
+    }
+    // ---------- iekštelpas: ozola grīda telpās, iekšdurvis ar kārbām un rokturiem, mansarda margas ----------
+    function buildInterior3D(m, grp, mat, roofZ) {
+      const oakTex = stripeTex(480, 4, .18, .06);
+      const floorM = new THREE.MeshLambertMaterial({ color: "#d4be9e", map: oakTex, side: THREE.DoubleSide });
+      const doorFrameM = mat("#e8e4dc"), doorLeafM = mat("#f2efe8"), hdlM = mat("#b8bec4"), railM = mat("#c6a478");
+      const addFloor = (rooms, z) => (rooms || []).filter(rm => !rm.void).flatMap(rm => rm.r || []).forEach(([x, y, w, h]) => {
+        if (w < 10 || h < 10) return;
+        const me = new THREE.Mesh(new THREE.BoxGeometry(w, 8, h), floorM);
+        me.position.set(x + w / 2, z + 4, y + h / 2); me.userData.noEdge = true; grp.add(me);
+      });
+      addFloor(m.rooms, 0);
+      const H2 = m.loft && m.loft.level ? +m.loft.level : (m.ceiling || 2200) + 164.5;
+      if (m.loft) addFloor(m.loft.rooms, H2);
+      // iekšdurvis (visas durvis, kas nav ārdurvis)
+      const poly = (m.poly && m.poly.length > 2 ? m.poly : [[0, 0], [m.W, 0], [m.W, m.D], [0, m.D]]).map(p => [+p[0], +p[1]]);
+      const segD = (px, py, [ax, ay], [bx, by]) => { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)); return Math.hypot(px - ax - u * dx, py - ay - u * dy); };
+      const isExt = d => { const cx = d.o === "h" ? d.x + d.w / 2 : d.x + (+d.th || 195) / 2, cy = d.o === "h" ? d.y + (+d.th || 195) / 2 : d.y + d.w / 2; return poly.some((a, i) => segD(cx, cy, a, poly[(i + 1) % poly.length]) < 240); };
+      (m.doors || []).forEach(d => {
+        if (d.entry || isExt(d)) return;
+        const th = +d.th || 195, dw = +d.w || 800, dh = 2100, H = d.o === "h";
+        const dg = new THREE.Group();
+        dg.position.set(H ? d.x + dw / 2 : d.x + th / 2, 0, H ? d.y + th / 2 : d.y + dw / 2);
+        if (!H) dg.rotation.y = -Math.PI / 2;
+        const addB = (x, y, z, bw, bh, bd, mt, ne) => { const me = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), mt); me.position.set(x, y, z); if (ne) me.userData.noEdge = true; dg.add(me); };
+        // durvju kārba (abi sāni + augša) un apmales
+        addB(-dw / 2 + 20, dh / 2, 0, 40, dh, th + 16, doorFrameM);
+        addB(dw / 2 - 20, dh / 2, 0, 40, dh, th + 16, doorFrameM);
+        addB(0, dh - 20, 0, dw - 80, 40, th + 16, doorFrameM);
+        // vērtne + rokturis abās pusēs
+        addB(0, (dh - 40) / 2, 0, dw - 84, dh - 44, 42, doorLeafM);
+        const hx = d.hinge === "e" ? -(dw / 2 - 105) : (dw / 2 - 105);
+        [-1, 1].forEach(s => {
+          addB(hx, 1020, s * 25, 44, 44, 8, hdlM, true);
+          addB(hx - Math.sign(hx) * 52, 1020, s * 52, 115, 14, 14, hdlM, true);
+        });
+        grp.add(dg);
+      });
+      // mansarda margas no loft.furniture (biezās līnijas sw >= 25 pie atvēruma un kāpņu ailas)
+      if (m.loft) {
+        (m.loft.furniture || []).forEach(f => {
+          if (f[0] !== "Ln" || !(f[5] && +f[5].sw >= 25)) return;
+          const x0 = +f[1], y0 = +f[2], x1 = +f[3], y1 = +f[4], L = Math.hypot(x1 - x0, y1 - y0);
+          if (L < 100) return;
+          const ang = Math.atan2(y1 - y0, x1 - x0), n = Math.max(2, Math.round(L / 130));
+          for (let i = 0; i <= n; i++) {
+            const t = i / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, h = Math.min(1000, roofZ(x, y) - H2 - 30);
+            if (h < 80) continue;
+            const b = new THREE.Mesh(new THREE.BoxGeometry(i === 0 || i === n ? 50 : 28, h, i === 0 || i === n ? 50 : 28), railM);
+            b.position.set(x, H2 + h / 2, y); b.rotation.y = -ang; grp.add(b);
+          }
+          const st = Math.max(2, Math.ceil(L / 200)), pts = [];
+          for (let q = 0; q <= st; q++) {
+            const t = q / st, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
+            pts.push(new THREE.Vector3(x, Math.min(H2 + 1000, roofZ(x, y) - 30), y));
+          }
+          for (let q = 0; q < st; q++) {
+            const a = pts[q], b = pts[q + 1]; if (Math.min(a.y, b.y) - H2 < 80) continue;
+            const d3 = b.clone().sub(a), len = d3.length(); if (len < 10) continue;
+            const dN = d3.clone().normalize(), up3 = new THREE.Vector3(0, 1, 0), sN = new THREE.Vector3().crossVectors(up3, dN).normalize(), uN = new THREE.Vector3().crossVectors(dN, sN).normalize();
+            const rb = new THREE.Mesh(new THREE.BoxGeometry(len + 6, 42, 58), railM);
+            rb.applyMatrix4(new THREE.Matrix4().makeBasis(dN, uN, sN).setPosition(a.clone().add(b).multiplyScalar(.5).addScaledVector(up3, -21)));
+            grp.add(rb);
+          }
+        });
+      }
+    }
+    // ---------- 3D mēbeles ar detalizāciju (1. stāvs + mansards; atbilst 2D plāna koordinātām un pagriezieniem) ----------
+    function buildFurniture3D(m, grp, mat, roofZ) {
+      const M = {
+        oak: mat("#c8a67c"), walnut: mat("#9e7952"), white: mat("#f3f1ec"), cab: mat("#e6e2da"),
+        fab: mat("#cbc4b8"), fab2: mat("#b4aba0"), fab3: mat("#7d8e98"), pillow: mat("#f7f5f0"),
+        duvet: mat("#dcd7cd"), cer: mat("#f8f8f6"), metal: mat("#c5cacf"), dark: mat("#2c3035"),
+        hob: mat("#1b1e22"), leaf: mat("#567a4e"), pot: mat("#b57654"),
+        glass: mat("#9ec3d4", { transparent: true, opacity: .32, depthWrite: false }),
+        mirror: mat("#cfe0e8"),
+      };
+      const H2 = m.loft && m.loft.level ? +m.loft.level : (m.ceiling || 2200) + 164.5;
+      const box = (par, x, y, w, h, z0, z1, mt, ne) => {
+        if (w < 1 || h < 1 || z1 - z0 < 1) return null;
+        const me = new THREE.Mesh(new THREE.BoxGeometry(w, z1 - z0, h), mt);
+        me.position.set(x + w / 2, (z0 + z1) / 2, y + h / 2);
+        if (ne) me.userData.noEdge = true;
+        par.add(me); return me;
+      };
+      const cy = (par, cx, cz, r0, r1, z0, z1, mt, seg = 12, ne = true) => {
+        if (z1 - z0 < 1) return null;
+        const me = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, z1 - z0, seg), mt);
+        me.position.set(cx, (z0 + z1) / 2, cz);
+        if (ne) me.userData.noEdge = true;
+        par.add(me); return me;
+      };
+      const legs = (par, x, y, w, h, z1, r, ins, mt) => {
+        [[x + ins, y + ins], [x + w - ins, y + ins], [x + ins, y + h - ins], [x + w - ins, y + h - ins]].forEach(([px, py]) => cy(par, px, py, r * .85, r, 0, z1, mt, 8));
+      };
+      // parastais krēsls (3 dizaini: chair1, chair, chair3) centrā (cx, cy), skats uz priekšu pretēji face
+      const chair3d = (par, cx, cy0, face, style) => {
+        const g = new THREE.Group(); g.position.set(cx, 0, cy0);
+        g.rotation.y = { n: 0, s: Math.PI, w: Math.PI / 2, e: -Math.PI / 2 }[face || "n"] || 0;
+        legs(g, -190, -180, 380, 360, 440, 16, 24, M.oak);
+        box(g, -195, -175, 390, 380, 435, 472, style === 3 ? M.fab : M.oak);
+        box(g, -175, -155, 350, 330, 472, 495, M.fab, true);
+        if (style === 1) {   // klasisks taisns ar statņiem
+          box(g, -190, -195, 30, 36, 440, 840, M.oak);
+          box(g, 160, -195, 30, 36, 440, 840, M.oak);
+          box(g, -190, -198, 380, 40, 740, 840, M.oak);
+          box(g, -160, -190, 320, 26, 580, 640, M.oak);
+        } else if (style === 3) {   // puskrēsls ar roku balstiem
+          box(g, -205, -205, 410, 50, 472, 760, M.fab2);
+          box(g, -215, -195, 44, 280, 472, 670, M.fab2);
+          box(g, 171, -195, 44, 280, 472, 670, M.fab2);
+        } else {   // standarta izliekts
+          box(g, -185, -195, 370, 36, 670, 830, M.oak);
+          box(g, -150, -190, 24, 28, 450, 680, M.oak);
+          box(g, 126, -190, 24, 28, 450, 680, M.oak);
+        }
+        par.add(g);
+      };
+      // virtuves izlietne + krāns 3D (darba virsmā pie z=900)
+      const ksink3d = (par, x, y, w, h, kind, o) => {
+        const flip = !!(o && o.zav === "l");
+        const mx = (u, bw) => flip ? (x + w - (u - x) - bw) : u;
+        const mS = 28, deck = 75, by = y + deck, bh = Math.max(180, h - deck - 36), inX = x + mS, inW = Math.max(180, w - 2 * mS), gap = 28;
+        box(par, x + 12, y + 18, w - 24, h - 36, 898, 908, M.metal);   // nerūsējošā tērauda rāmis
+        const bowl = (bx, bw, sm) => {
+          const x0 = mx(bx, bw), hh = sm ? bh * .78 : bh, yy = sm ? by + (bh - hh) * .35 : by;
+          box(par, x0, yy, bw, hh, 890, 910, M.dark);
+          box(par, x0 + 14, yy + 14, bw - 28, hh - 28, 892, 904, M.metal, true);
+        };
+        const drain = (dx, dw) => {
+          const x0 = mx(dx, dw);
+          for (let i = 0; i < 5; i++) box(par, x0 + 14, by + 26 + (bh - 52) * i / 4, dw - 28, 8, 906, 912, M.dark, true);
+        };
+        let tapX = x + w / 2;
+        if (kind === "sink1" || kind === "sink1w") bowl(inX, inW);
+        else if (kind === "sink2") { const bw = (inW - gap) / 2; bowl(inX, bw); bowl(inX + bw + gap, bw); }
+        else if (kind === "sink15d") { const av = inW - 2 * gap, b1 = av * .42, b2 = av * .22; bowl(inX, b1); bowl(inX + b1 + gap, b2, true); drain(inX + b1 + b2 + 2 * gap, av - b1 - b2); tapX = mx(inX + b1 + gap / 2, 0); }
+        else if (kind === "sink2d") { const av = inW - 2 * gap, bw = av * .33; bowl(inX, bw); bowl(inX + bw + gap, bw); drain(inX + 2 * bw + 2 * gap, av - 2 * bw); tapX = mx(inX + bw + gap / 2, 0); }
+        else { const av = inW - gap, bw = av * .54; bowl(inX, bw); drain(inX + bw + gap, av - bw); tapX = mx(inX + bw / 2, 0); }
+        // maisītājs (krāns): kāja + loks + snīpis + rokturis
+        const tapY = y + deck * .52;
+        cy(par, tapX, tapY, 22, 18, 905, 930, M.metal);
+        cy(par, tapX, tapY, 13, 13, 930, 1180, M.metal);
+        box(par, tapX - 10, tapY - 10, 20, 155, 1165, 1188, M.metal, true);
+        cy(par, tapX, tapY + 135, 10, 10, 1110, 1170, M.metal);
+        box(par, tapX + 12, tapY - 6, 48, 12, 975, 990, M.metal, true);
+      };
+      const buildOne = (par, f0, zBase, isLoft) => {
+        if (!Array.isArray(f0) || !f0.length) return;
+        if (f0[0] === "_rot") {
+          const piv = new THREE.Group(); piv.position.set(f0[2], 0, f0[3]); piv.rotation.y = -f0[1] * Math.PI / 180;
+          const inn = new THREE.Group(); inn.position.set(-f0[2], 0, -f0[3]); piv.add(inn); par.add(piv);
+          buildOne(inn, f0[4], zBase, isLoft); return;
+        }
+        const raw = String(f0[0]), sty = /3$/.test(raw) ? 3 : /1$/.test(raw) ? 1 : 2, t = raw.replace(/[13]$/, "");
+        if (t === "bed") {
+          const [, x, y, w, h, head = "w"] = f0;
+          if (head === "n" || head === "s") {
+            const g = new THREE.Group();
+            if (head === "n") { g.position.set(x + h, 0, y); g.rotation.y = -Math.PI / 2; }
+            else { g.position.set(x, 0, y + w); g.rotation.y = Math.PI / 2; }
+            par.add(g); buildOne(g, [raw, 0, 0, w, h, "w"], zBase, isLoft); return;
+          }
+          const e = head === "e", hx = e ? x + w - 95 : x, hbH = isLoft ? 680 : 960;
+          legs(par, x, y, w, h, 140, 22, 45, M.oak);
+          box(par, x, y, w, h, 130, 290, M.oak);   // rāmis
+          box(par, hx, y - 10, 95, h + 20, 130, hbH, M.fab2);   // galvgalis
+          box(par, x + (e ? 20 : 100), y + 25, w - 120, h - 50, 290, 470, M.pillow);   // matracis
+          const bx0 = e ? x + 20 : x + 640, bw = w - 660;
+          if (bw > 200) {
+            box(par, bx0, y + 18, bw, h - 36, 465, 515, M.duvet);   // sega
+            const fx = e ? x + 20 : x + w - 420;
+            box(par, fx, y + 10, Math.min(380, bw), h - 20, 512, 540, M.fab3);   // pārklājs kājgalī
+          }
+          const np = h > 1300 ? 2 : 1, ph = (h - 140 - (np - 1) * 50) / np, px = e ? x + w - 530 : x + 130;
+          for (let k = 0; k < np; k++) box(par, px, y + 70 + k * (ph + 50), 390, ph, 470, 585, M.pillow);
+          return;
+        }
+        if (t === "nightstand") {
+          const [, x, y] = f0;
+          legs(par, x, y, 450, 420, 120, 16, 30, M.oak);
+          box(par, x, y, 450, 420, 120, 490, M.oak);
+          box(par, x + 22, y + 414, 406, 14, 150, 300, M.white);
+          box(par, x + 22, y + 414, 406, 14, 315, 465, M.white);
+          box(par, x + 170, y + 428, 110, 12, 220, 232, M.metal, true);
+          box(par, x + 170, y + 428, 110, 12, 385, 397, M.metal, true);
+          cy(par, x + 225, y + 200, 48, 36, 490, 620, M.cer);   // naktslampa
+          cy(par, x + 225, y + 200, 105, 82, 600, 760, M.pillow);
+          return;
+        }
+        if (t === "sofa") {
+          const [, x, y, w, h, back = "n"] = f0, bs = back === "s";
+          legs(par, x, y, w, h, 120, 18, 50, M.oak);
+          box(par, x, y, w, h, 120, 290, M.fab2);
+          box(par, x, y, 165, h, 290, 630, M.fab2);   // roku balsti
+          box(par, x + w - 165, y, 165, h, 290, 630, M.fab2);
+          box(par, x + 10, bs ? y + h - 200 : y, w - 20, 200, 290, 810, M.fab2);   // atzveltne
+          const n = Math.max(2, Math.round((w - 330) / 680)), cw = (w - 340) / n;
+          for (let k = 0; k < n; k++) {
+            box(par, x + 170 + k * cw + 6, bs ? y + 10 : y + 205, cw - 12, h - 215, 290, 435, M.fab);
+            box(par, x + 170 + k * cw + 14, bs ? y + h - 320 : y + 195, cw - 28, 130, 435, 780, M.fab);
+          }
+          box(par, x + 195, bs ? y + h - 410 : y + 250, 240, 150, 435, 670, M.fab3);
+          return;
+        }
+        if (t === "sofaL") {
+          const [, x, y, w, h, L = 900, side = "r"] = f0, cx = side === "l" ? x : x + w - h, H = h + L;
+          box(par, x, y, w, h, 110, 285, M.fab2);
+          box(par, cx, y + h, h, L, 110, 285, M.fab2);
+          box(par, x, y, w, 195, 285, 800, M.fab2);
+          box(par, side === "l" ? x + w - 165 : x, y, 165, h, 285, 620, M.fab2);
+          const s0 = side === "l" ? x + h : x + 170, s1 = side === "l" ? x + w - 170 : x + w - h, n = Math.max(1, Math.round((s1 - s0) / 700)), cw = (s1 - s0) / n;
+          for (let k = 0; k < n; k++) {
+            box(par, s0 + k * cw + 6, y + 200, cw - 12, h - 210, 285, 430, M.fab);
+            box(par, s0 + k * cw + 14, y + 190, cw - 28, 125, 430, 770, M.fab);
+          }
+          box(par, cx + 10, y + 200, h - 20, H - 210, 285, 430, M.fab);
+          box(par, cx + 25, y + 190, h - 50, 130, 430, 770, M.fab);
+          box(par, cx + 70, y + 260, 240, 140, 430, 650, M.fab3);
+          return;
+        }
+        if (t === "armchair") {
+          const [, x, y, sz = 850] = f0, aw = sz * .16, bw = sz * .2;
+          legs(par, x, y, sz, sz, 150, 18, 70, M.oak);
+          if (sty === 3) {   // apaļais čaulas krēsls
+            cy(par, x + sz * .48, y + sz / 2, sz * .4, sz * .42, 150, 430, M.fab, 14);
+            box(par, x + sz - bw, y + sz * .14, bw, sz * .72, 300, 780, M.fab2);
+            box(par, x + sz * .16, y + sz * .08, sz * .72, aw, 300, 640, M.fab2);
+            box(par, x + sz * .16, y + sz * .92 - aw, sz * .72, aw, 300, 640, M.fab2);
+          } else {
+            box(par, x + 15, y + 15, sz - 30, sz - 30, 150, 300, M.fab2);
+            box(par, x + 15, y + 15, sz - 30, aw, 300, 630, M.fab2);
+            box(par, x + 15, y + sz - 15 - aw, sz - 30, aw, 300, 630, M.fab2);
+            box(par, x + sz - 15 - bw, y + 15 + aw, bw, sz - 30 - 2 * aw, 300, 810, M.fab2);
+            box(par, x + 20, y + 20 + aw, sz - 40 - bw, sz - 40 - 2 * aw, 300, 435, M.fab);
+            box(par, x + sz - 135 - bw, y + sz * .25, 115, sz * .5, 435, 720, M.fab3);
+          }
+          return;
+        }
+        if (t === "chair") { chair3d(par, f0[1], f0[2], f0[3] || "n", sty); return; }
+        if (t === "stool") { cy(par, f0[1], f0[2], 145, 165, 0, 450, M.oak, 10); cy(par, f0[1], f0[2], 175, 175, 440, 480, M.fab, 12); return; }
+        if (t === "galds") {
+          const [, x, y, w, h] = f0;
+          legs(par, x, y, w, h, 715, 28, 65, M.oak);
+          box(par, x, y, w, h, 715, 755, M.oak);
+          if (sty >= 2) {
+            const horiz = w >= h, L = horiz ? w : h, n = Math.max(1, Math.floor(L / 600)), st = L / n;
+            for (let k = 0; k < n; k++) {
+              const u = st * (k + .5);
+              if (horiz) { chair3d(par, x + u, y - 260, "n", 2); chair3d(par, x + u, y + h + 260, "s", 2); }
+              else { chair3d(par, x - 260, y + u, "w", 2); chair3d(par, x + w + 260, y + u, "e", 2); }
+            }
+          }
+          return;
+        }
+        if (t === "Ci" && +f0[3] >= 250) {   // apaļš galds
+          const [, cx, cy0, r] = f0;
+          cy(par, cx, cy0, r * .42, r * .12, 0, 50, M.dark, 14);
+          cy(par, cx, cy0, 48, 48, 50, 715, M.oak, 12);
+          cy(par, cx, cy0, r, r, 715, 755, M.oak, 20, false);
+          return;
+        }
+        if (t === "wardrobe") {
+          const [, x, y, w, h, front = "s"] = f0;
+          const Hw = Math.min(2150, roofZ(x + w / 2, y + h / 2) - zBase - 50);
+          if (Hw < 400) return;
+          box(par, x, y, w, h, 0, 80, M.dark);
+          box(par, x, y, w, h, 80, Hw, M.white);
+          const horiz = front === "n" || front === "s", L = horiz ? w : h, n = Math.max(2, Math.round(L / 580)), dW = L / n;
+          for (let k = 0; k < n; k++) {
+            const t0 = k * dW + 5, t1 = (k + 1) * dW - 5;
+            if (horiz) {
+              const fy = front === "s" ? y + h : y - 16;
+              box(par, x + t0, fy, t1 - t0, 16, 86, Hw - 6, M.cab);
+              box(par, x + (k % 2 ? t0 + 36 : t1 - 48), front === "s" ? y + h + 16 : y - 34, 12, 18, 920, 1220, M.metal, true);
+            } else {
+              const fx = front === "e" ? x + w : x - 16;
+              box(par, fx, y + t0, 16, t1 - t0, 86, Hw - 6, M.cab);
+              box(par, front === "e" ? x + w + 16 : x - 34, y + (k % 2 ? t0 + 36 : t1 - 48), 18, 12, 920, 1220, M.metal, true);
+            }
+          }
+          return;
+        }
+        if (t === "desk") {
+          const [, x, y, w, h] = f0;
+          box(par, x, y, 42, h, 0, 715, M.oak);
+          box(par, x + w - 42, y, 42, h, 0, 715, M.oak);
+          box(par, x + w - 420, y + 30, 380, h - 60, 40, 715, M.white);
+          box(par, x, y, w, h, 715, 750, M.oak);
+          // monitors uz galda
+          box(par, x + w * .5 - 260, y + 130, 520, 26, 860, 1170, M.dark);
+          box(par, x + w * .5 - 24, y + 110, 48, 30, 750, 880, M.metal, true);
+          box(par, x + w * .5 - 110, y + 80, 220, 120, 750, 765, M.metal, true);
+          return;
+        }
+        if (t === "tv") {
+          const [, x, y, diag = 55] = f0, w = Math.round(diag * 25.4 * .8716), vh = Math.round(w * 9 / 16);
+          box(par, x + w / 2 - 120, y, 240, 35, 1080 + vh / 2 - 90, 1080 + vh / 2 + 90, M.dark);
+          box(par, x, y + 32, w, 36, 1050, 1050 + vh, M.hob);
+          return;
+        }
+        if (t === "kitchen") {
+          const [, x, y, w, h, mods = ["sink", "dish", "hob4", "fridge"], o] = f0;
+          const KMOD = { fridge: 600, sink: 800, sink1: 550, sink1w: 700, sink2: 850, sink15d: 950, sink2d: 1150, dish: 600, hob2: 450, hob4: 600 };
+          const sk = mods.find(q => /^sink/.test(q)), hb = mods.find(q => /^hob/.test(q));
+          const has = k => mods.find(q => q === k || (k === "hob" && /^hob/.test(q)) || (k === "sink" && /^sink/.test(q)));
+          const order = mods.includes("cab") ? mods.filter(k => k === "cab" || KMOD[k]) : ["fridge", "cab", "sink", "dish", "cab", "hob", "cab"].map(k => k === "hob" ? hb : k === "sink" ? sk : k).filter(k => k === "cab" || (k && has(k)));
+          const tot = order.reduce((a, k) => a + (k === "cab" ? 0 : KMOD[k]), 0), sc = tot > w ? w / tot : 1, left = Math.max(0, w - tot * sc), ncab = order.filter(q => q === "cab").length || 1;
+          let cx = x;
+          order.forEach(md => {
+            const mw = md === "cab" ? left / ncab : KMOD[md] * sc; if (mw < 20) return;
+            if (md === "fridge") {
+              box(par, cx + 4, y, mw - 8, h, 0, 2000, M.white);
+              box(par, cx + 8, y + h, mw - 16, 18, 20, 740, M.cab);
+              box(par, cx + 8, y + h, mw - 16, 18, 755, 1985, M.cab);
+              box(par, cx + 36, y + h + 18, 14, 24, 860, 1400, M.metal, true);
+            } else {
+              box(par, cx, y, mw, h - 45, 0, 100, M.dark);   // cokols
+              box(par, cx + 2, y, mw - 4, h - 16, 100, 860, M.cab);   // apakšējais skapītis
+              box(par, cx, y, mw, h + 12, 860, 900, M.oak);   // darba virsma
+              const nd = Math.max(1, Math.round(mw / 560)), dw = mw / nd;
+              for (let k = 0; k < nd; k++) {
+                box(par, cx + k * dw + 6, y + h - 16, dw - 12, 18, 108, 852, M.white);
+                box(par, cx + k * dw + dw / 2 - 55, y + h + 2, 110, 14, 790, 804, M.metal, true);
+              }
+              if (/^sink/.test(md)) ksink3d(par, cx, y, mw, h, md, o);
+              else if (/^hob/.test(md)) {
+                const two = md === "hob2", hw = two ? 300 : 560, hd = 520, hx = cx + (mw - hw) / 2, hy = y + (h - hd) / 2;
+                box(par, hx, hy, hw, hd, 900, 912, M.hob);
+                const pts = two ? [[.5, .28, 78], [.5, .72, 95]] : [[.28, .28, 92], [.72, .28, 76], [.28, .72, 76], [.72, .72, 92]];
+                pts.forEach(([a, b, r]) => cy(par, hx + hw * a, hy + hd * b, r, r, 911, 916, M.dark, 14));
+              }
+              // augšējie virtuves skapīši (virs darba virsmas)
+              const topZ = Math.min(2120, roofZ(cx + mw / 2, y + 170) - zBase - 60);
+              if (topZ > 1650) {
+                box(par, cx + 2, y, mw - 4, 340, 1480, topZ, M.white);
+                for (let k = 0; k < nd; k++) box(par, cx + k * dw + 6, y + 340, dw - 12, 16, 1486, topZ - 6, M.cab);
+              }
+            }
+            cx += mw;
+          });
+          return;
+        }
+        if (t === "ksink") { ksink3d(par, f0[1], f0[2], f0[3] || 800, f0[4] || 520, f0[5] || "sink", f0[6]); return; }
+        if (t === "toilet") {
+          const [, ax, ay, dir, side, kind] = f0, w = side || (dir < 0 ? "s" : "n"), dp = kind === "k" ? 660 : 540;
+          const g = new THREE.Group(); g.position.set(ax, 0, ay);
+          g.rotation.y = { n: 0, s: Math.PI, w: Math.PI / 2, e: -Math.PI / 2 }[w] || 0;
+          box(g, -185, 0, 370, 165, 340, 820, M.cer);   // tvertne / iebūvētā kaste
+          box(g, -55, 70, 110, 40, 820, 830, M.metal, true);
+          cy(g, 0, dp - 200, 130, 165, 0, 390, M.cer, 14);
+          cy(g, 0, dp - 195, 180, 185, 385, 425, M.cer, 16);
+          cy(g, 0, dp - 195, 172, 172, 425, 445, M.white, 16);
+          par.add(g); return;
+        }
+        if (t === "basin") {
+          const [, x, y, w, h, wall = "n"] = f0;
+          box(par, x + 10, y + 10, w - 20, h - 20, 420, 820, M.oak);
+          box(par, x, y, w, h, 820, 865, M.cer);
+          box(par, x + 55, y + 55, w - 110, h - 110, 850, 870, M.cab, true);
+          const cx = x + w / 2, cy0 = y + h / 2, tx = wall === "w" ? x + 46 : wall === "e" ? x + w - 46 : cx, ty = wall === "n" ? y + 46 : wall === "s" ? y + h - 46 : cy0;
+          cy(par, tx, ty, 16, 14, 865, 985, M.metal);
+          box(par, wall === "e" ? tx - 77 : tx - 8, wall === "s" ? ty - 77 : ty - 8, wall === "w" || wall === "e" ? 85 : 16, wall === "n" || wall === "s" ? 85 : 16, 965, 982, M.metal, true);
+          // spogulis pie sienas virs izlietnes
+          if (wall === "n" || wall === "s") box(par, x + 20, wall === "n" ? y : y + h - 18, w - 40, 18, 1020, 1780, M.mirror);
+          else box(par, wall === "w" ? x : x + w - 18, y + 20, 18, h - 40, 1020, 1780, M.mirror);
+          return;
+        }
+        if (t === "shower") {
+          const [, x, y, w, gl = [], d0, o0] = f0, d = +d0 || w, o = o0 && typeof o0 === "object" ? o0 : {};
+          box(par, x, y, w, d, 0, 50, M.cer);   // dušas paliktnis
+          cy(par, x + w / 2, y + d / 2, 42, 42, 48, 54, M.metal);
+          const gH = 2000;
+          (gl || []).forEach(s => {
+            if (s === "n") { box(par, x, y + 6, w, 10, 50, gH, M.glass, true); box(par, x, y, w, 24, gH - 18, gH, M.dark); }
+            if (s === "s") { box(par, x, y + d - 16, w, 10, 50, gH, M.glass, true); box(par, x, y + d - 24, w, 24, gH - 18, gH, M.dark); }
+            if (s === "w") { box(par, x + 6, y, 10, d, 50, gH, M.glass, true); box(par, x, y, 24, d, gH - 18, gH, M.dark); }
+            if (s === "e") { box(par, x + w - 16, y, 10, d, 50, gH, M.glass, true); box(par, x + w - 24, y, 24, d, gH - 18, gH, M.dark); }
+          });
+          // maisītājs un lietus dušas galva
+          const wl = ["n", "e", "s", "w"].includes(o.siena) ? o.siena : (["n", "w", "e", "s"].find(s => !(gl || []).includes(s)) || "n");
+          const hz = wl === "n" || wl === "s", L = hz ? w : d, off = Math.max(-(L / 2 - 140), Math.min(L / 2 - 140, +o.pos || 0));
+          const sx = wl === "w" ? x + 28 : wl === "e" ? x + w - 28 : x + w / 2 + off, sy = wl === "n" ? y + 28 : wl === "s" ? y + d - 28 : y + d / 2 + off;
+          const nrm = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] }[wl];
+          box(par, sx - (hz ? 130 : 20), sy - (hz ? 20 : 130), hz ? 260 : 40, hz ? 40 : 260, 1060, 1110, M.metal, true);
+          cy(par, sx, sy, 12, 12, 1100, 2060, M.metal);
+          box(par, sx - 12 + (nrm[0] < 0 ? -240 : 0), sy - 12 + (nrm[1] < 0 ? -240 : 0), nrm[0] ? 250 : 24, nrm[1] ? 250 : 24, 2040, 2064, M.metal, true);
+          cy(par, sx + nrm[0] * 240, sy + nrm[1] * 240, 110, 110, 2010, 2040, M.metal, 14);
+          return;
+        }
+        if (t === "washer") {
+          const [, x, y] = f0;
+          box(par, x, y, 600, 600, 0, 850, M.white);
+          box(par, x + 15, y + 595, 570, 12, 710, 835, M.cab);
+          cy(par, x + 300, y + 602, 195, 195, 360, 362, M.dark, 16);
+          const door = new THREE.Mesh(new THREE.CylinderGeometry(180, 180, 32, 18), M.dark);
+          door.rotation.x = Math.PI / 2; door.position.set(x + 300, 410, y + 602); door.userData.noEdge = true; par.add(door);
+          const gl = new THREE.Mesh(new THREE.CylinderGeometry(135, 135, 36, 16), M.glass);
+          gl.rotation.x = Math.PI / 2; gl.position.set(x + 300, 410, y + 604); gl.userData.noEdge = true; par.add(gl);
+          return;
+        }
+        if (t === "trepes") {
+          const [, x, y, w, h, up = "e", o] = f0, n = o && +o.n > 1 ? +o.n : Math.max(4, Math.round(w / 230)), go = w / n;
+          for (let i = 0; i < n; i++) {
+            const sx = up === "w" ? x + w - (i + 1) * go : x + i * go, z = (i + 1) * H2 / (n + 1);
+            box(par, sx, y + 35, go + 18, h - 70, z - 36, z, M.oak);
+          }
+          // sānu stieņi
+          [y + 20, y + h - 20].forEach(sy => {
+            const p0 = new THREE.Vector3(up === "w" ? x + w : x, 0, sy), p1 = new THREE.Vector3(up === "w" ? x : x + w, H2, sy), dv = p1.clone().sub(p0), L = dv.length();
+            const me = new THREE.Mesh(new THREE.BoxGeometry(L, 140, 40), M.oak);
+            me.position.copy(p0).add(p1).multiplyScalar(.5); me.rotation.z = Math.atan2(dv.y, dv.x); par.add(me);
+          });
+          return;
+        }
+        if (t === "mmF") {
+          const [, x, y, w, h, k] = f0, cx = x + w / 2, cy0 = y + h / 2, mn = Math.min(w, h);
+          if (k === "augs") {
+            cy(par, cx, cy0, mn * .28, mn * .34, 0, 340, M.pot, 12);
+            cy(par, cx, cy0, mn * .08, mn * .44, 320, 740, M.leaf, 9);
+            cy(par, cx, cy0, mn * .38, mn * .14, 640, 1080, M.leaf, 9);
+          } else if (k === "boilers") { cy(par, cx, cy0, mn / 2, mn / 2, 1050, 1950, M.white, 16); }
+          else if (k === "bkresls") {
+            cy(par, cx, cy0, mn * .42, mn * .08, 0, 80, M.dark, 10);
+            cy(par, cx, cy0, 26, 26, 80, 440, M.metal, 8);
+            cy(par, cx, cy0, mn * .38, mn * .38, 440, 500, M.dark, 14);
+            box(par, cx - mn * .34, cy0 - mn * .38, mn * .68, 65, 500, 960, M.dark);
+          } else if (k === "vanna") {
+            box(par, x, y, w, h, 0, 560, M.cer);
+            box(par, x + 70, y + 70, w - 140, h - 140, 520, 565, M.cab, true);
+            cy(par, x + 100, cy0, 16, 16, 560, 680, M.metal);
+          } else if (k === "vskapis") {
+            box(par, x + 10, y + 10, w - 20, h - 20, 380, 820, M.oak);
+            box(par, x, y, w, h, 820, 865, M.cer);
+            cy(par, cx, y + 44, 15, 13, 865, 980, M.metal);
+            box(par, x + 20, y, w - 40, 18, 1020, 1780, M.mirror);
+          } else if (k === "kumode") {
+            legs(par, x, y, w, h, 100, 18, 35, M.oak);
+            box(par, x, y, w, h, 100, 850, M.white);
+            for (let r = 0; r < 3; r++) { box(par, x + 16, y + h, w - 32, 16, 120 + r * 240, 345 + r * 240, M.cab); box(par, cx - 60, y + h + 16, 120, 12, 225 + r * 240, 237 + r * 240, M.metal, true); }
+          } else if (k === "plaukts") {
+            box(par, x, y, 28, h, 0, 1950, M.oak); box(par, x + w - 28, y, 28, h, 0, 1950, M.oak);
+            box(par, x, y, w, 18, 0, 1950, M.cab);
+            for (let z = 60; z <= 1950; z += 375) box(par, x + 28, y + 18, w - 56, h - 20, z, z + 26, M.oak);
+          } else if (k === "zgalds") {
+            legs(par, x, y, w, h, 410, 20, 55, M.oak);
+            box(par, x, y, w, h, 410, 445, M.oak);
+          } else if (k === "tvgalds") {
+            legs(par, x, y, w, h, 120, 18, 45, M.oak);
+            box(par, x, y, w, h, 120, 480, M.walnut);
+            box(par, x + 18, y + h, w - 36, 14, 145, 455, M.cab);
+          } else if (k === "ledus") {
+            box(par, x, y, w, h, 0, 2000, M.white);
+            box(par, x + 28, y + h, 14, 24, 860, 1400, M.metal, true);
+          } else if (k === "tmasina" || k === "plits") {
+            box(par, x, y, w, h, 0, 860, M.white); box(par, x, y, w, h, 860, 900, k === "plits" ? M.hob : M.oak);
+          } else if (k === "kamins" || k === "krasns") {
+            box(par, x + 40, y + 40, w - 80, h - 80, 0, 1050, M.dark);
+            box(par, x + w * .2, y + h - 42, w * .6, 14, 280, 760, M.hob);
+            const top = Math.max(1800, roofZ(cx, cy0) - zBase - 50);
+            cy(par, cx, cy0 - h * .15, 78, 78, 1050, top, M.dark, 14);
+          } else if (k === "gkatls") {
+            box(par, x, y, w, h, 1200, 1920, M.white);
+          } else if (k === "pakaramais") {
+            box(par, x + 20, cy0 - 15, w - 40, 30, 1650, 1700, M.oak);
+            box(par, x + 20, cy0 - 15, 30, 30, 0, 1700, M.dark); box(par, x + w - 50, cy0 - 15, 30, 30, 0, 1700, M.dark);
+          } else if (k === "apavi") {
+            box(par, x, y, w, h, 0, 460, M.oak); box(par, x + 15, y + 15, w - 30, h - 30, 460, 500, M.fab);
+          } else {
+            box(par, x, y, w, h, 0, 750, M.oak);
+          }
+          return;
+        }
+        // vienkārša virtuves darba virsma (R ~600 mm dziļa 1. stāvā)
+        if (t === "R" && !isLoft) {
+          const [, x, y, w, h] = f0;
+          if ((w >= 550 && w <= 660 && h >= 1000) || (h >= 550 && h <= 660 && w >= 1000)) {
+            box(par, x, y, w, h, 0, 100, M.dark);
+            box(par, x, y, w, h, 100, 860, M.cab);
+            box(par, x, y, w, h, 860, 900, M.oak);
+          }
+        }
+      };
+      const g1 = new THREE.Group();
+      (m.furniture || []).forEach(f => buildOne(g1, f, 0, false));
+      grp.add(g1);
+      if (m.loft && m.loft.furniture) {
+        const g2 = new THREE.Group(); g2.position.y = H2;
+        m.loft.furniture.forEach(f => buildOne(g2, f, H2, true));
+        grp.add(g2);
+      }
     }
     function buildScene(m) {
       const P = m.projekts || {}, tk = V.tone || lv0(), wallHex = (tk === lv0() && P.sienas_hex) || TONES[tk].sw, frameHex = (tk === lv0() && P.logu_hex) || hexOf(P.logu_tonis || TONES[tk].logi);
@@ -474,9 +1070,12 @@
       const grp = new THREE.Group(), walls = [], picks = [];
       const mat = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c, side: THREE.DoubleSide }, o));
       const cladTex = (P.apdare_orient === "h" ? stripeTexH : stripeTex)(600, 4, .6, .1), seamTex = stripeTex(500, 1, .35, 0), sideHex = (tk === lv0() && P.fasade_side) || {}, wallM = {};
-      const wallMat = sd => wallM[sd] || (wallM[sd] = [mat((sideHex[sd] && sideHex[sd].hex) || wallHex, { map: cladTex }), mat((sideHex[sd] && sideHex[sd].hex) || wallHex)]);   // [fasādes plakne ar dēļiem, ailu un galu malas]
       const mats = { M_WALL: mat(wallHex), M_INT: mat("#f2efe9"), M_FLOOR: mat(P.pamati === "platne" ? "#9a9a96" : hexOf(P.cokols || "RAL 9005")), M_ROOF: mat("#3c4146", { map: seamTex }), M_STAIR: mat("#c9a77c") };
-      const frameM = mat(frameHex), casM = mat(casHex), sillM = mat(sillHex), glassM = mat("#6f8d9b", { transparent: true, opacity: .75 });
+      const wallMat = sd => wallM[sd] || (wallM[sd] = [mat((sideHex[sd] && sideHex[sd].hex) || wallHex, { map: cladTex }), mat((sideHex[sd] && sideHex[sd].hex) || wallHex), mats.M_INT]);   // [fasādes plakne ar dēļiem, ailu un galu malas, iekšējā apdare]
+      const frameM = mat(frameHex), casM = mat(casHex), sillM = mat(sillHex), glassM = mat("#6f8d9b", { transparent: true, opacity: .75 }), steelM = mat("#c9cdd1");
+      const J = m.jumts || {}, pitch = J.pitch || 30, tan = Math.tan(pitch * Math.PI / 180), eave = J.eave || 2600;
+      const hip = +J.hip || (/^(cetr|četr)/i.test(J.forma || "") ? pitch : 0), tanH = hip ? Math.tan(hip * Math.PI / 180) : 0;
+      const RL = tanH ? null : roofL(m), roofZ = (x, y) => RL ? RL.z(x, y) : eave + Math.min(Math.min(y, m.D - y) * tan, tanH ? Math.min(x, m.W - x) * tanH : Infinity);
       const facts = { win: { south: 0, north: 0, east: 0, west: 0 }, door: { south: 0, north: 0, east: 0, west: 0 }, gable: { east: 0, west: 0 } };
       const roofs = [], WT = (geo.find(q => q.k === "s" && q.mat === "M_WALL") || {}).d || 283.5;
       const WL = geo.filter(q => q.k === "s" && q.mat === "M_WALL");
@@ -488,21 +1087,35 @@
       geo.forEach(g => {
         if (g.k === "s" && g.mat === "M_ROOF") { roofs.push(g); return; }
         if (g.k === "s") { const me = extrude(g, g.mat === "M_WALL" ? wallMat(sideOfN(g.dir)) : mats[g.mat] || mats.M_WALL);
-          if (g.mat === "M_ROOF" && P.parkare_hex && tk === lv0()) { const sf = extrude(Object.assign({}, g, { d: 18 }), mat(P.parkare_hex)); sf.userData.bk = { k: "ov" }; sf.position.addScaledVector(new THREE.Vector3(g.dir[0], g.dir[2], g.dir[1]).normalize(), -19); grp.add(sf); } /* jumta pārkares apakša savā tonī */ if (g.mat === "M_WALL") { me.userData.wallTop = g.outer.map(T3); try { trimShared(me, g, WL); } catch (e) { console.error("trim", e); } walls.push(me); me.userData.bk = { k: "fas", side: sideOfN(g.dir) }; } if (g.mat === "M_ROOF") me.userData.bk = { k: "ov" }; if (g.mat !== "M_INT" && g.mat !== "M_STAIR") grp.add(me); }
+          if (g.mat === "M_ROOF" && P.parkare_hex && tk === lv0()) { const sf = extrude(Object.assign({}, g, { d: 18 }), mat(P.parkare_hex)); sf.userData.bk = { k: "ov" }; sf.position.addScaledVector(new THREE.Vector3(g.dir[0], g.dir[2], g.dir[1]).normalize(), -19); grp.add(sf); } /* jumta pārkares apakša savā tonī */
+          if (g.mat === "M_WALL") {
+            me.userData.wallTop = g.outer.map(T3);
+            try { trimShared(me, g, WL); } catch (e) { console.error("trim", e); }
+            // ārsienas iekšējā plakne (z = d) gaišā iekštelpu tonī (M_INT), lai caur logiem un iekšpusē redz baltas sienas
+            try {
+              const gr0 = me.geometry.groups, g0 = gr0 && gr0[0], Pp = me.geometry.attributes.position, half = g0 ? Math.floor(g0.count / 2) : 0;
+              if (half > 0 && Pp.getZ(0) < g.d * .5 && Pp.getZ(half) > g.d * .5) me.geometry.groups = [{ start: 0, count: half, materialIndex: 0 }, { start: half, count: g0.count - half, materialIndex: 2 }, ...gr0.slice(1)];
+            } catch (_) {}
+            walls.push(me); me.userData.bk = { k: "fas", side: sideOfN(g.dir) };
+          }
+          if (g.mat === "M_ROOF") me.userData.bk = { k: "ov" };
+          grp.add(me); }
         else if (g.k === "g") {
-          { const rsd = sideOf(g.pts, m.W, m.D) || "south", fac = P.logu_odere === "fasade"; windowDetail(g, WT, grp, frameM, glassM, picks, fac ? wallMat(rsd)[0] : casM, fac); }
+          { const rsd = sideOf(g.pts, m.W, m.D) || "south", fac = P.logu_odere === "fasade", w = g.ref.k === "win" ? (m.windows || [])[g.ref.i] : (m.gableWins || [])[g.ref.i]; windowDetail(g, WT, grp, frameM, glassM, picks, fac ? wallMat(rsd)[0] : casM, fac, w, steelM); }
           const sd = sideOf(g.pts, m.W, m.D); if (sd) { if (g.pts.some(p => p[2] > (m.jumts && m.jumts.eave || 2600) - 400) || g.pts.length > 4) facts.gable[sd] = (facts.gable[sd] || 0) + 1; else facts.win[sd]++; }
         } else if (g.k === "d") {
           const p3 = g.pts.map(T3); { const dm = planeMesh(p3, frameM.clone(), 0); dm.userData.ref = g.ref; picks.push(dm); grp.add(dm); } frameAround(p3, frameM, grp, 90, 100);
           const sd = sideOf(g.pts, m.W, m.D); if (sd) facts.door[sd]++;
         }
       });
-      if (roofs.length) {
+      if (roofs.length && !V.noRoof) {
         const poly0 = m.poly && m.poly.length > 2 ? m.poly : [[0, 0], [m.W, 0], [m.W, m.D], [0, m.D]];
         try { roofDetail(roofs, { grp, poly: poly0.map(p => [+p[0], +p[1]]), P, roofM: mats.M_ROOF, th0: roofs[0].d || 300, wallPlain: sd => wallMat(sd)[1], wallTex: sd => wallMat(sd)[0], wallUV, vk: (m.jumts || {}).vejkaste !== false }); }
         catch (e) { console.error("3D jumts:", e); roofs.forEach(g => { const me = extrude(g, mats.M_ROOF); me.userData.bk = { k: "ov" }; grp.add(me); }); }
       }
       { const wg = geo.find(g => g.k === "s" && g.mat === "M_WALL"); try { details(m, geo, grp, mat, frameM, wg ? wg.d : 283.5, { casM, sillM, tk, wallHex, wallTex: sd => wallMat(sd)[0] }); } catch (e) { console.error("3D detaļas:", e); } }
+      try { buildInterior3D(m, grp, mat, roofZ); } catch (e) { console.error("3D iekštelpas:", e); }
+      try { buildFurniture3D(m, grp, mat, roofZ); } catch (e) { console.error("3D mēbeles:", e); }
       (m.freeWalls || []).forEach(f => { const hh = (m.jumts && m.jumts.eave) || 2600, b = new THREE.Mesh(new THREE.BoxGeometry(f[2], hh, f[3]), mat(wallHex)); b.position.set(f[0] + f[2] / 2, hh / 2, f[1] + f[3] / 2); grp.add(b); });   // brīvās sienas
       // terase
       const tr = terraceRect(m);
@@ -719,6 +1332,7 @@
       $("v3kLay").onchange = e => { V.kLay = e.target.value; rebuild(); };
       $("v3kOp").oninput = e => { V.kShell = +e.target.value; $("v3kOpV").textContent = V.kShell + " %"; rebuild(); };
       $("v3shad").onchange = e => { V.shadows = e.target.checked; draw(); };   // ēnas (pēc noklusējuma izslēgtas)
+      if ($("v3noroof")) $("v3noroof").onchange = e => { V.noRoof = e.target.checked; rebuild(); };   // iekšskats bez jumta (skatīt starpsienas un mēbeles)
       $("v3odere").onchange = e => { const n = clone(model); n.projekts = n.projekts || {}; if (e.target.value === "fasade") n.projekts.logu_odere = "fasade"; else delete n.projekts.logu_odere; commit(n); rebuild(); };
       $("v3free").onchange = e => { V.free = e.target.checked; if (V.free) { V.el = 12; V.dist0 = null; V.pan = V.pan || [0, 0, 0]; } draw(); };
       $("v3ortho").onchange = e => { V.ortho = e.target.checked; if (V.ortho) { V.free = true; V.pan = V.pan || [0, 0, 0]; } syncCam(); draw(); };
@@ -837,7 +1451,7 @@
     }
     function openV() {
       V.open = true; $("v3").hidden = false; init(); if (!V.renderer) return;
-      V.tone = V.tone || lv0(); $("v3lens").value = V.lens; $("v3tone").value = V.tone; $("v3shad").checked = !!V.shadows; $("v3odere").value = (model.projekts || {}).logu_odere === "fasade" ? "fasade" : "aplodas"; syncKar(); $("v3atm").value = V.atm; terraceUI(); terList(); rebuild(); resize(); setView(V.view);
+      V.tone = V.tone || lv0(); $("v3lens").value = V.lens; $("v3tone").value = V.tone; $("v3shad").checked = !!V.shadows; if ($("v3noroof")) $("v3noroof").checked = !!V.noRoof; $("v3odere").value = (model.projekts || {}).logu_odere === "fasade" ? "fasade" : "aplodas"; syncKar(); $("v3atm").value = V.atm; terraceUI(); terList(); rebuild(); resize(); setView(V.view);
     }
     function close() { V.open = false; $("v3").hidden = true; }
     $("b3d").onclick = openV;
