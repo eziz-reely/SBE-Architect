@@ -999,6 +999,10 @@ header .tb > #bTray[aria-pressed="true"]:hover { background: color-mix(in srgb, 
 #propBar #panel .grid label:not(.shseg), #propBar .pgrp > label:not(.shseg) { width: auto; white-space: nowrap; display: flex; flex-direction: column; gap: 2px; font-size: 10px; color: var(--muted); }
 #propBar #panel .grid label.shseg, #propBar .pgrp > label.shseg { width: auto; display: flex; flex-direction: column; gap: 2px; font-size: 10px; color: var(--muted); }
 #propBar #panel .grid input[type=number] { width: 58px; -moz-appearance: textfield; }
+#panel .stepw { display: inline-flex; align-items: center; gap: 2px; }
+#panel .stepw input[type=number] { width: 52px !important; }
+#panel .stepb { width: 22px; height: 24px; padding: 0; border: 1px solid var(--line, #3a3f45); border-radius: 5px; background: transparent; color: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
+#panel .stepb:hover { border-color: #2266d8; color: #2266d8; }
 #propBar #panel .grid input[type=number]::-webkit-inner-spin-button, #propBar #panel .grid input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 #propBar #panel .grid select { min-width: 92px; }
 #propBar #panel .grid input, #propBar #panel .grid select { height: 24px; font-size: 12px; padding: 0 6px; border-radius: 5px; font-variant-numeric: tabular-nums; }
@@ -2820,6 +2824,15 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     return d;
   }
   let doorRecOpen = false;
+  // [MM] skaitļa laukam − / + pogas (solis mm; Shift = ×5): vērtību nav jāraksta ar roku
+  function stepBtns(lbl, step) {
+    const inp = lbl.querySelector("input[type=number]"); if (!inp) return lbl;
+    const wrap = document.createElement("span"); wrap.className = "stepw"; inp.replaceWith(wrap);
+    const b = (t, sg, tt) => { const x = document.createElement("button"); x.type = "button"; x.className = "stepb"; x.textContent = t; x.title = tt + " (Shift: " + step * 5 + " mm)"; x.setAttribute("aria-label", tt);
+      x.onclick = e => { inp.value = Math.max(0, (+inp.value || 0) + sg * step * (e.shiftKey ? 5 : 1)); inp.dispatchEvent(new Event("change")); }; return x; };
+    wrap.append(b("−", -1, "Mazāk " + step + " mm"), inp, b("+", 1, "Vairāk " + step + " mm"));
+    return lbl;
+  }
   function field(lab, val, set, opts, cls) {
     if (segMode && opts && typeof opts === "object" && Object.keys(opts).length <= 4 && !Object.values(opts).some(t => String(t).length > 34))   // [UI3] īsa izvēle → pogas ar pilnu tekstu
       return iconSeg(lab, val, Object.entries(opts).map(([v, t]) => [v, null, t]), set);
@@ -4518,7 +4531,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         const zTop = Math.round(Math.max(top(it.u0), top(it.u1), it.u0 < mid && it.u1 > mid ? top(mid) : 0));
         dimNodes.push(
           field("Maks. augst.", Math.max(hL, hR, hM), (n, v) => { S(n).z0 = Math.max(0, zTop - Math.max(100, v)); fix(n); }),
-          field("Līdz jumtam", gap, (n, v) => { const w = S(n); w.gap = Math.max(0, Math.min(1500, Math.round(v))); fix(n); })
+          stepBtns(field("Līdz jumtam", gap, (n, v) => { const w = S(n); w.gap = Math.max(0, Math.min(1500, Math.round(v))); fix(n); }), 10)
         );
       }
       if (it.z1) dimNodes.push(field("Augša", it.z1, (n, v) => { S(n).z1 = v; fix(n); }));
