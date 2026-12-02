@@ -857,7 +857,7 @@
     return bad;
   }
   // furniture does not go into other furniture: push out of the nearest overlap, and close a small gap
-  const NOCOL = ["Ln", "chair", "stool", "Pth", "Tx", "ksink"];
+  const NOCOL = ["Ln", "chair", "chair1", "chair3", "stool", "Pth", "Tx", "ksink"];
   function collide(l, b, dx, dy, boxes, group, rm, fresh) {
     const L = lv(l), F2 = 120, inR = q => !rm || (q[0] >= rm[0] - 1 && q[1] >= rm[1] - 1 && q[2] <= rm[2] + 1 && q[3] <= rm[3] + 1);
     if (group.length && (baseF(L.furniture[group[0]]) || [""])[0] === "ksink") return [dx, dy];   // virtuves izlietne stāv uz darba virsmas (R)

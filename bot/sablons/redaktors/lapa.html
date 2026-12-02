@@ -1692,10 +1692,10 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     { n: "Skapis", s: "1200 × 600", e: ["wardrobe", 0, 0, 1200, 600, "s"], w: 1200, h: 600, ic: "wr", vy: 1 },
     { n: "Dīvāns", s: "2000 × 900", e: ["sofa", 0, 0, 2000, 900, "n"], w: 2000, h: 900, ic: "sofa", vy: 1 },
     { n: "L dīvāns", s: "2600 × 1700", e: ["sofaL", 0, 0, 2600, 900, 800, "r"], w: 2600, h: 1700, ic: "sofaL", vy: 1 },
-    { n: "Atpūtas krēsls", s: "850 × 850", e: ["armchair", 0, 0, 850], w: 850, h: 850, ic: "arm", vy: 1 },
+    { n: "Atpūtas krēsls", s: "850 × 850 · 3 dizaini", e: ["armchair", 0, 0, 850], w: 850, h: 850, ic: "arm", vy: 1 },
     { n: "Galds ar krēsliem", s: "1600 × 900", e: ["galds", 0, 0, 1600, 900], w: 1600, h: 900, ic: "tbl", vy: 1 },
     { n: "Apaļš galds", s: "Ø 900", e: ["Ci", 0, 0, 450], center: true, ic: "ci" },
-    { n: "Krēsls", s: "430 × 450", e: ["chair", 0, 0, "n"], center: true, ic: "ch" },
+    { n: "Krēsls", s: "430 × 450 · 3 dizaini", e: ["chair", 0, 0, "n"], center: true, ic: "ch", vy: 1 },
     { n: "Rakstāmgalds", s: "1200 × 600", e: ["desk", 0, 0, 1200, 600, "e"], w: 1200, h: 600, ic: "desk", vy: 1 },
     { n: "Virtuves virsma ar tehniku", s: "2600 × 600 · izlietne, trauku mašīna, plīts, ledusskapis", e: ["kitchen", 0, 0, 2600, 600, ["sink", "dish", "hob4", "fridge"]], w: 2600, h: 600, ic: "kit" },
     { n: "Virtuves virsma (tukša)", s: "2400 × 600", e: ["R", 0, 0, 2400, 600], w: 2400, h: 600, ic: "ctr" },
@@ -1769,7 +1769,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${IC[k] || ""}</svg>`;
   // detalizācija jaunajām mēbelēm: 1 vienkāršs, 2 standarta SBE simbols, 3 detalizēts
   let detail = 2;
-  const VARY = ["bed", "nightstand", "sofa", "sofaL", "wardrobe", "armchair", "galds", "desk", "kapnes", "kapnesL"];
+  const VARY = ["bed", "nightstand", "sofa", "sofaL", "wardrobe", "armchair", "chair", "galds", "desk", "kapnes", "kapnesL"];
   const typeV = (t, v) => t.replace(/[13]$/, "") + (v === 2 ? "" : v);
   const vOf = t => (/1$/.test(t) ? 1 : /3$/.test(t) ? 3 : 2);
   document.querySelectorAll("#detail button").forEach(b => b.onclick = () => {
@@ -4001,7 +4001,12 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         fb.onclick = () => { const n2 = clone(model), Lv = lvOf(n2, sel), f = baseF2(Lv.furniture[sel.i]); stairFit(f, H); commit(n2); }; g.appendChild(fb);
       }
       if (nm === "toilet") g.append(field("Veids", base[5] === "k" ? "k" : "i", (n, v) => { const f = B(n); while (f.length < 5) f.push(null); if (v === "k") f[5] = "k"; else { f.length = 5; while (f.length > 4 && f[f.length - 1] == null) f.pop(); } }, { i: "Iebūvējams (piekarams)", k: "Klasisks ar tvertni" }, "full"));
-      if (vary) g.append(field("Detalizācija", String(vOf(nm0)), (n, v) => { const f = B(n); f[0] = typeV(f[0], +v); }, { 1: "Vienkāršs", 2: "Standarta", 3: "Detalizēts" }, "full"));
+      if (vary) {
+        const vOpt = nm === "armchair" ? { 1: "Moderns (taisns)", 2: "Klasisks (mīkstais)", 3: "Apaļais (čaula)" }
+          : nm === "chair" ? { 1: "Klasisks (taisns)", 2: "Izliekts (standarta)", 3: "Ar roku balstiem" }
+          : { 1: "Vienkāršs", 2: "Standarta", 3: "Detalizēts" };
+        g.append(field(nm === "armchair" || nm === "chair" ? "Dizains" : "Detalizācija", String(vOf(nm0)), (n, v) => { const f = B(n); f[0] = typeV(f[0], +v); }, vOpt, "full"));
+      }
       if (nm === "tv") {
         const std = [24, 32, 40, 43, 50, 55, 65, 75, 85, 98]; if (!std.includes(base[3])) std.push(base[3]); std.sort((p, q) => p - q);
         g.append(field("Diagonāle, collas", base[3], (n, v) => { B(n)[3] = +v; }, Object.fromEntries(std.map(d => [d, `${d}″ · ${Math.round(d * 25.4 * 0.8716)} mm plats`])), "full"));
@@ -4065,6 +4070,23 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       }
       if (nm === "Ci") g.append(field("Rādiuss, mm", base[3], (n, v) => { B(n)[3] = v; }));
       if (nm === "armchair") g.append(field("Izmērs, mm", base[3], (n, v) => { B(n)[3] = v; }));
+      if (nm === "washer") {
+        const curTxt = base[3] && typeof base[3] === "object" ? String(base[3].txt || "") : String(base[3] || "");
+        const setTxt = v => { const n2 = clone(model), f = B(n2), t = String(v || "").trim().slice(0, 8); if (t) f[3] = t; else f.length = 3; commit(n2); };
+        const pLab = document.createElement("label"); pLab.className = "full shseg"; pLab.textContent = "Iniciāļi";
+        const pSeg = document.createElement("div"); pSeg.className = "seg";
+        [["", "Nav"], ["VM", "VM"], ["ŽM", "ŽM"], ["V/Ž", "V/Ž"]].forEach(([pv, txt]) => {
+          const b2 = document.createElement("button"); b2.type = "button"; b2.textContent = txt; b2.setAttribute("aria-pressed", String(curTxt === pv));
+          b2.onclick = () => setTxt(pv);
+          pSeg.appendChild(b2);
+        });
+        pLab.appendChild(pSeg);
+        const inpL = document.createElement("label"); inpL.textContent = "Cits teksts";
+        const inp = document.createElement("input"); inp.type = "text"; inp.maxLength = 8; inp.placeholder = "piem. VM"; inp.value = curTxt; inp.style.width = "88px";
+        inp.onchange = () => setTxt(inp.value);
+        inpL.appendChild(inp);
+        g.append(pLab, inpL);
+      }
       if (nm === "shower") {   // duša: platums, dziļums (garāku var arī pastiept aiz malas), stikla siena, dušas galva, maisītājs un pozīcija uz sienas
         const sh = f => { if (f[4] == null) f[4] = []; if (!(+f[5])) f[5] = f[3]; if (!f[6] || typeof f[6] !== "object") f[6] = {}; return f; };
         const clampPos = f => { const o2 = f[6]; if (!o2 || !o2.pos) return; const gl = f[4] || [], wl = ["n", "e", "s", "w"].includes(o2.siena) ? o2.siena : (["n", "w", "e", "s"].find(q => !gl.includes(q)) || "n"); const L = wl === "n" || wl === "s" ? +f[3] : (+f[5] || +f[3]), lm = Math.max(0, Math.floor((L / 2 - 160) / 10) * 10); const v = Math.max(-lm, Math.min(lm, Math.round(+o2.pos / 10) * 10)); if (v) o2.pos = v; else delete o2.pos; };
