@@ -583,10 +583,12 @@
         const ins = offPoly(q2, q2.map(() => -42));
         const gPts = (pArea(ins) * pArea(q2) > 100) ? ins : q2;
         const sh = new THREE.Shape(gPts.map(p => new THREE.Vector2(p[0], p[1])));
-        const gm = glassM.clone(); gm.opacity = .36; gm.depthWrite = false;
-        const me = new THREE.Mesh(new THREE.ShapeGeometry(sh), gm);
-        me.applyMatrix4(new THREE.Matrix4().makeBasis(uR, upv, ni).setPosition(O.clone().addScaledVector(ni, 142)));
-        me.userData.noEdge = true; me.userData.ref = g.ref; picks.push(me); grp.add(me);
+        [142, 160].forEach((d, k) => {   // [MM] divas stikla kārtas kā parastajiem logiem (dubultā pakete), lai tonis ir tāds pats
+          const gm = glassM.clone(); gm.opacity = .36; gm.depthWrite = false;
+          const me = new THREE.Mesh(new THREE.ShapeGeometry(sh), gm);
+          me.applyMatrix4(new THREE.Matrix4().makeBasis(uR, upv, ni).setPosition(O.clone().addScaledVector(ni, d)));
+          me.userData.noEdge = true; if (!k) { me.userData.ref = g.ref; picks.push(me); } grp.add(me);
+        });
       }
     }
     // ---------- iekštelpas: ozola grīda telpās, iekšdurvis ar kārbām un rokturiem, mansarda margas ----------
