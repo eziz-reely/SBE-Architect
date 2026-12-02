@@ -805,6 +805,9 @@
       if (bl.type === "elev" && (it.k === "win" || it.k === "gw" || it.k === "decor" || it.k === "door")) elevDims(o, bl, it, k);
       if (it.k === "decor") sizeHandles(o, it.b, k);
       if (it.k === "furn") { rotHandle(o, it.b, k); if (canSize(lv(it.lv).furniture[it.i])) sizeHandles(o, it.b, k); shHandle(o, lv(it.lv).furniture[it.i], k); kitHandle(o, lv(it.lv).furniture[it.i], k); }
+      if (it.k === "idim" && sel.seg) { const dd = idims(it.lv)[it.i], Xd = dd[0] === "x", sg = sel.seg, hi = (sel.side || "hi") === "hi";   // izvēlētais posms un siena, kas kustēsies
+        mk(o, "rect", Xd ? { x: sg.a, y: dd[1] - 70, width: sg.b - sg.a, height: 140, fill: "rgba(217,72,15,.22)", stroke: ACC, "stroke-width": 0.6 / k } : { x: dd[1] - 70, y: sg.a, width: 140, height: sg.b - sg.a, fill: "rgba(217,72,15,.22)", stroke: ACC, "stroke-width": 0.6 / k });
+        const e0 = hi ? sg.b : sg.a, r2 = 2.2 / k; mk(o, "rect", Xd ? { x: e0 - r2, y: dd[1] - r2, width: 2 * r2, height: 2 * r2, fill: ACC, stroke: "#fff", "stroke-width": 0.4 / k } : { x: dd[1] - r2, y: e0 - r2, width: 2 * r2, height: 2 * r2, fill: ACC, stroke: "#fff", "stroke-width": 0.4 / k }); }
       const t = sizeText(it);
       if (t) { const at = selPt && selPt.g === bl.g ? [selPt.p[0] + 4 / k, selPt.p[1] - 4 / k] : [it.b[0] + 7 / k, it.b[1] - 2.5 / k]; label(o, at[0], at[1], t, k); }
     }));
@@ -2317,7 +2320,7 @@
     }
     const inGrp = grpOk && sel && sel.more && sel.more.length && (same(h.it, sel) || sel.more.some(m => same(m, h.it)));
     const inGrpP = grpP && sel.more && sel.more.some(m => same(m, h.it));   // klikšķis uz jau atlasīta grupas stabs neatceļ grupu
-    if (!h.wall && !inGrp && !inGrpP) { sel = h.it.k === "tedge" || h.it.k === "tvert" ? { k: "ter", i: Math.floor(h.it.i / 100), lv: "main" } : { k: h.it.k, i: h.it.i, lv: h.it.lv }; selPt = { g: h.bl.g, p: h.p }; drawSel(); post({ t: "sel", sel }); }
+    if (!h.wall && !inGrp && !inGrpP) { sel = h.it.k === "tedge" || h.it.k === "tvert" ? { k: "ter", i: Math.floor(h.it.i / 100), lv: "main" } : { k: h.it.k, i: h.it.i, lv: h.it.lv }; selPt = { g: h.bl.g, p: h.p }; if (sel.k === "idim") { sel.seg = idimSegAt(sel.lv, sel.i, h.p); sel.side = "hi"; } drawSel(); post({ t: "sel", sel }); }
     drag = { h, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, zone: inGrp ? "move" : zone(h), boxes: h.bl.type === "plan" ? furnBoxes(h.bl) : null, moved: false, copy: (e.ctrlKey || e.metaKey) && ["furn", "win", "door", "post", "decor"].includes(h.it.k), grp: inGrp ? [sel, ...sel.more] : null };
     if (h.it.k === "post" && drag.zone === "move") { const pq = M.posts[h.it.i]; drag.gp0 = nearestGrab([pq.x, pq.y, pq.x + pq.w, pq.y + pq.d], h.p); drag.refs = []; }
     if (h.it.k === "fdim") {   // fasādes mērs: atlasa (Delete dzēš); lineāro mēru var vilkt, lai pārbīdītu līniju (spoks)
@@ -2507,6 +2510,31 @@
     if (mode === "ter" && pendExt) { trimTerrace(N, pendExt); pendExt = null; }
     post({ t: "edit", model: N, sel, resized: 1 });
   }
+  // [MM] iekšējā mērķēde: klikšķis uz telpas mēra (piem. 2179) atlasa šo posmu; jaunu garumu ieraksta panelī, un kustas izvēlētā posma siena (a = sākuma, b = beigu mala)
+  function idimSegAt(lvn, i, p) {
+    const d = (idims(lvn) || [])[i]; if (!d || lvn === "loft") return null;
+    const X = d[0] === "x", at = d[1], al = X ? p[0] : p[1], iv = [];
+    (M.rooms || []).forEach((rm, ri) => rm.r.forEach(q => { if (X ? q[1] < at && q[1] + q[3] > at : q[0] < at && q[0] + q[2] > at) iv.push(X ? [q[0], q[0] + q[2], ri] : [q[1], q[1] + q[3], ri]); }));
+    iv.sort((a, b) => a[0] - b[0]); const hit = [];
+    iv.forEach(c => { const l = hit.find(h2 => h2[2] === c[2] && c[0] <= h2[1] + 60 && c[1] >= h2[0] - 60); if (l) { l[0] = Math.min(l[0], c[0]); l[1] = Math.max(l[1], c[1]); } else hit.push(c.slice()); });
+    const s = hit.find(h2 => al >= h2[0] && al <= h2[1]);
+    return s ? { a: Math.round(s[0]), b: Math.round(s[1]) } : null;
+  }
+  function idimSet(len, side) {
+    if (!sel || sel.k !== "idim" || !sel.seg) { post({ t: "hint", text: "Uzklikšķini uz telpas mēra skaitļa (piem. 2179), lai to mainītu." }); return; }
+    const d = idims(sel.lv)[sel.i], X = d[0] === "x", at = d[1], { a, b } = sel.seg, delta = Math.round(len) - (b - a);
+    if (!delta || !(len >= 300)) return;
+    side = side || sel.side || "hi";
+    const pt = side === "hi" ? (X ? [b + 40, at] : [at, b + 40]) : (X ? [a - 40, at] : [at, a - 40]), w = wallAt("main", pt), shift = side === "hi" ? delta : -delta;
+    if (!w) { post({ t: "hint", text: "Šajā pusē siena nav atrasta." }); return; }
+    const origin = w.free == null && w.lo <= 0, N = moveWall(w.ext && w.free == null ? Object.assign({}, w, { world: true }) : w, shift);
+    const seg = side === "hi" ? { a, b: b + delta } : origin ? { a, b: b + delta } : { a: a - delta, b };
+    wallDone(N, Object.assign({}, sel, { seg }));
+  }
+  addEventListener("message", e => { const m = e.data && e.data.mmIdim; if (!m || !sel || sel.k !== "idim") return;
+    if (m.seg && !sel.seg) sel = Object.assign({}, sel, { seg: m.seg });
+    if (m.side && !m.len) { sel = Object.assign({}, sel, { side: m.side }); drawSel(); post({ t: "sel", sel }); return; }
+    idimSet(+m.len, m.side); });
   function wallShift(d) {   // siena pa savu šķērsvirzienu (koordinātu virzienā); ārsienai mainās mājas izmērs
     const w = sel.w, origin = w.free == null && w.lo <= 0, N = moveWall(w.ext && w.free == null ? Object.assign({}, w, { world: true }) : w, d);
     const nw = origin ? w : Object.assign({}, w, { lo: +(w.lo + d).toFixed(1), hi: +(w.hi + d).toFixed(1) });

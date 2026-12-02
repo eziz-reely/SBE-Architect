@@ -4417,6 +4417,14 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     if (sel.k === "idim") {
       h.textContent = "Mērķēde"; sub.textContent = where + " · automātiskā ķēde caur visām sienām";
       g.append(field(it[0] === "x" ? "Līnija Y, mm" : "Līnija X, mm", it[1], (n, v) => { idOwn(n, sel)[sel.i][1] = v; }, null, "full"));
+      if (sel.seg) {   // [MM] izvēlētais telpas mērs: jauns garums un siena, kas kustēsies
+        const X = it[0] === "x", sg = sel.seg, hiN = X ? "Austrumu (labā) siena" : "Dienvidu (apakšējā) siena", loN = X ? "Rietumu (kreisā) siena" : "Ziemeļu (augšējā) siena";
+        const f1 = field("Posma mērs, mm", sg.b - sg.a, (n, v) => { toFrame({ mmIdim: { len: v, side: sel.side || "hi", seg: sel.seg } }); throw "async"; }, null, "full"); f1.title = "Ieraksti jaunu garumu vai +N / −N; kustas izvēlētā siena, telpas un mēri pārrēķinās";
+        const lb = document.createElement("label"), se = document.createElement("select"); lb.className = "full"; lb.textContent = "Kura siena kustas";
+        [["hi", hiN], ["lo", loN]].forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; if ((sel.side || "hi") === v) o.selected = true; se.append(o); });
+        se.onchange = () => toFrame({ mmIdim: { side: se.value } }); lb.append(se);
+        g.append(f1, lb);
+      }
       p.append(h, sub, g);
       const r0 = document.createElement("div"); r0.className = "row"; const b0 = document.createElement("button"); b0.type = "button"; b0.className = "del"; b0.textContent = "Dzēst ķēdi"; b0.onclick = del; r0.appendChild(b0); p.appendChild(r0);
       const nt = document.createElement("p"); nt.className = "note"; nt.textContent = "Velc ķēdi: tā pielīp citām tās pašas ass mēru līnijām, lai mēri būtu vienā taisnē."; p.appendChild(nt);
