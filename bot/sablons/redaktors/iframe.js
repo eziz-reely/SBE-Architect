@@ -1653,6 +1653,10 @@
     const sName = { n: "Augšējā siena", e: "Labā siena", s: "Apakšējā siena", w: "Kreisā siena" }[scrSide];
     label(g, hc[0] + 3 / k, hc[1] - 3 / k, `${sName} · ${r.pos ? (r.pos > 0 ? "+" : "−") + Math.abs(r.pos) + " mm" : "vidū"}`, k);
   }
+  // [MM] fasādes bloka nobīde pa lapu (projekts.fasOff, lapas mm): bultas ← → un redaktora paneļa pogas
+  function fasNudge(N, side, d) { N.projekts = N.projekts || {}; const F = N.projekts.fasOff = Object.assign({}, N.projekts.fasOff), k = MP() + side, v = Math.round(((+F[k] || 0) + d) * 2) / 2; if (v) F[k] = v; else delete F[k]; if (!Object.keys(F).length) delete N.projekts.fasOff; return N; }
+  window.__fasNudge = (side, d) => { post({ t: "edit", model: fasNudge(clone(M), side, d), sel }); };
+  window.__fasReset = side => { const N = clone(M); if (N.projekts && N.projekts.fasOff) { delete N.projekts.fasOff[MP() + side]; if (!Object.keys(N.projekts.fasOff).length) delete N.projekts.fasOff; } post({ t: "edit", model: N, sel }); };
   // [UI3] spoks mēriem un būvasīm: pašu zīmējumu (līnijas, skaitļi, asu apļi) puscaurspīdīgi rāda jaunajā vietā
   const GHK = ["chn", "axo", "dim", "idim"];
   function ghostEls(bl, it) {   // plāna mēri un asis: kuru zīmējumu ņemt spokam
@@ -2094,10 +2098,14 @@
       const sd = isNaN(at) ? String(h.it.i).split(":")[0] : cq[0] === "x" ? (at < 0 ? "n" : "s") : (at < 0 ? "w" : "e"), cn = items(h.bl).find(x => x.k === "chn" && x.i === sd);   // [UI3] ķēdi var arī vilkt: velk visas šīs puses ārējās ķēdes (ar spoku)
       if (cn) drag = { h: Object.assign({}, h, { it: cn }), x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, zone: "move", boxes: null, moved: false, keepSel: 1 };
       return true; }
-    if (h.it.k === "alvl" && String(h.it.i).startsWith("p:")) { sel = { k: "alvl", i: h.it.i, lv: h.it.lv }; drawSel(); post({ t: "sel", sel }); return true; }   // plāna atzīme: tikai atlase, Delete dzēš
-    if (h.it.k === "alvl") {   // atzīme: klikšķis atlasa (apgriež augšu/apakšu vai dzēš), vilkšana bīda visu automātisko atzīmju kolonnu tuvāk/tālāk no fasādes
+    if (h.it.k === "alvl" && String(h.it.i).startsWith("p:")) {   // plāna atzīme: atlase (Delete dzēš), vilkšana pārvieto tieši šo atzīmi (projekts.lvlPos)
+      sel = { k: "alvl", i: h.it.i, lv: h.it.lv }; drawSel(); post({ t: "sel", sel });
+      drag = { alvl: true, plan: true, h, x0: e.clientX, y0: e.clientY, p0: ((M.projekts || {}).lvlPos || {})[h.it.i] || [0, 0], dx: 0, dy: 0, moved: false };
+      document.body.style.cursor = "move"; return true; }
+    if (h.it.k === "alvl") {   // atzīme: klikšķis atlasa (apgriež augšu/apakšu vai dzēš); vilkšana pārvieto tikai šo atzīmi gar tās līmeni, Shift+vilkšana visu atzīmju kolonnu
       sel = { k: "alvl", i: h.it.i, lv: "main", up: h.it.up }; drawSel(); post({ t: "sel", sel });
-      drag = { alvl: true, h, x0: e.clientX, y0: e.clientY, off0: +(((M.projekts || {}).lvlOff || {})[MP() + h.bl.side]) || 0, dx: 0, moved: false };
+      const one = !e.shiftKey, pk = MP() + h.it.i;
+      drag = { alvl: true, one, h, x0: e.clientX, y0: e.clientY, off0: one ? +(((M.projekts || {}).lvlPos || {})[pk]) || 0 : +(((M.projekts || {}).lvlOff || {})[MP() + h.bl.side]) || 0, dx: 0, moved: false };
       document.body.style.cursor = "ew-resize"; return true;
     }
     if (h.it.k === "fmk") {   // fasādes mērs: klikšķis atlasa (Delete dzēš), vilkšana pārbīda
@@ -2109,6 +2117,7 @@
       const N = clone(M); if (N.projekts && N.projekts.fasOff) { delete N.projekts.fasOff[MP() + h.bl.side]; post({ t: "edit", model: N, sel }); } return true;
     }
     if (h.it.k === "fblk") {   // fasādes bloka (ar augstuma atzīmēm) bīdīšana pa lapu; zemes līnija paliek viena
+      sel = { k: "fblk", side: h.bl.side, i: h.bl.side, lv: "main" }; drawSel(); post({ t: "sel", sel });   // atlasīts: bultas ← → vai pogas panelī bīda bloku
       const t0 = tr(h.bl.g); if (!t0) return true;
       drag = { fblk: true, h, t0, x0: e.clientX, y0: e.clientY, off0: +(((M.projekts || {}).fasOff || {})[MP() + h.bl.side]) || 0, ds: 0, moved: false };
       document.body.style.cursor = "ew-resize"; post({ t: "hint", text: "Bīdi fasādes bloku pa kreisi/labi. Zemes līnija paliek nepārtraukta. Alt atiestata." }); return true;
@@ -2429,10 +2438,23 @@
     if (drag && drag.alvl) {
       const bl = drag.h.bl, a = toLocal(bl.g, e.clientX, e.clientY), b0 = toLocal(bl.g, drag.x0, drag.y0);
       drag.dx = Math.round((a[0] - b0[0]) / 10) * 10;
+      if (drag.plan) {   // plāna atzīme: brīvi abos virzienos
+        drag.dy = Math.round((a[1] - b0[1]) / 10) * 10;
+        if (Math.abs(e.clientX - drag.x0) + Math.abs(e.clientY - drag.y0) > 3) drag.moved = true;
+        if (drag.moved) { document.querySelectorAll("g.mm-ov .gh").forEach(x => x.remove()); const o = overlay(bl.g), k = ek(bl), g = mk(o, "g", { class: "gh" }), q = drag.h.it.b;
+          if (!drag.ghEls) drag.ghEls = ghostIn(bl, q, bl.g, 30);
+          ghostClone(g, drag.ghEls, drag.dx, drag.dy); label(g, q[0] + drag.dx, q[1] + drag.dy - 2.2 / k, `Atzīme  ·  Δx ${drag.dx}  Δy ${drag.dy}`, k); }
+        return;
+      }
       if (Math.abs(e.clientX - drag.x0) > 3) drag.moved = true;
       if (drag.moved) {
         document.querySelectorAll("g.mm-ov .gh").forEach(x => x.remove());
         const o = overlay(bl.g), k = ek(bl), g = mk(o, "g", { class: "gh" });
+        if (drag.one) {   // tikai šī atzīme
+          if (!drag.ghEls) drag.ghEls = ghostIn(bl, drag.h.it.b, bl.g, 30);
+          ghostClone(g, drag.ghEls, drag.dx, 0); label(g, drag.h.it.b[0] + drag.dx, drag.h.it.b[1] - 2.2 / k, `Atzīme  ·  ${drag.dx > 0 ? "→" : "←"} ${Math.abs(drag.dx)} mm  (Shift: visa kolonna)`, k);
+          return;
+        }
         if (!drag.ghEls) drag.ghEls = ((window.__FDL || {})[bl.side] || []).flatMap(q => ghostIn(bl, q.b, bl.g, 30));   // [UI3] spoks: visa atzīmju kolonna
         if (drag.ghEls.length) ghostClone(g, drag.ghEls, drag.dx, 0);
         else ((window.__FDL || {})[bl.side] || []).forEach(q => rect(g, [q.b[0] + drag.dx, q.b[1], q.b[2] + drag.dx, q.b[3]], true, k));
@@ -2538,6 +2560,13 @@
       const d = drag; drag = null; document.body.style.cursor = "";
       document.querySelectorAll("g.mm-ov .gh").forEach(x => x.remove());
       if (!d.moved) return;
+      if (d.plan || d.one) {   // [MM] viena atzīme: projekts.lvlPos (plānā [dx, dy], fasādē dx gar līmeni)
+        const N = clone(M); N.projekts = N.projekts || {}; const LP = N.projekts.lvlPos = Object.assign({}, N.projekts.lvlPos), key = d.plan ? d.h.it.i : MP() + d.h.it.i;
+        if (d.plan) { const v = [d.p0[0] + d.dx, d.p0[1] + d.dy]; if (v[0] || v[1]) LP[key] = v; else delete LP[key]; }
+        else { const v = d.off0 + d.dx; if (v) LP[key] = v; else delete LP[key]; }
+        if (!Object.keys(LP).length) delete N.projekts.lvlPos;
+        post({ t: "edit", model: N, sel }); return;
+      }
       const N = clone(M); N.projekts = N.projekts || {}; N.projekts.lvlOff = Object.assign({}, N.projekts.lvlOff);
       const off = d.off0 - d.dx; if (off) N.projekts.lvlOff[MP() + d.h.bl.side] = off; else delete N.projekts.lvlOff[MP() + d.h.bl.side];
       post({ t: "edit", model: N, sel }); return;
@@ -2719,6 +2748,8 @@
     }
     if (!sel) return;
     if (e.key === "Escape") { sel = null; drawSel(); post({ t: "sel", sel: null }); return; }
+    if ((sel.k === "fblk" || (sel.k === "fsien" && !sel.faces && sel.side)) && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {   // [MM] fasādes bloks: bultas bīda pa lapu (2 mm, Shift 10 mm)
+      e.preventDefault(); post({ t: "edit", model: fasNudge(clone(M), sel.side, (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 10 : 2)), sel }); return; }
     if ((e.key === "Delete" || e.key === "Backspace") && sel.more && sel.more.length) { e.preventDefault(); delGrp(); return; }
     if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); post({ t: "delete" }); return; }
     const bl = blocks().find(x => (sel.k === "gw" ? x.type === "elev" && x.side === M.gableWins[sel.i].side : x.type === "plan" && x.lv === sel.lv));

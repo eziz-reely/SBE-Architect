@@ -636,18 +636,64 @@ function fitLvlMarks(svg) {
     if (er) shift[a.side + "r"] = Math.max(shift[a.side + "r"] || 0, cut / a.k);
     if (el_) shift[b.side + "l"] = Math.max(shift[b.side + "l"] || 0, Math.min(cut / b.k, Math.max(0, ...[...b.g.querySelectorAll("[data-lvl=l]")].map(e => +e.getAttribute("data-lc") - MINC))));
   }));
+  B.forEach(b => {
+    [["l", 1], ["r", -1]].forEach(([c, sg]) => { const sh = shift[b.side + c]; if (!sh) return; const d = Math.round(sg * sh); b.g.querySelectorAll(`[data-lvl=${c}]`).forEach(e => e.setAttribute("transform", `translate(${d} 0)`)); if (c === "l" && window.__FDL && window.__FDL[b.side]) window.__FDL[b.side].forEach(q => { q.b[0] += d; q.b[2] += d; }); });
+  });
+}
+// [MM] jebkurš lapas bloks (plāns, griezums, specifikācija, mezgls, tabula) nedrīkst iziet ārpus lapas rāmja: pabīda iekšā (lapas mm)
+function fitInFrame(svg) {
+  const vb = svg.viewBox && svg.viewBox.baseVal; if (!vb || !vb.width) return;
+  const fr = [...svg.querySelectorAll(":scope > rect")].find(r => +r.getAttribute("x") >= 15 && +r.getAttribute("x") <= 25 && +r.getAttribute("width") > vb.width * 0.8 && r.getAttribute("fill") === "none");
+  const F = fr ? [+fr.getAttribute("x") + 1, +fr.getAttribute("y") + 1, +fr.getAttribute("x") + +fr.getAttribute("width") - 1, +fr.getAttribute("y") + +fr.getAttribute("height") - 1] : [21, 11, vb.width - 11, vb.height - 11];
+  const inv = svg.getScreenCTM() && svg.getScreenCTM().inverse(); if (!inv) return;
+  const boxOf = g => { const r = g.getBoundingClientRect(); if (!r.width || !r.height) return null; const a = new DOMPoint(r.x, r.y).matrixTransform(inv), b = new DOMPoint(r.x + r.width, r.y + r.height).matrixTransform(inv); return [a.x, a.y, b.x, b.y]; };
+  const hit = (p, q) => Math.min(p[2], q[2]) - Math.max(p[0], q[0]) > 0.5 && Math.min(p[3], q[3]) - Math.max(p[1], q[1]) > 0.5;
+  const all = [...svg.querySelectorAll(":scope > g")];
+  svg.querySelectorAll(":scope > g[data-block]").forEach(g => {
+    if (!/^(elev-|sec-|det-|plan|loft)/.test(g.getAttribute("data-block"))) return;   // tabulām un specifikācijām ir neredzamas daļas ārpus rāmja (apgriešanas taisnstūri), tās neaiztiek
+    const bx = boxOf(g); if (!bx) return; const a = { x: bx[0], y: bx[1] }, b = { x: bx[2], y: bx[3] };
+    if (b.x - a.x > F[2] - F[0] || b.y - a.y > F[3] - F[1]) return;   // lielāks par rāmi: neko nedara
+    let dx = a.x < F[0] ? F[0] - a.x : b.x > F[2] ? F[2] - b.x : 0, dy = a.y < F[1] ? F[1] - a.y : b.y > F[3] ? F[3] - b.y : 0;
+    if (Math.abs(dx) <= 0.05 && Math.abs(dy) <= 0.05) return;
+    // nepārbīda virsū citam blokam: ja jaunā vietā rastos pārklāšanās, kuras nebija, bīda tikai tik daudz, cik var
+    const ovA = (p, q) => Math.max(0, Math.min(p[2], q[2]) - Math.max(p[0], q[0])) * Math.max(0, Math.min(p[3], q[3]) - Math.max(p[1], q[1]));   // pārklāšanās laukums
+    const others = all.filter(o => o !== g).map(boxOf).filter(Boolean), ok = (u, w) => !others.some(o => ovA([bx[0] + u, bx[1] + w, bx[2] + u, bx[3] + w], o) > ovA(bx, o) + 0.5);
+    if (!ok(dx, dy)) { let k = 1; while (k > 0 && !ok(dx * k, dy * k)) k = +(k - 0.1).toFixed(2); dx *= k; dy *= k; if (Math.abs(dx) <= 0.05 && Math.abs(dy) <= 0.05) return; }
+    const t = g.getAttribute("transform") || "", m = /^\s*translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)/.exec(t);   // esošo translate pārraksta (redaktors to lasa ar regex)
+    if (m) g.setAttribute("transform", t.replace(m[0], `translate(${+(+m[1] + dx).toFixed(2)} ${+(+m[2] + dy).toFixed(2)})`));
+    else if (!t.trim()) g.setAttribute("transform", `translate(${+dx.toFixed(2)} ${+dy.toFixed(2)})`);
+    else g.setAttribute("transform", `translate(${+dx.toFixed(2)} ${+dy.toFixed(2)}) ` + t);
+  });
+}
+// [MM] pēc lapas ievietošanas dokumentā (vajag getBBox): fasāžu bloks ar visiem mēriem un atzīmēm nedrīkst iziet ārpus lapas rāmja
+// un uzbraukt kaimiņam, tad automātiski pabīda (lapas mm); pēc tam zemes līnija starp nobīdītiem blokiem paliek viena
+function fitFasBlocks(svg) {
+  const v = window.__PV; if (!v) return;
+  const re = /translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)\s*scale\(([-\d.e]+)\)/;
+  const B = [...svg.querySelectorAll("g[data-block^=elev-]")].map(g => { const m = re.exec(g.getAttribute("transform") || ""), side = g.getAttribute("data-block").slice(5); return m && { g, side, tx: +m[1], ty: +m[2], k: +m[3] }; }).filter(Boolean);
+  if (!B.length) return;
+  const moved = new Set();
+  try {
+    const vb = svg.viewBox && svg.viewBox.baseVal, LFT = 22, RGT = (vb && vb.width ? vb.width : 420) - 12, GAP = 4;
+    const extOf = b => { const bb = b.g.getBBox(); return [b.tx + b.k * bb.x, b.tx + b.k * (bb.x + bb.width)]; };
+    const rows = {}; B.forEach(b => { const r = Math.round(b.ty); (rows[r] = rows[r] || []).push(b); });
+    Object.values(rows).forEach(row => {
+      row.sort((p, q) => p.tx - q.tx);
+      const mv = (b, d) => { if (Math.abs(d) < 0.05) return; b.tx += d; b.g.setAttribute("transform", `translate(${b.tx} ${b.ty}) scale(${b.k})`); moved.add(b.side); };
+      row.forEach((b, i) => { const [l] = extOf(b); if (i === 0 && l < LFT) mv(b, LFT - l); if (i > 0) { const pr = extOf(row[i - 1])[1]; if (l < pr + GAP) mv(b, pr + GAP - l); } });
+      const over = extOf(row[row.length - 1])[1] - RGT, room = extOf(row[0])[0] - LFT;
+      if (over > 0 && room > 0) row.forEach(b => mv(b, -Math.min(over, room)));
+    });
+  } catch (_) { /* lapa nav renderēta (nav getBBox) */ }
   // nobīdītiem blokiem zemes līnija paliek viena: tukšumu starp blokiem savieno ar vienu līniju
   const FOf = (window.AR && AR.projekts && AR.projekts.fasOff) || {}, MP = window.MODEL_SHEET ? "" : "ar:";   // nobīdes glabā atsevišķi katram režīmam (Skice / AR)
   B.forEach(a => B.forEach(b => {
-    if (a === b || Math.abs(a.ty - b.ty) > 1 || b.tx <= a.tx || !(FOf[MP + a.side] || FOf[MP + b.side])) return;
+    if (a === b || Math.abs(a.ty - b.ty) > 1 || b.tx <= a.tx || !(FOf[MP + a.side] || FOf[MP + b.side] || moved.has(a.side) || moved.has(b.side))) return;
     const la = a.g.querySelector('line[data-keep][stroke-width="45"]'), lb = b.g.querySelector('line[data-keep][stroke-width="45"]');
     if (!la || !lb) return;
     const xa = a.tx + a.k * +la.getAttribute("x2"), xb = b.tx + b.k * +lb.getAttribute("x1");
     if (xb - xa > 0.2) { const ln = document.createElementNS("http://www.w3.org/2000/svg", "line"); [["x1", xa], ["x2", xb], ["y1", a.ty + a.k * ROOF.plinth], ["y2", a.ty + a.k * ROOF.plinth], ["stroke", C.ink], ["stroke-width", 45 * a.k], ["data-keep", 1]].forEach(([n, vv]) => ln.setAttribute(n, vv)); svg.appendChild(ln); }
   }));
-  B.forEach(b => {
-    [["l", 1], ["r", -1]].forEach(([c, sg]) => { const sh = shift[b.side + c]; if (!sh) return; const d = Math.round(sg * sh); b.g.querySelectorAll(`[data-lvl=${c}]`).forEach(e => e.setAttribute("transform", `translate(${d} 0)`)); if (c === "l" && window.__FDL && window.__FDL[b.side]) window.__FDL[b.side].forEach(q => { q.b[0] += d; q.b[2] += d; }); });
-  });
 }
 // vienslīpu jumts (ROOF.mono = {fall, lo, hi}): fall = puse, uz kuru jumts krīt; lo/hi = sienas augšas augstums zemajā/augstajā pusē (mm no ±0,000).
 // role: "low" = zemā siena (redz jumta virsmu), "high" = augstā siena (redz tikai malu), "prof" = gala fasāde ar slīpu jumtu profilā
@@ -1046,14 +1092,18 @@ function elevation(parent, v, side, opt = { levels: true }) {
     }
   };
   const flushLvls = () => {
-    const lx = -ROOF.ov - LCX;
+    const lx0 = -ROOF.ov - LCX, lx = lx0;
     if (LM.length) {
       resolveUp(LM);
       if (!LG) LG = el("g", { "data-lvl": "l", "data-ext": 0 }, g);
       LM.forEach(m => {
+        // [MM] atsevišķas atzīmes pārvietojums gar tās līmeni (projekts.lvlPos["side:key"] = dx, mm; + uz fasādes pusi)
+        const pdx = m.col ? 0 : +((APJ.lvlPos || {})[(window.MODEL_SHEET ? "" : "ar:") + side + ":" + m.key]) || 0, lx = lx0 + pdx;
         const cc = m.col || C.ink, up = m.up, ty = -m.z - up * 210, tw = m.label.length * 152;
-        LG.setAttribute("data-ext", Math.max(+LG.getAttribute("data-ext"), ROOF.ov + LCX + 140 + tw)); LG.setAttribute("data-lc", LCX);
-        el("line", { x1: lx, y1: -m.z, x2: -ROOF.ov - 150, y2: -m.z, stroke: cc, "stroke-width": 7 }, LG);
+        LG.setAttribute("data-ext", Math.max(+LG.getAttribute("data-ext"), ROOF.ov + LCX - pdx + 140 + tw)); LG.setAttribute("data-lc", LCX);
+        const fx = -ROOF.ov - 150;
+        if (lx < fx - 200) el("line", { x1: lx, y1: -m.z, x2: fx, y2: -m.z, stroke: cc, "stroke-width": 7 }, LG);
+        else el("line", { x1: lx - 300, y1: -m.z, x2: lx + 300, y2: -m.z, stroke: cc, "stroke-width": 7 }, LG);   // atzīme pāri fasādei: īsa līmeņa līnija pie atzīmes
         el("path", { d: `M ${lx} ${-m.z} L ${lx - 130} ${ty} L ${lx + 130} ${ty} Z`, fill: cc }, LG);
         el("line", { x1: lx - 130 - tw, y1: ty, x2: lx - 130, y2: ty, stroke: cc, "stroke-width": 10 }, LG);
         const tt = T_(LG, lx - 140, up > 0 ? ty - 45 : ty + 225, m.label, { a: "end", fs: 250, fw: 600 }); if (m.col) tt.setAttribute("fill", m.col);
@@ -1876,5 +1926,6 @@ if (window.PRINT_MODE && rp) {
   ps.textContent = "@page { size: 420mm 297mm; margin: 0 } html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; border: 0 !important } body > *:not(svg.a3) { position: absolute !important; width: 0 !important; height: 0 !important; overflow: hidden !important; margin: 0 !important } svg.a3 { display: block; width: 420mm; height: 297mm; box-shadow: none } svg.a3 + svg.a3 { break-before: page }";
   document.head.appendChild(ps);
   sheetsOut.forEach(s => document.body.appendChild(s));
+sheetsOut.forEach(s => { try { fitFasBlocks(s); fitInFrame(s); } catch (e) { console.error("lapas izkārtojums", e); } });   // [MM] pēc ievietošanas (getBBox)
 }
 })();
