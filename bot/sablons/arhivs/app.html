@@ -476,7 +476,7 @@ function render() {
   $("grid").innerHTML = r.map((p, i) => (byArea && (i === 0 || r[i - 1].area !== p.area) ? `<div class="grp">${p.area} m²</div>` : "") + `
     <article class="card" data-key="${p.key}">
       ${coverHtml(p)}
-      <div class="bd"><div class="nm">${esc(p.name)}</div><div class="mt">${esc(p.id)}${co ? "" : " · " + esc(p.company)}</div>
+      <div class="bd"><div class="nm">${esc(p.name)}</div><div class="mt" title="${p.folder && p.folder !== p.id ? 'ID modelī (rasējumu failu vārdi) atšķiras no mapes nosaukuma. Atver Pārdēvēt un saglabā, lai sakrīt.' : ''}">${esc(p.id)}${p.folder && p.folder !== p.id ? ` · mape: ${esc(p.folder)}` : ""}${co ? "" : " · " + esc(p.company)}</div>
         <div class="mt">${p.ext ? "Ārēja lapa" + (p.info ? " · " + esc(p.info) : "") : (p.apb != null ? (+p.apb).toFixed(2).replace(".", ",") : p.area) + " m² · " + Math.round(p.W) + " × " + Math.round(p.D) + " mm" + (p.loft ? " · mansards" : "")} · ${dt(p.mtime)}</div>
         <div class="mt${p.lastSent ? " sent" : ""}"${p.ext ? " hidden" : ""}>${p.nfiles ? p.nfiles + (p.nfiles === 1 ? " fails" : " faili") : "Nav eksportu"}${p.nvar ? " · " + (p.nvar + 1) + " plānojumi" : ""}${p.lastSent ? " · klientam nosūtīts " + new Date(p.lastSent).toLocaleDateString("lv-LV") : ""}</div></div>
       <div class="ac"><a class="pri" href="${p.ext ? "/lapa/" : "/edit/"}${p.key}"${p.ext ? ' target="_blank" rel="noopener"' : ""} style="display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:1;min-width:0;height:30px;border-radius:var(--r);text-decoration:none;font:600 12px var(--f-ui);white-space:nowrap">${ico(p.ext ? "file" : "edit")}${p.ext ? "Atvērt" : "Redaktors"}</a>

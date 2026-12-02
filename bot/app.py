@@ -22,6 +22,7 @@ SKIP = {'eksports', 'rasejumi', 'viz', 'miniaturas', 'varianti', '3d', 'node_mod
 LOCK = threading.Lock()
 MOD_T = {}; _MOD_START = time.time()   # moduļu pārlādes laiki (ražošana)
 KEYS = {}   # atslēga -> projekta mape
+KEY_ALIAS = {}   # vecā atslēga -> jaunā (pēc mapes pārdēvēšanas atvērtās lapas turpina strādāt)
 
 
 def drive_root():
@@ -236,6 +237,9 @@ def var_next(d):
 def path_for(key):
     if key not in KEYS:
         scan()
+    seen = 0
+    while key not in KEYS and key in KEY_ALIAS and seen < 8:   # mape pārdēvēta: seko uz jauno atslēgu
+        key = KEY_ALIAS[key]; seen += 1
     return KEYS.get(key)
 
 
@@ -975,6 +979,7 @@ class H(BaseHTTPRequestHandler):
                             if f.startswith(old + '_'):
                                 os.replace(os.path.join(rd, f), os.path.join(rd, fld + f[len(old):]))
                 KEYS.clear(); scan(); k = key_of(nd)
+                if p[12:] != k: KEY_ALIAS[p[12:]] = k
                 threading.Thread(target=rebuild_pages, args=(os.path.join(nd, 'model.json'),), daemon=True).start()
                 return self.send(200, {'ok': True, 'key': k, 'name': disp, 'folder': fld, 'dir': nd})
             if p.startswith('/api/copy/'):   # projekta kopēšana uz jaunu mapi (ar izvēlētu nosaukumu, mapes nosaukumu un uzņēmumu)
