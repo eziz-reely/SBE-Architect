@@ -92,6 +92,7 @@ def scan():
             P = m.get('projekts') or {}
             rooms = [[round(v) for v in r[:4]] for rm in (m.get('rooms') or []) for r in (rm.get('r') or [])]   # r[4:] = sienu pielaides
             out.append({'key': key_of(dp), 'company': co, 'ckey': key_of(base), 'id': m.get('id', os.path.basename(dp)),
+                        'folder': os.path.basename(dp),
                         'name': P.get('modela_nosaukums') or m.get('nosaukums') or m.get('id'),
                         'W': m.get('W', 0), 'D': m.get('D', 0), 'area': round(apb_m2(m)), 'apb': round(apb_m2(m), 2),   # kartiņā apbūves laukums (ne modeļa grupa)
                         'loft': bool(m.get('loft')), 'rooms': rooms, 'poly': m.get('poly'), 'mtime': int(os.path.getmtime(mp)),
@@ -293,12 +294,14 @@ def editor_html(pdir):
 
 
 SHIM = """<script>window.MM_LOCAL=%s;(function(){
-var K=MM_LOCAL.key;function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(t||r.status)});return r.json()})}
-var db={doc:function(){return{get:function(){return Promise.resolve({exists:false})},set:function(v){return post('/api/save/'+K,JSON.parse(v.json))}}}};
-var dl={save:function(o){var d=o.data,b=d instanceof Blob?d:new Blob([d]);return fetch('/api/export/'+K+'?name='+encodeURIComponent(o.filename),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:b}).then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(t||r.status)});return r.json()}).then(function(j){var s=document.getElementById('status');setTimeout(function(){if(s)s.textContent='Saglabāts projekta mapē: eksports/'+j.name},50);})}};
+function K(){return MM_LOCAL.key}
+MM_LOCAL.setKey=function(k,fld,dir){MM_LOCAL.key=k;if(fld)MM_LOCAL.folder=fld;if(dir)MM_LOCAL.dir=dir;try{history.replaceState(null,'','/edit/'+k)}catch(_){}};
+function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(t||r.status)});return r.json()})}
+var db={doc:function(){return{get:function(){return Promise.resolve({exists:false})},set:function(v){return post('/api/save/'+K(),JSON.parse(v.json))}}}};
+var dl={save:function(o){var d=o.data,b=d instanceof Blob?d:new Blob([d]);return fetch('/api/export/'+K()+'?name='+encodeURIComponent(o.filename),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:b}).then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(t||r.status)});return r.json()}).then(function(j){var s=document.getElementById('status');setTimeout(function(){if(s)s.textContent='Saglabāts projekta mapē: eksports/'+j.name},50);})}};
 window.claude={use:function(n){return n==='db'?Promise.resolve(db):n==='downloads'?Promise.resolve(dl):Promise.reject({code:'declined'})}};
-addEventListener('DOMContentLoaded',function(){var mk=document.querySelector('header .mark');if(!mk)return;var a=document.createElement('a');a.href='/';a.className='mark back';a.title='Atpakaļ uz projektu arhīvu';a.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Projekti';mk.replaceWith(a);var f=document.createElement('a');f.href='#';f.className='mark back';f.title='Atvērt šī projekta mapi datorā (Explorer / Finder)';f.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Mape';f.onclick=function(e){e.preventDefault();post('/api/open',{key:K}).catch(function(er){alert(er.message)});};a.after(f);});
-})();</script><style>header a.mark.back{display:inline-flex;align-items:center;gap:4px;color:#c9cfd6;text-decoration:none;letter-spacing:.04em;font:600 13px/42px var(--f-ui);padding-right:14px;margin-right:14px;border-right:1px solid #3d4248}header a.mark.back:hover{color:#fff}</style>"""
+addEventListener('DOMContentLoaded',function(){var mk=document.querySelector('header .mark');if(!mk)return;var a=document.createElement('a');a.href='/';a.className='mark back';a.title='Atpakaļ uz projektu arhīvu';a.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Projekti';mk.replaceWith(a);var f=document.createElement('a');f.href='#';f.className='mark back';f.title='Atvērt šī projekta mapi datorā (Explorer / Finder)';f.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Mape';f.onclick=function(e){e.preventDefault();post('/api/open',{key:K()}).catch(function(er){alert(er.message)});};var cp=document.createElement('a');cp.href='#';cp.className='mark back';cp.id='bProjCopy';cp.title='Kopēt projektu uz jaunu mapi';cp.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="1.5"/><path d="M5 15H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 3h9a1.5 1.5 0 0 1 1.5 1.5V5"/></svg>Kopēt';cp.onclick=function(e){e.preventDefault();if(window.mmProjCopy)window.mmProjCopy();};a.after(f);f.after(cp);var hn=document.getElementById('hName');if(hn)hn.title='Klikšķini, lai mainītu projekta nosaukumu un mapes nosaukumu';});
+})();</script><style>header a.mark.back{display:inline-flex;align-items:center;gap:4px;color:#c9cfd6;text-decoration:none;letter-spacing:.03em;font:600 12.5px/30px var(--f-ui);padding-right:9px;margin-right:8px;border-right:1px solid #3d4248;white-space:nowrap;flex:none}header a.mark.back:hover{color:#fff}</style>"""
 
 
 def lv_page(pdir):
@@ -709,7 +712,7 @@ class H(BaseHTTPRequestHandler):
                     return self.send(404, 'Projekts nav atrasts', 'text/plain; charset=utf-8')
                 pg = editor_html(d)
                 co_name = next((n for n, base in companies(load_cfg()).items() if os.path.abspath(d).lower().startswith(os.path.abspath(base).lower() + os.sep)), '')
-                return self.send(200, SHIM % json.dumps({'key': p[6:], 'dir': d, 'company': co_name}, ensure_ascii=False) + pg, 'text/html; charset=utf-8')
+                return self.send(200, SHIM % json.dumps({'key': p[6:], 'dir': d, 'folder': os.path.basename(d), 'company': co_name}, ensure_ascii=False) + pg, 'text/html; charset=utf-8')
             if p == '/favicon.ico':
                 f = os.path.join(HERE, 'sablons', 'arhivs', 'sbe.ico')
                 return self.send(200, open(f, 'rb').read(), 'image/x-icon') if os.path.exists(f) else self.send(404, b'', 'text/plain')
@@ -930,30 +933,88 @@ class H(BaseHTTPRequestHandler):
                     dst = os.path.join(td, f'{stem}-{n}{ext}'); n += 1
                 shutil.move(fp, dst)
                 return self.send(200, {'ok': True})
-            if p.startswith('/api/rename/'):   # projekta nosaukums = mapes nosaukums = ID (failu vārdi rasejumi/)
-                d = path_for(p[12:]); nm = safe_name(b.get('name'))
+            if p.startswith('/api/rename/'):   # projekta nosaukums + mapes nosaukums (ID un failu vārdi rasejumi/)
+                d = path_for(p[12:])
                 mp = d and os.path.join(d, 'model.json')
                 if not d or not os.path.isfile(mp):
                     return self.send(404, 'Projekts nav atrasts', 'text/plain; charset=utf-8')
-                if not nm:
-                    return self.send(400, 'Ieraksti nosaukumu', 'text/plain; charset=utf-8')
-                nd = os.path.join(os.path.dirname(d), nm)
+                disp = str(b.get('name') or '').strip()[:120]
+                fld = safe_name(b.get('folder') if b.get('folder') is not None else disp)
+                if not fld:
+                    return self.send(400, 'Ieraksti mapes nosaukumu', 'text/plain; charset=utf-8')
+                if not disp:
+                    disp = fld
+                nd = os.path.join(os.path.dirname(d), fld)
                 same = os.path.normcase(os.path.abspath(nd)) == os.path.normcase(os.path.abspath(d))
                 if os.path.exists(nd) and not same:
-                    return self.send(409, f'Mape „{nm}” jau ir', 'text/plain; charset=utf-8')
+                    return self.send(409, f'Mape „{fld}” jau ir', 'text/plain; charset=utf-8')
                 with LOCK:
-                    m = json.load(open(mp, encoding='utf-8')); old = m.get('id') or os.path.basename(d)
-                    m['id'] = nm; m['nosaukums'] = nm; m.setdefault('projekts', {})['modela_nosaukums'] = nm
-                    json.dump(m, open(mp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-                    rd = os.path.join(d, 'rasejumi')
-                    for f in (os.listdir(rd) if os.path.isdir(rd) else []):
-                        if f.startswith(old + '_'):
-                            os.replace(os.path.join(rd, f), os.path.join(rd, nm + f[len(old):]))
-                    if os.path.basename(d) != nm:
-                        tmp = d + '.__ren'; os.rename(d, tmp); os.rename(tmp, nd)   # caur pagaidu vārdu: strādā arī, ja mainās tikai burtu lielums
+                    bm_in = b.get('model') if isinstance(b.get('model'), dict) and 'W' in b.get('model') else None
+                    m_disk = json.load(open(mp, encoding='utf-8'))
+                    old = m_disk.get('id') or os.path.basename(d)
+                    m = bm_in if bm_in is not None else m_disk
+                    m['id'] = fld; m['nosaukums'] = disp; m.setdefault('projekts', {})['modela_nosaukums'] = disp
+                    if os.path.basename(d) != fld:
+                        tmp_d = d + '.__ren'
+                        try:
+                            os.rename(d, tmp_d); os.rename(tmp_d, nd)   # caur pagaidu vārdu: strādā arī, ja mainās tikai burtu lielums
+                        except OSError:
+                            if os.path.exists(tmp_d) and not os.path.exists(d):
+                                try: os.rename(tmp_d, d)
+                                except OSError: pass
+                            return self.send(409, 'Nevar pārdēvēt mapi — aizver failus šajā mapē un mēģini vēlreiz.', 'text/plain; charset=utf-8')
+                    mp_new = os.path.join(nd, 'model.json')
+                    if bm_in is not None and os.path.exists(mp_new):
+                        shutil.copy2(mp_new, mp_new + '.bak')
+                    tmp_m = mp_new + '.tmp'
+                    json.dump(m, open(tmp_m, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+                    os.replace(tmp_m, mp_new)
+                    rd = os.path.join(nd, 'rasejumi')
+                    if old != fld and os.path.isdir(rd):
+                        for f in os.listdir(rd):
+                            if f.startswith(old + '_'):
+                                os.replace(os.path.join(rd, f), os.path.join(rd, fld + f[len(old):]))
                 KEYS.clear(); scan(); k = key_of(nd)
                 threading.Thread(target=rebuild_pages, args=(os.path.join(nd, 'model.json'),), daemon=True).start()
-                return self.send(200, {'ok': True, 'key': k})
+                return self.send(200, {'ok': True, 'key': k, 'name': disp, 'folder': fld, 'dir': nd})
+            if p.startswith('/api/copy/'):   # projekta kopēšana uz jaunu mapi (ar izvēlētu nosaukumu, mapes nosaukumu un uzņēmumu)
+                d = path_for(p[10:])
+                mp = d and os.path.join(d, 'model.json')
+                if not d or not os.path.isfile(mp):
+                    return self.send(404, 'Projekts nav atrasts', 'text/plain; charset=utf-8')
+                c = load_cfg(); cos = companies(c)
+                co = (b.get('company') or '').strip()
+                if co:
+                    if co not in cos:
+                        return self.send(400, 'Nav tāda uzņēmuma.', 'text/plain; charset=utf-8')
+                    parent = cos[co]
+                else:
+                    parent = os.path.dirname(d)
+                m_src = json.load(open(mp, encoding='utf-8'))
+                old_nm = (m_src.get('projekts') or {}).get('modela_nosaukums') or m_src.get('nosaukums') or os.path.basename(d)
+                disp = str(b.get('name') or '').strip()[:120] or f'{old_nm} (kopija)'
+                fld = safe_name(b.get('folder') if b.get('folder') is not None else disp)
+                if not fld:
+                    return self.send(400, 'Ieraksti mapes nosaukumu', 'text/plain; charset=utf-8')
+                nd = os.path.join(parent, fld)
+                if os.path.exists(nd):
+                    return self.send(409, f'Mape „{fld}” jau ir', 'text/plain; charset=utf-8')
+                with LOCK:
+                    shutil.copytree(d, nd, ignore=shutil.ignore_patterns('rasejumi', 'eksports', 'nosutits.json', 'model.json.bak', '*.tmp'))
+                    bm_in = b.get('model') if isinstance(b.get('model'), dict) and 'W' in b.get('model') else None
+                    m = bm_in if bm_in is not None else json.load(open(os.path.join(nd, 'model.json'), encoding='utf-8'))
+                    m['id'] = fld; m['nosaukums'] = disp
+                    P = m.setdefault('projekts', {})
+                    P['modela_nosaukums'] = disp
+                    if co:
+                        P['uznemums'] = co
+                    mp_new = os.path.join(nd, 'model.json')
+                    tmp_m = mp_new + '.tmp'
+                    json.dump(m, open(tmp_m, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+                    os.replace(tmp_m, mp_new)
+                KEYS.clear(); scan(); k = key_of(nd)
+                threading.Thread(target=rebuild_pages, args=(os.path.join(nd, 'model.json'),), daemon=True).start()
+                return self.send(200, {'ok': True, 'key': k, 'name': disp, 'folder': fld, 'dir': nd})
             if p.startswith('/api/delete/'):   # projektu pārvieto uz <uzņēmums>/_dzestie (var atgūt, pārvelkot mapi atpakaļ)
                 d = path_for(p[12:])
                 if not d or not (os.path.isfile(os.path.join(d, 'model.json')) or os.path.isfile(os.path.join(d, 'lapa.html'))):

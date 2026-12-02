@@ -5199,9 +5199,86 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   document.querySelectorAll("#topLang button").forEach(b => b.onclick = () => { const n = clone(model); n.projekts = n.projekts || {}; n.projekts.lang = b.dataset.lg; view = null; commit(n); syncTb(); });
   $("tbAdr").onchange = () => { const n = clone(model); n.projekts = n.projekts || {}; n.projekts.adrese = $("tbAdr").value.split("\n").map(x => x.trim()).filter(Boolean); commit(n); syncTb(); };   // objekta adrese Skices rakstlaukumā; tukšs = bez adreses
   $("tbName").onchange = () => { const n = clone(model); n.projekts = n.projekts || {}; n.projekts.modela_nosaukums = $("tbName").value.trim(); commit(n); syncTb(); };
-  { // projekta nosaukuma labošana tieši galvenē (klikšķis uz #hName)
+  { // projekta nosaukuma + mapes maiņa un projekta kopēšana (tieši no redaktora galvenes)
     const hn = $("hName");
-    const editHName = () => {
+    const safeFld = s => String(s || "").trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, "").replace(/^[. ]+|[. ]+$/g, "").slice(0, 80);
+    const escH = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    async function openProjDlg(mode) {
+      const L = window.MM_LOCAL;
+      if (!L || !L.key) { if (mode === "rename") editHNameInline(); else status("Projektu kopēšana ir pieejama programmā „SBE projekti”."); return; }
+      let d = $("dProj");
+      if (!d) {
+        d = document.createElement("dialog"); d.id = "dProj"; document.body.appendChild(d);
+        const st = document.createElement("style");
+        st.textContent = "#dProj{width:min(440px,calc(100vw - 32px));border:1px solid var(--line2);border-radius:6px;padding:0;background:var(--paper);color:var(--ink);box-shadow:0 10px 40px rgba(0,0,0,.35)}#dProj::backdrop{background:rgba(20,22,25,.45)}#dProj form{padding:18px;display:grid;gap:11px}#dProj h3{margin:0;font-size:15.5px}#dProj label{display:grid;gap:4px;font-size:12px;color:var(--muted)}#dProj label.chk{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;font-size:12.5px;color:var(--ink);cursor:pointer}#dProj label.chk input{width:15px;height:15px;margin:0;flex:none;padding:0}#dProj input:not([type=checkbox]),#dProj select{width:100%;box-sizing:border-box;height:32px;padding:0 9px;border:1px solid var(--line2);border-radius:4px;background:var(--field);color:var(--ink);font:500 13px var(--f-ui)}#dProj input:focus,#dProj select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--acc-soft)}#dProj .note{margin:0;font-size:11.5px;color:var(--muted);line-height:1.35}#dProj .err{margin:0;font-size:12px;color:var(--bad)}#dProj .ft{display:flex;align-items:center;gap:8px;padding-top:4px}#dProj .ft .sp{flex:1}#dProj button{height:31px;padding:0 13px;border-radius:4px;border:1px solid var(--line2);background:var(--field);color:var(--ink);font:600 12.5px var(--f-ui);cursor:pointer}#dProj button:hover:not(:disabled){background:var(--hover)}#dProj button.pri{background:var(--accent);border-color:var(--accent);color:#fff}#dProj button.pri:hover:not(:disabled){background:#1a57bf}#dProj button:disabled{opacity:.5;cursor:progress}";
+        document.head.appendChild(st);
+      }
+      const isCopy = mode === "copy";
+      const curName = tbName(model) || model.id || "";
+      const curFld = L.folder || model.id || safeFld(curName);
+      const initName = isCopy ? (curName + " (kopija)") : curName;
+      const initFld = isCopy ? safeFld(curFld + "-kopija") : curFld;
+      d.innerHTML = `<form method="dialog" id="fProj">
+        <h3>${isCopy ? "Kopēt projektu" : "Projekta nosaukums un mape"}</h3>
+        <label>${isCopy ? "Jaunā projekta nosaukums" : "Projekta nosaukums (lapā un sarakstā)"}<input id="pjName" maxlength="120" required></label>
+        <label>Mapes nosaukums (ID)<input id="pjFld" maxlength="80" required></label>
+        ${isCopy ? '<label>Uzņēmums<select id="pjCo"></select></label><label class="chk"><input type="checkbox" id="pjOpen" checked> Atvērt kopiju redaktorā</label>' : ''}
+        <p class="note">${isCopy ? "Izveido jaunu projekta mapi ar pašreizējo modeli (ieskaitot nesaglabātās izmaiņas), variantiem un vizualizācijām. Eksporti netiek kopēti." : "Maina projekta nosaukumu rasējumos, projekta mapi datorā un rasējumu failu ID. Pašreizējās izmaiņas vienlaikus tiek saglabātas."}</p>
+        <p class="err" id="pjErr" hidden></p>
+        <div class="ft">${isCopy ? '' : '<button type="button" id="pjToCopy" title="Izveidot šī projekta kopiju jaunā mapē">Kopēt projektu…</button>'}<span class="sp"></span><button type="button" id="pjNo">Atcelt</button><button type="submit" class="pri" id="pjOk">${isCopy ? "Kopēt projektu" : "Saglabāt"}</button></div>
+      </form>`;
+      const iName = $("pjName"), iFld = $("pjFld"), err = $("pjErr"), ok = $("pjOk");
+      iName.value = initName; iFld.value = initFld;
+      let syncFld = isCopy || safeFld(curName).toLowerCase() === curFld.toLowerCase();
+      iName.oninput = () => { if (syncFld) iFld.value = safeFld(iName.value); };
+      iFld.oninput = () => { syncFld = false; };
+      if (!isCopy && $("pjToCopy")) $("pjToCopy").onclick = () => { d.close(); openProjDlg("copy"); };
+      $("pjNo").onclick = () => d.close();
+      if (isCopy) {
+        const selCo = $("pjCo");
+        selCo.innerHTML = L.company ? `<option value="${escH(L.company)}" selected>${escH(L.company)}</option>` : '<option value="">Pašreizējā mape</option>';
+        fetch("/api/projects").then(r => r.ok ? r.json() : null).then(j => {
+          if (!j || !j.companies || !j.companies.length) return;
+          selCo.innerHTML = j.companies.map(c => `<option value="${escH(c.name)}"${c.name === L.company ? " selected" : ""}>${escH(c.name)}</option>`).join("");
+        }).catch(() => {});
+      }
+      $("fProj").onsubmit = async e => {
+        e.preventDefault(); err.hidden = true; ok.disabled = true;
+        try {
+          const payload = { name: iName.value.trim(), folder: iFld.value.trim(), model };
+          if (isCopy && $("pjCo") && $("pjCo").value) payload.company = $("pjCo").value;
+          const r = await fetch((isCopy ? "/api/copy/" : "/api/rename/") + encodeURIComponent(L.key), {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+          });
+          if (!r.ok) throw new Error((await r.text()) || r.status);
+          const j = await r.json();
+          d.close();
+          if (isCopy) {
+            if ($("pjOpen") && $("pjOpen").checked && j.key) {
+              dirty = false;
+              location.href = "/edit/" + j.key;
+              return;
+            }
+            status(`Izveidota projekta kopija: ${j.name} (mape: ${j.folder}).`);
+          } else {
+            const n = clone(model);
+            n.id = j.folder; n.nosaukums = j.name;
+            n.projekts = n.projekts || {}; n.projekts.modela_nosaukums = j.name;
+            model = n; dirty = false;
+            if (L.setKey) L.setKey(j.key, j.folder, j.dir); else { L.key = j.key; L.folder = j.folder; L.dir = j.dir; }
+            hn.textContent = j.name;
+            document.title = j.name + " · Redaktors";
+            buttons(); panel(); syncTb(); render();
+            if (!$("razView").hidden) setTimeout(razBuild, 50);
+            status(`Projekts pārdēvēts: ${j.name} (mape: ${j.folder}).`);
+          }
+        } catch (ex) {
+          err.textContent = ex.message || String(ex); err.hidden = false;
+        } finally { ok.disabled = false; }
+      };
+      d.showModal(); iName.focus(); iName.select();
+    }
+    const editHNameInline = () => {
       if ($("hNameEd")) return;
       const old = tbName(model), inp = document.createElement("input");
       inp.id = "hNameEd"; inp.type = "text"; inp.value = old; inp.placeholder = "Projekta nosaukums";
@@ -5222,8 +5299,10 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       inp.addEventListener("blur", () => close(true));
       hn.hidden = true; hn.after(inp); inp.focus(); inp.select();
     };
-    hn.onclick = editHName;
-    hn.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); editHName(); } };
+    window.mmProjCopy = () => openProjDlg("copy");
+    window.mmProjRename = () => openProjDlg("rename");
+    hn.onclick = () => (window.MM_LOCAL && MM_LOCAL.key ? openProjDlg("rename") : editHNameInline());
+    hn.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); hn.onclick(); } };
   }
   const setLogo = v => { const n = clone(model); n.projekts = n.projekts || {}; if (v) n.projekts.logo = v; else delete n.projekts.logo; commit(n); syncTb(); };
   // ---- ražošanas režīma rakstlaukums: tie paši projekta lauki kā skicei, tāpēc abi režīmi ir sinhroni ----
