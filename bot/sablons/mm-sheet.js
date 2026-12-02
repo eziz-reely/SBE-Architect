@@ -428,16 +428,26 @@ function mmSheetFits(svg) {
 }
 function modelSheet(v) {
   const K = (window.AR && AR.projekts && AR.projekts.kompozicija);
-  if (K && K.on !== false) { MM_TBLN = 0; return modelSheetAt(v, 0); }
+  if (K && K.on !== false && !mmClassicK(K)) { MM_TBLN = 0; return modelSheetAt(v, 0); }
   let svg;
   for (const sc of [0, 150, 200, 250, 300]) { MM_TBLN = 0; svg = modelSheetAt(v, sc); if (mmSheetFits(svg)) break; }
   return svg;
 }
+// [MM] automātiskā kompozīcija ar tiem pašiem elementiem kā klasiskā lapa (stāvus, auto mērogs, bez griezuma/vizualizācijas) zīmē klasisko lapu:
+// nekas nemainās, kamēr nekas nav izslēgts; izslēgtais elements pazūd, un nākamie bloki pievelkas augšup (mērogs paliek)
+const MM_CLS = ["plan", "loft", "fas_south", "fas_west", "fas_north", "fas_east", "expl", "mat"];
+function mmClassicK(K) {
+  const E = K.elementi || [];
+  return K.orient !== "l" && (!K.merogs || K.merogs === "auto") && E.includes("plan") && E.every(id => MM_CLS.includes(id));
+}
 function modelSheetAt(v, scMin) {
   MM_TBLN = 0;
   const L = window.MM_LANG || "lv", tx = MM_TXT[L];
-  const lf = V.find(x => x.id === "A" && x.rev === v.rev + 1);
-  { const K = (window.AR && AR.projekts && AR.projekts.kompozicija); if (K && K.on !== false) return mmCompose(v, lf, L, K); }   // automātiskā kompozīcija; bez tās klasiskais izkārtojums
+  let lf = V.find(x => x.id === "A" && x.rev === v.rev + 1);
+  const KK = (window.AR && AR.projekts && AR.projekts.kompozicija), KC = KK && KK.on !== false && mmClassicK(KK) ? KK : null;
+  if (KK && KK.on !== false && !KC) return mmCompose(v, lf, L, KK);   // automātiskā kompozīcija; bez tās klasiskais izkārtojums
+  const on = id => !KC || (KC.elementi || []).includes(id);
+  if (!on("loft")) lf = null;
   const svg = el("svg", { viewBox: "0 0 297 420", class: "a3", role: "img", "aria-label": v.short || "Modelis" });
   el("rect", { width: 297, height: 420, fill: "#fff" }, svg);
   el("rect", { x: 20, y: 10, width: 267, height: 400, fill: "none", stroke: C.ink, "stroke-width": .5 }, svg);
@@ -453,21 +463,24 @@ function modelSheetAt(v, scMin) {
   const planBot = (g, y0) => { try { const hid = svg.isConnected; if (!hid) { svg.style.cssText = "position:absolute;visibility:hidden"; document.body.appendChild(svg); } const b = g.getBBox(); if (!hid) svg.remove(); return b && b.height ? y0 + (b.y + b.height) * k : 0; } catch (e) { return 0; } };   // plāna zīmējuma faktiskā apakšmala lapā (mm): virsraksts nedrīkst iet pāri asu burbuļiem un mēru ķēdēm
   let y = Math.max(PY + d + 29, planBot(svg.querySelector('g[data-block="plan"]'), PY) + 8);
   sheetHeading(svg, 26, y, 215, tx.plan);
-  mmTable(svg, TX, PY - 12, TW, tx.expl, tx.f1, mmRooms(v), L, polyArea(v.poly), [].concat(v.porch ? [{ name: v.porch.name || (L === "en" ? "Porch" : "Lievenis"), poly: v.porch.poly }] : [], (v.terraces || []).filter(t => !t.up && !t.pak)));
+  if (on("expl")) mmTable(svg, TX, PY - 12, TW, tx.expl, tx.f1, mmRooms(v), L, polyArea(v.poly), [].concat(v.porch ? [{ name: v.porch.name || (L === "en" ? "Porch" : "Lievenis"), poly: v.porch.poly }] : [], (v.terraces || []).filter(t => !t.up && !t.pak)));
 
   // 2) loft: tie paši ārējie izmēri kā 1. stāvam (mājas gabarīti, bez dublēšanas); sava telpu tabula blakus
   if (lf) {
     const LY = y + 27;
     cadPlan(el("g", { "data-block": "loft", transform: `translate(${PX} ${LY}) scale(${k})` }, svg), lf, { furniture: true, axes: true, levels: true, tag: "-loft", tags: false, axOff: 1650 });
-    mmTable(svg, TX, LY - 8, TW, tx.expl, tx.f2, mmRooms(lf), L);
+    if (on("expl")) mmTable(svg, TX, LY - 8, TW, tx.expl, tx.f2, mmRooms(lf), L);
     y = Math.max(LY + d + 27, planBot(svg.querySelector('g[data-block="loft"]'), LY) + 8);
     sheetHeading(svg, 26, y, 215, tx.loft);
   }
 
   // 3) four facades, two rows; long side left, gable right
   const rTop = (typeof roofGeo === "function" && roofGeo(v).ridgeTop) || 4000;
-  const row1 = y + 50, row2 = Math.max(row1 + 77, row1 + Math.ceil((2910 + rTop + 550) * k)), gx = Math.min(60 + w + 36, 229 - d);
-  const fas = (side, x, yy) => elevation(el("g", { "data-block": "elev-" + side, transform: `translate(${x} ${yy}) scale(${k})` }, svg), v, side, { levels: x < 100, noScale: x >= 100, ground: x < 100 && 46 + w + 36 > gx ? 600 : 0, title: `${tx.fas} ${sideAxes(v, side)}` });
+  let row1 = y + 50, row2 = Math.max(row1 + 77, row1 + Math.ceil((2910 + rTop + 550) * k));
+  const gx = Math.min(60 + w + 36, 229 - d);
+  const R1 = on("fas_south") || on("fas_west"), R2 = on("fas_north") || on("fas_east");
+  if (!R1) row2 = row1;   // pirmā rinda izslēgta: otrā pievelkas augšup
+  const fas = (side, x, yy) => on("fas_" + side) && elevation(el("g", { "data-block": "elev-" + side, transform: `translate(${x} ${yy}) scale(${k})` }, svg), v, side, { levels: x < 100, noScale: x >= 100, ground: x < 100 && 46 + w + 36 > gx ? 600 : 0, title: `${tx.fas} ${sideAxes(v, side)}` });
   fas("south", 46, row1); fas("west", gx, row1);
   fas("north", 46, row2); fas("east", gx, row2);
 
@@ -491,7 +504,9 @@ function modelSheetAt(v, scMin) {
   ARC.materials.push(...mmMatTones(L, PR));
   ARC.materials = ARC.materials.map(mmOri);   // fasādes sienu, pārkares un fascijas toņi (redaktora spainis)
   const matN = ARC.materials.length;
-  const fas2Bot = Math.max(row2 + 2910 * k, planBot(svg.querySelector('g[data-block="elev-north"]'), row2), planBot(svg.querySelector('g[data-block="elev-east"]'), row2));
+  const lastR = R2 ? row2 : R1 ? row1 : null, lastS = R2 ? ["north", "east"] : ["south", "west"];
+  const fas2Bot = lastR == null ? y : Math.max(lastR + 2910 * k, ...lastS.map(s => planBot(svg.querySelector(`g[data-block="elev-${s}"]`), lastR)));
+  if (!on("mat")) { ARC.materials = keep; mmTitleBlock(svg, v, lf, L); return svg; }
   const mg = materials(svg, 26, Math.ceil(fas2Bot) + 8, matN > 6 ? Math.ceil(matN / 2) : true);   // vienmēr skaidra atstarpe zem 2. rindas fasāžu virsrakstiem; vairāk nekā 6 rindas: divas kolonnas
   ARC.materials = keep;
   mg.querySelector("text").textContent = tx.matT;
