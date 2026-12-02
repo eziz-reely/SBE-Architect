@@ -4599,6 +4599,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
           stepBtns(field("Līdz jumtam", gap, (n, v) => { const w = S(n); w.gap = Math.max(0, Math.min(1500, Math.round(v))); fix(n); }), 10)
         );
       }
+      if (it.z1) dimNodes.splice(1, 0, field("Augstums", it.z1 - it.z0, (n, v) => { const w = S(n); w.z1 = w.z0 + Math.max(100, Math.round(v)); fix(n); }));   // loga augstums (apakša paliek)
       if (it.z1) dimNodes.push(field("Augša", it.z1, (n, v) => { S(n).z1 = v; fix(n); }));
       const trimNodes = [
         it.win ? iconSeg("Veids", it.kind || "hopper", ["fixed", "turn", "tilt", "hopper", "casement2", "slide2"].map(k => [k, icon("wk_" + k), KIND[k]]), (n, v) => { S(n).kind = v; }) : null,
@@ -4815,12 +4816,12 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
           setMods(f, arr);
         }, { 0: "Nav", hob2: "2 riņķi", hob4: "4 riņķi" }, "full"));
         // moduļu secība: ◀ ▶ pārbīda (L-veidā pāri stūrim starp A un B spārnu), skapīšus var pievienot un noņemt (kompaktas rindiņas čipi, lai augšējā josla neaizsedz plānu)
-        const ord = document.createElement("div"); ord.className = "full"; ord.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;align-items:center";
+        const ord = document.createElement("div"); ord.className = "full kord"; ord.style.cssText = "display:flex;flex-wrap:wrap;gap:3px;align-items:center;flex:1 1 420px;max-width:760px;margin:0";
         const cap = document.createElement("span"); cap.className = "sub-cap"; cap.style.cssText = "margin-right:4px;white-space:nowrap"; cap.textContent = isL ? "Secība (A → Stūris → B):" : "Secība:"; ord.appendChild(cap);
         const edit = fn => () => { const n = clone(model), f = B(n); const arr = eff.slice(); fn(arr); setMods(f, arr); commit(n); };
         let num = 0;
         eff.forEach((m, i) => {
-          const r = document.createElement("div"); r.className = "row";
+          const r = document.createElement("div"); r.className = "kchip";
           r.style.cssText = m === "corner"
             ? "display:inline-flex;gap:4px;align-items:center;padding:3px 8px;border-radius:6px;background:rgba(34,102,216,.14);border:1px solid rgba(34,102,216,.35);font-size:11.5px;font-weight:600"
             : "display:inline-flex;gap:3px;align-items:center;padding:2px 6px;border-radius:6px;background:var(--bg2);border:1px solid var(--line);font-size:11.5px";
@@ -4828,15 +4829,19 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
           t.textContent = m === "corner" ? `◆ Stūris` : `${++num}. ${KM[m]}`;
           r.appendChild(t);
           if (m !== "corner") {
-            const mb = (txt, ttl, ok, fn) => { const b2 = document.createElement("button"); b2.type = "button"; b2.textContent = txt; b2.title = ttl; b2.disabled = !ok; b2.style.cssText = "padding:1px 4px;font-size:10.5px;min-width:0;line-height:1.2"; b2.onclick = edit(fn); r.appendChild(b2); };
+            const mb = (txt, ttl, ok, fn) => { const b2 = document.createElement("button"); b2.type = "button"; b2.textContent = txt; b2.title = ttl; b2.disabled = !ok; b2.style.cssText = "padding:0 4px;font-size:10px;min-width:0;min-height:0;height:18px;line-height:1;border-radius:4px"; b2.onclick = edit(fn); r.appendChild(b2); };
             mb("◀", "Pārbīda atpakaļ", i > 0, a => { [a[i - 1], a[i]] = [a[i], a[i - 1]]; });
             mb("▶", "Pārbīda uz priekšu", i < eff.length - 1, a => { [a[i + 1], a[i]] = [a[i], a[i + 1]]; });
             if (m === "cab") mb("✕", "Noņem skapīti", true, a => { a.splice(i, 1); });
           }
           ord.appendChild(r);
         });
-        const add = document.createElement("button"); add.type = "button"; add.textContent = "+ Skapītis"; add.style.cssText = "padding:3px 8px;font-size:11.5px"; add.onclick = edit(a => { a.push("cab"); }); ord.appendChild(add);
-        g.append(ord);
+        const add = document.createElement("button"); add.type = "button"; add.textContent = "+ Skapītis"; add.style.cssText = "padding:0 8px;font-size:11px;min-height:0;height:22px;border-radius:6px"; add.onclick = edit(a => { a.push("cab"); }); ord.appendChild(add);
+        { const dt = document.createElement("details"); dt.className = "kordw"; dt.open = !!window._kOrdOpen; dt.ontoggle = () => { window._kOrdOpen = dt.open; };   // secība sakļauta: augšējā josla paliek zema
+          dt.style.cssText = "align-self:center;max-width:780px";
+          const sm = document.createElement("summary"); sm.textContent = `Secība (${eff.filter(m => m !== "corner").length}) ▾`; sm.title = "Moduļu secība: pārbīdīt, pievienot vai noņemt skapīšus";
+          sm.style.cssText = "cursor:pointer;list-style:none;display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:6px;border:1px solid var(--line);background:var(--field);font-size:11.5px;color:var(--ink);white-space:nowrap";
+          cap.remove(); ord.style.marginTop = "4px"; dt.append(sm, ord); g.append(dt); }
         const nt = document.createElement("p"); nt.className = "note full"; nt.textContent = isL ? "Velc zilos punktus uz tehnikas plānā (vai ar ◀ ▶ šeit), lai pārvietotu to pa virsmu vai pāri stūrim uz otru spārnu. Abus garumus maina laukos vai velkot malas; R pagriež par 90°." : "Velc zilos punktus uz tehnikas plānā (vai ar ◀ ▶ šeit), lai pārkārtotu to pa virsmu. Garumu maina laukā vai velkot malu."; g.append(nt);
       }
       if (nm === "Ci") g.append(field("Rādiuss, mm", base[3], (n, v) => { B(n)[3] = v; }));
