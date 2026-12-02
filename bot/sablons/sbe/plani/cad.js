@@ -649,6 +649,8 @@ function fitInFrame(svg) {
   const boxOf = g => { const r = g.getBoundingClientRect(); if (!r.width || !r.height) return null; const a = new DOMPoint(r.x, r.y).matrixTransform(inv), b = new DOMPoint(r.x + r.width, r.y + r.height).matrixTransform(inv); return [a.x, a.y, b.x, b.y]; };
   const hit = (p, q) => Math.min(p[2], q[2]) - Math.max(p[0], q[0]) > 0.5 && Math.min(p[3], q[3]) - Math.max(p[1], q[1]) > 0.5;
   const all = [...svg.querySelectorAll(":scope > g")];
+  const unclip = mmHideClipped(svg);   // apgrieztas šraffūras (clip-path) robežkastē skaitītos pilnā izmērā: mērot paslēpj
+  try {
   svg.querySelectorAll(":scope > g[data-block]").forEach(g => {
     if (!/^(elev-|sec-|det-|plan|loft)/.test(g.getAttribute("data-block"))) return;   // tabulām un specifikācijām ir neredzamas daļas ārpus rāmja (apgriešanas taisnstūri), tās neaiztiek
     const bx = boxOf(g); if (!bx) return; const a = { x: bx[0], y: bx[1] }, b = { x: bx[2], y: bx[3] };
@@ -664,6 +666,13 @@ function fitInFrame(svg) {
     else if (!t.trim()) g.setAttribute("transform", `translate(${+dx.toFixed(2)} ${+dy.toFixed(2)})`);
     else g.setAttribute("transform", `translate(${+dx.toFixed(2)} ${+dy.toFixed(2)}) ` + t);
   });
+  } finally { unclip(); }
+}
+// [MM] elementi ar clip-path (sienu šraffūra u.c.) getBBox/getBoundingClientRect dod neapgriezto, ļoti lielu kasti: uz mērīšanas brīdi tos paslēpj; atgriež atjaunošanas funkciju
+function mmHideClipped(root) {
+  const hid = [...root.querySelectorAll("g[data-block] [clip-path]")].filter(e => e.style.display !== "none");
+  hid.forEach(e => { e.style.display = "none"; });
+  return () => hid.forEach(e => { e.style.display = ""; });
 }
 // [MM] pēc lapas ievietošanas dokumentā (vajag getBBox): fasāžu bloks ar visiem mēriem un atzīmēm nedrīkst iziet ārpus lapas rāmja
 // un uzbraukt kaimiņam, tad automātiski pabīda (lapas mm); pēc tam zemes līnija starp nobīdītiem blokiem paliek viena
@@ -673,6 +682,9 @@ function fitFasBlocks(svg) {
   const B = [...svg.querySelectorAll("g[data-block^=elev-]")].map(g => { const m = re.exec(g.getAttribute("transform") || ""), side = g.getAttribute("data-block").slice(5); return m && { g, side, tx: +m[1], ty: +m[2], k: +m[3] }; }).filter(Boolean);
   if (!B.length) return;
   const moved = new Set();
+  const FOf = (window.AR && AR.projekts && AR.projekts.fasOff) || {}, MP = window.MODEL_SHEET ? "" : "ar:";   // nobīdes glabā atsevišķi katram režīmam (Skice / AR)
+  const usr = b => !!+FOf[MP + b.side];   // lietotājs bloku pabīdījis pats: automātika to vairs neatgrūž (mēru robežkaste mēdz būt platāka par redzamo)
+  const unclip = mmHideClipped(svg);
   try {
     const vb = svg.viewBox && svg.viewBox.baseVal, LFT = 22, RGT = (vb && vb.width ? vb.width : 420) - 12, GAP = 4;
     const extOf = b => { const bb = b.g.getBBox(); return [b.tx + b.k * bb.x, b.tx + b.k * (bb.x + bb.width)]; };
@@ -680,13 +692,12 @@ function fitFasBlocks(svg) {
     Object.values(rows).forEach(row => {
       row.sort((p, q) => p.tx - q.tx);
       const mv = (b, d) => { if (Math.abs(d) < 0.05) return; b.tx += d; b.g.setAttribute("transform", `translate(${b.tx} ${b.ty}) scale(${b.k})`); moved.add(b.side); };
-      row.forEach((b, i) => { const [l] = extOf(b); if (i === 0 && l < LFT) mv(b, LFT - l); if (i > 0) { const pr = extOf(row[i - 1])[1]; if (l < pr + GAP) mv(b, pr + GAP - l); } });
+      row.forEach((b, i) => { const [l] = extOf(b); if (i === 0 && l < LFT && !usr(b)) mv(b, LFT - l); if (i > 0 && !usr(b)) { const pr = extOf(row[i - 1])[1]; if (l < pr + GAP) mv(b, pr + GAP - l); } });
       const over = extOf(row[row.length - 1])[1] - RGT, room = extOf(row[0])[0] - LFT;
       if (over > 0 && room > 0) row.forEach(b => mv(b, -Math.min(over, room)));
     });
-  } catch (_) { /* lapa nav renderēta (nav getBBox) */ }
+  } catch (_) { /* lapa nav renderēta (nav getBBox) */ } finally { unclip(); }
   // nobīdītiem blokiem zemes līnija paliek viena: tukšumu starp blokiem savieno ar vienu līniju
-  const FOf = (window.AR && AR.projekts && AR.projekts.fasOff) || {}, MP = window.MODEL_SHEET ? "" : "ar:";   // nobīdes glabā atsevišķi katram režīmam (Skice / AR)
   B.forEach(a => B.forEach(b => {
     if (a === b || Math.abs(a.ty - b.ty) > 1 || b.tx <= a.tx || !(FOf[MP + a.side] || FOf[MP + b.side] || moved.has(a.side) || moved.has(b.side))) return;
     const la = a.g.querySelector('line[data-keep][stroke-width="45"]'), lb = b.g.querySelector('line[data-keep][stroke-width="45"]');

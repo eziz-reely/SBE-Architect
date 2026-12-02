@@ -22,10 +22,11 @@ const mmRooms = v => v ? v.rooms.filter(rm => !rm.void) : [];
 const mmNum = (x, d = 2) => x.toFixed(d).replace(".", ",");
 
 // room table: dark header, numbered rows, total
-let MM_TBLN = 0;
+let MM_TBLN = 0, MM_TMAX = null;   // MM_TMAX: tabulas labā robeža (rakstlaukuma kreisā mala, lapas mm)
 function mmTable(svg, x, y, w, title, sub, rooms, L, foot, outs) {
   const ti = MM_TBLN++, TO = ((((window.AR && AR.projekts) || {}).tblOff) || {})[(window.MODEL_SHEET ? "" : "ar:") + ti] || [0, 0];   // eksplikācijas tabulu var pabīdīt (projekts.tblOff, lapas mm); atslēga = tabulas kārtas nr.
-  const g = el("g", { "data-block": "schedule", "data-tbl": ti, transform: `translate(${x + TO[0]} ${y + TO[1]})` }, svg), RH = 5;
+  const XX = MM_TMAX != null ? Math.max(22, Math.min(x + TO[0], MM_TMAX - w)) : x + TO[0];   // [MM] tabula nekad neiet rakstlaukumā (arī pēc pabīdīšanas)
+  const g = el("g", { "data-block": "schedule", "data-tbl": ti, transform: `translate(${XX} ${y + TO[1]})` }, svg), RH = 5;
   el("rect", { width: w, height: 6.5, fill: MM_DARK }, g);
   T_(g, 2, 4.4, title, { fs: 2.4, fw: 700, ls: .45, fill: "#fff" });
   T_(g, w - 2, 4.4, sub, { fs: 2.1, a: "end", fill: "#d9d4ca" });
@@ -215,10 +216,13 @@ function mmBlockSizes(v, lf, L, K, SC, aw, vizBlk) {
   const k = 1 / SC, RG = roofGeo(v), ids = (K.elementi || []).filter(id => id !== "viz"), out = [];
   const eave = RG.eEdge + RG.thV;
   // plāna un gar X ass fasāžu (dienvidu, ziemeļu) kreisā mala ir viena: ēkas kreisā siena stāv vienā vertikālē (M = kopīgā kreisā josla, mm)
-  const PE = mmPlanExt(v), FM = Math.max(3200, 2800 + PE.l);
+  // [MM] joslas cieši pēc tā, kas tur tiešām ir: plānam asu apļi ~2,3 m no sienas, fasādei līmeņu atzīmes ~2,3 m pa kreisi un augstuma mērs ~1,7 m pa labi
+  const PE = mmPlanExt(v), FM = Math.max(2500, 2500 + PE.l);
   ids.forEach(id => {
-    if (id === "plan" || (id === "loft" && lf)) { const e = mmPlanExt(v); out.push({ id, w: (v.W + (FM - 2800) + e.r + 5600) * k, h: (v.D + e.t + e.b + 7100) * k + 8, el: FM - 2800, et: e.t }); }
-    else if (/^fas_/.test(id)) { const sd = id.slice(4), gb = sd === "east" || sd === "west", sp = gb ? v.D : v.W; out.push({ id, w: (sp + (gb ? 5400 : FM + 2200)) * k, h: (RG.ridgeTop + 3750) * k + 4, fm: gb ? 3200 : FM }); }
+    if (id === "plan" || (id === "loft" && lf)) { const e = mmPlanExt(v); out.push({ id, w: (FM + v.W + e.r + 2500) * k, h: (v.D + e.t + e.b + 7100) * k + 8, el: FM - 2800, et: e.t }); }
+    else if (/^fas_/.test(id)) { const sd = id.slice(4), gb = sd === "east" || sd === "west", sp = gb ? v.D : v.W;
+      out.push(gb ? { id, w: (2400 + sp + 2200) * k, h: (RG.ridgeTop + 3750) * k + 4, fm: 2400 }
+        : { id, w: (FM + sp + 1800 + Math.max(PE.l, PE.r)) * k, h: (RG.ridgeTop + 3750) * k + 4, fm: FM }); }   // garās fasādes ar plānu vienā vertikālē (kopīgā kreisā josla FM)
     else if (id === "griez") mmSkSecs(v).forEach((q, j) => { const sp = q.s.o === "v" ? v.D : v.W; out.push({ id, si: j, w: (sp + 5400) * k, h: (RG.ridgeTop + 2600) * k + 8 }); });   // katrs izvēlētais griezums savs bloks
     else if (id === "expl") { const nr = mmRooms(v).length + (lf ? mmRooms(lf).length + 2 : 0); out.push({ id, w: 66, h: 6.5 + (nr + 2) * 5 + 12 }); }
     else if (id === "mat") { const n = mmMatList(L).length, cols = Math.max(1, Math.min(Math.ceil(n / 3), Math.floor((aw || 220) / 78))), R = Math.max(3, Math.ceil(n / cols)); out.push({ id, w: Math.max(80, cols * 78), h: 12 + Math.min(n, R) * 11 + 5, R }); }   // kolonnu skaits ierobežots ar lapas platumu, rindu skaits kolonnā aug (citādi lapa nesaietilpa un palika tukša)
@@ -372,9 +376,9 @@ function mmCompose(v, lf, L, K) {
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "a3", role: "img", "aria-label": v.short || "Modelis" });
   el("rect", { width: W, height: H, fill: "#fff" }, svg);
   el("rect", { x: 20, y: 10, width: W - 30, height: H - 20, fill: "none", stroke: C.ink, "stroke-width": .5 }, svg);
-  const TW = land ? 62 : 40, TX = W - 10 - TW;
+  const TW = land ? 62 : 40, TX = W - 10 - TW; MM_TMAX = TX - 2;
   const area = [24, 14, TX - 24 - 3, H - 28], lay = mmLayout(v, lf, L, K, area, 6);
-  if (!lay) { T_(svg, area[0] + 4, area[1] + 20, L === "en" ? "Selected elements do not fit on the sheet. Remove some or switch orientation." : "Izvēlētie elementi nesaietilpst lapā. Noņem kādu vai maini lapas virzienu.", { fs: 3.2, fill: "#b3261e" }); mmTitleFlow(svg, v, lf, L, [TX, 10, TW, H - 20]); return svg; }
+  if (!lay) { T_(svg, area[0] + 4, area[1] + 20, L === "en" ? "Selected elements do not fit on the sheet. Remove some or switch orientation." : "Izvēlētie elementi nesaietilpst lapā. Noņem kādu vai maini lapas virzienu.", { fs: 3.2, fill: "#b3261e" }); MM_TMAX = null; mmTitleFlow(svg, v, lf, L, [TX, 10, TW, H - 20]); return svg; }
   const SC = lay.SC, k = 1 / SC; window.MM_SCALE = SC;
   const heading = (b, t) => sheetHeading(svg, b.x + 2, b.y + b.h - 2.5, b.w - 4, t, `M 1:${SC}`);
   let firstFas = true;
@@ -408,6 +412,7 @@ function mmCompose(v, lf, L, K) {
   if (lay.viz && K.viz && K.viz.src) { const z = lay.viz;
     el("image", { href: K.viz.src, x: z.x, y: z.y, width: z.w, height: z.h, preserveAspectRatio: "xMidYMid meet", "data-block": "viz-sheet" }, svg);
     el("rect", { x: z.x, y: z.y, width: z.w, height: z.h, fill: "none", stroke: C.ink, "stroke-width": .25 }, svg); }
+  MM_TMAX = null;
   mmTitleFlow(svg, v, lf, L, [TX, 10, TW, H - 20]);
   return svg;
 }
