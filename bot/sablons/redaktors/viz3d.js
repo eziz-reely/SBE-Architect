@@ -218,8 +218,8 @@
         const me = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 40, bevelEnabled: false }), leafM); me.applyMatrix4(new THREE.Matrix4().makeBasis(u, upv, o3).setPosition(O.clone().addScaledVector(o3, -85 + SH))); grp.add(me);
       };
       const longBar = (w = 22, y0 = 500, y1 = 1600) => { const hx = hl ? Wd - 240 : 240; [y0 + 150, y1 - 150].forEach(y => bx(hx, y, 14, 14, -45, 25, steel)); bx(hx, (y0 + y1) / 2, w, y1 - y0, 25, 25 + w * .7, steel); };
-      const blackHandle = () => {   // melns rokturis: kvadrāta rozete + svira, zem tās cilindra rozete
-        const cx = lk + sg * 90;
+      const blackHandle = (off = 200) => {   // melns rokturis: kvadrāta rozete + svira, zem tās cilindra rozete (pilnam metālam pilnībā vērtnes laukā aiz 110/150 mm rievām)
+        const cx = lk + sg * off;
         bx(cx, 1050, 60, 60, -45, -37, BK); bx(cx, 1050, 14, 14, -37, 10, BK); bx(cx + sg * 70, 1050, 150, 16, 10, 26, BK);
         bx(cx, 955, 60, 60, -45, -37, BK);
         const cyl = new THREE.Mesh(new THREE.CylinderGeometry(15, 15, 6, 20), steel); cyl.applyMatrix4(new THREE.Matrix4().makeBasis(u, o3, upv).setPosition(O.clone().addScaledVector(u, cx).addScaledVector(upv, 955).addScaledVector(o3, -34 + SH))); grp.add(cyl);
@@ -233,12 +233,12 @@
         if (ST === "metals") {
           leaf([]);
           [110, 150].forEach((e, k) => { const t = k ? 4 : 7, m_ = k ? leafM : dark; ex(rect(e, e, Wd - e, Hd - e), rect(e + t, e + t, Wd - e - t, Hd - e - t), -45, -44, m_); });   // iefrēzētas rievas
-          blackHandle();
+          blackHandle(200);
         } else if (ST === "metlogs") {
           const gw = Math.round(Wd * .2), gx = Wd / 2 - gw / 2 - sg * Wd * .06, G = rect(gx, 302, gx + gw, Math.min(Hd - 140, 1938));
           leaf([G]); glass(G);
           ex(rect(gx - 22, 280, gx + gw + 22, Math.min(Hd - 118, 1960)), rect(gx, 302, gx + gw, Math.min(Hd - 140, 1938)), -45, -36, BK);   // melns loga rāmis
-          blackHandle();
+          blackHandle(115);
         } else if (ST === "dekors") {
           const gw = Math.round(Wd * .42), gx = hl ? 140 : Wd - 140 - gw, H_ = [1150, 1400, 1650, 1900].filter(z => z + 90 <= Hd - 100).map(z => rect(gx, z, gx + gw, z + 90));
           leaf(H_); H_.forEach(glass);
