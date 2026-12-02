@@ -1870,6 +1870,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     if (/^rect0?$/.test(pamMode || "") && !e.ctrlKey && !e.metaKey && !e.altKey && (/^[0-9.,;xX*]$/.test(e.key) || e.key === "Enter" || e.key === "Backspace" || e.key === "Escape")) { e.preventDefault(); toFrame({ mmKey: { key: e.key } }); return; }
     if (pst && !e.ctrlKey && !e.metaKey && !e.altKey && (/^Arrow(Left|Right|Up|Down)$/.test(e.key) || e.key === "Delete" || e.key === "Escape")) { e.preventDefault(); if (e.key === "Escape") { pst = null; toFrame({ mmPst: null }); panel(); } else pstKey(e.key, e.shiftKey); return; }
     if (/^Arrow(Left|Right|Up|Down)$/.test(e.key) && sel && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); toFrame({ mmKey: { key: e.key, shiftKey: e.shiftKey } }); return; }   // bultiņas strādā arī tad, ja fokuss nav rasējumā
+    if (/^[fF]$/.test(e.key) && sel && sel.k === "win" && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); toFrame({ mmFlip: "win" }); return; }
     if (e.key === "Escape" && moveOn) { setMove(false); railSync(); }
     if (e.key === "Escape" && placing) { endPlace(); toFrame({ mmPlace: null }); }
     else if (e.key === "Escape" && sel) { sel = null; panel(); toFrame({ mmDesel: 1 }); }
@@ -1928,7 +1929,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     { n: "Izlietne", s: "600 × 450", e: ["basin", 0, 0, 600, 450, "n"], w: 600, h: 450, ic: "bas" },
     { n: "Pods iebūvējams", s: "piekarams, 430 × 540", e: ["toilet", 0, 0, 1], center: true, ic: "wc" },
     { n: "Pods klasisks", s: "ar tvertni, 450 × 660", e: ["toilet", 0, 0, 1, null, "k"], center: true, ic: "wck" },
-    { n: "Duša", s: "900 × 900", e: ["shower", 0, 0, 900, ["n", "w"], 900, { galva: "siena" }], w: 900, h: 900, ic: "sh" },
+    { n: "Duša ar paliktni", s: "900 × 900", e: ["shower", 0, 0, 900, ["n", "w"], 900, { galva: "siena" }], w: 900, h: 900, ic: "sh" },
+    { n: "Duša ar trapu", s: "900 × 1200 · bez paliktņa", e: ["shower", 0, 0, 900, ["e"], 1200, { veids: "traps", galva: "siena" }], w: 900, h: 1200, ic: "sht" },
     { n: "Veļasmašīna", s: "600 × 600", e: ["washer", 0, 0], w: 600, h: 600, ic: "wm" },
     // papildu mēbeles un tehnika (veidi un izmēri no egmalt/house-planner kataloga, MIT)
     ...[["Kumode", 1000, 450, "kumode", "fx1"], ["Grāmatplaukts", 800, 350, "plaukts", "fx1"], ["Apavu skapis", 800, 320, "apavi", "fx1"], ["Pakaramais", 1000, 350, "pakaramais", "fx1"], ["Žurnālgalds", 1100, 600, "zgalds", "fx2"], ["TV galdiņš", 1600, 420, "tvgalds", "fx2"], ["Biroja krēsls", 650, 650, "bkresls", "fx2"], ["Augs", 450, 450, "augs", "fx2"],
@@ -1979,6 +1981,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     wc: '<rect x="7.5" y="3" width="9" height="2" rx=".8"/><path d="M7.5 5c-.4 5 .3 10.5 2.2 13.3Q10.8 20.5 12 20.5t2.3-2.2C16.2 15.5 16.9 10 16.5 5z"/><path d="M9.7 8.5c-.3 3.5.3 7.5 2.3 9 2-1.5 2.6-5.5 2.3-9z"/>',
     wck: '<rect x="6.5" y="2.5" width="11" height="5" rx="1"/><circle cx="12" cy="5" r=".8"/><path d="M8 7.5c-.3 4.3.3 9 1.9 11.3Q10.9 21 12 21t2.1-2.2C15.7 16.5 16.3 11.8 16 7.5z"/><path d="M9.9 10.2c-.2 3 .3 6.3 2.1 7.6 1.8-1.3 2.3-4.6 2.1-7.6z"/>',
     sh: '<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 4l6.6 6.6M20 4l-6.6 6.6M4 20l6.6-6.6M20 20l-6.6-6.6"/><circle cx="12" cy="12" r="2"/>',
+    sht: '<rect x="4" y="3.5" width="16" height="17" rx="1" stroke-dasharray="2.5 2"/><rect x="7" y="6" width="10" height="2.4" rx=".8"/><path d="M4 3.5l3 2.5M20 3.5l-3 2.5M4 20.5l3-12.1M20 20.5l-3-12.1"/>',
     wm: '<rect x="5" y="3.5" width="14" height="17" rx="1.5"/><circle cx="12" cy="13" r="4.5"/><path d="M8 6.5h3"/>',
     f_kumode: '<rect x="3" y="7" width="18" height="10" rx="1"/><path d="M9 7v10M15 7v10"/>', f_plaukts: '<rect x="3" y="8" width="18" height="8" rx="1"/><path d="M3 10.5h18M9 8v8M15 8v8"/>', f_apavi: '<rect x="3" y="8" width="18" height="8" rx="1"/><path d="M3 12h18M12 8v8"/>',
     f_pakaramais: '<rect x="3" y="8" width="18" height="8" rx="1"/><path d="M5 12h14M8 9.5l1 5M12 9.5l1 5M16 9.5l1 5"/>', f_zgalds: '<rect x="3" y="7" width="18" height="10" rx="1"/><rect x="5.5" y="9.5" width="13" height="5" rx=".5"/>', f_tvgalds: '<rect x="2.5" y="9" width="19" height="6" rx="1"/><path d="M2.5 13h19M9 13v2M15 13v2"/>',
@@ -2166,7 +2169,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   $("bTopRaz").onclick = () => { if ($("razView").hidden) $("bKarkass").click(); };   // režīmu poga: ieslēdz ražošanu
   $("bTbMode").onclick = () => { if (!$("razView").hidden) $("razX").click(); };   // režīmu poga: atpakaļ uz skici   // ražošanas režīms (karkass un tāme) augšējā joslā   // 3D skats arī augšējā joslā blakus rakstlaukumam
   function startGuide(o) { const b = [...document.querySelectorAll("#libOpen button")].find(x => x.textContent.startsWith(o === "h" ? "Horiz." : "Vert.")); if (b && onBtn !== b) b.click(); }
-  { const GR = [["Guļamistaba", ["bed", "bed1", "ns", "wr"]], ["Dzīvojamā", ["sofa", "sofaL", "arm", "tbl", "ci", "ch", "desk", "tv"]], ["Virtuve un vannas istaba", ["kit", "ctr", "ksink", "bas", "wc", "wck", "sh", "wm"]], ["Kāpnes", ["st", "stL", "stR"]], ["Glabāšana un priekšnams", "fx1"], ["Dzīvojamā, kabinets", "fx2"], ["Tehnika un vannas istaba", "fx3"], ["Apkure", "fx4"]], host = $("libFurn");
+  { const GR = [["Guļamistaba", ["bed", "bed1", "ns", "wr"]], ["Dzīvojamā", ["sofa", "sofaL", "arm", "tbl", "ci", "ch", "desk", "tv"]], ["Virtuve un vannas istaba", ["kit", "ctr", "ksink", "bas", "wc", "wck", "sh", "sht", "wm"]], ["Kāpnes", ["st", "stL", "stR"]], ["Glabāšana un priekšnams", "fx1"], ["Dzīvojamā, kabinets", "fx2"], ["Tehnika un vannas istaba", "fx3"], ["Apkure", "fx4"]], host = $("libFurn");
     const normQ = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     GR.forEach(([gn, ics]) => { const h = document.createElement("p"); h.className = "grp"; h.textContent = gn; h.dataset.gn = gn; host.appendChild(h);
       FURN_LIB.filter(f => typeof ics === "string" ? f.grp === ics : ics.includes(f.ic)).forEach(f => {
@@ -2443,6 +2446,9 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       if (k === "door" && cnt === 1) {
         items.push({ label: "Apgriezt vēršanos", ic: "flip", kbd: "F", run: () => toFrame({ mmFlip: "side" }) });
         items.push({ label: "Mainīt eņģu pusi", ic: "flip", kbd: "H", run: () => toFrame({ mmFlip: "hinge" }) });
+      }
+      if (k === "win" && cnt === 1) {
+        items.push({ label: "Spogulis (apmainīt daļas / eņģes)", ic: "flip", kbd: "F", run: () => toFrame({ mmFlip: "win" }) });
       }
       if (["furn", "win", "door"].includes(k)) {
         if (items.length) items.push("-");
@@ -4373,6 +4379,20 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       const j = wPart, pt = two ? P2[j] : null;
       const kd = two ? pt.kind : it.kind === "parts" ? "tilt" : it.kind;
       const hv = two ? (pt.hinge || "l") : ((it.hinge === "e") === sl ? "r" : "l");
+      const flipWBtn = (two || ["turn", "tilt"].includes(kd)) ? (() => {
+        const b = document.createElement("button"); b.type = "button"; b.style.cssText = "display:inline-flex;align-items:center;gap:4px";
+        b.title = two ? "Spogulis (F): apmaina loga daļu secību, platumus un eņģu pusi" : "Spogulis (F): apmaina eņģu pusi";
+        b.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/></svg><span>Spogulis</span>';
+        b.onclick = () => {
+          const n = clone(model), w = S(n);
+          if (w.parts && w.parts.length >= 2) {
+            w.parts = w.parts.slice().reverse().map(p => Object.assign({}, p, { hinge: p.hinge === "r" ? "l" : "r" }));
+            wPart = w.parts.length - 1 - wPart;
+          } else w.hinge = w.hinge === "e" ? "s" : "e";
+          commit(n);
+        };
+        return b;
+      })() : null;
       const gSash = pGrp(
         iconSeg("Daļas", two ? (sym ? "2s" : "2") : "1", [["1", icon("wp_1"), "1 daļa"], ["2", icon("wp_2"), "2 daļas"], ["2s", icon("wp_2s"), "50/50"]], (n, v) => {
           const w = S(n), was2 = w.parts && w.parts.length === 2;
@@ -4385,7 +4405,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         two ? field("Daļas plat.", pt.len, (n, v) => { const w = S(n); if (!w.parts || w.parts.length !== 2) return; v = Math.max(200, Math.min(w.len - 200, v)); w.parts[j].len = v; w.parts[1 - j].len = w.len - v; }) : null,
         iconSeg(two ? (j ? "Labā" : "Kreisā") : "Veids", kd, [["fixed", icon("wk_fixed"), "Neverams"], ["turn", icon("wk_turn"), "Vērams"], ["tilt", icon("wk_tilt"), "Vēr.-gāž."], ["hopper", icon("wk_hopper"), "Gāžams"], ["casement2", icon("wk_casement2"), "Divvērtņu", two], ["slide2", icon("wk_slide2"), "Bīdāms", two]],
           (n, v) => { const w = S(n); if (two) w.parts[j].kind = v; else w.kind = v; }),
-        ["turn", "tilt"].includes(kd) ? iconSeg("Eņģes", hv, [["l", icon("wh_l"), H.l], ["r", icon("wh_r"), H.r]], (n, v) => { const w = S(n); if (two) w.parts[j].hinge = v; else w.hinge = (v === "l") === sl ? "s" : "e"; }) : null
+        ["turn", "tilt"].includes(kd) ? iconSeg("Eņģes", hv, [["l", icon("wh_l"), H.l], ["r", icon("wh_r"), H.r]], (n, v) => { const w = S(n); if (two) w.parts[j].hinge = v; else w.hinge = (v === "l") === sl ? "s" : "e"; }) : null,
+        flipWBtn
       );
       // 3. grupa — Apdare un krāsas (aplodas + kompakti krāsu lauki tikai šim logam)
       const CF = (lab, ttl, kc, kr, def) => {
@@ -4615,67 +4636,120 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         inpL.appendChild(inp);
         g.append(pLab, inpL);
       }
-      if (nm === "shower") {   // duša: platums, dziļums (garāku var arī pastiept aiz malas), stikla siena, dušas galva, maisītājs un pozīcija uz sienas
+      if (nm === "shower") {   // duša: 2 veidi (ar paliktni / ar trapu), stikla siena katrā no 4 pusēm, izmēri, dušas galva, maisītājs un pozīcija uz sienas
         const sh = f => { if (f[4] == null) f[4] = []; if (!(+f[5])) f[5] = f[3]; if (!f[6] || typeof f[6] !== "object") f[6] = {}; return f; };
         const clampPos = f => { const o2 = f[6]; if (!o2 || !o2.pos) return; const gl = f[4] || [], wl = ["n", "e", "s", "w"].includes(o2.siena) ? o2.siena : (["n", "w", "e", "s"].find(q => !gl.includes(q)) || "n"); const L = wl === "n" || wl === "s" ? +f[3] : (+f[5] || +f[3]), lm = Math.max(0, Math.floor((L / 2 - 160) / 10) * 10); const v = Math.max(-lm, Math.min(lm, Math.round(+o2.pos / 10) * 10)); if (v) o2.pos = v; else delete o2.pos; };
         const o = base[6] && typeof base[6] === "object" ? base[6] : {};
+        const traps = o.veids === "traps";
+        h.textContent = traps ? "Duša ar trapu" : "Duša ar paliktni";
         const showMais = o.mais != null ? o.mais !== 0 : !!o.galva;
+        const DIRS = ["n", "e", "s", "w"], DN = { n: "Augša", e: "Labā", s: "Apakša", w: "Kreisā" }, DA = { n: "↑", e: "→", s: "↓", w: "←" };
+        const deg = (() => { let a = 0, q = it; while (q && q[0] === "_rot") { a += +q[1] || 0; q = q[4]; } return a; })();
+        const rotStep = ((Math.round(deg / 90) % 4) + 4) % 4;
+        const locToScr = loc => DIRS[(DIRS.indexOf(loc) + rotStep) % 4];
+        const scrToLoc = scr => DIRS[(DIRS.indexOf(scr) - rotStep + 4) % 4];
+        const actGlass = o.stikls === 0 ? [] : (base[4] || []).filter(s => DIRS.includes(s));
+        const actGlassScr = new Set(actGlass.map(locToScr));
         g.append(
           field("Platums, mm", base[3], (n, v) => { const f = sh(B(n)); f[3] = Math.max(600, v); clampPos(f); }),
           field("Dziļums, mm", +base[5] || base[3], (n, v) => { const f = sh(B(n)); f[5] = Math.max(600, v); clampPos(f); })
         );
-        g.append(
-          field("Stikla siena", o.stikls === 0 ? "0" : "1", (n, v) => { const f = sh(B(n)); if (v === "0") f[6].stikls = 0; else delete f[6].stikls; }, { 1: "Ir", 0: "Nav" }),
+        // Veids: ar paliktni vai ar trapu
+        const vLab = document.createElement("label"); vLab.className = "shseg";
+        const vCap = document.createElement("span"); vCap.className = "sgc"; vCap.innerHTML = "<b>Veids</b>";
+        const vSeg = document.createElement("div"); vSeg.className = "seg"; vSeg.style.gridTemplateColumns = "repeat(2, auto)";
+        [["paliktnis", "Ar paliktni"], ["traps", "Ar trapu"]].forEach(([vk, txt]) => {
+          const b2 = document.createElement("button"); b2.type = "button"; b2.textContent = txt;
+          b2.setAttribute("aria-pressed", String((vk === "traps") === traps));
+          b2.onclick = () => {
+            const n2 = clone(model), f = sh(B(n2));
+            if (vk === "traps") f[6].veids = "traps"; else delete f[6].veids;
+            commit(n2);
+          };
+          vSeg.appendChild(b2);
+        });
+        vLab.append(vCap, vSeg);
+        // Stikla siena: neatkarīgi ieslēdzama/izslēdzama katrā no 4 pusēm (ekrāna virzienos)
+        const gLab = document.createElement("label"); gLab.className = "shseg";
+        const gNames = DIRS.filter(sd => actGlassScr.has(sd)).map(sd => DN[sd]);
+        const gCap = document.createElement("span"); gCap.className = "sgc";
+        gCap.innerHTML = `<b>Stikls</b><span class="sgv">${gNames.length ? gNames.join(", ") : "Nav"}</span>`;
+        const gSeg = document.createElement("div"); gSeg.className = "seg"; gSeg.style.gridTemplateColumns = "repeat(4, auto)";
+        DIRS.forEach(sd => {
+          const b2 = document.createElement("button"); b2.type = "button"; b2.textContent = DA[sd];
+          b2.title = `Stikla siena: ${DN[sd].toLowerCase()} (spied, lai ieslēgtu vai izslēgtu)`;
+          b2.setAttribute("aria-pressed", String(actGlassScr.has(sd)));
+          b2.onclick = () => {
+            const n2 = clone(model), f = sh(B(n2));
+            const cur = f[6].stikls === 0 ? [] : (f[4] || []).filter(s => DIRS.includes(s));
+            const set = new Set(cur), loc = scrToLoc(sd);
+            if (set.has(loc)) set.delete(loc); else set.add(loc);
+            f[4] = DIRS.filter(k => set.has(k));
+            delete f[6].stikls;
+            clampPos(f);
+            commit(n2);
+          };
+          gSeg.appendChild(b2);
+        });
+        gLab.append(gCap, gSeg);
+        g.append(pGrp(vLab, gLab));
+        const headNodes = [
+          field("Dušas galva", o.galva || "", (n, v) => { const f = sh(B(n)); if (v) f[6].galva = v; else delete f[6].galva; }, { "": "Nav", siena: "Uz sienas", griesti: "Griestos (lietus)" }),
           field("Maisītājs", showMais ? "1" : "0", (n, v) => { const f = sh(B(n)); if (v === "1") { if (f[6].galva) delete f[6].mais; else f[6].mais = 1; } else { if (f[6].galva) f[6].mais = 0; else delete f[6].mais; } }, { 1: "Ir", 0: "Nav" })
-        );
-        g.append(field("Dušas galva", o.galva || "", (n, v) => { const f = sh(B(n)); if (v) f[6].galva = v; else delete f[6].galva; }, { "": "Nav", siena: "Uz sienas", griesti: "Griestos (lietus)" }, "full"));
-        if (o.galva || showMais) {
-          const DIRS = ["n", "e", "s", "w"], deg = (() => { let a = 0, q = it; while (q && q[0] === "_rot") { a += +q[1] || 0; q = q[4]; } return a; })();
-          const rotStep = ((Math.round(deg / 90) % 4) + 4) % 4, gl = base[4] || [];
-          const curLoc = DIRS.includes(o.siena) ? o.siena : (["n", "w", "e", "s"].find(q => !gl.includes(q)) || "n");
-          const curScr = DIRS[(DIRS.indexOf(curLoc) + rotStep) % 4];
-          const wLab = document.createElement("label"); wLab.className = "full shseg"; wLab.textContent = "Galvas siena";
-          const wSeg = document.createElement("div"); wSeg.className = "seg"; wSeg.style.gridTemplateColumns = "repeat(4, 1fr)";
-          [["n", "↑ Augša"], ["e", "→ Labā"], ["s", "↓ Apakša"], ["w", "← Kreisā"]].forEach(([sd, txt]) => {
-            const b2 = document.createElement("button"); b2.type = "button"; b2.textContent = txt; b2.setAttribute("aria-pressed", String(sd === curScr));
+        ];
+        if (traps || o.galva || showMais) {
+          const curLoc = DIRS.includes(o.siena) ? o.siena : (["n", "w", "e", "s"].find(q => !actGlass.includes(q)) || "n");
+          const curScr = locToScr(curLoc);
+          const wLab = document.createElement("label"); wLab.className = "shseg";
+          const wCap = document.createElement("span"); wCap.className = "sgc";
+          const wTtl = traps ? ((o.galva || showMais) ? "Trapa / galvas siena" : "Trapa siena") : "Galvas siena";
+          wCap.innerHTML = `<b>${wTtl}</b><span class="sgv">${DN[curScr]}</span>`;
+          const wSeg = document.createElement("div"); wSeg.className = "seg"; wSeg.style.gridTemplateColumns = "repeat(4, auto)";
+          DIRS.forEach(sd => {
+            const b2 = document.createElement("button"); b2.type = "button"; b2.textContent = DA[sd];
+            b2.title = `${wTtl}: ${DN[sd].toLowerCase()}`;
+            b2.setAttribute("aria-pressed", String(sd === curScr));
             b2.onclick = () => {
               const n2 = clone(model), f = sh(B(n2));
-              f[6].siena = DIRS[(DIRS.indexOf(sd) - rotStep + 4) % 4];
+              f[6].siena = scrToLoc(sd);
               clampPos(f);
               commit(n2);
             };
             wSeg.appendChild(b2);
           });
-          wLab.appendChild(wSeg);
-          const L = curLoc === "n" || curLoc === "s" ? +base[3] : (+base[5] || +base[3]);
-          const lim = Math.max(0, Math.floor((L / 2 - 160) / 10) * 10);
-          const rad = deg * Math.PI / 180, tx = (curLoc === "n" || curLoc === "s") ? 1 : 0, ty = 1 - tx;
-          const sx = tx * Math.cos(rad) - ty * Math.sin(rad), sy = tx * Math.sin(rad) + ty * Math.cos(rad);
-          const scrHz = Math.abs(sx) >= Math.abs(sy), sgn = (scrHz ? sx : sy) >= 0 ? 1 : -1;
-          const curScrPos = Math.round((+o.pos || 0) * sgn);
-          const qPos = Math.round(lim * 0.65 / 10) * 10;
-          const pLab = document.createElement("label"); pLab.className = "full shseg"; pLab.textContent = "Vieta uz sienas";
-          const pSeg = document.createElement("div"); pSeg.className = "seg";
-          const labs = scrHz ? [[-qPos, "← Pa kreisi"], [0, "Vidū"], [qPos, "Pa labi →"]] : [[-qPos, "↑ Augšā"], [0, "Vidū"], [qPos, "Apakšā ↓"]];
-          labs.forEach(([pv, txt]) => {
-            const b2 = document.createElement("button"); b2.type = "button"; b2.textContent = txt;
-            const on = pv === 0 ? Math.abs(curScrPos) < 15 : (pv < 0 ? curScrPos <= -15 : curScrPos >= 15);
-            b2.setAttribute("aria-pressed", String(on));
-            b2.onclick = () => {
-              const n2 = clone(model), f = sh(B(n2)), v = Math.round(pv * sgn / 10) * 10;
-              if (v) f[6].pos = Math.max(-lim, Math.min(lim, v)); else delete f[6].pos;
-              commit(n2);
-            };
-            pSeg.appendChild(b2);
-          });
-          pLab.appendChild(pSeg);
-          g.append(wLab, pLab);
-          g.append(field("Nobīde, mm", curScrPos, (n, v) => {
-            const f = sh(B(n)), vv = Math.max(-lim, Math.min(lim, Math.round(v * sgn / 10) * 10));
-            if (vv) f[6].pos = vv; else delete f[6].pos;
-          }));
-          const nt = document.createElement("p"); nt.className = "note full"; nt.textContent = "Sienu un vietu vari mainīt arī rasējumā, velkot zilo punktu pa dušas malām."; g.append(nt);
+          wLab.append(wCap, wSeg);
+          headNodes.push(wLab);
+          if (o.galva || showMais) {
+            const L = curLoc === "n" || curLoc === "s" ? +base[3] : (+base[5] || +base[3]);
+            const lim = Math.max(0, Math.floor((L / 2 - 160) / 10) * 10);
+            const rad = deg * Math.PI / 180, tx = (curLoc === "n" || curLoc === "s") ? 1 : 0, ty = 1 - tx;
+            const sx = tx * Math.cos(rad) - ty * Math.sin(rad), sy = tx * Math.sin(rad) + ty * Math.cos(rad);
+            const scrHz = Math.abs(sx) >= Math.abs(sy), sgn = (scrHz ? sx : sy) >= 0 ? 1 : -1;
+            const curScrPos = Math.round((+o.pos || 0) * sgn);
+            const qPos = Math.round(lim * 0.65 / 10) * 10;
+            const pLab = document.createElement("label"); pLab.className = "shseg";
+            const pCap = document.createElement("span"); pCap.className = "sgc"; pCap.innerHTML = "<b>Vieta</b>";
+            const pSeg = document.createElement("div"); pSeg.className = "seg"; pSeg.style.gridTemplateColumns = "repeat(3, auto)";
+            const labs = scrHz ? [[-qPos, "←"], [0, "Vidū"], [qPos, "→"]] : [[-qPos, "↑"], [0, "Vidū"], [qPos, "↓"]];
+            labs.forEach(([pv, txt]) => {
+              const b2 = document.createElement("button"); b2.type = "button"; b2.textContent = txt;
+              const on = pv === 0 ? Math.abs(curScrPos) < 15 : (pv < 0 ? curScrPos <= -15 : curScrPos >= 15);
+              b2.setAttribute("aria-pressed", String(on));
+              b2.onclick = () => {
+                const n2 = clone(model), f = sh(B(n2)), v = Math.round(pv * sgn / 10) * 10;
+                if (v) f[6].pos = Math.max(-lim, Math.min(lim, v)); else delete f[6].pos;
+                commit(n2);
+              };
+              pSeg.appendChild(b2);
+            });
+            pLab.append(pCap, pSeg);
+            headNodes.push(pLab, field("Nobīde", curScrPos, (n, v) => {
+              const f = sh(B(n)), vv = Math.max(-lim, Math.min(lim, Math.round(v * sgn / 10) * 10));
+              if (vv) f[6].pos = vv; else delete f[6].pos;
+            }));
+          }
         }
+        g.append(pGrp(...headNodes));
       }
     }
     const hd = document.createElement("div"); hd.className = "sel-hd"; hd.append(h, sub);

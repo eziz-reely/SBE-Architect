@@ -2756,6 +2756,7 @@
     const it = bl && items(bl).find(x => same(x, sel));
     if (!it) return;
     if (sel.k === "door" && /^[fFhH]$/.test(e.key)) { e.preventDefault(); post({ t: "edit", model: flipDoor(clone(M), sel, /[fF]/.test(e.key) ? "side" : "hinge"), sel }); return; }
+    if (sel.k === "win" && /^[fF]$/.test(e.key)) { e.preventDefault(); post({ t: "edit", model: flipWin(clone(M), sel), sel }); return; }
     if ((e.key === "r" || e.key === "R") && sel.k === "furn") { e.preventDefault(); post({ t: "edit", model: rotate(clone(M), sel.lv, sel.i, furnBoxes(bl)), sel }); return; }
     const st = e.shiftKey ? 100 : 10, dir = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key];
     if (!dir) return;
@@ -2765,6 +2766,12 @@
   });
 
   // durvis: vēršanās virziens (F, dubultklikšķis) un eņģu puse (H)
+  function flipWin(N, s) {
+    const w = lv(s.lv, N).windows[s.i]; if (!w) return N;
+    if (w.parts && w.parts.length >= 2) w.parts = w.parts.slice().reverse().map(p => Object.assign({}, p, { hinge: p.hinge === "r" ? "l" : "r" }));
+    else w.hinge = w.hinge === "e" ? "s" : "e";
+    return N;
+  }
   function flipDoor(N, s, what) {
     const d = lv(s.lv, N).doors[s.i];
     if (what === "side") d.side = -(d.side || 1); else d.hinge = d.hinge === "e" ? "s" : "e";
@@ -2831,6 +2838,7 @@
   addEventListener("message", e => {
     const m = e.data;
     if (m && m.mmFlip && sel && sel.k === "door") { post({ t: "edit", model: flipDoor(clone(M), sel, m.mmFlip), sel }); return; }
+    if (m && m.mmFlip && sel && sel.k === "win") { post({ t: "edit", model: flipWin(clone(M), sel), sel }); return; }
     if (m && m.mmRotate && sel && sel.k === "furn") { const bl = blocks().find(x => x.type === "plan" && x.lv === sel.lv); if (bl) post({ t: "edit", model: rotate(clone(M), sel.lv, sel.i, furnBoxes(bl)), sel }); return; }
     if (m && m.mmCopy && sel && GRP.includes(sel.k)) {
       const L = lv(sel.lv), list = [sel, ...(sel.more || [])].map(s => ({ k: s.k, lv: s.lv, o: clone(L[s.k === "furn" ? "furniture" : s.k === "win" ? "windows" : "doors"][s.i]) }));

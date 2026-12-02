@@ -218,7 +218,7 @@
         const me = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 40, bevelEnabled: false }), leafM); me.applyMatrix4(new THREE.Matrix4().makeBasis(u, upv, o3).setPosition(O.clone().addScaledVector(o3, -85 + SH))); grp.add(me);
       };
       const longBar = (w = 22, y0 = 500, y1 = 1600) => { const hx = hl ? Wd - 240 : 240; [y0 + 150, y1 - 150].forEach(y => bx(hx, y, 14, 14, -45, 25, steel)); bx(hx, (y0 + y1) / 2, w, y1 - y0, 25, 25 + w * .7, steel); };
-      const blackHandle = (off = 200) => {   // melns rokturis: kvadrāta rozete + svira, zem tās cilindra rozete (pilnam metālam pilnībā vērtnes laukā aiz 110/150 mm rievām)
+      const blackHandle = (off = 55) => {   // melns rokturis: kvadrāta rozete + svira, zem tās cilindra rozete (pilnam metālam precīzi 110 mm rāmja joslas vidū)
         const cx = lk + sg * off;
         bx(cx, 1050, 60, 60, -45, -37, BK); bx(cx, 1050, 14, 14, -37, 10, BK); bx(cx + sg * 70, 1050, 150, 16, 10, 26, BK);
         bx(cx, 955, 60, 60, -45, -37, BK);
@@ -233,7 +233,7 @@
         if (ST === "metals") {
           leaf([]);
           [110, 150].forEach((e, k) => { const t = k ? 4 : 7, m_ = k ? leafM : dark; ex(rect(e, e, Wd - e, Hd - e), rect(e + t, e + t, Wd - e - t, Hd - e - t), -45, -44, m_); });   // iefrēzētas rievas
-          blackHandle(200);
+          blackHandle(55);
         } else if (ST === "metlogs") {
           const gw = Math.round(Wd * .2), gx = Wd / 2 - gw / 2 - sg * Wd * .06, G = rect(gx, 302, gx + gw, Math.min(Hd - 140, 1938));
           leaf([G]); glass(G);
