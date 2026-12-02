@@ -269,8 +269,16 @@
         if (bot.length >= 2) {
           const a = bot[0], b = bot[bot.length - 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2, at = (f, off, z) => [a[0] + (b[0] - a[0]) * f + o[0] * off, a[1] + (b[1] - a[1]) * f + o[1] * off, z];
           if (g.k === "g") {
-            grp.add(obox([cx + o[0] * (T / 2 + 13), cy + o[1] * (T / 2 + 13), z0 - 12.5], t, L + 2 * cas + 30, 26, 25, sillM));   // palodze: izvirzījums max 7 mm aiz aplodām (19 + 7), sāniski max 15 mm
-            if (cas > 0) dripFlash(face, o3, cas, sillM, grp);   // lāsenis virs aplodām (arī slīpajām malām)
+            const scand = g.ref.k === "win" && cas > 0 && ((w && w.casStyle != null ? w.casStyle : P.win_cas_style) === "scand");
+            grp.add(obox([cx + o[0] * (T / 2 + 13), cy + o[1] * (T / 2 + 13), z0 - 12.5], t, cas > 0 ? L + 20 : L + 200, 26, 25, sillM));   // [MM] palodze kā 2D: ar aplodām 10 mm aiz ailas (ieiet aplodā), bez aplodām 100 mm
+            if (cas > 0 && !scand) dripFlash(face, o3, cas, sillM, grp);   // lāsenis virs aplodām (arī slīpajām malām)
+            if (scand) {   // [MM] skandināvu aploda: sānu dēļi nedaudz zem palodzes (vienā gabalā ar sāniem), augšējais dēlis platāks un augstāks, lāsenis uz tā
+              const ext = 110, ov_ = 35, top_ = Math.round(cas * 1.25), off = T / 2 + 9.5, zb = z0 - (w && w.casingAll ? cas : 0), LT = L + 2 * cas + 2 * ov_;
+              grp.add(obox([cx + o[0] * (off + 2), cy + o[1] * (off + 2), z1 + top_ / 2], t, LT, 23, top_, casM));
+              [-1, 1].forEach(sg => { const d_ = sg * (L / 2 + cas / 2); grp.add(obox([cx + t[0] * d_ + o[0] * off, cy + t[1] * d_ + o[1] * off, zb - ext / 2 + 1], t, cas, 19, ext + 2, casM)); });
+              grp.add(obox([cx + o[0] * (T / 2 + 18), cy + o[1] * (T / 2 + 18), z1 + top_ + 1], t, LT + 6, 36, 2, sillM));   // lāsenis: plāksne uz augšējā dēļa
+              grp.add(obox([cx + o[0] * (T / 2 + 36), cy + o[1] * (T / 2 + 36), z1 + top_ - 8], t, LT + 6, 2, 20, sillM));    // priekšējā mala ar nolaidumu
+            }
           } else {
             const sdD = sideOf(g.pts, W, D), hl = (g.hinge !== "e") !== (sdD === "north" || sdD === "east");   // viris kā 2D: eņģes kreisajā pusē (skatoties no ārpuses)
             { const facD = (P.logu_odere === "fasade") && X.wallTex; doorDetail(face, o3, hl, grp, frameM, steel, mat("#5f808f", { transparent: true, opacity: .7 }), facD ? X.wallTex(sdD || "south") : casM, facD, w && w.stils); }
@@ -323,7 +331,10 @@
         });
       });
       // terases un lievenis pa kontūru
-      const deck = (pl, top, th, col, bk, o) => { if (!pl || pl.length < 3) return; const own = texOf(o, 1), tx = own || stripeTex(600, 4, .45, .12); if (own) col = "#ffffff"; me = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(pl.map(p => new THREE.Vector2(p[0], p[1]))), { depth: th, bevelEnabled: false }), new THREE.MeshLambertMaterial({ color: col || "#4a4f55", map: tx, side: THREE.DoubleSide }));
+      const deck = (pl, top, th, col, bk, o) => { if (!pl || pl.length < 3) return; const own = texOf(o, 1), tx = own || ((o && (+o.texRot || 0) % 180 === 90) ? stripeTexH(600, 4, .45, .12) : stripeTex(600, 4, .45, .12)); if (own) col = "#ffffff";   // [MM] noklusētie dēļi (150 mm) arī griežas ar "↻ 90°", platums vienāds visām terasēm
+        let sideTx; if (own) { sideTx = tx.clone(); sideTx.center.set(.5, .5); sideTx.rotation = (tx.rotation || 0) + Math.PI / 2; sideTx.needsUpdate = true; } else sideTx = stripeTexH(600, 4, .45, .12);   // [MM] terases malā dēļi horizontāli (gar malu), nevis vertikāli
+        const topM = new THREE.MeshLambertMaterial({ color: col || "#4a4f55", map: tx, side: THREE.DoubleSide }), sideM = new THREE.MeshLambertMaterial({ color: col || "#4a4f55", map: sideTx, side: THREE.DoubleSide });
+        me = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(pl.map(p => new THREE.Vector2(p[0], p[1]))), { depth: th, bevelEnabled: false }), [topM, sideM]);
         me.rotation.x = Math.PI / 2; me.position.y = top; me.userData.bk = bk; grp.add(me); };
       (m.terraces || []).forEach((t, i) => deck(t.poly, -25, Math.max(60, (+t.th || 300) - 25), t.col, { k: "ter", i }, t));
       if (m.porch) { deck(m.porch.poly, -25, 275, m.porch.col, { k: "porch" }, m.porch); const s = m.porch.step, sp = m.porch.stepPoly || (s && [[s[0], s[1]], [s[2], s[1]], [s[2], s[3]], [s[0], s[3]]]); if (sp) deck(sp, -165, 135, m.porch.col, { k: "porch" }); }
@@ -497,6 +508,10 @@
         me.userData.noEdge = true;
         if (addPick) { me.userData.ref = g.ref; picks.push(me); }
         grp.add(me);
+        { const PJ_ = (typeof model !== "undefined" && model && model.projekts) || {}, ns = Math.round(w && w.sprosi != null ? +w.sprosi : (+PJ_.win_sprosi || 0));   // [MM] šprosi: horizontālas līstes pāri stiklam
+          if (ns > 1) for (let q = 1; q < ns; q++) { const vq = v0 + (v1 - v0) * q / ns; bx(u0, vq - 14, u1 - u0, 28, dA - 22, dA + 2, frameM); }
+          const nv = Math.round(w && w.sprosiV != null ? +w.sprosiV : (+PJ_.win_sprosiV || 0));   // vertikālie šprosi
+          if (nv > 1) for (let q = 1; q < nv; q++) { const uq = u0 + (u1 - u0) * q / nv; bx(uq - 14, v0, 28, v1 - v0, dA - 22, dA + 2, frameM); } }
       };
       const handleIn = (ux, vy, horiz, dIn) => {   // loga rokturis iekšpusē (rozete + svira)
         bx(ux - 13, vy - 30, 26, 60, dIn, dIn + 8, hdlM, true);

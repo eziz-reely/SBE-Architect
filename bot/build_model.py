@@ -641,7 +641,7 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
          '      const p = PN[k], sash = p.turn || p.tilt || p.slide, i = sash || panes > 1 ? sw : 25;\n      if (k) R(gx - fw, gx, b0, b1, { fill: fc });   // imposts\n      if (sash) R(gx, gx + pw, b0, b1, { fill: fc, ...ln }); else if (panes > 1) R(gx, gx + pw, b0, b1, { fill: fc, ...thin });'),
         # [MM] loga aplodas arī apakšā (w.casingAll); palodze tad zem aplodas
         ('    if (cas) {\n      R(u0 - cas, u1 + cas, z0, z1 + cas, { fill: cc, ...ln });\n      R(u0 - cas + 18, u1 + cas - 18, z0, z1 + cas - 18, { fill: "none", ...thin });',
-         '    const CB = window.MM_CASB && cas ? cas : 0, NS = !!window.MM_NOSILL; window.MM_CASB = false; window.MM_NOSILL = false;   // [MM] NS: terase logam līdz apakšai: palodzes un ēnas nav\n    if (cas) {\n      R(u0 - cas, u1 + cas, z0 - CB, z1 + cas, { fill: cc, ...ln });   // [MM] bez liekās iekšējās līnijas'),
+         '    const CB = window.MM_CASB && cas ? cas : 0, NS = !!window.MM_NOSILL, CSS_ = window.MM_CASS || "", SPR_ = +window.MM_SPR || 0, SPV_ = +window.MM_SPRV || 0; window.MM_CASB = false; window.MM_NOSILL = false; window.MM_CASS = ""; window.MM_SPR = 0; window.MM_SPRV = 0;   // [MM] NS: terase logam līdz apakšai: palodzes un ēnas nav\n    if (cas) {\n      R(u0 - cas, u1 + cas, z0 - CB, z1 + cas, { fill: cc, ...ln });   // [MM] bez liekās iekšējās līnijas'),
         # [MM] palodze visiem logiem vienāda: ar aplodām 10 mm aiz ailas (ieiet aplodā), bez aplodām 100 mm aiz rāmja; arī logiem līdz grīdai
         ('    if (z0 > 0) {\n      // sill: plate wider than the casing', '    if (true) {\n      z0 -= CB;\n      // sill: plate wider than the casing'),
         ('      const s0 = u0 - (cas || 0) - 45, s1 = u1 + (cas || 0) + 45;', '      const SO = cas ? 10 : 100, s0 = u0 - SO, s1 = u1 + SO;'),
@@ -657,7 +657,12 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
         ('winSide(v, w) === "east", w => w.y)], [0, v.D, ...at(0, v.W)]', 'winSide(v, w) === "east", w => w.y), ...ent("east")], [0, v.D, ...at(0, v.W)]'),
         ('  const entryX = v.entryInChain ? v.doors.filter(d => d.entry).flatMap(d => [d.x, d.x + d.w]) : [];', '  const entryX = ent("south");'),
         # [MM] lietotāja pievienotie mēri plānā: [ass, novietojums, no, līdz]
-        ('  (v.innerDims || []).forEach(([axis, at], k) => chainCad(dg, cross(axis, at), axis, at, 0, true, k > 0));', '  (v.innerDims || []).forEach(([axis, at], k) => chainCad(dg, cross(axis, at), axis, at, 0, true, k > 0));\n  (v.userDims || []).forEach(([axis, at, a, b]) => chainCad(dg, [a, b], axis, at, 0, true));'),
+        ('  (v.innerDims || []).forEach(([axis, at], k) => chainCad(dg, cross(axis, at), axis, at, 0, true, k > 0));', '  (v.innerDims || []).forEach(([axis, at], k) => chainCad(dg, cross(axis, at), axis, at, 0, true, k > 0));\n  (v.userDims || []).forEach(([axis, at, a, b]) => chainCad(dg, [a, b], axis, at, 0, true));\n'
+         '  if (!(window.AR && AR.projekts && AR.projekts.terDims === false)) (v.terraces || []).forEach(t => {   // [MM] terases dziļums automātiski: mērs no mājas malas līdz terases ārmalai, blakus terasei\n'
+         '    if (!t.poly || t.poly.length < 3) return; const xs = t.poly.map(q => q[0]), ys = t.poly.map(q => q[1]), b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], o = 450;\n'
+         '    if (b[1] >= v.D - 5) chainCad(dg, [b[1], b[3]], "y", b[0] - o, 0, true); else if (b[3] <= 5) chainCad(dg, [b[1], b[3]], "y", b[0] - o, 0, true);\n'
+         '    else if (b[0] >= v.W - 5) chainCad(dg, [b[0], b[2]], "x", b[1] - o, 0, true); else if (b[2] <= 5) chainCad(dg, [b[0], b[2]], "x", b[1] - o, 0, true);\n'
+         '  });'),
         # [MM] mansarda logiem arī aplodu varianti (gw.casing, gw.casingAll)
         ('      win(b0, b1, gw.z0, gw.z1, PANES(gw.kind || "hopper", true, false), (window.AR && window.AR.win && window.AR.win.casing) ?? 0);', '      window.MM_CASB = !!gw.casingAll; win(b0, b1, gw.z0, gw.z1, PANES(gw.kind || "hopper", true, false), gw.casing ?? (window.AR && window.AR.win && window.AR.win.casing) ?? 0);'),
         ('k = 1 / Math.cos(ROOF.pitch * Math.PI / 180), cas = (window.AR && window.AR.win && window.AR.win.casing) ?? 0;', 'k = 1 / Math.cos(ROOF.pitch * Math.PI / 180), cas = gw.casing ?? (window.AR && window.AR.win && window.AR.win.casing) ?? 0, CBg = gw.casingAll && cas ? cas : 0;'),
@@ -850,6 +855,27 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
          "    window.MM_CASB = !!w.casingAll;\n    const cs0 = w.casing ?? (window.AR && window.AR.win && window.AR.win.casing) ?? 0, nz = (rc || []).map(r => [Math.min(map(r[0]), map(r[1])), Math.max(map(r[0]), map(r[1]))]).find(r => u0 >= r[0] - 1 && u1 <= r[1] + 1);\n    win(u0, u1, w.sill ?? 0, w.head ?? 2100, panesOut(v, w), cs0, nz ? Math.max(0, Math.min(cs0, u0 - nz[0])) : cs0, nz ? Math.max(0, Math.min(cs0, nz[1] - u1)) : cs0);"),
     ]:
         assert a in cad, 'SBE cad.js: nav atrasts ' + a[:50]
+        cad = cad.replace(a, b, 1)
+    # [MM] logu aplodu stils (w.casStyle / projekts.win_cas_style: "" standarta, "scand" skandināvu ar platāku galvas dēli un karnīzi)
+    #      un šprosi (w.sprosi / projekts.win_sprosi: rūšu skaits vertikāli katrā daļā, 0/1 = nav)
+    _ws = 'window.MM_CASB = !!w.casingAll;'
+    assert _ws in cad, 'SBE cad.js: logu MM_CASB'
+    cad = cad.replace(_ws, _ws + ' { const PJ_ = (window.AR && AR.projekts) || {}; window.MM_CASS = w.casStyle != null ? w.casStyle : (PJ_.win_cas_style || ""); window.MM_SPR = w.sprosi != null ? +w.sprosi : (+PJ_.win_sprosi || 0); window.MM_SPRV = w.sprosiV != null ? +w.sprosiV : (+PJ_.win_sprosiV || 0); }')
+    for a, b in [
+        ('      R(u0 - cl, u1 + cr, z0 - CB, z1 + cas, { fill: cc, ...ln });',
+         '      R(u0 - cl, u1 + cr, z0 - CB, z1 + cas, { fill: cc, ...ln });\n'
+         '      if (CSS_ === "scand") {   // [MM] skandināvu aploda: sānu dēļi nedaudz zem palodzes, augšējais dēlis nedaudz platāks un augstāks par sāniem\n'
+         '        const ext = 110, ov_ = 35, top_ = Math.round(cas * 1.25);\n'
+         '        [[u0 - cl, u0], [u1, u1 + cr]].forEach(([a_, b_]) => {   // sānu dēlis turpinās zem palodzes vienā gabalā (bez šķērslīnijas)\n'
+         '          R(a_ + 4, b_ - 4, z0 - CB - ext, z0 - CB + 12, { fill: cc });\n'
+         '          el("path", { d: `M ${a_} ${-(z0 - CB + 12)} V ${-(z0 - CB - ext)} H ${b_} V ${-(z0 - CB + 12)}`, fill: "none", ...ln }, gg); });\n'
+         '        R(u0 - cl - ov_, u1 + cr + ov_, z1, z1 + top_, { fill: cc, ...ln });\n'
+         '      }'),
+        ('      sashSym(gg, sash ? gx : x0, sash ? -b1 : -y1,',
+         '      { const NS_ = Math.round(SPR_), NV_ = Math.round(SPV_); if (NS_ > 1) for (let q = 1; q < NS_; q++) { const yq = y0 + (y1 - y0) * q / NS_; R(x0, x1, yq - 14, yq + 14, { fill: fc, ...thin }); } if (NV_ > 1) for (let q = 1; q < NV_; q++) { const xq = x0 + (x1 - x0) * q / NV_; R(xq - 14, xq + 14, y0, y1, { fill: fc, ...thin }); } }   // [MM] šprosi: horizontāli (rūtis vertikāli) un vertikāli (rūtis horizontāli)\n'
+         '      sashSym(gg, sash ? gx : x0, sash ? -b1 : -y1,'),
+    ]:
+        assert a in cad, 'SBE cad.js (aplodu stils, šprosi): nav atrasts ' + a[:50]
         cad = cad.replace(a, b, 1)
     # [MM] ārdurvis visās fasādēs (ne tikai galvenās dienvidos), ar stilu
     assert cad.count('if (gwMark) mkQ.push([gwMark,') == 2, 'SBE cad.js: frontona logu apzīmējumi'
