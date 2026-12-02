@@ -925,9 +925,149 @@ header .tb > #bRepl { margin-left: 6px; padding-left: 11px; border-left: 1px sol
 #rail #railT button.on .rl { color: #fff; }
 #rail #railT button.rcap svg { width: 9px; height: 9px; }
 #rail #railT button kbd { right: 3px; top: 2px; bottom: auto; font-size: 8px; }
-@media (max-width: 760px) { #rail .rl { display: none; } #rail #railT button { width: 44px; height: 44px; } }
+
+/* ===== S09 [UI4]: Kompakts CAD rīkjoslu slīpējums — vairāk vietas rasējumam, tumšā režīma kontrasts, sakļaujams labais panelis ===== */
+:root {
+  --tr-hd: #eceff4; --tr-hd-on: #e3eaf4; --tr-hd-hov: #dde5f1; --tr-hd-ink: #2c3543; --tr-hd-bar: #b2c0d6; --tr-cap: #eff2f6;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --tr-hd: #26292e; --tr-hd-on: #2c323c; --tr-hd-hov: #323944; --tr-hd-ink: #e8ecf2; --tr-hd-bar: #4f5968; --tr-cap: #25282e;
+} }
+:root[data-theme="dark"] {
+  --tr-hd: #26292e; --tr-hd-on: #2c323c; --tr-hd-hov: #323944; --tr-hd-ink: #e8ecf2; --tr-hd-bar: #4f5968; --tr-cap: #25282e;
+}
+
+/* 1. Augšējā galvene: slaidāka (40 px), skaidra grupēšana, mierīgākas ikonas */
+header { box-sizing: border-box; min-height: 40px; padding-block: 4px; gap: 6px; padding-left: max(10px, env(safe-area-inset-left, 0px)); padding-right: max(10px, env(safe-area-inset-right, 0px)); }
+header .mark { line-height: 30px; font-size: 12px; letter-spacing: .18em; padding-right: 8px; }
+header h1 { font-size: 14px; padding: 3px 6px; max-width: 210px; }
+header #hNameEd { font-size: 14px; height: 26px; }
+header .tag { font-size: 11px; padding: 2px 7px; }
+header .tb { gap: 3px; }
+header .tb > button.ico { width: 28px; height: 28px; padding: 0; display: inline-grid; place-items: center; border-radius: 7px; }
+header .tb > button.ico svg { width: 16px; height: 16px; }
+header .tb > #bFit.ico { width: 28px; }
+header .tb > #bRedo { margin-right: 2px; }
+header .tb > button:not(.ico):not(.pri), header .tb > .expw > button { height: 28px; padding: 0 8px; gap: 5px; font-size: 12px; border-radius: 7px; }
+header .tb > #bRib { margin-left: 4px; padding-left: 9px; }
+header .tb > #bRepl { margin-left: 4px; padding-left: 9px; }
+header .bi { width: 15px; height: 15px; }
+header .tb > .modes { margin: 0 4px; padding: 2px; border-radius: 8px; background: var(--well); border-color: var(--line); }
+.modes > .expw { border-radius: 6px; }
+.modes > .expw > button { height: 24px; padding: 0 8px; gap: 5px; font-size: 12px; border-radius: 6px; }
+.modes > .expw > button.gear { padding: 0 5px; margin-left: -3px; }
+.modes > .expw > button.gear svg { width: 13.5px; height: 13.5px; }
+header .tb > button.pri { height: 28px; padding: 0 12px; font-size: 12px; margin-left: 4px; }
+header .tb > #bTray { margin-left: 4px; border-left: 0; color: var(--chrome-mut); }
+header .tb > #bTray[aria-pressed="true"] { background: var(--acc-soft); color: var(--accent); }
+header .tb > #bTray[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
+#ribbon { padding: 10px 18px; gap: 12px 24px; }
+#ribbon .rg { gap: 5px; }
+#ribbon .rc button { height: 28px; padding: 0 10px; font-size: 12px; }
+
+/* 2. Darba galds + kreisā rīku josla (94 px) + labā josla (282 px, sakļaujama) */
+@media (min-width: 761px) {
+  main { grid-template-columns: 94px 1fr 282px; }
+  html.tray-shut main { grid-template-columns: 94px 1fr 0px; }
+  html.tray-shut #tray { display: none; }
+  #rail { width: 94px; padding: 5px 0 6px; gap: 2px; }
+  #railT { grid-template-columns: 42px 42px; gap: 2px; }
+  #railT hr { width: 72px; margin: 2px auto; }
+  #rail #railT button { width: 42px; height: 38px; border-radius: 7px; gap: 2px; padding: 2px 1px; }
+  #rail #railT button svg { width: 18px; height: 18px; stroke-width: 1.35; }
+  #rail #railT .rl { font-size: 8.5px; line-height: 1; max-width: 40px; overflow: hidden; text-overflow: ellipsis; }
+  #rail #railT button kbd { right: 2.5px; top: 1.5px; font-size: 7.5px; opacity: .7; }
+  #rail #railT button.rcap { width: 86px; height: 17px; margin: 5px 0 1px; padding: 0 3px; font-size: 8.5px; letter-spacing: .09em; border-radius: 5px; justify-content: flex-start; gap: 4px; color: var(--muted); }
+  #rail #railT button.rcap:first-child { margin-top: 0; }
+  #rail #railT button.rcap svg { width: 8px; height: 8px; }
+  #rail > #bKeys { width: 84px; height: 28px; border-radius: 7px; margin-top: 2px; }
+  #rail > #bKeys svg { width: 16px; height: 16px; }
+}
+
+/* 3. Augšējā īpašību josla virs rasējuma: kompakta (40 px bāze), neaizsedz rasējumu */
+#stage { --pb: 40px; }
+#propBar { box-sizing: border-box; min-height: 40px; padding: 4px 12px; }
+#propBar #panel { gap: 4px 12px; }
+#propBar #panel > .sel-name { font-size: 13px; font-weight: 600; }
+#propBar #panel > .sel-sub { font-size: 11px; max-width: 340px; }
+#propBar #panel p.empty { font-size: 12px; color: var(--muted); }
+#propBar #panel .grid { gap: 4px 10px; }
+#propBar #panel .grid > label { font-size: 10.5px; gap: 2px; }
+#propBar #panel .grid > label.shseg { gap: 2px; }
+#propBar #panel .grid > label > input[type=number] { width: 74px; }
+#propBar #panel .grid > label > select { min-width: 104px; }
+#propBar #panel .grid > label:has(.hconf) > input { width: 136px; }
+#propBar #panel .grid input, #propBar #panel .grid select { height: 25px; font-size: 12px; padding: 0 7px; border-radius: 6px; }
+#propBar #panel .grid select { padding-right: 22px; background-position: right 6px center; background-size: 10px; }
+#propBar .sgc { font-size: 10.5px; }
+#propBar .seg { border-radius: 7px; padding: 2px; }
+#propBar .seg button { height: 25px; min-height: 25px; padding: 0 7px; font-size: 11px; border-radius: 5px; }
+#propBar .seg button.ib { width: 30px; height: 25px; }
+#propBar .seg button.ib svg { width: 18px; height: 18px; }
+#propBar button.ninfo, #propBar #panel > .row button { height: 25px; padding: 0 9px; font-size: 11.5px; border-radius: 6px; }
+#propBar .cswb { min-height: 26px; padding: 2px 7px 2px 3px; border-radius: 7px; gap: 6px; }
+#propBar .cswb .sw { width: 20px; height: 20px; border-radius: 5px; }
+#propBar .cswb .csl { font-size: 11.5px; }
+#propBar .cswb small { font-size: 10px; }
+#toolOpt { padding: 2px 0; gap: 5px; }
+#toolOpt .tn { font-size: 12px; margin-right: 6px; }
+#toolOpt button { width: 30px; height: 26px; border-radius: 6px; background: var(--field); border: 1px solid var(--line2); }
+#toolOpt button svg { width: 18px; height: 18px; stroke: var(--ink); }
+#toolOpt .ta { margin-left: 8px; font-size: 11.5px; color: var(--muted); }
+/* palīglīniju dzēšanas poga stūrī apakšā pa labi, lai nekad nepārklātos ar #propBar */
+#gClr { top: auto; bottom: 12px; right: 12px; padding: 5px 9px; gap: 6px; border-radius: 7px; font-size: 11.5px; border: 1px solid var(--line2); box-shadow: var(--sh1); }
+#gClr svg { width: 15px; height: 15px; }
+
+/* 4. Labā īpašību josla: smalkākas kartītes, tumšā režīma virsraksti, vairāk mēbeļu vienā skatā */
+details.tr { margin: 6px 8px 0; border-radius: 9px; border: 1px solid var(--line); box-shadow: none; }
+details.tr:last-of-type { margin-bottom: 8px; }
+details.tr > summary { padding: 8px 11px; font: 600 12.5px/1.2 var(--f-ui); background: var(--tr-hd); color: var(--tr-hd-ink); box-shadow: inset 2.5px 0 0 var(--tr-hd-bar); }
+details.tr[open] > summary { background: var(--tr-hd-on); box-shadow: inset 2.5px 0 0 var(--accent); border-bottom: 1px solid var(--line); }
+details.tr > summary:hover { background: var(--tr-hd-hov); }
+details.tr > summary::before { width: 5.5px; height: 5.5px; border-width: 0 1.6px 1.6px 0; }
+details.tr > .trb { padding: 8px 10px 10px; gap: 6px; }
+details.tr .trb .cap { background: var(--tr-cap); color: var(--tr-hd-ink); border-left: 2.5px solid var(--tr-hd-bar); padding: 4px 7px; font-size: 11px; margin-bottom: 6px; }
+details.tr .trb .group > .cap { margin-bottom: 6px; }
+.group { margin: 0 0 10px; }
+#mats .group + .group, #lapaSets .group + .group { padding-top: 10px; }
+.mseg, .seg, #tray .tseg { border-radius: 7px; padding: 2px; margin: 0 0 8px; }
+.mseg button, .seg button, #tray .tseg button { min-height: 24px; padding: 3px 5px; font-size: 11.5px; border-radius: 5px; }
+#tray input, #tray select, #tray textarea { font-size: 12px; }
+#tray input:not([type=checkbox]):not([type=range]):not([type=color]), #tray select { height: 27px; padding: 0 8px; border-radius: 6px; }
+#tray select { padding-right: 22px; background-position: right 6px center; background-size: 10px; }
+#tray #furnAll, #tray #bExpSide, #tray #bKarkass, #tray #bReset, #tray #bRazos { height: 28px; font-size: 12px; padding: 0 10px; border-radius: 7px; }
+#libFurn, #libOpenings, #libOpen { gap: 4px; }
+#libFurn button, #libOpenings button, #libOpen button { min-height: 52px; padding: 5px 4px 4px; gap: 2px; border-radius: 7px !important; font-size: 10.5px; overflow-wrap: break-word; border: 1px solid var(--line) !important; box-shadow: none !important; }
+#libFurn button:hover, #libOpenings button:hover, #libOpen button:hover { border-color: var(--acc-line) !important; background: var(--hover) !important; box-shadow: none !important; }
+#libFurn button.on, #libOpenings button.on, #libOpen button.on { border-color: var(--accent) !important; background: var(--acc-soft) !important; box-shadow: inset 0 0 0 1px var(--accent) !important; }
+#libFurn button svg, #libOpenings button svg, #libOpen button svg { width: 21px; height: 21px; stroke-width: 1.45; }
+#libFurn button small { font-size: 9.5px; }
+#libFurn .grp { margin: 8px 0 0; padding-bottom: 3px; font-size: 11px; }
+.cswb { min-height: 29px; padding: 2px 7px 2px 3px; border-radius: 7px; gap: 6px; }
+.cswb .sw { width: 22px; height: 22px; border-radius: 5px; }
+
+/* 5. Apakšējā statusa josla un 3D skata sānu panelis */
+#sbar { min-height: 24px; padding: 1px 8px 1px 10px; gap: 10px; font-size: 11.5px; }
+#sbVcb { padding-left: 8px; gap: 5px; font-size: 11.5px; }
+#sbVal { height: 19px; width: 104px; font-size: 11.5px; border-radius: 4px; }
+@media (min-width: 801px) { #v3 { grid-template-columns: 1fr 296px; } }
+#v3side { padding: 10px 12px 14px; gap: 6px; background: var(--paper); color: var(--ink); border-left: 1px solid var(--line2); color-scheme: inherit; }
+#v3side button, #v3side select, #v3side input, #v3side textarea { color: var(--ink); }
+#v3views button, #v3side .v3b { background: var(--field); border: 1px solid var(--line2); padding: 5px 7px; font-size: 12px; border-radius: 7px; }
+#v3views button:hover, #v3side .v3b:hover { background: var(--hover); border-color: var(--acc-line); }
+#v3views button[aria-pressed="true"], #v3side .v3b.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+#v3side .v3h { font-size: 14px; padding-bottom: 5px; }
+#v3side .v3h button { width: 26px; height: 26px; color: var(--muted); }
+#v3side .v3h button:hover { background: var(--hover); color: var(--ink); }
+#v3side select, #v3side input[type=number] { height: 28px; padding: 0 8px; font-size: 12px; background: var(--field); border-color: var(--line2); }
+
+@media (max-width: 760px) {
+  #rail .rl { display: none; }
+  #rail #railT button { width: 44px; height: 44px; }
+  header .tb > #bTray { display: none; }
+}
 </style>
-<script>try { const t = localStorage.getItem("mmTheme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (_) {}</script>
+<script>try { const t = localStorage.getItem("mmTheme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; if (localStorage.getItem("mmTrayShut") === "1") document.documentElement.classList.add("tray-shut"); } catch (_) {}</script>
 
 <header>
   <span class="mark">SBE</span>
@@ -992,6 +1132,7 @@ header .tb > #bRepl { margin-left: 6px; padding-left: 11px; border-left: 1px sol
     <button id="bTopCen" type="button" title="Cenas tāmei: noklusējuma tirgus cenas un tavi cenu profili (rediģējami)" aria-label="Cenas"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><path d="M7.5 7.5h.01"/></svg><span>Cenas</span></button>
     <button id="bTopExp" type="button" title="Eksports: PDF, SVG, DXF, SketchUp, ArchiCAD, ražošanas komplekts" aria-label="Eksportēt" aria-haspopup="dialog"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/></svg><span>Eksportēt</span></button>
     <button id="bSave" class="pri" type="button"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-7H7v7M7 3v4h8"/></svg><span>Saglabāt</span></button>
+    <button id="bTray" class="ico" type="button" aria-pressed="true" title="Paslēpt / parādīt labo paneli (Mēbeles, Māja, Eksports)" aria-label="Labais panelis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
   </div>
 </header>
 <div id="ribbon" role="toolbar" aria-label="Noformējums"></div>
@@ -4237,7 +4378,14 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     sel = null; commit(n);
   }
   // cilnes; pēdējā izvēlētā paliek (tikai šajā pārlūkā)
+  function traySet(open) {
+    document.documentElement.classList.toggle("tray-shut", !open);
+    const b = $("bTray"); if (b) b.setAttribute("aria-pressed", String(!!open));
+    try { localStorage.setItem("mmTrayShut", open ? "" : "1"); } catch (_) {}
+  }
+  { const b = $("bTray"); if (b) { b.setAttribute("aria-pressed", String(!document.documentElement.classList.contains("tray-shut"))); b.onclick = () => traySet(document.documentElement.classList.contains("tray-shut")); } }
   function tab(t) {
+    if (document.documentElement.classList.contains("tray-shut")) traySet(true);
     const d = document.querySelector(`details.tr[data-pane="${t}"]`); if (!d) return;
     d.open = true; try { d.scrollIntoView({ block: "nearest" }); } catch (_) {}
   }
