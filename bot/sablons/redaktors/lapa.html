@@ -1193,7 +1193,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const b = gwBase(n);
     (n.gableWins || []).forEach(g => { if (g.z0 < b) { const lw = n.loft && (n.loft.windows || []).find(w => gwMatch(g, w)); if (g.z1) g.z1 = +(g.z1 + b - g.z0).toFixed(1); g.z0 = b; if (lw) { lw.head = +((lw.head || b) + b - (lw.sill || 0)).toFixed(1); lw.sill = b; } } });
   }
-  let model = clone(BASE), undo = [], redo = [], clip = null, pick = null, pickOn = false, sel = null, view = null, dirty = false, placeNext = false;
+  let model = clone(BASE), undo = [], redo = [], clip = null, pick = null, pickOn = false, sel = null, view = null, dirty = false, placeNext = false, loftGhost = false;
   let pst = null, pamInfo = null, pamMode = null;   // pamMode: paliekošs pamatu plāna rīks (kontūra, stabs), ko jaunais rāmis turpina   // pamatu plāns: izvēlētais stabs, izkārtojuma dati no lapas
 
   // ---- the same model block build_model.py writes, plus a map from each furniture entry to its drawn shapes ----
@@ -1350,7 +1350,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       const i = h.lastIndexOf("</body>"); if (i > 0) h = h.slice(0, i) + st + h.slice(i);
     }
     if (edit) {
-      const ed = JSON.stringify({ model: m, sel, pst, pamMode, place: placeNext, gwBase: gwBase(m), clip, pick, pickOn }).split("</").join("<\\/");
+      const ed = JSON.stringify({ model: m, sel, pst, pamMode, place: placeNext, gwBase: gwBase(m), clip, pick, pickOn, loftGhost }).split("</").join("<\\/");
       placeNext = false;
       const inj = `<script>window.MM_ED=${ed};window.MMZ_INIT=${JSON.stringify(view)};<\/script><script>${FRAME_JS.split("</").join("<\\/")}<\/script>`;
       const i = h.lastIndexOf("</body>");
@@ -1388,6 +1388,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       showCheck(d.check || []);
       if (placing) toFrame({ mmPlace: placing });
       if (isoName) toFrame({ mmIso: isoName, keep: true });   // izolētais skats paliek arī pēc pārzīmēšanas
+      if (loftGhost) toFrame({ mmGhost: true });
       if (moveOn) toFrame({ mmMove: true });
       return;
     }
@@ -1994,10 +1995,21 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   const kapPick = t => { const b = [...document.querySelectorAll("#lib button, button")].find(x => (x.title || "").startsWith(t === "kapnesL" ? "L kāpnes ·" : t === "trepes" ? "Redeļu kāpnes ·" : "Taisnas kāpnes ·")); if (b && onBtn !== b) b.click(); };
   const kapRun = () => { if (kapOn()) { endPlace(); toFrame({ mmPlace: null }); return; } let t = "kapnes"; try { t = localStorage.getItem("mmKapM") || t; } catch (_) {} kapPick(t); };
   ACTIONS.push({ id: "G_kap", n: "Kāpnes", k: "", ic: "st", run: kapRun });
-  ACTIONS.push({ id: "v3d", n: "3D skats", k: "", ic: "v3d", run: () => $("b3d").click() }, { id: "viso", n: "Izolēt skatu (plāns vai fasāde pa visu logu)", k: "", ic: "viso", run: () => $("bIso").click() });
-  // sadaļas kā ArchiCAD: augšā atlase; Dizains (būvelementi), Skati (griezums, 3D, izolēts skats), Dokumentēšana (mēri, palīglīnijas, asis, apbūves laukums). Sadaļas virsraksts sakļauj sadaļu
+  function toggleGhost(force) {
+    if (!model.loft) { status("Šim projektam nav mansarda stāva."); return; }
+    loftGhost = force != null ? !!force : !loftGhost;
+    toFrame({ mmGhost: loftGhost });
+    railSync(); panel();
+    $("hint").textContent = loftGhost
+      ? "Ghost režīms ieslēgts: 1. stāva starpsienas redzamas mansardā. Velc mansarda paneļa malas pie 1. stāva starpsienām vai liec palīglīnijas (G)."
+      : "Ghost režīms izslēgts.";
+  }
+  ACTIONS.push({ id: "v3d", n: "3D skats", k: "", ic: "v3d", run: () => $("b3d").click() },
+    { id: "viso", n: "Izolēt skatu (plāns vai fasāde pa visu logu)", k: "", ic: "viso", run: () => $("bIso").click() },
+    { id: "vghost", n: "Ghost režīms: 1. stāva starpsienas mansarda plānā", k: "", ic: "vghost", run: () => toggleGhost() });
+  // sadaļas kā ArchiCAD: augšā atlase; Dizains (būvelementi), Skati (griezums, 3D, izolēts skats, Ghost 1. stāvs), Dokumentēšana (mēri, palīglīnijas, asis, apbūves laukums). Sadaļas virsraksts sakļauj sadaļu
   // Rīki: atlase, dzēšana, izgriešana, krāsošana (darbības ar esošiem elementiem); Dizains: būvelementi, arī kāpnes
-  const RAIL = ["Rīki", ["sel", "G_er"], ["G_cut", "G_bk"], "Dizains", ["G_wall", "G_win", "G_door", "G_kap"], ["G_zone", "G_ter", "G_dec", "G_post", "G_rail"], "Skati", ["G_sec", "v3d", "viso"], "Dokumentēšana", ["G_dim", "G_guide", "G_bva", "G_apb"]];
+  const RAIL = ["Rīki", ["sel", "G_er"], ["G_cut", "G_bk"], "Dizains", ["G_wall", "G_win", "G_door", "G_kap"], ["G_zone", "G_ter", "G_dec", "G_post", "G_rail"], "Skati", ["G_sec", "v3d", "viso", "vghost"], "Dokumentēšana", ["G_dim", "G_guide", "G_bva", "G_apb"]];
   let railC = {}; try { railC = JSON.parse(localStorage.getItem("mmRailC") || "{}") || {}; } catch (_) {}
   const OPEN_ID = ["t0", "t1", "t2", "t3", "t4", "t5", "t6", "gv", "gh", "gs", "er", "ter", "terp", "dec", "decp", "post", "zone", "zonep", "bk", "fwall", "hpoly", "sec", "apb", "bva", "rail"];
   IC.terp = '<path d="M3.5 18.5 5.5 9h7l1-4h6.5l-2 13.5z"/>';
@@ -2012,6 +2024,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   IC.sel = '<path d="M5 3.5 18.5 10l-6 1.8-2.6 5.7z"/><path d="m12.6 11.9 5 5"/>';
   IC.v3d = '<path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10"/>';
   IC.viso = '<rect x="3" y="3" width="18" height="18" rx="1.5" stroke-dasharray="2.5 2"/><rect x="7.5" y="8" width="9" height="8"/>';
+  IC.vghost = '<rect x="3.5" y="4" width="13" height="11" rx="1" stroke-dasharray="2.5 1.8" opacity=".65"/><path d="M9.5 4v11M3.5 9.5h6" stroke-dasharray="2 1.5" opacity=".65"/><rect x="7.5" y="9" width="13" height="11" rx="1"/>';
   IC.gWall = '<path d="M2.5 15 8.5 9.5h13l-6 5.5z"/><path d="M2.5 15v4.5h13V15M15.5 19.5l6-5.5V9.5"/>';   // siena: telpisks bloks
   IC.gSlab = '<path d="M2.5 14.5 7.5 9h14l-5 5.5z"/><path d="M2.5 14.5V17h14v-2.5M16.5 17l5-5.5V9"/>';   // plātne / terase
   IC.gCol = '<path d="M8 6h6v14H8z"/><path d="m8 6 2.5-2.5h6L14 6M16.5 3.5v14L14 20"/>';   // stabs / kolonna
@@ -2024,7 +2037,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   const saveKeys = () => { try { localStorage.setItem("mmKeys", JSON.stringify(keyMap)); } catch (_) {} };
   const comboOf = e => (e.shiftKey ? "shift+" : "") + e.key.toLowerCase().replace(/^shift\+/, "");
   const keyLbl = k => k ? k.replace("shift+", "⇧").toUpperCase() : "—";
-  const RLBL = { sel: "Atlase", G_er: "Dzēst", G_wall: "Siena", G_cut: "Izgriezt", G_win: "Logs", G_door: "Durvis", G_zone: "Telpa", G_ter: "Terase", G_dec: "Fasāde", G_post: "Stabs", G_rail: "Margas", G_kap: "Kāpnes", G_bk: "Krāsot", G_sec: "Griezums", v3d: "3D", viso: "Izolēt", G_dim: "Mērs", G_guide: "Palīglīn.", G_bva: "Būvasis", G_apb: "Apbūve" };   // īsie nosaukumi zem rīku ikonām
+  const RLBL = { sel: "Atlase", G_er: "Dzēst", G_wall: "Siena", G_cut: "Izgriezt", G_win: "Logs", G_door: "Durvis", G_zone: "Telpa", G_ter: "Terase", G_dec: "Fasāde", G_post: "Stabs", G_rail: "Margas", G_kap: "Kāpnes", G_bk: "Krāsot", G_sec: "Griezums", v3d: "3D", viso: "Izolēt", vghost: "1. stāvs", G_dim: "Mērs", G_guide: "Palīglīn.", G_bva: "Būvasis", G_apb: "Apbūve" };   // īsie nosaukumi zem rīku ikonām
   function railBuild() {
     const r = $("railT"); r.innerHTML = "";
     let first = true, sec = "";
@@ -2050,7 +2063,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const on = onBtn ? OPENB.indexOf(onBtn) : -1, g0 = on >= 0 ? grpOf(on) : null, id = kapOn() ? "G_kap" : moveOn && on < 0 ? "mv" : on >= 0 ? (g0 ? "G_" + g0.id : OPEN_ID[on]) : onBtn ? null : "sel";
     if (kapOn()) try { localStorage.setItem("mmKapM", String(placing.entry[0]).replace(/[13]$/, "")); } catch (_) {}
     if (g0 && g0.m.length > 1 && GMODE[g0.id] !== on) { GMODE[g0.id] = on; try { localStorage.setItem("mmGMode", JSON.stringify(GMODE)); } catch (_) {} }   // atceras pēdējo metodi
-    document.querySelectorAll("#rail button[data-id]").forEach(b => b.classList.toggle("on", b.dataset.id === id));
+    document.querySelectorAll("#rail button[data-id]").forEach(b => b.classList.toggle("on", b.dataset.id === id || (b.dataset.id === "vghost" && loftGhost)));
     syncBar();
   }
   const apbArea = p => p && p.length > 2 ? Math.abs(p.reduce((s_, q, i) => s_ + q[0] * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * q[1], 0)) / 2e6 : 0;
@@ -2109,7 +2122,10 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
           b.innerHTML = icon(g.mi[i]); b.onclick = () => grpMode(g, oi); box.appendChild(b); });
         const nm = document.createElement("span"); nm.className = "ta"; nm.style.fontWeight = "600"; nm.style.color = "var(--ink)"; nm.textContent = g.ml[g.m.indexOf(cur)]; box.appendChild(nm);
         const hs = document.createElement("span"); hs.className = "ta"; hs.textContent = OPEN[cur].s; hs.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1"; box.appendChild(hs);
-        if (g.id === "guide") { const c = document.createElement("button"); c.type = "button"; c.style.cssText = "width:auto;padding:0 10px"; c.textContent = "Dzēst visas palīglīnijas"; c.onclick = () => $("bGuideClr").click(); box.appendChild(c); }
+        if (g.id === "guide") {
+          if (model.loft) { const bg = document.createElement("button"); bg.type = "button"; bg.style.cssText = "width:auto;padding:0 10px"; bg.textContent = "No 1. stāva starpsienām"; bg.title = "Uzliek palīglīnijas mansardā pa visām 1. stāva starpsienu malām"; bg.onclick = () => { if (!loftGhost) toggleGhost(true); toFrame({ mmGhostGuides: true }); }; box.appendChild(bg); }
+          const c = document.createElement("button"); c.type = "button"; c.style.cssText = "width:auto;padding:0 10px"; c.textContent = "Dzēst visas palīglīnijas"; c.onclick = () => $("bGuideClr").click(); box.appendChild(c);
+        }
         box.style.flexWrap = g.id === "win" ? "wrap" : ""; box.style.rowGap = g.id === "win" ? "6px" : ""; box.style.paddingRight = g.id === "win" ? "16px" : "";
         if (g.id === "win") winGlobal(box);
         return;
@@ -2146,7 +2162,22 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       box.appendChild(mk2("Piesaiste", "ta")); sw([["fasade", "Pa fasādi", "Ass uz fasādes ārmalas"], ["c24", "C24 ārējā mala", "Ass uz C24 karkasa ārmalas, " + axOff("c24") + " mm no fasādes"], ["brivi", "Brīvi", "Ass jebkurā vietā, pielīp tikai pie ārsienas, terases malas un esošām asīm; ar peli precīzi gar terases ārmalu"]], "snap");
       box.appendChild(mk2("Klikšķis plānā: pielīp ārsienai, terasei un esošām asīm", "ta")); return;
     }
-    const wait = model.apbuve_wait, on = !!(placing && placing.t === "apbuve"); box.hidden = !(on || wait); box.textContent = "";
+    const wait = model.apbuve_wait, on = !!(placing && placing.t === "apbuve"), onLoftCard = !!(sel && sel.k === "stamp" && sel.lv === "loft");
+    if (!(on || wait) && loftGhost && model.loft && !onLoftCard) {   // Ghost režīma ātrā josla mansarda paneļa labošanai un palīglīnijām (ja telpas kartīte jau nav atvērta)
+      box.hidden = false; box.textContent = ""; box.style.flexWrap = ""; box.style.rowGap = ""; box.style.paddingRight = "";
+      const mk2 = (tag, txt, cls) => { const e = document.createElement(tag); if (txt) e.textContent = txt; if (cls) e.className = cls; return e; };
+      box.appendChild(mk2("span", "Ghost · 1. stāvs", "tn"));
+      const bEd = mk2("button", "Rediģēt mansarda paneli"); bEd.type = "button"; bEd.style.cssText = "width:auto;padding:0 10px"; bEd.title = "Izvēlas mansarda paneli un parāda tā velkamās malas (pielīp 1. stāva starpsienām)";
+      bEd.onclick = () => { endPlace(); if (moveOn) setMove(false); toFrame({ mmEditLoft: true }); };
+      const bCt = mk2("button", "Mainīt kontūru"); bCt.type = "button"; bCt.style.cssText = "width:auto;padding:0 10px"; bCt.title = "Pārzīmē mansarda paneļa kontūru (taisnleņķa polilīnija ar pielipšanu pie 1. stāva starpsienām)";
+      bCt.onclick = () => { const idx = (model.loft.rooms || []).findIndex(rm => !rm.void && rm.r && rm.r.length); if (idx < 0) return; endPlace(); if (moveOn) setMove(false); placing = { t: "zone", poly: true, redo: idx, lv: "loft" }; $("hint").textContent = "Mansarda kontūrs: klikšķi jaunajos stūros (pielīp 1. stāva starpsienām), klikšķis pirmajā punktā noslēdz. Esc atceļ."; toFrame({ mmPlace: placing }); railSync(); };
+      const bGd = mk2("button", "Palīglīnijas no 1. stāva"); bGd.type = "button"; bGd.style.cssText = "width:auto;padding:0 10px"; bGd.title = "Pievieno palīglīnijas mansarda plānā pa visām 1. stāva starpsienām";
+      bGd.onclick = () => toFrame({ mmGhostGuides: true });
+      const bOff = mk2("button", "Izslēgt"); bOff.type = "button"; bOff.style.cssText = "width:auto;padding:0 10px"; bOff.onclick = () => toggleGhost(false);
+      box.append(bEd, bCt, bGd, bOff);
+      return;
+    }
+    box.hidden = !(on || wait); box.textContent = "";
     if (!(on || wait)) return;
     const mk = (tag, txt, cls) => { const e = document.createElement(tag); if (txt) e.textContent = txt; if (cls) e.className = cls; return e; };
     if (wait) {   // kontūrs noslēgts: jājautā, vai aizstāt eksplikācijā
@@ -3586,7 +3617,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   }
   function panel0() {
     segMode = false; mats(); majaOrder(); try { syncSec(); } catch (_) {} segMode = true;
-    try { if (sel && sel.k === "win") toolOpt(); } catch (_) {}   // loga izmēri rīku joslā (logu rīks)
+    try { if ((sel && sel.k === "win") || loftGhost) toolOpt(); } catch (_) {}   // loga izmēri rīku joslā / Ghost josla
     const p = $("panel"); p.textContent = ""; fid = 0;
     if (pst && pstCard(p)) return;
     const it = itemOf(model, sel);
@@ -3754,7 +3785,15 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       p.append(h, sub, g);
       { const r = document.createElement("div"); r.className = "row", cb = document.createElement("button"); cb.type = "button"; cb.textContent = "Mainīt kontūru"; cb.title = "Uzzīmē telpas jauno kontūru (taisnleņķa polilīnija); atbrīvotā vieta pievienojas blakus telpai";
         cb.onclick = () => { endPlace(); if (moveOn) setMove(false); placing = { t: "zone", poly: true, redo: sel.i, lv: sel.lv === "loft" ? "loft" : "main" }; $("hint").textContent = "Telpas kontūrs: klikšķi jaunajos stūros, klikšķis pirmajā punktā noslēdz. Esc atceļ."; toFrame({ mmPlace: placing }); railSync(); };
-        r.appendChild(cb); p.append(r); }
+        r.appendChild(cb);
+        if (sel.lv === "loft") {
+          const gb = document.createElement("button"); gb.type = "button"; gb.textContent = loftGhost ? "1. stāvs: IESL." : "1. stāvs (Ghost)"; gb.className = loftGhost ? "pri" : ""; gb.title = "Parāda 1. stāva starpsienas zem mansarda plāna (pielipšana velkot malas)";
+          gb.onclick = () => toggleGhost();
+          const gl = document.createElement("button"); gl.type = "button"; gl.textContent = "Palīglīnijas no 1. stāva"; gl.title = "Uzliek palīglīnijas pa 1. stāva starpsienu malām mansarda plānā";
+          gl.onclick = () => { if (!loftGhost) toggleGhost(true); toFrame({ mmGhostGuides: true }); };
+          r.append(gb, gl);
+        }
+        p.append(r); }
       { const r = document.createElement("div"); r.className = "row", fb = document.createElement("button"); fb.type = "button"; fb.textContent = "Ievietot mēbeles"; fb.title = "Pats ievieto mēbeles pēc telpas nosaukuma (guļamistaba, duša, viesistaba) un neaizsedz logus un durvis";
         fb.onclick = () => { const n = clone(model), L = lvOf(n, sel), c = autoFurn(n, L.rooms[sel.i], L); if (!c) { $("hint").textContent = "Šai telpai mēbeles netika ievietotas (nosaukums nav atpazīts vai nav vietas)."; return; } commit(n); $("hint").textContent = "Ievietotas " + c + " mēbeles. Pielabo ar peli."; };
         r.appendChild(fb); p.append(r); }
