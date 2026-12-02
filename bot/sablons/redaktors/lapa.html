@@ -1061,10 +1061,47 @@ details.tr .trb .group > .cap { margin-bottom: 6px; }
 #v3side .v3h button:hover { background: var(--hover); color: var(--ink); }
 #v3side select, #v3side input[type=number] { height: 28px; padding: 0 8px; font-size: 12px; background: var(--field); border-color: var(--line2); }
 
+/* 6. Skatu cilnes, grupu stūra trīsstūrītis, mēbeļu meklēšana un konteksta izvēlne */
+#rail #railT button.has-sub::after { content: ""; position: absolute; right: 3px; bottom: 3px; width: 0; height: 0; border-style: solid; border-width: 0 0 5px 5px; border-color: transparent transparent var(--muted) transparent; opacity: .72; pointer-events: none; }
+#rail #railT button.has-sub.on::after { border-color: transparent transparent rgba(255,255,255,.88) transparent; opacity: 1; }
+
+#viewTabs { position: absolute; left: 12px; bottom: 10px; z-index: 6; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 8px; background: color-mix(in srgb, var(--paper) 88%, transparent); -webkit-backdrop-filter: saturate(180%) blur(14px); backdrop-filter: saturate(180%) blur(14px); border: 1px solid var(--line2); box-shadow: var(--sh1); max-width: calc(100% - 172px); overflow-x: auto; scrollbar-width: none; }
+#viewTabs::-webkit-scrollbar { display: none; }
+#viewTabs[hidden] { display: none; }
+#viewTabs button { height: 23px; padding: 0 8px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font: 500 11.5px/1 var(--f-ui); cursor: pointer; white-space: nowrap; flex: none; }
+#viewTabs button:hover { background: var(--hover); color: var(--ink); }
+#viewTabs button.on { background: var(--accent); color: #fff; font-weight: 600; }
+#viewTabs .vt-sep { width: 1px; height: 14px; background: var(--line2); margin: 0 2px; flex: none; }
+#viewTabs .vt-lbl { font: 600 10px/1 var(--f-ui); color: var(--muted); padding: 0 3px 0 4px; white-space: nowrap; user-select: none; }
+
+#furnSearchW { position: relative; display: flex; align-items: center; margin-bottom: 6px; }
+#furnSearchW .fsi { position: absolute; left: 8px; width: 13px; height: 13px; color: var(--muted); pointer-events: none; }
+#furnSearch { width: 100%; box-sizing: border-box; height: 26px; padding: 0 24px 0 26px !important; font-size: 12px; border-radius: 6px; }
+#furnSearch::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+#furnSearchClr { position: absolute; right: 3px; width: 20px; height: 20px; padding: 0; display: grid; place-items: center; border: 0 !important; border-radius: 4px !important; background: transparent !important; color: var(--muted) !important; font-size: 14px; line-height: 1; cursor: pointer; }
+#furnSearchClr:hover { background: var(--hover) !important; color: var(--ink) !important; }
+#furnEmpty { text-align: center; padding: 10px 4px; margin: 0; color: var(--muted); font-size: 11.5px; }
+
+#ctxMenu { position: fixed; z-index: 120; min-width: 192px; max-width: 264px; padding: 4px; border-radius: 9px; background: color-mix(in srgb, var(--paper) 95%, transparent); -webkit-backdrop-filter: saturate(180%) blur(18px); backdrop-filter: saturate(180%) blur(18px); border: 1px solid var(--line2); box-shadow: var(--sh2); display: grid; gap: 1px; user-select: none; }
+#ctxMenu[hidden] { display: none; }
+#ctxMenu .cm-hd { padding: 5px 9px 4px; font: 600 11px/1.2 var(--f-ui); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid var(--line); margin-bottom: 2px; }
+#ctxMenu button { display: flex; align-items: center; gap: 8px; width: 100%; height: 27px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); font: 500 12px/1 var(--f-ui); text-align: left; cursor: pointer; }
+#ctxMenu button:hover:not(:disabled) { background: var(--accent); color: #fff; }
+#ctxMenu button:hover:not(:disabled) kbd { color: rgba(255,255,255,.85); }
+#ctxMenu button.on { color: var(--accent); font-weight: 600; }
+#ctxMenu button.on:hover { color: #fff; }
+#ctxMenu button.del { color: #ff3b30; }
+#ctxMenu button.del:hover { background: #e53935; color: #fff; }
+#ctxMenu button svg { width: 14px; height: 14px; flex: none; opacity: .88; }
+#ctxMenu button .cm-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ctxMenu button kbd { font: 500 10px/1 var(--f-ui); color: var(--muted); margin-left: 10px; }
+#ctxMenu hr { border: 0; border-top: 1px solid var(--line); margin: 3px 6px; }
+
 @media (max-width: 760px) {
   #rail .rl { display: none; }
   #rail #railT button { width: 44px; height: 44px; }
   header .tb > #bTray { display: none; }
+  #viewTabs { left: 6px; bottom: 6px; max-width: calc(100% - 12px); }
 }
 </style>
 <script>try { const t = localStorage.getItem("mmTheme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; if (localStorage.getItem("mmTrayShut") === "1") document.documentElement.classList.add("tray-shut"); } catch (_) {}</script>
@@ -1138,7 +1175,7 @@ details.tr .trb .group > .cap { margin-bottom: 6px; }
 <div id="ribbon" role="toolbar" aria-label="Noformējums"></div>
 <main>
   <nav id="rail" aria-label="Rīki"><div id="railT"></div><span class="sp"></span><button id="b3d" type="button" aria-label="3D skats" title="3D skats, references PNG un Gemini prompts"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10"/></svg></button><button type="button" id="bIso" title="Izolēt skatu: plāns vai fasāde pa visu logu (dubultklikšķis tukšā vietā skatā; Esc atgriež)" aria-label="Izolēt skatu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1.5" stroke-dasharray="2.5 2"/><rect x="7.5" y="8" width="9" height="8"/></svg></button><button type="button" id="bKeys" title="Taustiņi" aria-label="Taustiņi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M7.5 14h9"/></svg></button></nav>
-  <div id="stage"><div id="propBar" aria-label="Izvēlētā elementa īpašības"><div id="toolOpt" hidden></div><div class="selcard" aria-live="polite"><div id="panel"><p class="empty">Uzklikšķini uz elementa rasējumā, lai mainītu tā izmērus. Rīkus izvēlies kreisajā joslā.</p></div></div></div><iframe id="f0" title="Rasējums"></iframe><div id="razView" hidden aria-label="Ražošanas lapas"><div class="rzb"><b>Ražošana</b><span id="razInfo" class="rzi">karkasa lapas un materiālu tāme</span><select id="razFont" title="Ražošanas lapu fonts (saglabājas projektā)" style="height:30px"><option>Barlow</option><option>Verdana</option><option>Arial</option><option>Sora</option><option>Georgia</option></select><button type="button" id="razSet" title="Karkasa iestatījumi: ailu uzlaides, gulšņi, logu statņi un pastiprinājums">Iestatījumi</button><button type="button" id="razUpd" title="Pārbūvē lapas pēc pašreizējā modeļa (arī nesaglabātām izmaiņām)">Atjaunot</button><button type="button" id="razPdf" class="pri" title="Visas ražošanas lapas vienā PDF (A3; kvalitāte kā sadaļā Lapa un eksports)">Lejupielādēt PDF</button><button type="button" id="razTab" title="Atvērt lapas jaunā cilnē (drukāšanai no pārlūka)">Jaunā cilnē</button><button type="button" id="razX" title="Atpakaļ uz rasējumu (Esc)">Aizvērt</button></div><iframe id="fRaz" title="Ražošanas lapas"></iframe></div><iframe id="f1" class="wait" title="Rasējums"></iframe><div id="vars" aria-label="Plānojuma varianti"></div><span id="busy" hidden>Pārzīmē…</span><button type="button" id="gClr" hidden title="Dzēst visas palīglīnijas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" stroke-dasharray="2 2"/><path d="m9 9 6 6M15 9l-6 6"/></svg><span>Dzēst palīglīnijas</span></button></div>
+  <div id="stage"><div id="propBar" aria-label="Izvēlētā elementa īpašības"><div id="toolOpt" hidden></div><div class="selcard" aria-live="polite"><div id="panel"><p class="empty">Uzklikšķini uz elementa rasējumā, lai mainītu tā izmērus. Rīkus izvēlies kreisajā joslā.</p></div></div></div><iframe id="f0" title="Rasējums"></iframe><div id="razView" hidden aria-label="Ražošanas lapas"><div class="rzb"><b>Ražošana</b><span id="razInfo" class="rzi">karkasa lapas un materiālu tāme</span><select id="razFont" title="Ražošanas lapu fonts (saglabājas projektā)" style="height:30px"><option>Barlow</option><option>Verdana</option><option>Arial</option><option>Sora</option><option>Georgia</option></select><button type="button" id="razSet" title="Karkasa iestatījumi: ailu uzlaides, gulšņi, logu statņi un pastiprinājums">Iestatījumi</button><button type="button" id="razUpd" title="Pārbūvē lapas pēc pašreizējā modeļa (arī nesaglabātām izmaiņām)">Atjaunot</button><button type="button" id="razPdf" class="pri" title="Visas ražošanas lapas vienā PDF (A3; kvalitāte kā sadaļā Lapa un eksports)">Lejupielādēt PDF</button><button type="button" id="razTab" title="Atvērt lapas jaunā cilnē (drukāšanai no pārlūka)">Jaunā cilnē</button><button type="button" id="razX" title="Atpakaļ uz rasējumu (Esc)">Aizvērt</button></div><iframe id="fRaz" title="Ražošanas lapas"></iframe></div><iframe id="f1" class="wait" title="Rasējums"></iframe><div id="vars" aria-label="Plānojuma varianti"></div><span id="busy" hidden>Pārzīmē…</span><div id="viewTabs" role="tablist" aria-label="Skatu cilnes" hidden></div><button type="button" id="gClr" hidden title="Dzēst visas palīglīnijas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" stroke-dasharray="2 2"/><path d="m9 9 6 6M15 9l-6 6"/></svg><span>Dzēst palīglīnijas</span></button></div>
   <aside id="tray" aria-label="Īpašības un iestatījumi">
     <details class="tr" data-pane="tool" open hidden><summary><span>Rīka opcijas</span></summary><div class="trb">
       <div id="bktBox" class="group" hidden><p class="cap">Materiāls spainim</p><div class="grid" id="bktGrid"></div></div>
@@ -1150,7 +1187,9 @@ details.tr .trb .group > .cap { margin-bottom: 6px; }
     <details class="tr" data-pane="add" open><summary><span>Mēbeles un kāpnes</span></summary><div class="trb">
       <button type="button" id="furnAll" title="Ar vienu klikšķi ievieto mēbeles visās telpās (1. stāvā un mansardā), kur nav mēbeļu un nosaukums ir atpazīts">Salikt mēbeles visā mājā</button>
       <div class="seg" id="detail" role="group" aria-label="Mēbeļu detalizācija visai lapai"><button type="button" data-v="1" aria-pressed="false">Vienkāršs</button><button type="button" data-v="2" aria-pressed="true">Standarta</button><button type="button" data-v="3" aria-pressed="false">Detalizēts</button></div>
+      <div id="furnSearchW"><svg class="fsi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="furnSearch" type="search" autocomplete="off" placeholder="Meklēt mēbeles…" aria-label="Meklēt mēbeles"><button id="furnSearchClr" type="button" hidden aria-label="Notīrīt meklēšanu">×</button></div>
       <div class="lib" id="libFurn"></div>
+      <p id="furnEmpty" class="note" hidden>Nekas nav atrasts.</p>
     </div></details>
     <details class="tr" data-pane="notes"><summary><span>Piezīmes lapā</span></summary><div class="trb"><div id="notesPane"></div></div></details>
     <details class="tr" data-pane="sheet"><summary><span>Lapa un eksports</span></summary><div class="trb">
@@ -1228,6 +1267,7 @@ details.tr .trb .group > .cap { margin-bottom: 6px; }
 </main>
 <div id="sbar"><span id="sbTool"></span><span class="sp"></span><span id="sbSave"></span><label id="sbVcb" title="Mērījumu lauks: ieraksti izmēru un Enter. Divi izmēri: 1200;900"><span id="sbLab">Izmērs</span><input id="sbVal" type="text" inputmode="decimal" autocomplete="off" disabled></label></div>
 <div id="keys" hidden></div>
+<div id="ctxMenu" role="menu" hidden></div>
 
 <div id="v3" hidden role="dialog" aria-label="3D skats un Gemini">
   <div id="v3stage"><canvas id="v3canvas" width="900" height="600"></canvas></div>
@@ -1527,6 +1567,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       live = FR.indexOf(nf); pending = null; $("busy").hidden = true; try { notesPane(); } catch (e) {}
       try { nf.contentWindow.focus(); } catch (_) {}
       showCheck(d.check || []);
+      if (d.blocks) viewTabsSync(d.blocks);
       if (placing) toFrame({ mmPlace: placing });
       if (isoName) toFrame({ mmIso: isoName, keep: true });   // izolētais skats paliek arī pēc pārzīmēšanas
       if (loftGhost) toFrame({ mmGhost: true });
@@ -1534,6 +1575,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       return;
     }
     if (!fromLive) return;
+    if (d.t === "ctx") { ctxShow(d); return; }
+    if (d.t === "ctxClose") { ctxClose(); return; }
     if (d.t === "pick") { pick = d.pick; pickOn = !!d.on; }
     if (d.t === "clip") { clip = d.clip; $("hint").textContent = "Nokopēts: " + d.n + " gab. Ctrl+V iekopē."; }
     else if (d.t === "sel") { sel = d.sel; if (sel) pst = null; panel(); }
@@ -1541,7 +1584,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     else if (d.t === "pstKey") pstKey(d.key, d.shiftKey);
     else if (d.t === "pstDrag") { pst = d.key; pstMove(d.dx, d.dy); }
     else if (d.t === "view") view = d.view;
-    else if (d.t === "iso") { isoName = d.name || null; $("bIso").classList.toggle("on", !!isoName); status(isoName ? "Izolēts skats. Esc vai dubultklikšķis tukšā vietā atgriež visu lapu." : "Redzama visa lapa."); }
+    else if (d.t === "iso") { isoName = d.name || null; $("bIso").classList.toggle("on", !!isoName); viewTabsActive(); status(isoName ? "Izolēts skats. Esc vai dubultklikšķis tukšā vietā atgriež visu lapu." : "Redzama visa lapa."); }
     else if (d.t === "edit") { if (d.wing) wingCut(d.model, d.wing); if (d.resized) roofFix(d.model); if (d.pst !== undefined) pst = d.pst; pamSetMode(d.pamMode || null); sel = d.sel || sel; if (d.placed) endPlace(); if (d.place) placeNext = true; commit(d.model); if (d.nameFocus) setTimeout(() => { const i = document.querySelector("#panel input[type=text]"); if (i) { i.focus(); i.select(); } }, 800); }
     else if (d.t === "undo") doUndo();
     else if (d.t === "redo") doRedo();
@@ -2086,8 +2129,30 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   $("bTbMode").onclick = () => { if (!$("razView").hidden) $("razX").click(); };   // režīmu poga: atpakaļ uz skici   // ražošanas režīms (karkass un tāme) augšējā joslā   // 3D skats arī augšējā joslā blakus rakstlaukumam
   function startGuide(o) { const b = [...document.querySelectorAll("#libOpen button")].find(x => x.textContent.startsWith(o === "h" ? "Horiz." : "Vert.")); if (b && onBtn !== b) b.click(); }
   { const GR = [["Guļamistaba", ["bed", "bed1", "ns", "wr"]], ["Dzīvojamā", ["sofa", "sofaL", "arm", "tbl", "ci", "ch", "desk", "tv"]], ["Virtuve un vannas istaba", ["kit", "ctr", "ksink", "bas", "wc", "wck", "sh", "wm"]], ["Kāpnes", ["st", "stL", "stR"]], ["Glabāšana un priekšnams", "fx1"], ["Dzīvojamā, kabinets", "fx2"], ["Tehnika un vannas istaba", "fx3"], ["Apkure", "fx4"]], host = $("libFurn");
-    GR.forEach(([gn, ics]) => { const h = document.createElement("p"); h.className = "grp"; h.textContent = gn; host.appendChild(h);
-      FURN_LIB.filter(f => typeof ics === "string" ? f.grp === ics : ics.includes(f.ic)).forEach(f => libButton(host, f, { t: "furn", entry: f.e, w: f.w, h: f.h, center: !!f.center, vy: !!f.vy })); }); }
+    const normQ = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    GR.forEach(([gn, ics]) => { const h = document.createElement("p"); h.className = "grp"; h.textContent = gn; h.dataset.gn = gn; host.appendChild(h);
+      FURN_LIB.filter(f => typeof ics === "string" ? f.grp === ics : ics.includes(f.ic)).forEach(f => {
+        libButton(host, f, { t: "furn", entry: f.e, w: f.w, h: f.h, center: !!f.center, vy: !!f.vy });
+        const b = host.lastElementChild; if (b) { b.dataset.gn = gn; b.dataset.q = normQ(f.n + " " + (f.s || "") + " " + gn); }
+      }); });
+    const inp = $("furnSearch"), clr = $("furnSearchClr"), emp = $("furnEmpty");
+    if (inp) {
+      const applyF = () => {
+        const q = normQ(inp.value.trim()), terms = q ? q.split(/\s+/) : [];
+        if (clr) clr.hidden = !q;
+        let vis = 0; const grpVis = {};
+        host.querySelectorAll("button").forEach(b => {
+          const ok = !terms.length || terms.every(t => (b.dataset.q || "").includes(t));
+          b.hidden = !ok; if (ok) { vis++; grpVis[b.dataset.gn] = true; }
+        });
+        host.querySelectorAll("p.grp").forEach(h => { h.hidden = !!(terms.length && !grpVis[h.dataset.gn]); });
+        if (emp) emp.hidden = !terms.length || vis > 0;
+      };
+      inp.oninput = applyF;
+      inp.onkeydown = e => { if (e.key === "Escape" && inp.value) { e.stopPropagation(); inp.value = ""; applyF(); } };
+      if (clr) clr.onclick = () => { inp.value = ""; applyF(); inp.focus(); };
+    }
+  }
 
   // ---- CAD rīku josla, pielāgojami taustiņi, statusa rinda ----
   const ACTIONS = [
@@ -2190,16 +2255,171 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       if (sec && railC[sec]) return;   // sakļauta sadaļa
       if (!first) r.appendChild(document.createElement("hr")); first = false;
       grp.forEach(id => { const a = ACTIONS.find(x => x.id === id); if (!a) return;
-        const b = document.createElement("button"); b.type = "button"; b.dataset.id = a.id; b.setAttribute("aria-label", a.n); b.title = a.n + (keyMap[a.id] ? " (" + keyLbl(keyMap[a.id]) + ")" : "") + (a.grp ? (a.grp.m.length > 1 ? " · metodes: " + a.grp.ml.join(", ") + " (pārslēdz augšējā joslā)" : " · " + OPEN[a.grp.m[0]].s) : a.oi != null || /^t\d$/.test(a.id) ? " · " + OPEN[a.oi != null ? a.oi : +a.id.slice(1)].s : "");
-        b.innerHTML = icon(a.ic) + (RLBL[a.id] ? '<span class="rl">' + RLBL[a.id] + "</span>" : "") + (keyMap[a.id] ? "<kbd>" + keyLbl(keyMap[a.id]) + "</kbd>" : ""); b.onclick = a.run; r.appendChild(b); });
+        const hasSub = !!(a.grp && a.grp.m.length > 1) || a.id === "G_kap";
+        const b = document.createElement("button"); b.type = "button"; b.dataset.id = a.id; if (hasSub) b.className = "has-sub";
+        b.setAttribute("aria-label", a.n); b.title = a.n + (keyMap[a.id] ? " (" + keyLbl(keyMap[a.id]) + ")" : "") + (a.grp ? (a.grp.m.length > 1 ? " · metodes: " + a.grp.ml.join(", ") + " (labais klikšķis vai augšējā josla)" : " · " + OPEN[a.grp.m[0]].s) : a.id === "G_kap" ? " · veidi: Taisnas, L, Redeļu (labais klikšķis vai augšējā josla)" : a.oi != null || /^t\d$/.test(a.id) ? " · " + OPEN[a.oi != null ? a.oi : +a.id.slice(1)].s : "");
+        b.innerHTML = icon(a.ic) + (RLBL[a.id] ? '<span class="rl">' + RLBL[a.id] + "</span>" : "") + (keyMap[a.id] ? "<kbd>" + keyLbl(keyMap[a.id]) + "</kbd>" : ""); b.onclick = a.run;
+        if (hasSub) b.oncontextmenu = e => {
+          e.preventDefault(); const rc = b.getBoundingClientRect();
+          if (a.id === "G_kap") {
+            let cur = "kapnes"; try { cur = localStorage.getItem("mmKapM") || cur; } catch (_) {}
+            ctxOpen(rc.right + 4, rc.top, [["kapnes", "Taisnas kāpnes", "st"], ["kapnesL", "L kāpnes", "stL"], ["trepes", "Redeļu kāpnes", "stR"]].map(([k, lb, ic_]) => ({
+              label: lb, ic: ic_, on: cur === k, run: () => { try { localStorage.setItem("mmKapM", k); } catch (_) {} kapPick(k); }
+            })), "Kāpņu veids");
+          } else {
+            const g = a.grp, curOi = g.m.includes(GMODE[g.id]) ? GMODE[g.id] : g.m[0];
+            ctxOpen(rc.right + 4, rc.top, g.m.map((oi, j) => ({
+              label: g.ml[j], ic: g.mi[j], on: curOi === oi, run: () => grpMode(g, oi)
+            })), g.n);
+          }
+        };
+        r.appendChild(b); });
     });
     railSync();
   }
   $("bKeys").onclick = () => { tab("help"); keysDraw(); };
-  // izolēts skats: poga izolē izvēlētā elementa skatu (plānu vai fasādi); bez izvēles pietiek ar dubultklikšķi tukšā vietā skatā
-  let isoName = null;
-  const ISO_OF = s => !s ? null : s.side ? "elev-" + s.side : s.lv === "loft" ? "plan-loft" : "plan";
+  // izolēts skats: poga un skatu cilnes izolē izvēlētā elementa vai izvēlēto skatu (plānu, mansardu, fasādi, griezumu)
+  let isoName = null, sheetBlocks = [];
+  const ISO_OF = s => !s ? null : s.side ? "elev-" + s.side : s.lv === "loft" ? "loft" : "plan";
+  const VT_NAME = { plan: "1. stāvs", loft: "Mansards", "elev-south": "Dienvidu fasāde", "elev-west": "Rietumu fasāde", "elev-north": "Ziemeļu fasāde", "elev-east": "Austrumu fasāde" };
+  function viewTabsActive() {
+    const box = $("viewTabs"); if (!box) return;
+    box.querySelectorAll("button[data-vb]").forEach(b => {
+      const on = (b.dataset.vb || "") === (isoName || "");
+      b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on));
+    });
+  }
+  function viewTabsSync(blocks) {
+    sheetBlocks = Array.isArray(blocks) ? blocks : [];
+    const box = $("viewTabs"); if (!box) return;
+    const plans = ["plan", "loft"].filter(k => sheetBlocks.includes(k));
+    const elevs = [["elev-south", "D", "Dienvidu fasāde"], ["elev-west", "R", "Rietumu fasāde"], ["elev-north", "Z", "Ziemeļu fasāde"], ["elev-east", "A", "Austrumu fasāde"]].filter(([k]) => sheetBlocks.includes(k));
+    const secs = sheetBlocks.filter(k => /^sec-\d+$/.test(k)).sort((a, b) => +a.slice(4) - +b.slice(4));
+    if (!plans.length && !elevs.length && !secs.length) { box.hidden = true; return; }
+    box.hidden = false; box.innerHTML = "";
+    const addB = (bk, txt, ttl) => {
+      const b = document.createElement("button"); b.type = "button"; b.role = "tab"; b.dataset.vb = bk || ""; b.textContent = txt; b.title = ttl || txt;
+      b.onclick = () => { ctxClose(); const tgt = bk && isoName !== bk ? bk : null; toFrame({ mmIso: tgt }); };
+      box.appendChild(b);
+    };
+    const addSep = () => { const s = document.createElement("span"); s.className = "vt-sep"; box.appendChild(s); };
+    addB("", "Visa lapa", "Rādīt visu lapu (Esc)");
+    if (plans.length) { addSep(); plans.forEach(k => addB(k, VT_NAME[k], VT_NAME[k] + " · izolēts skats")); }
+    if (elevs.length) {
+      addSep();
+      const lb = document.createElement("span"); lb.className = "vt-lbl"; lb.textContent = "Fasādes"; box.appendChild(lb);
+      elevs.forEach(([k, sh, fn]) => addB(k, sh, fn + " · izolēts skats"));
+    }
+    if (secs.length) { addSep(); secs.forEach(k => { const n = k.slice(4); addB(k, `Griez. ${n}-${n}`, `Griezums ${n}-${n} · izolēts skats`); }); }
+    viewTabsActive();
+  }
   $("bIso").onclick = () => { if (isoName) { toFrame({ mmIso: null }); return; } const b = ISO_OF(sel) || "plan"; toFrame({ mmIso: b }); };
+
+  // ---- Peldošā peles labā klikšķa konteksta izvēlne (#ctxMenu) ----
+  const CM_IC = {
+    rot: '<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/>',
+    flip: '<path d="M12 3v18" stroke-dasharray="2 2"/><path d="M8 7 3 12l5 5V7z"/><path d="m16 7 5 5-5 5V7z"/>',
+    dup: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+    paste: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/>',
+    iso: '<rect x="3" y="3" width="18" height="18" rx="1.5" stroke-dasharray="2.5 2"/><rect x="7.5" y="8" width="9" height="8"/>',
+    fit: '<path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/>',
+    ghost: '<rect x="3.5" y="4" width="13" height="11" rx="1" stroke-dasharray="2.5 1.8" opacity=".65"/><rect x="7.5" y="9" width="13" height="11" rx="1"/>',
+    del: '<path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
+    esc: '<path d="M18 6 6 18M6 6l12 12"/>',
+  };
+  function ctxClose() { const m = $("ctxMenu"); if (m) m.hidden = true; }
+  function ctxOpen(x, y, entries, title) {
+    const m = $("ctxMenu"); if (!m || !entries || !entries.length) return;
+    m.innerHTML = "";
+    if (title) { const h = document.createElement("div"); h.className = "cm-hd"; h.textContent = title; m.appendChild(h); }
+    entries.forEach(it => {
+      if (it === "-") { m.appendChild(document.createElement("hr")); return; }
+      const b = document.createElement("button"); b.type = "button"; b.role = "menuitem";
+      if (it.del) b.className = "del";
+      if (it.on) b.classList.add("on");
+      const svg = it.ic ? (CM_IC[it.ic] ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CM_IC[it.ic]}</svg>` : icon(it.ic)) : "";
+      b.innerHTML = svg + `<span class="cm-t">${it.label}</span>` + (it.kbd ? `<kbd>${it.kbd}</kbd>` : "");
+      b.onclick = () => { ctxClose(); it.run(); };
+      m.appendChild(b);
+    });
+    m.hidden = false;
+    const w = m.offsetWidth || 200, h = m.offsetHeight || 160;
+    const lx = Math.max(8, Math.min(window.innerWidth - w - 8, x));
+    const ly = Math.max(8, Math.min(window.innerHeight - h - 8, y));
+    m.style.left = lx + "px"; m.style.top = ly + "px";
+  }
+  function furnMirrorInfo(s) {
+    const it = s && s.k === "furn" ? itemOf(model, s) : null; if (!it) return null;
+    const base = baseF2(it), nm = String(base[0] || "").replace(/[13]$/, "");
+    if (nm === "sofaL" || nm === "kapnesL") return { label: "Spoguļot (kreisā / labā puse)", run: () => { const n = clone(model), f = baseF2(lvOf(n, s).furniture[s.i]); f[6] = f[6] === "l" ? "r" : "l"; commit(n); } };
+    if (nm === "kapnes" || nm === "trepes") return { label: "Apgriezt kāpšanas virzienu", run: () => { const n = clone(model), f = baseF2(lvOf(n, s).furniture[s.i]); f[5] = f[5] === "w" ? "e" : "w"; commit(n); } };
+    if (nm === "ksink" && ["sink", "sink15d", "sink2d"].includes(base[5] || "sink")) return { label: "Spoguļot žāvētāja pusi", run: () => { const n = clone(model), f = baseF2(lvOf(n, s).furniture[s.i]); if (!f[6] || typeof f[6] !== "object") f[6] = {}; f[6].dr = f[6].dr === "l" ? "r" : "l"; commit(n); } };
+    return null;
+  }
+  function ctxShow(d) {
+    const fr = FR[live].getBoundingClientRect(), x = fr.left + (d.cx || 0), y = fr.top + (d.cy || 0);
+    const items = []; let title = "";
+    const bk = d.block && !/^(title|schedule)$/.test(d.block) ? d.block : null;
+    const bkLbl = bk ? (VT_NAME[bk] || (/^sec-/.test(bk) ? "Griezums " + bk.slice(4) + "-" + bk.slice(4) : bk)) : "";
+    if (d.placing) {
+      title = "Aktīvais rīks";
+      items.push({ label: "Beigt rīku (Atlase)", ic: "esc", kbd: "Esc", run: () => { endPlace(); toFrame({ mmPlace: null }); railSync(); } });
+    } else if (d.hitOn && sel) {
+      const k = sel.k, cnt = 1 + (sel.more ? sel.more.length : 0);
+      if (cnt > 1) title = `Atlasīti ${cnt} elementi`;
+      else if (k === "furn") { const it = itemOf(model, sel), nm = it ? String(baseF2(it)[0] || "").replace(/[13]$/, "") : ""; title = FURN[nm] || "Mēbele"; }
+      else if (k === "door") title = "Durvis";
+      else if (k === "win") title = "Logs";
+      else if (k === "gw") title = "Slīpais logs";
+      else if (k === "stamp" || k === "room") { const L = lvOf(model, sel), rm = L && L.rooms && L.rooms[sel.i]; title = (rm && rm.name) || "Telpa"; }
+      else if (k === "ter") title = "Terase";
+      else if (k === "post") title = "Stabs";
+      else if (k === "rail") title = "Margas";
+      else if (k === "decor") title = "Fasādes elements";
+      else if (k === "dim" || k === "idim" || k === "fdim") title = "Mērs";
+      else if (k === "guide") title = "Palīglīnija";
+
+      if (k === "furn" && cnt === 1) {
+        items.push({ label: "Pagriezt 90°", ic: "rot", kbd: "R", run: () => toFrame({ mmRotate: 1 }) });
+        const mir = furnMirrorInfo(sel);
+        if (mir) items.push({ label: mir.label, ic: "flip", run: mir.run });
+      }
+      if (k === "door" && cnt === 1) {
+        items.push({ label: "Apgriezt vēršanos", ic: "flip", kbd: "F", run: () => toFrame({ mmFlip: "side" }) });
+        items.push({ label: "Mainīt eņģu pusi", ic: "flip", kbd: "H", run: () => toFrame({ mmFlip: "hinge" }) });
+      }
+      if (["furn", "win", "door"].includes(k)) {
+        if (items.length) items.push("-");
+        items.push({ label: "Dublēt", ic: "dup", run: () => toFrame({ mmDup: 1 }) });
+        items.push({ label: "Kopēt", ic: "copy", kbd: "Ctrl+C", run: () => toFrame({ mmCopy: 1 }) });
+        if (d.hasClip) items.push({ label: "Ielīmēt", ic: "paste", kbd: "Ctrl+V", run: () => toFrame({ mmPaste: 1 }) });
+      }
+      if (bk) {
+        if (items.length) items.push("-");
+        items.push(isoName === bk
+          ? { label: "Rādīt visu lapu", ic: "fit", kbd: "Esc", run: () => toFrame({ mmIso: null }) }
+          : { label: "Izolēt: " + bkLbl, ic: "iso", run: () => toFrame({ mmIso: bk }) });
+      }
+      if (k !== "wall" || !(sel.w && sel.w.ext)) {
+        if (items.length) items.push("-");
+        items.push({ label: cnt > 1 ? `Dzēst (${cnt})` : "Dzēst", ic: "del", kbd: "Del", del: true, run: () => { if (cnt > 1) toFrame({ mmKey: { key: "Delete" } }); else del(); } });
+      }
+    } else {
+      title = bkLbl || "Rasējuma lapa";
+      if (d.hasClip) items.push({ label: "Ielīmēt", ic: "paste", kbd: "Ctrl+V", run: () => toFrame({ mmPaste: 1 }) });
+      if (bk) items.push(isoName === bk
+        ? { label: "Rādīt visu lapu", ic: "fit", kbd: "Esc", run: () => toFrame({ mmIso: null }) }
+        : { label: "Izolēt: " + bkLbl, ic: "iso", run: () => toFrame({ mmIso: bk }) });
+      if (bk === "loft" && model.loft) items.push({ label: loftGhost ? "Izslēgt 1. stāva fonu (Ghost)" : "Ieslēgt 1. stāva fonu (Ghost)", ic: "ghost", on: loftGhost, run: () => toggleGhost() });
+      if (isoName) items.push({ label: "Visa lapa (centrēt)", ic: "fit", run: () => $("bFit").click() });
+      if (sel) { if (items.length) items.push("-"); items.push({ label: "Atcelt atlasi", ic: "esc", kbd: "Esc", run: () => { sel = null; toFrame({ mmDesel: 1 }); panel(); } }); }
+    }
+    ctxOpen(x, y, items, title);
+  }
+  addEventListener("mousedown", e => { const m = $("ctxMenu"); if (m && !m.hidden && !m.contains(e.target)) ctxClose(); }, true);
+  addEventListener("keydown", e => { if (e.key === "Escape") ctxClose(); });
+  addEventListener("resize", ctxClose);
   function railSync() {
     const on = onBtn ? OPENB.indexOf(onBtn) : -1, g0 = on >= 0 ? grpOf(on) : null, id = kapOn() ? "G_kap" : moveOn && on < 0 ? "mv" : on >= 0 ? (g0 ? "G_" + g0.id : OPEN_ID[on]) : onBtn ? null : "sel";
     if (kapOn()) try { localStorage.setItem("mmKapM", String(placing.entry[0]).replace(/[13]$/, "")); } catch (_) {}

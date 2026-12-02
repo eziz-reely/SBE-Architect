@@ -2750,6 +2750,25 @@
   }
   addEventListener("message", e => { const d = e.data; if (d && "mmIso" in d) iso(d.mmIso, d.keep); });
   addEventListener("keydown", e => { if (e.key === "Escape" && isoB && !place && !sel && !drag) iso(null); });
+  addEventListener("mousedown", e => { if (e.button === 0) post({ t: "ctxClose" }); }, true);
+  addEventListener("contextmenu", e => {
+    e.preventDefault();
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    let bg = el && el.closest && el.closest("g[data-block]");
+    while (bg && bg.parentElement && bg.parentElement.closest && bg.parentElement.closest("g[data-block]")) bg = bg.parentElement.closest("g[data-block]");
+    let block = bg ? bg.getAttribute("data-block") : null;
+    if (place) { post({ t: "ctx", cx: e.clientX, cy: e.clientY, sel, block, hasClip: !!(clip && clip.length), isoB, placing: true }); return; }
+    const h = hit(e.clientX, e.clientY);
+    if (h && h.bl) block = h.bl.type === "elev" ? "elev-" + h.bl.side : h.bl.lv === "loft" ? "loft" : "plan";
+    if (h && !h.wall && !h.del && !h.rot && !h.shh) {
+      const inGrp = sel && sel.more && sel.more.length && (same(h.it, sel) || sel.more.some(m => same(m, h.it)));
+      if (!inGrp) {
+        const ns = h.it.k === "tedge" || h.it.k === "tvert" ? { k: "ter", i: Math.floor(h.it.i / 100), lv: "main" } : { k: h.it.k, i: h.it.i, lv: h.it.lv };
+        if (!sel || !same(sel, ns) || (sel.more && sel.more.length)) { sel = ns; selPt = { g: h.bl.g, p: h.p }; drawSel(); post({ t: "sel", sel }); }
+      }
+    }
+    post({ t: "ctx", cx: e.clientX, cy: e.clientY, sel, block, hasClip: !!(clip && clip.length), isoB, hitOn: !!(h && !h.wall) });
+  });
   addEventListener("dblclick", e => {
     if (place && place.t === "terrace") { terFinish(); return; }
     if (place && place.t === "rail") { railFinish(); return; }
@@ -2770,6 +2789,15 @@
     const m = e.data;
     if (m && m.mmFlip && sel && sel.k === "door") { post({ t: "edit", model: flipDoor(clone(M), sel, m.mmFlip), sel }); return; }
     if (m && m.mmRotate && sel && sel.k === "furn") { const bl = blocks().find(x => x.type === "plan" && x.lv === sel.lv); if (bl) post({ t: "edit", model: rotate(clone(M), sel.lv, sel.i, furnBoxes(bl)), sel }); return; }
+    if (m && m.mmCopy && sel && GRP.includes(sel.k)) {
+      const L = lv(sel.lv), list = [sel, ...(sel.more || [])].map(s => ({ k: s.k, lv: s.lv, o: clone(L[s.k === "furn" ? "furniture" : s.k === "win" ? "windows" : "doors"][s.i]) }));
+      clip = list; post({ t: "clip", clip: list, n: list.length }); return;
+    }
+    if (m && m.mmPaste && clip && clip.length) { const r = pasteGrp(clip); sel = r.sel; post({ t: "edit", model: r.N, sel }); return; }
+    if (m && m.mmDup && sel && GRP.includes(sel.k)) {
+      const L = lv(sel.lv), list = [sel, ...(sel.more || [])].map(s => ({ k: s.k, lv: s.lv, o: clone(L[s.k === "furn" ? "furniture" : s.k === "win" ? "windows" : "doors"][s.i]) }));
+      const r = pasteGrp(list); sel = r.sel; post({ t: "edit", model: r.N, sel }); return;
+    }
     if (m && m.mmKey) { dispatchEvent(new KeyboardEvent("keydown", { key: m.mmKey.key, shiftKey: !!m.mmKey.shiftKey })); return; }
     if (m && m.mmDesel) { sel = null; drawSel(); return; }
     if (m && m.mmSize) {   // ievadīts garums / platums: pārvieto austrumu un dienvidu ārsienu, telpas stiepjas līdzi
@@ -4244,6 +4272,7 @@
       const bl = blocks().find(x => x.type === "plan" && x.lv === sel.lv), boxes = bl && furnBoxes(bl), b = boxes && boxes[sel.i];
       if (b) { let [dx, dy, rm] = fit(sel.lv, b, 0, 0); [dx, dy] = collide(sel.lv, b, dx, dy, boxes, [sel.i], rm, true); if (dx || dy) { const N = clone(M); shiftF(lv(sel.lv, N).furniture[sel.i], dx, dy); post({ t: "replace", model: N, sel }); return; } }
     }
-    post({ t: "ready", check: out, feat: JSON.parse(JSON.stringify(window.__FDF || {})) });
+    const bks = [...new Set([...document.querySelectorAll("svg.a3 g[data-block]")].map(g => g.getAttribute("data-block")).filter(Boolean))];
+    post({ t: "ready", check: out, feat: JSON.parse(JSON.stringify(window.__FDF || {})), blocks: bks });
   }, 120));
 })();
