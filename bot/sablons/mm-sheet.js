@@ -217,7 +217,7 @@ function mmBlockSizes(v, lf, L, K, SC, aw, vizBlk) {
   const PE = mmPlanExt(v), FM = Math.max(3200, 2800 + PE.l);
   ids.forEach(id => {
     if (id === "plan" || (id === "loft" && lf)) { const e = mmPlanExt(v); out.push({ id, w: (v.W + (FM - 2800) + e.r + 5600) * k, h: (v.D + e.t + e.b + 7100) * k + 8, el: FM - 2800, et: e.t }); }
-    else if (/^fas_/.test(id)) { const sd = id.slice(4), gb = sd === "east" || sd === "west", sp = gb ? v.D : v.W; out.push({ id, w: (sp + (gb ? 5400 : FM + 2200)) * k, h: (RG.ridgeTop + 3650) * k + 3, fm: gb ? 3200 : FM }); }
+    else if (/^fas_/.test(id)) { const sd = id.slice(4), gb = sd === "east" || sd === "west", sp = gb ? v.D : v.W; out.push({ id, w: (sp + (gb ? 5400 : FM + 2200)) * k, h: (RG.ridgeTop + 3750) * k + 4, fm: gb ? 3200 : FM }); }
     else if (id === "griez") mmSkSecs(v).forEach((q, j) => { const sp = q.s.o === "v" ? v.D : v.W; out.push({ id, si: j, w: (sp + 5400) * k, h: (RG.ridgeTop + 2600) * k + 8 }); });   // katrs izvēlētais griezums savs bloks
     else if (id === "expl") { const nr = mmRooms(v).length + (lf ? mmRooms(lf).length + 2 : 0); out.push({ id, w: 66, h: 6.5 + (nr + 2) * 5 + 12 }); }
     else if (id === "mat") { const n = mmMatList(L).length, cols = Math.max(1, Math.min(Math.ceil(n / 3), Math.floor((aw || 220) / 78))), R = Math.max(3, Math.ceil(n / cols)); out.push({ id, w: Math.max(80, cols * 78), h: 12 + Math.min(n, R) * 11 + 5, R }); }   // kolonnu skaits ierobežots ar lapas platumu, rindu skaits kolonnā aug (citādi lapa nesaietilpa un palika tukša)
@@ -446,7 +446,8 @@ function modelSheetAt(v, scMin) {
   }
 
   // 3) four facades, two rows; long side left, gable right
-  const row1 = y + 50, row2 = row1 + 77, gx = Math.min(60 + w + 36, 229 - d);
+  const rTop = (typeof roofGeo === "function" && roofGeo(v).ridgeTop) || 4000;
+  const row1 = y + 50, row2 = Math.max(row1 + 77, row1 + Math.ceil((2910 + rTop + 550) * k)), gx = Math.min(60 + w + 36, 229 - d);
   const fas = (side, x, yy) => elevation(el("g", { "data-block": "elev-" + side, transform: `translate(${x} ${yy}) scale(${k})` }, svg), v, side, { levels: x < 100, noScale: x >= 100, ground: x < 100 && 46 + w + 36 > gx ? 600 : 0, title: `${tx.fas} ${sideAxes(v, side)}` });
   fas("south", 46, row1); fas("west", gx, row1);
   fas("north", 46, row2); fas("east", gx, row2);
@@ -471,7 +472,8 @@ function modelSheetAt(v, scMin) {
   ARC.materials.push(...mmMatTones(L, PR));
   ARC.materials = ARC.materials.map(mmOri);   // fasādes sienu, pārkares un fascijas toņi (redaktora spainis)
   const matN = ARC.materials.length;
-  const mg = materials(svg, 26, row2 + 31, matN > 6 ? Math.ceil(matN / 2) : true);   // vairāk nekā 6 rindas: divas kolonnas (trešā neietilptu rāmī)
+  const fas2Bot = Math.max(row2 + 2910 * k, planBot(svg.querySelector('g[data-block="elev-north"]'), row2), planBot(svg.querySelector('g[data-block="elev-east"]'), row2));
+  const mg = materials(svg, 26, Math.ceil(fas2Bot) + 8, matN > 6 ? Math.ceil(matN / 2) : true);   // vienmēr skaidra atstarpe zem 2. rindas fasāžu virsrakstiem; vairāk nekā 6 rindas: divas kolonnas
   ARC.materials = keep;
   mg.querySelector("text").textContent = tx.matT;
   el("line", { x1: 0, y1: 2.2, x2: 215, y2: 2.2, stroke: C.ink, "stroke-width": .3 }, mg);

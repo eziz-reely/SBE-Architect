@@ -872,7 +872,15 @@ function elevation(parent, v, side, opt = { levels: true }) {
   };
   // logu apzīmējumi pēc specifikācijas (tie paši L-n kā logu specifikācijā) AR fasādēs; skices lapā tikai ar projekts.fasMarks === true, false izslēdz visur
   const MKS = (window.AR && AR.projekts && AR.projekts.fasMarks === false) || (window.MODEL_SHEET && !(window.AR && AR.projekts && AR.projekts.fasMarks === true)) ? null : (() => { try { return marks(v); } catch (e) { return null; } })(), mkQ = [];
-  const mkTag = (t, x, z) => { const w = t.length * 92 + 110; el("rect", { x: x - w / 2, y: -z - 105, width: w, height: 210, rx: 30, fill: "#fff", stroke: C.ink, "stroke-width": 6 }, g); T_(g, x, -z + 52, t, { a: "middle", fs: 140, fw: 600 }); };
+  const mkTag = (t, x, z) => {   // [MM] loga/durvju numurs fasādē: kompakta birka, teksts precīzi centrēts (pēc reālā teksta platuma un lielo burtu augstuma)
+    const fs = 120, H = 190, tx = T_(g, x, -z, t, { a: "middle", fs, fw: 600 });
+    let tw = t.length * fs * 0.6, capC = fs * 0.35;
+    try { const b = tx.getBBox(); if (b && b.width) tw = b.width; } catch (_) { /* nav renderēts */ }
+    tx.setAttribute("y", -z + capC);
+    const w = Math.max(H * 1.6, tw + 130);
+    const r = el("rect", { x: x - w / 2, y: -z - H / 2, width: w, height: H, rx: 14, fill: "#fff", stroke: C.ink, "stroke-width": 5 }, g);
+    g.insertBefore(r, tx);
+  };
   v.windows.forEach((w, i) => {
     const onSide = winSide(v, w) === side;
     if (!onSide) return;
@@ -1013,22 +1021,62 @@ function elevation(parent, v, side, opt = { levels: true }) {
     });
   }
 
-  // level markers on the left
-  // level mark: solid triangle on the line, bold value underlined above (below for negative levels)
+  // level markers on the left (and user marks on left/right): savāc, automātiski apgriež pārāk tuvas atzīmes un respektē projekts.lvlFlip / fdim.up
   // key: atzīmes lomas atslēga (ridge, eave, 0, plinth, z<augstums>), pēc tās atzīmi var paslēpt (projekts.lvlHide = ["side:key"]); col: lietotāja atzīmes krāsa
-  const lvl = (z, label, above = 0, key, col) => {
+  const LM = [], RM = [];
+  if (parent.getAttribute && parent.getAttribute("data-block")) (window.__FDU = window.__FDU || {})[side] = {};
+  const lvl = (z, label, above = 0, key, col, upOv, fi) => {
     if (!col) {
       key = key || (Math.abs(z - ridgeTop) < 1 ? "ridge" : Math.abs(z - (gable ? ROOF.eave : Math.round(eEdge))) < 1 ? "eave" : z === 0 ? "0" : z === -ROOF.plinth ? "plinth" : "z" + Math.round(z));
       if ((APJ.lvlHide || []).includes(side + ":" + key)) return;
+      const ov = (APJ.lvlFlip || {})[side + ":" + key];
+      if (ov === 1 || ov === -1) upOv = ov;
     }
-    const cc = col || C.ink, lx = -ROOF.ov - LCX, up = above ? 1 : z < 0 ? -1 : 1, ty = -z - up * 210, tw = label.length * 152;
-    if (!LG) LG = el("g", { "data-lvl": "l", "data-ext": 0 }, g);
-    LG.setAttribute("data-ext", Math.max(+LG.getAttribute("data-ext"), ROOF.ov + LCX + 140 + tw)); LG.setAttribute("data-lc", LCX);
-    el("line", { x1: lx, y1: -z, x2: -ROOF.ov - 150, y2: -z, stroke: cc, "stroke-width": 7 }, LG);
-    el("path", { d: `M ${lx} ${-z} L ${lx - 130} ${ty} L ${lx + 130} ${ty} Z`, fill: cc }, LG);
-    el("line", { x1: lx - 130 - tw, y1: ty, x2: lx - 130, y2: ty, stroke: cc, "stroke-width": 10 }, LG);
-    const tt = T_(LG, lx - 140, up > 0 ? ty - 45 : ty + 225, label, { a: "end", fs: 250, fw: 600 }); if (col) tt.setAttribute("fill", col);
-    if (!col && window.__FDL && window.__FDL[side]) window.__FDL[side].push({ key, b: [lx - 130 - tw, Math.min(-z, ty) - 40, lx + 130, Math.max(-z, ty) + 120] });
+    LM.push({ z, label, above, key, col, upOv: upOv === 1 || upOv === -1 ? upOv : 0, fi });
+  };
+  const resolveUp = list => {
+    list.forEach(m => { m.up = m.upOv || (m.above ? 1 : m.z < 0 ? -1 : 1); });
+    const ord = list.slice().sort((a, b) => a.z - b.z);
+    // divas ļoti blakus esošas atzīmes (< 520 mm = trīsstūris 210 + teksts 250 + rezerve 60): automātiski apgriež apakšējo uz leju (vai augšējo uz augšu), lai teksti nepārklātos
+    for (let i = 0; i < ord.length - 1; i++) {
+      const a = ord[i], b = ord[i + 1];
+      if (b.z - a.z >= 520) continue;
+      if (a.up > 0 && b.up > 0) { if (!a.upOv) a.up = -1; }
+      else if (a.up < 0 && b.up < 0) { if (!b.upOv) b.up = 1; }
+    }
+  };
+  const flushLvls = () => {
+    const lx = -ROOF.ov - LCX;
+    if (LM.length) {
+      resolveUp(LM);
+      if (!LG) LG = el("g", { "data-lvl": "l", "data-ext": 0 }, g);
+      LM.forEach(m => {
+        const cc = m.col || C.ink, up = m.up, ty = -m.z - up * 210, tw = m.label.length * 152;
+        LG.setAttribute("data-ext", Math.max(+LG.getAttribute("data-ext"), ROOF.ov + LCX + 140 + tw)); LG.setAttribute("data-lc", LCX);
+        el("line", { x1: lx, y1: -m.z, x2: -ROOF.ov - 150, y2: -m.z, stroke: cc, "stroke-width": 7 }, LG);
+        el("path", { d: `M ${lx} ${-m.z} L ${lx - 130} ${ty} L ${lx + 130} ${ty} Z`, fill: cc }, LG);
+        el("line", { x1: lx - 130 - tw, y1: ty, x2: lx - 130, y2: ty, stroke: cc, "stroke-width": 10 }, LG);
+        const tt = T_(LG, lx - 140, up > 0 ? ty - 45 : ty + 225, m.label, { a: "end", fs: 250, fw: 600 }); if (m.col) tt.setAttribute("fill", m.col);
+        const bb = [lx - 130 - tw, up > 0 ? ty - 260 : -m.z - 35, lx + 130, up > 0 ? -m.z + 40 : ty + 250];
+        if (!m.col && window.__FDL && window.__FDL[side]) window.__FDL[side].push({ key: m.key, z: m.z, up, b: bb });
+        if (m.fi != null && window.__FDU && window.__FDU[side]) window.__FDU[side][m.fi] = { up, b: bb };
+      });
+    }
+    if (RM.length) {
+      resolveUp(RM);
+      const x0 = span + ROOF.ov + 150, rx = span + ROOF.ov + 1300;
+      const RG = el("g", { "data-lvl": "r", "data-ext": 0 }, g);
+      RM.forEach(m => {
+        const cc = m.col || C.ink, up = m.up, ty = -m.z - up * 210, tw = m.label.length * 152;
+        RG.setAttribute("data-ext", Math.max(+RG.getAttribute("data-ext"), ROOF.ov + 1300 + 140 + tw));
+        el("line", { x1: x0, y1: -m.z, x2: rx, y2: -m.z, stroke: cc, "stroke-width": 7 }, RG);
+        el("path", { d: `M ${rx} ${-m.z} L ${rx - 130} ${ty} L ${rx + 130} ${ty} Z`, fill: cc }, RG);
+        el("line", { x1: rx + 130, y1: ty, x2: rx + 130 + tw, y2: ty, stroke: cc, "stroke-width": 10 }, RG);
+        const tt = T_(RG, rx + 140, up > 0 ? ty - 45 : ty + 225, m.label, { a: "start", fs: 250, fw: 600 }); if (m.col) tt.setAttribute("fill", m.col);
+        const bb = [x0, up > 0 ? ty - 260 : -m.z - 35, rx + 130 + tw, up > 0 ? -m.z + 40 : ty + 250];
+        if (m.fi != null && window.__FDU && window.__FDU[side]) window.__FDU[side][m.fi] = { up, b: bb };
+      });
+    }
   };
   // roof pitch on the gable view
   if (MN && MN.role === "prof" && !MN.par && opt.levels) {   // slīpuma leņķis vienslīpu jumtam
@@ -1056,19 +1104,14 @@ function elevation(parent, v, side, opt = { levels: true }) {
     lvl(-ROOF.plinth, lv(-ROOF.plinth));
   }
 
-  // lietotāja fasādes mēri (projekts.fdims): augstuma atzīmes labajā pusē un lineārie mēri
-  ((window.AR && AR.projekts && AR.projekts.fdims) || []).filter(d => d.s === side).forEach(d => {
+  // lietotāja fasādes mēri (projekts.fdims): augstuma atzīmes labajā/kreisajā pusē un lineārie mēri
+  ((window.AR && AR.projekts && AR.projekts.fdims) || []).forEach((d, fi) => {
+    if (d.s !== side) return;
     const dc = FDIMC(), FF = (window.__FDF || {})[side] || {}, tg = (val, t) => (t && FF[t] != null ? FF[t] : val);
     if (d.k === "lvl") {
-      d = Object.assign({}, d, { z: tg(d.z, d.tz) });
-      const lc = DIMC() || C.ink;   // augstuma atzīmes: mēru ķēžu krāsa
-      if (d.sd === "l") { lvl(d.z, lv(Math.round(d.z)), 0, "u", lc); return; }   // kreisā puse: tajā pašā taisnē ar automātiskajām atzīmēm
-      const x0 = span + ROOF.ov + 150, lx = span + ROOF.ov + 1300, ty = -d.z - 210, lab = lv(Math.round(d.z)), tw = lab.length * 152;
-      const RG = el("g", { "data-lvl": "r", "data-ext": ROOF.ov + 1300 + 140 + tw }, g);
-      el("line", { x1: x0, y1: -d.z, x2: lx, y2: -d.z, stroke: lc, "stroke-width": 7 }, RG);
-      el("path", { d: `M ${lx} ${-d.z} L ${lx - 130} ${ty} L ${lx + 130} ${ty} Z`, fill: lc }, RG);
-      el("line", { x1: lx + 130, y1: ty, x2: lx + 130 + tw, y2: ty, stroke: lc, "stroke-width": 10 }, RG);
-      const t = T_(RG, lx + 140, ty - 45, lab, { a: "start", fs: 250, fw: 600 }); t.setAttribute("fill", lc);
+      const z = tg(d.z, d.tz), lc = DIMC() || C.ink, upOv = d.up === 1 || d.up === -1 ? d.up : 0;
+      if (d.sd === "l") { lvl(z, lv(Math.round(z)), 0, "u", lc, upOv, fi); return; }   // kreisā puse: tajā pašā taisnē ar automātiskajām atzīmēm
+      RM.push({ z, label: lv(Math.round(z)), above: 0, col: lc, upOv, fi });
     } else if (d.k === "lin") {
       const h = d.o === "h", pt0 = (d.p || [0, 0]), at = d.at, pa = h ? [tg(pt0[0], d.pt && d.pt[0]), tg(pt0[1], d.pt && d.pt[1])] : pt0;
       d = Object.assign({}, d, h ? {} : { a: tg(d.a, d.ta), b: tg(d.b, d.tb) });
@@ -1082,6 +1125,7 @@ function elevation(parent, v, side, opt = { levels: true }) {
       window.__dimC = null;
     }
   });
+  flushLvls();
 
   postsU.forEach(([u, s]) => {
     // post stands on the lievenis deck (cokola augstums, −fT) up to the soffit
@@ -1108,6 +1152,24 @@ function elevation(parent, v, side, opt = { levels: true }) {
   el("line", { x1: -ROOF.ov, y1: 2560, x2: span + ROOF.ov, y2: 2560, stroke: C.ink, "stroke-width": 12, "data-keep": 1 }, g);
   // facade drawing: all detail / texture lines fine, only the ground line (and the title rule) thick
   g.querySelectorAll("[stroke-width]").forEach(e => { if (!e.hasAttribute("data-keep") && +e.getAttribute("stroke-width") > 5) e.setAttribute("stroke-width", 5); });
+  // [MM] zemes līnija un šrafējums nedrīkst pārklāt augstuma atzīmes (piem., −0,600): apgriež zemes līnijas kreiso malu pirms atzīmju kolonnas un paceļ atzīmes virspusē
+  if (LG) {
+    const lxG = -ROOF.ov - LCX, gLeft = Math.max(-1600, Math.min(-350, lxG + 220));
+    [...g.children].forEach(c => {
+      if (c.tagName === "rect" && c.getAttribute("fill") === "#fff" && Math.abs(+c.getAttribute("y") - ROOF.plinth) < 2) {
+        const x0 = +c.getAttribute("x"), w0 = +c.getAttribute("width");
+        if (x0 < gLeft) { c.setAttribute("x", gLeft); c.setAttribute("width", Math.max(0, w0 - (gLeft - x0))); }
+      } else if (c.tagName === "line" && c.getAttribute("data-keep") === "1" && Math.abs(+c.getAttribute("y1") - ROOF.plinth) < 2 && Math.abs(+c.getAttribute("y2") - ROOF.plinth) < 2) {
+        if (+c.getAttribute("x1") < gLeft) c.setAttribute("x1", gLeft);
+      } else if (c.tagName === "path" && c.getAttribute("stroke") === "#666" && (c.getAttribute("d") || "").includes(" " + (ROOF.plinth + 260) + " ")) {
+        const xEnd = span + (opt.ground || 1600) - 200 - 260 + (opt.gr || 0);
+        let d2 = ""; for (let x = Math.ceil((gLeft + 40) / 200) * 200; x < xEnd; x += 200) d2 += `M ${x} ${ROOF.plinth + 260} L ${x + 260} ${ROOF.plinth} `;
+        c.setAttribute("d", d2);
+      }
+    });
+    g.appendChild(LG);
+  }
+  g.querySelectorAll("[data-lvl=r]").forEach(e => g.appendChild(e));
   return g;
 }
 

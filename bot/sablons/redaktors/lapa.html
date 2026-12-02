@@ -1526,7 +1526,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     void withRoof;
     { // aplodu tonis un notekas no modeļa (materiāli)
       const P = m.projekts || {}, tk = TONES[P.tonis] ? P.tonis : "peleks", tn = TONES[tk], lg = P.logu_tonis || tn.logi || "RAL 7016";
-      const X = { notekas_u: P.notekas_u || null, palodzes_prof: P.palodzes_prof || null, ievade: m.ievade || P.ievade || {}, pitch: (m.jumts || {}).pitch || P.pitch, sienas_hex: P.sienas_hex || null, wall_style: P.wall_style || null, fdims: P.fdims || null, fasMarks: P.fasMarks === undefined ? null : P.fasMarks, fasOff: P.fasOff || null, stampMode: P.stampMode || null, stampMul: P.stampMul || null, dimMul: P.dimMul || null, fHide: P.fHide || null, fOff: P.fOff || null, lvlHide: P.lvlHide || null, lvlOff: P.lvlOff || null, ov_side: P.ov_side || null, chainOff: P.chainOff || null, tblOff: P.tblOff || null, wallPad: m.wallPad || null, apdare_orient: P.apdare_orient || null, notes_off: P.notes_off || null, fasade_side: P.fasade_side || null, fasade_wall: P.fasade_wall || null, kompozicija: P.kompozicija || null, titul: P.titul || null, parkare_hex: P.parkare_hex || null, parkare_side: P.parkare_side || null, parkare_side_ral: P.parkare_side_ral || null, fascia_hex: P.fascia_hex || null, fascia_ral: P.fascia_ral || null, fascia_side: P.fascia_side || null, fascia_side_ral: P.fascia_side_ral || null, roofL: roofLGrid(m), parkare_ral: P.parkare_ral || null, ar_vizl: P.ar_vizl || null, fasade_lum: P.fasade_hex && P.fasade_tex ? [1, 3, 5].reduce((a, i, j) => a + [.299, .587, .114][j] * parseInt(P.fasade_hex.slice(i, i + 2), 16), 0) / 255 : (tn.lum || .25), layer_marks: P.layer_marks || null, fonts: P.fonts || null, ...("modela_nosaukums" in P ? { modela_nosaukums: P.modela_nosaukums } : {}), ...(Array.isArray(P.adrese) ? { adrese: P.adrese } : {}), logo: P.logo || null, arOn: arOn(m), arParts: arOn(m) ? arPartsOf(m) : null, pamatu_plans: P.pamatu_plans || null, arTb: (P.ar && P.ar.tb) || {}, arData: (P.ar && P.ar.data) || {}, uznemums: P.uznemums || (window.MM_LOCAL || {}).company || "", vejkaste: (m.jumts || {}).vejkaste !== false, palodzes: P.palodzes || null, aplodas: P.aplodas || null, notekas: P.notekas || {}, tonis: tk, tonis_lv: P.fasade_hex && P.fasade_ral ? P.fasade_ral : tn.lv, tonis_en: P.fasade_hex && P.fasade_ral ? P.fasade_ral : tn.en, tonis_sw: P.fasade_hex || tn.sw, sturi: P.sturi_opc ? (P.sturi_opc === "nav" ? 0 : 90) : (tn.sturi || 0), sturi_opc: P.sturi_opc || null, sturi_hex: P.sturi_opc ? ({ balts: "#F2F0EA", melns: "#1d1d1d", tonis: tn.sw }[P.sturi_opc] || "#F2F0EA") : null, fascia: tn.vejmala === "balta", logi: lg, logi_hex: P.logu_hex || (RAL[lg] || [0, "#383E42"])[1],
+      const X = { notekas_u: P.notekas_u || null, palodzes_prof: P.palodzes_prof || null, ievade: m.ievade || P.ievade || {}, pitch: (m.jumts || {}).pitch || P.pitch, sienas_hex: P.sienas_hex || null, wall_style: P.wall_style || null, fdims: P.fdims || null, fasMarks: P.fasMarks === undefined ? null : P.fasMarks, fasOff: P.fasOff || null, stampMode: P.stampMode || null, stampMul: P.stampMul || null, dimMul: P.dimMul || null, fHide: P.fHide || null, fOff: P.fOff || null, lvlHide: P.lvlHide || null, lvlFlip: P.lvlFlip || null, lvlOff: P.lvlOff || null, ov_side: P.ov_side || null, chainOff: P.chainOff || null, tblOff: P.tblOff || null, wallPad: m.wallPad || null, apdare_orient: P.apdare_orient || null, notes_off: P.notes_off || null, fasade_side: P.fasade_side || null, fasade_wall: P.fasade_wall || null, kompozicija: P.kompozicija || null, titul: P.titul || null, parkare_hex: P.parkare_hex || null, parkare_side: P.parkare_side || null, parkare_side_ral: P.parkare_side_ral || null, fascia_hex: P.fascia_hex || null, fascia_ral: P.fascia_ral || null, fascia_side: P.fascia_side || null, fascia_side_ral: P.fascia_side_ral || null, roofL: roofLGrid(m), parkare_ral: P.parkare_ral || null, ar_vizl: P.ar_vizl || null, fasade_lum: P.fasade_hex && P.fasade_tex ? [1, 3, 5].reduce((a, i, j) => a + [.299, .587, .114][j] * parseInt(P.fasade_hex.slice(i, i + 2), 16), 0) / 255 : (tn.lum || .25), layer_marks: P.layer_marks || null, fonts: P.fonts || null, ...("modela_nosaukums" in P ? { modela_nosaukums: P.modela_nosaukums } : {}), ...(Array.isArray(P.adrese) ? { adrese: P.adrese } : {}), logo: P.logo || null, arOn: arOn(m), arParts: arOn(m) ? arPartsOf(m) : null, pamatu_plans: P.pamatu_plans || null, arTb: (P.ar && P.ar.tb) || {}, arData: (P.ar && P.ar.data) || {}, uznemums: P.uznemums || (window.MM_LOCAL || {}).company || "", vejkaste: (m.jumts || {}).vejkaste !== false, palodzes: P.palodzes || null, aplodas: P.aplodas || null, notekas: P.notekas || {}, tonis: tk, tonis_lv: P.fasade_hex && P.fasade_ral ? P.fasade_ral : tn.lv, tonis_en: P.fasade_hex && P.fasade_ral ? P.fasade_ral : tn.en, tonis_sw: P.fasade_hex || tn.sw, sturi: P.sturi_opc ? (P.sturi_opc === "nav" ? 0 : 90) : (tn.sturi || 0), sturi_opc: P.sturi_opc || null, sturi_hex: P.sturi_opc ? ({ balts: "#F2F0EA", melns: "#1d1d1d", tonis: tn.sw }[P.sturi_opc] || "#F2F0EA") : null, fascia: tn.vejmala === "balta", logi: lg, logi_hex: P.logu_hex || (RAL[lg] || [0, "#383E42"])[1],
         pamati: P.pamati === "platne" ? "platne" : "stabveida", pamatu_augstums: +P.pamatu_augstums > 0 ? +P.pamatu_augstums : null, cokols: P.cokols || "RAL 9005", cokols_hex: P.cokols === "RAL 7016" ? "#383E42" : "#1d1d1d", cokols_k: P.cokols_k || null, cokols_plate: P.cokols_plate && P.cokols_plate !== "betons" ? P.cokols_plate : null, cokols_plate_hex: ({ "RAL 9005": "#2b2b2d", "RAL 7016": "#575c60" })[P.cokols_plate] || "#9b9c98" };
       const ov = `;window.MM_EDITOR=1;(function(){var P=AR.projekts=AR.projekts||{},X=${JSON.stringify(X)};for(var k in X)P[k]=X[k];var PL=${JSON.stringify(P.piragi_layers||null)};if(PL&&AR.layers)for(var lk in PL){if(AR.layers[lk])AR.layers[lk].layers=PL[lk];}var PN=${JSON.stringify(P.piragi_names||null)};if(PN&&AR.layers)for(var nk in PN){if(AR.layers[nk]&&PN[nk])AR.layers[nk].name=PN[nk];}var WT=${JSON.stringify((P.wall_types||[]).map(function(w){return{id:w.id,name:w.name,layers:w.layers}}))};if(AR.layers)WT.forEach(function(w){if(w.id&&w.layers)AR.layers[w.id]={name:w.name||w.id,layers:w.layers};});var F0=AR.floor||{},pg=X.pamatu_augstums||F0.posts_ground||(F0.foundation==="stabi"?F0.above:0)||600;AR.floor=X.pamati==="platne"?{foundation:"plate",above:180,posts_ground:pg}:{foundation:"stabi",above:pg,posts_ground:pg};var PZ={stabveida:[["Pamati: stabveida pamati.","Cokols: metāla apdare "+X.cokols+"."],["Foundation: post foundation.","Plinth: metal cladding "+X.cokols+"."]],platne:[["Pamati: pamatu plātne.",X.cokols_plate?"Cokols: tonēts betons "+X.cokols_plate+".":"Cokols: betons."],["Foundation: slab foundation.",X.cokols_plate?"Plinth: tinted concrete "+X.cokols_plate+".":"Plinth: concrete."]]}[X.pamati],fx=function(a,re,nw){a=(a||[]).filter(function(t){return !re.test(t)});return nw.concat(a)};P.piezimes=fx(P.piezimes,/^(Pamati|Cokols):/,PZ[0]);P.piezimes_en=fx(P.piezimes_en,/^(Foundation|Plinth):/,PZ[1]);AR.win=AR.win||{};AR.win.colorOut=X.logi;var tc=function(c){return c==="tonis"?X.tonis_sw:c};AR.win.casingColor=tc(X.aplodas)||X.logi;AR.win.sillColor=tc(X.palodzes);if(X.arOn){AR.parts=X.arParts;AR.tb=Object.assign({},AR.tb,X.arTb);AR.data=Object.assign({},AR.data,X.arData);AR.tb.logo=X.arTb&&X.arTb.logo?X.arTb.logo:X.logo==="none"?"":(X.logo||((!X.uznemums||X.uznemums==="MM Homes")&&window.MM_LOGO)||"");}})();`;
       if (P.fasade_hex && P.fasade_tex) h = h.replace(/const CLAD_TEX = "data:image\/jpeg;base64,[^"]*";/, () => `const CLAD_TEX = "data:image/jpeg;base64,${P.fasade_tex}";`);
@@ -2392,8 +2392,25 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       else if (k === "post") title = "Stabs";
       else if (k === "rail") title = "Margas";
       else if (k === "decor") title = "Fasādes elements";
-      else if (k === "dim" || k === "idim" || k === "fdim") title = "Mērs";
+      else if (k === "dim" || k === "idim" || k === "fdim") title = k === "fdim" && ((model.projekts || {}).fdims || [])[sel.i]?.k === "lvl" ? "Augstuma atzīme" : "Mērs";
+      else if (k === "alvl") title = "Augstuma atzīme";
       else if (k === "guide") title = "Palīglīnija";
+
+      if ((k === "alvl" && !String(sel.i).startsWith("p:")) || (k === "fdim" && (((model.projekts || {}).fdims || [])[sel.i] || {}).k === "lvl")) {
+        items.push({ label: "Apgriezt bultu (augša / apakša)", ic: "flip", run: () => {
+          const n = clone(model);
+          if (k === "alvl") {
+            const cur = ((model.projekts || {}).lvlFlip || {})[sel.i] || sel.up || (String(sel.i).endsWith(":plinth") ? -1 : 1);
+            const nxt = cur > 0 ? -1 : 1;
+            n.projekts = n.projekts || {}; n.projekts.lvlFlip = Object.assign({}, n.projekts.lvlFlip, { [sel.i]: nxt });
+            sel = Object.assign({}, sel, { up: nxt });
+          } else {
+            const fd = ((n.projekts || {}).fdims || [])[sel.i];
+            if (fd) { const nxt = (fd.up || sel.up || (fd.z < 0 ? -1 : 1)) > 0 ? -1 : 1; fd.up = nxt; sel = Object.assign({}, sel, { up: nxt }); }
+          }
+          commit(n);
+        } });
+      }
 
       if (k === "furn" && cnt === 1) {
         items.push({ label: "Pagriezt 90°", ic: "rot", kbd: "R", run: () => toFrame({ mmRotate: 1 }) });
@@ -4133,8 +4150,13 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     if (sel.k === "axo") { axoPanel(p, h, sub, g); return; }
     if (sel.k === "fdim") {   // [TRE] fasādes mērs
       const D0 = ((model.projekts || {}).fdims || [])[sel.i] || {};
-      h.textContent = D0.k === "lvl" ? "Augstuma atzīme" : "Lineārs mērs"; sub.textContent = ({ north: "ziemeļu", south: "dienvidu", east: "austrumu", west: "rietumu" }[D0.s] || D0.s) + " fasāde" + (D0.k === "lin" ? " · " + Math.round(D0.b - D0.a) + " mm" : "") + (D0.ta || D0.tb || D0.tz || (D0.pt && D0.pt.some(Boolean)) ? " · seko jumta augstumam" : "") + " · Delete dzēš";
-      p.append(h, sub);
+      h.textContent = D0.k === "lvl" ? "Augstuma atzīme" : "Lineārs mērs"; sub.textContent = ({ north: "ziemeļu", south: "dienvidu", east: "austrumu", west: "rietumu" }[D0.s] || D0.s) + " fasāde" + (D0.k === "lin" ? " · " + Math.round(D0.b - D0.a) + " mm" : "") + (D0.ta || D0.tb || D0.tz || (D0.pt && D0.pt.some(Boolean)) ? " · seko jumta augstumam" : "");
+      const hd = document.createElement("div"); hd.className = "sel-hd"; hd.append(h, sub);
+      if (D0.k === "lvl") {
+        const curUp = D0.up === 1 || D0.up === -1 ? D0.up : (sel.up || (D0.z < 0 ? -1 : 1));
+        g.append(pGrp(iconSeg("Bulta", String(curUp), [["1", null, "▼ No augšas"], ["-1", null, "▲ No apakšas"]], (n, v) => { const fd = ((n.projekts || {}).fdims || [])[sel.i]; if (fd) fd.up = +v; sel = Object.assign({}, sel, { up: +v }); })));
+        p.append(hd, g);
+      } else p.append(hd);
       const r = document.createElement("div"); r.className = "row"; const b = document.createElement("button"); b.type = "button"; b.className = "del"; b.textContent = "Dzēst mēru"; b.onclick = del; r.appendChild(b); p.append(r);
       return;
     }
@@ -4245,8 +4267,17 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       return;
     }
     if (sel.k === "alvl") {
-      h.textContent = "Augstuma atzīme"; sub.textContent = ({ north: "ziemeļu", south: "dienvidu", east: "austrumu", west: "rietumu" }[sel.i.split(":")[0]] || "") + " fasāde · Delete dzēš · vilkšana bīda visu atzīmju kolonnu";
-      p.append(h, sub);
+      const isPlan = String(sel.i).startsWith("p:");
+      h.textContent = "Augstuma atzīme"; sub.textContent = isPlan ? "plāns · Delete dzēš" : (({ north: "ziemeļu", south: "dienvidu", east: "austrumu", west: "rietumu" }[sel.i.split(":")[0]] || "") + " fasāde · velc kolonnu · 2×klikšķis apgriež");
+      const hd = document.createElement("div"); hd.className = "sel-hd"; hd.append(h, sub);
+      if (!isPlan) {
+        const curUp = ((model.projekts || {}).lvlFlip || {})[sel.i] || sel.up || (String(sel.i).endsWith(":plinth") ? -1 : 1);
+        g.append(pGrp(iconSeg("Bulta", String(curUp), [["1", null, "▼ No augšas"], ["-1", null, "▲ No apakšas"]], (n, v) => {
+          n.projekts = n.projekts || {}; n.projekts.lvlFlip = Object.assign({}, n.projekts.lvlFlip, { [sel.i]: +v });
+          sel = Object.assign({}, sel, { up: +v });
+        })));
+        p.append(hd, g);
+      } else p.append(hd);
       const r = document.createElement("div"); r.className = "row"; const b = document.createElement("button"); b.type = "button"; b.className = "del"; b.textContent = "Dzēst atzīmi"; b.onclick = del; r.appendChild(b); p.append(r);
       return;
     }
@@ -5093,7 +5124,15 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const gwPts = g => {   // slīpais/piecstūra logs gala sienā, punkti (y, z)
       const yy = u => (g.side === "west" ? D - u : u), u0 = g.u0, u1 = g.u1, xs = g.side === "west" ? 0 : W, top = u => roofZ(xs, yy(u)) - (g.gap != null ? +g.gap + 150 : 395);
       if (g.win) return [[u0, g.z0], [u1, g.z0], [u1, g.z1], [u0, g.z1]].map(([u, z]) => [yy(u), z]);
-      const pts = [[u0, g.z0], [u1, g.z0], [u1, top(u1)]], um = g.side === "west" ? D - D / 2 : D / 2; if (um > Math.min(u0, u1) && um < Math.max(u0, u1)) pts.push([um, top(um)]); pts.push([u0, top(u0)]);
+      // [MM] malas apgriež tur, kur jumta līnija nokāpj zem loga apakšas (kā 2D), citādi daudzstūris krustojas pats ar sevi un 3D logs izjūk
+      const um = D / 2, lo = Math.min(u0, u1), hi = Math.max(u0, u1), ok = u => top(u) >= g.z0 + 1, mid = Math.max(lo, Math.min(hi, um));
+      if (!ok(mid)) return null;
+      const cut = (a, b) => { for (let i = 0; i < 40; i++) { const c = (a + b) / 2; if (ok(c)) b = c; else a = c; } return b; };   // a ārpus, b iekšā
+      const a0 = ok(lo) ? lo : cut(lo, mid), a1 = ok(hi) ? hi : cut(hi, mid);
+      const pts = [[a0, g.z0], [a1, g.z0]];
+      if (top(a1) - g.z0 > 2) pts.push([a1, top(a1)]);
+      if (um > a0 + 1 && um < a1 - 1) pts.push([um, top(um)]);
+      if (top(a0) - g.z0 > 2) pts.push([a0, top(a0)]);
       return pts.map(([u, z]) => [yy(u), z]);
     };
     edges.forEach((e, ei) => {
@@ -5107,7 +5146,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         exDoors.filter(d => d.o === e.o && onEdge(d.o, d.o === "h" ? d.y : d.x, d.o === "h" ? d.x : d.y, (d.o === "h" ? d.x : d.y) + d.w) === e).forEach(d => {
           const u = e.o === "h" ? d.x : d.y; const dh = [at(u, 0), at(u + d.w, 0), at(u + d.w, 2100), at(u, 2100)]; holes.push(dh); drs.push({ h: dh, d, i: (m.doors || []).indexOf(d) }); });
         if (e.o === "v" && (Math.abs(ax) < 1 || Math.abs(ax - W) < 1)) (m.gableWins || []).filter(g => g.side === (Math.abs(ax) < 1 ? "west" : "east")).forEach(g => {
-          const pp = gwPts(g); if (pp.every(([y]) => y >= e.lo - 1 && y <= e.hi + 1)) { const h = pp.map(([y, z]) => [ax, y, z]); holes.push(h); glz.push({ h, ref: { k: "gwin", i: (m.gableWins || []).indexOf(g) } }); } });
+          const pp = gwPts(g); if (pp && pp.length > 2 && pp.every(([y]) => y >= e.lo - 1 && y <= e.hi + 1)) { const h = pp.map(([y, z]) => [ax, y, z]); holes.push(h); glz.push({ h, ref: { k: "gwin", i: (m.gableWins || []).indexOf(g) } }); } });
       }
       solid("Ārsiena " + (ei + 1), "M_WALL", [[ax, ay, 0], [bx, by, 0], ...top], holes, T, [e.n[0], e.n[1], 0]);
       glz.forEach(({ h, ref }) => glass(h.map(([x, y, z]) => [x + e.n[0] * T / 2, y + e.n[1] * T / 2, z]), ref, e.n));

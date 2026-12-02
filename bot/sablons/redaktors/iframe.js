@@ -203,16 +203,19 @@
         const us = d.pts.map(q => mapU(s, q[0])), zs = d.pts.map(q => q[1]);
         out.push({ k: "decor", i, lv: "main", b: [Math.min(...us), -Math.max(...zs), Math.max(...us), -Math.min(...zs)], pad: 20, side: s });
       });
-      ((X.projekts && X.projekts.fdims) || []).forEach((d, i) => {   // [TRE] lietotāja fasādes mēri: atlasāmi un dzēšami
+      ((X.projekts && X.projekts.fdims) || []).forEach((d, i) => {   // [TRE] lietotāja fasādes mēri: atlasāmi, apgriežami un dzēšami
         if (d.s !== s) return;
-        const ov = (X.jumts && X.jumts.ov) || 0, sp = span(s);
-        let b;
-        if (d.k === "lvl") { const FF = (window.__FDF || {})[s] || {}, lx = d.sd === "l" ? -ov - (FF.lc || 1200) : sp + ov + (FF.rc || 1300); b = d.sd === "l" ? [lx - 1250, -d.z - 260, lx + 130, -d.z + 60] : [sp + ov + 150, -d.z - 260, lx + 1500, -d.z + 60]; }
-        else if (d.o === "h") b = [d.a, -d.at - 120, d.b, -d.at + 120];
+        const ov = (X.jumts && X.jumts.ov) || 0, sp = span(s), uInfo = ((window.__FDU || {})[s] || {})[i];
+        let b, up;
+        if (d.k === "lvl") {
+          up = uInfo ? uInfo.up : (d.up || (d.z < 0 ? -1 : 1));
+          const FF = (window.__FDF || {})[s] || {}, lx = d.sd === "l" ? -ov - (FF.lc || 1200) : sp + ov + (FF.rc || 1300);
+          b = uInfo ? uInfo.b : (d.sd === "l" ? [lx - 1250, -d.z - 260, lx + 130, -d.z + 60] : [sp + ov + 150, -d.z - 260, lx + 1500, -d.z + 60]);
+        } else if (d.o === "h") b = [d.a, -d.at - 120, d.b, -d.at + 120];
         else b = [d.at - 120, -d.b, d.at + 120, -d.a];
-        out.push({ k: "fdim", i, lv: "main", b, pad: 40, side: s });
+        out.push({ k: "fdim", i, lv: "main", b, pad: 40, side: s, up });
       });
-      ((window.__FDL || {})[s] || []).forEach(q => { if (((X.projekts || {}).lvlHide || []).includes(s + ":" + q.key)) return; out.push({ k: "alvl", i: s + ":" + q.key, lv: "main", b: q.b, pad: 30, side: s }); });   // automātiskās augstuma atzīmes: atlasāmas, dzēšamas, vilkšana bīda visu kolonnu
+      ((window.__FDL || {})[s] || []).forEach(q => { if (((X.projekts || {}).lvlHide || []).includes(s + ":" + q.key)) return; out.push({ k: "alvl", i: s + ":" + q.key, lv: "main", b: q.b, pad: 30, side: s, up: q.up }); });   // automātiskās augstuma atzīmes: atlasāmas, apgriežamas, dzēšamas, vilkšana bīda visu kolonnu
       ((window.__FDM || {})[s] || []).forEach(q => { if (((X.projekts || {}).fHide || []).includes(s + ":" + q.key)) return; out.push({ k: "fmk", i: s + ":" + q.key, lv: "main", b: q.b, pad: 30, side: s }); });   // fasādes mēri (mājas augstums, asis, slīpums): atlasāmi, dzēšami, bīdāmi
       out.push({ k: "fblk", i: s, lv: "main", b: [-((X.jumts && X.jumts.ov) || 0) - 100, 2100, -((X.jumts && X.jumts.ov) || 0) + 4600, 2560], pad: 0, side: s });   // fasādes virsraksts: vilkšana bīda visu bloku (ar augstuma atzīmēm)
       (X.gableWins || []).forEach((gw, i) => {
@@ -2092,8 +2095,8 @@
       if (cn) drag = { h: Object.assign({}, h, { it: cn }), x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, zone: "move", boxes: null, moved: false, keepSel: 1 };
       return true; }
     if (h.it.k === "alvl" && String(h.it.i).startsWith("p:")) { sel = { k: "alvl", i: h.it.i, lv: h.it.lv }; drawSel(); post({ t: "sel", sel }); return true; }   // plāna atzīme: tikai atlase, Delete dzēš
-    if (h.it.k === "alvl") {   // atzīme: klikšķis atlasa (Delete dzēš), vilkšana bīda visu automātisko atzīmju kolonnu tuvāk/tālāk no fasādes
-      sel = { k: "alvl", i: h.it.i, lv: "main" }; drawSel(); post({ t: "sel", sel });
+    if (h.it.k === "alvl") {   // atzīme: klikšķis atlasa (apgriež augšu/apakšu vai dzēš), vilkšana bīda visu automātisko atzīmju kolonnu tuvāk/tālāk no fasādes
+      sel = { k: "alvl", i: h.it.i, lv: "main", up: h.it.up }; drawSel(); post({ t: "sel", sel });
       drag = { alvl: true, h, x0: e.clientX, y0: e.clientY, off0: +(((M.projekts || {}).lvlOff || {})[MP() + h.bl.side]) || 0, dx: 0, moved: false };
       document.body.style.cursor = "ew-resize"; return true;
     }
@@ -2763,7 +2766,7 @@
     if (h && !h.wall && !h.del && !h.rot && !h.shh) {
       const inGrp = sel && sel.more && sel.more.length && (same(h.it, sel) || sel.more.some(m => same(m, h.it)));
       if (!inGrp) {
-        const ns = h.it.k === "tedge" || h.it.k === "tvert" ? { k: "ter", i: Math.floor(h.it.i / 100), lv: "main" } : { k: h.it.k, i: h.it.i, lv: h.it.lv };
+        const ns = h.it.k === "tedge" || h.it.k === "tvert" ? { k: "ter", i: Math.floor(h.it.i / 100), lv: "main" } : { k: h.it.k, i: h.it.i, lv: h.it.lv, ...(h.it.up != null ? { up: h.it.up } : {}) };
         if (!sel || !same(sel, ns) || (sel.more && sel.more.length)) { sel = ns; selPt = { g: h.bl.g, p: h.p }; drawSel(); post({ t: "sel", sel }); }
       }
     }
@@ -2780,7 +2783,16 @@
       const N = clone(M), ti = Math.floor(h.it.i / 100); N.terraces[ti].poly.splice(j + 1, 0, [Math.round(a[0] + dx * u), Math.round(a[1] + dy * u)]);
       sel = { k: "ter", i: ti, lv: "main" }; post({ t: "edit", model: N, sel }); post({ t: "hint", text: "Pievienots stūris. Terasei jābūt atlasītai: velc stūri, lai mainītu kontūru." }); return;
     }
-    if (h && h.it.k === "door" && !h.del) { sel = { k: "door", i: h.it.i, lv: h.it.lv }; post({ t: "edit", model: flipDoor(clone(M), sel, e.shiftKey ? "hinge" : "side"), sel }); }
+    if (h && h.it.k === "door" && !h.del) { sel = { k: "door", i: h.it.i, lv: h.it.lv }; post({ t: "edit", model: flipDoor(clone(M), sel, e.shiftKey ? "hinge" : "side"), sel }); return; }
+    if (h && h.it.k === "alvl" && !h.del && !String(h.it.i).startsWith("p:")) {   // dubultklikšķis uz fasādes augstuma atzīmes: apgriež bultu (no augšas / no apakšas)
+      const N = clone(M), nxt = (h.it.up || 1) > 0 ? -1 : 1;
+      N.projekts = N.projekts || {}; N.projekts.lvlFlip = Object.assign({}, N.projekts.lvlFlip, { [h.it.i]: nxt });
+      sel = { k: "alvl", i: h.it.i, lv: "main", up: nxt }; post({ t: "edit", model: N, sel }); return;
+    }
+    if (h && h.it.k === "fdim" && !h.del) {
+      const N = clone(M), fd = ((N.projekts || {}).fdims || [])[h.it.i];
+      if (fd && fd.k === "lvl") { const nxt = (h.it.up || fd.up || 1) > 0 ? -1 : 1; fd.up = nxt; sel = { k: "fdim", i: h.it.i, lv: "main", up: nxt }; post({ t: "edit", model: N, sel }); return; }
+    }
   });
 
   // ---- placing a new item from the library: the next click on the drawing says where ----
