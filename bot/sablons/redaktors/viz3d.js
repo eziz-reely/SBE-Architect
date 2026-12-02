@@ -162,7 +162,10 @@
       const upv = new THREE.Vector3(0, 1, 0), u = new THREE.Vector3().crossVectors(upv, nrm).normalize(), o = P3[0].clone();
       const q = P3.map(p => [p.clone().sub(o).dot(u), p.y - o.y]), n = q.length, minV = Math.min(...q.map(p => p[1]));
       const isBot = i => { const a = q[i], b = q[(i + 1) % n]; return Math.abs(b[1] - a[1]) < .01 * (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1) && Math.max(a[1], b[1]) <= minV + 1; };
+      const pArea = pp => pp.reduce((s, a, i) => { const b = pp[(i + 1) % pp.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0);
       const out2 = offPoly(q, q.map((_, i) => botOut != null && isBot(i) ? botOut : wo)), in2 = offPoly(q, q.map((_, i) => botIn != null && isBot(i) ? botIn : wi));
+      const aOut = pArea(out2), aIn = pArea(in2);
+      if (Math.abs(aOut) < 10 || aOut * aIn <= 0) return null;   // ass trīsstūris: ja iekšējais nobīdītais daudzstūris apgriežas, izlaižam, lai neaizpildītu logu ciet
       const sh = new THREE.Shape(out2.map(p => new THREE.Vector2(p[0], p[1]))); sh.holes.push(new THREE.Path(in2.slice().reverse().map(p => new THREE.Vector2(p[0], p[1]))));
       const me = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false }), mat);
       me.applyMatrix4(new THREE.Matrix4().makeBasis(u, upv, nrm).setPosition(o)); out.add(me); return me;
@@ -330,7 +333,7 @@
     function roofDetail(roofs, c) {
       const { grp, poly, P, roofM, th0, vk } = c, up = new THREE.Vector3(0, 1, 0), SH = 2.5, BT = 50, RAF = 195;
       const M = (col, o) => new THREE.MeshLambertMaterial(Object.assign({ color: col, side: THREE.DoubleSide }, o || {}));
-      const dark = M("#3c4146"), ceilM = M("#f4f1ea"), fasM = M(P.fascia_hex || "#3c4146"), capM = M("#3c4146"), rafM = M(P.sparu_hex || "#8c6c48"), sofM = M(P.parkare_hex || "#3a4046");
+      const dark = M("#3c4146"), ceilM = M("#f4f1ea", { emissive: "#cfc9be", emissiveIntensity: .32 }), fasM = M(P.fascia_hex || "#3c4146"), capM = M("#3c4146"), rafM = M(P.sparu_hex || "#8c6c48"), sofM = M(P.parkare_hex || "#3a4046");
       const S = roofs.map(g => {
         const o = g.outer.map(T3), d = new THREE.Vector3(g.dir[0], g.dir[2], g.dir[1]).normalize(), b = basis(o, d), O = o[0];
         { const uh = new THREE.Vector3().crossVectors(up, b.n).normalize(); if (uh.lengthSq() > .5) { b.u = uh; b.v = new THREE.Vector3().crossVectors(b.n, uh); } }   // falču raksts vienmēr pa kritumlīniju, nevis pa pirmo kontūras malu
@@ -488,11 +491,12 @@
       };
       const glassRect = (u0, v0, u1, v1, dA, dB, addPick) => {
         if (u1 - u0 < 10 || v1 - v0 < 10) return;
-        [dA, dB].forEach((d, idx) => {
-          const gm = glassM.clone(); gm.opacity = .22; gm.depthWrite = false;
-          const me = bx(u0, v0, u1 - u0, v1 - v0, d, d + 4, gm, true);
-          if (me && idx === 0 && addPick) { me.userData.ref = g.ref; picks.push(me); }
-        });
+        const gm = glassM.clone(); gm.opacity = .36; gm.depthWrite = false;
+        const me = new THREE.Mesh(new THREE.PlaneGeometry(u1 - u0, v1 - v0), gm);
+        me.applyMatrix4(new THREE.Matrix4().makeBasis(uR, upv, ni).setPosition(O.clone().addScaledVector(uR, (u0 + u1) / 2).addScaledVector(upv, (v0 + v1) / 2).addScaledVector(ni, dA + 2)));
+        me.userData.noEdge = true;
+        if (addPick) { me.userData.ref = g.ref; picks.push(me); }
+        grp.add(me);
       };
       const handleIn = (ux, vy, horiz, dIn) => {   // loga rokturis iekšpusē (rozete + svira)
         bx(ux - 13, vy - 30, 26, 60, dIn, dIn + 8, hdlM, true);
@@ -570,13 +574,20 @@
         }
         return;
       }
-      // slīpais / piecstūra / trijstūra frontona logs: neverams rāmis 46 mm + tīrs caurspīdīgs stikls (bez biezā iekšējā spārna)
+      // slīpais / piecstūra / trijstūra frontona logs: neverams rāmis 46 mm + vienota gaiši zila stikla pakete (tā pati orientācija un tonis kā parastajiem logiem)
       ring(46, 120, 190, frameM, 0);
       if (H > 260) ring(12, 144, 160, spM, 46);
-      const pane = d => { const { n, u, v } = basis(F), to2 = p => new THREE.Vector2(p.clone().sub(F[0]).dot(u), p.clone().sub(F[0]).dot(v)), ge = new THREE.ExtrudeGeometry(new THREE.Shape(F.map(to2)), { depth: 4, bevelEnabled: false }), gm = glassM.clone();
-        gm.opacity = .22; gm.depthWrite = false; const me = new THREE.Mesh(ge, gm);
-        me.applyMatrix4(new THREE.Matrix4().makeBasis(u, v, n).setPosition(at(F[0], n.dot(ni) > 0 ? d : d + 4))); me.userData.ref = g.ref; picks.push(me); grp.add(me); };
-      pane(140); pane(160);
+      {
+        const q2 = F.map(p => [p.clone().sub(O).dot(uR), p.y - O.y]);
+        const pArea = pp => pp.reduce((s, a, i) => { const b = pp[(i + 1) % pp.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0);
+        const ins = offPoly(q2, q2.map(() => -42));
+        const gPts = (pArea(ins) * pArea(q2) > 100) ? ins : q2;
+        const sh = new THREE.Shape(gPts.map(p => new THREE.Vector2(p[0], p[1])));
+        const gm = glassM.clone(); gm.opacity = .36; gm.depthWrite = false;
+        const me = new THREE.Mesh(new THREE.ShapeGeometry(sh), gm);
+        me.applyMatrix4(new THREE.Matrix4().makeBasis(uR, upv, ni).setPosition(O.clone().addScaledVector(ni, 142)));
+        me.userData.noEdge = true; me.userData.ref = g.ref; picks.push(me); grp.add(me);
+      }
     }
     // ---------- iekštelpas: ozola grīda telpās, iekšdurvis ar kārbām un rokturiem, mansarda margas ----------
     function buildInterior3D(m, grp, mat, roofZ) {
@@ -1078,7 +1089,7 @@
       const cladTex = (P.apdare_orient === "h" ? stripeTexH : stripeTex)(600, 4, .6, .1), seamTex = stripeTex(500, 1, .35, 0), sideHex = (tk === lv0() && P.fasade_side) || {}, wallM = {};
       const mats = { M_WALL: mat(wallHex), M_INT: mat("#f2efe9"), M_FLOOR: mat(P.pamati === "platne" ? "#9a9a96" : hexOf(P.cokols || "RAL 9005")), M_ROOF: mat("#3c4146", { map: seamTex }), M_STAIR: mat("#c9a77c") };
       const wallMat = sd => wallM[sd] || (wallM[sd] = [mat((sideHex[sd] && sideHex[sd].hex) || wallHex, { map: cladTex }), mat((sideHex[sd] && sideHex[sd].hex) || wallHex), mats.M_INT]);   // [fasādes plakne ar dēļiem, ailu un galu malas, iekšējā apdare]
-      const frameM = mat(frameHex), casM = mat(casHex), sillM = mat(sillHex), glassM = mat("#6f8d9b", { transparent: true, opacity: .75 }), steelM = mat("#c9cdd1");
+      const frameM = mat(frameHex), casM = mat(casHex), sillM = mat(sillHex), glassM = mat("#88b2c4", { transparent: true, opacity: .36, emissive: "#3a6073", emissiveIntensity: .38, depthWrite: false }), steelM = mat("#c9cdd1");
       const J = m.jumts || {}, pitch = J.pitch || 30, tan = Math.tan(pitch * Math.PI / 180), eave = J.eave || 2600;
       const hip = +J.hip || (/^(cetr|četr)/i.test(J.forma || "") ? pitch : 0), tanH = hip ? Math.tan(hip * Math.PI / 180) : 0;
       const RL = tanH ? null : roofL(m), roofZ = (x, y) => RL ? RL.z(x, y) : eave + Math.min(Math.min(y, m.D - y) * tan, tanH ? Math.min(x, m.W - x) * tanH : Infinity);

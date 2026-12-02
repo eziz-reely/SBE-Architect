@@ -5136,9 +5136,25 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       return pts.map(([u, z]) => [yy(u), z]);
     };
     edges.forEach((e, ei) => {
-      const [ax, ay] = e.a, [bx, by] = e.b, N = Math.max(2, Math.ceil(e.L / 100));
-      let top = []; for (let k = N; k >= 0; k--) { const x = ax + (bx - ax) * k / N, y = ay + (by - ay) * k / N; top.push([x, y, roofZ(x, y)]); }
-      top = top.filter((p, i) => { if (i === 0 || i === top.length - 1) return true; const q = top[i - 1], r = top[i + 1]; return Math.abs((p[2] - q[2]) - (r[2] - p[2])) > 0.5; });
+      const [ax, ay] = e.a, [bx, by] = e.b, N = 2 * Math.max(1, Math.ceil(e.L / 200));
+      const ts = [];
+      for (let k = N; k >= 0; k--) ts.push(k / N);
+      // precīzi iekļauj kores / sateknes punktus uz malas (piem., y = D / 2 gala sienai), lai pie kores neveidotos nogriezts trīsstūra caurums
+      const addT = u => { if (u > 1e-5 && u < 1 - 1e-5) ts.push(u); };
+      if (Math.abs(by - ay) > 1) addT((D / 2 - ay) / (by - ay));
+      if (RL && RL.slopes) RL.slopes.forEach(s => (s.pts || []).forEach(p => {
+        const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1, u = ((p[0] - ax) * dx + (p[1] - ay) * dy) / L2;
+        if (Math.hypot(p[0] - (ax + dx * u), p[1] - (ay + dy * u)) < 5) addT(u);
+      }));
+      ts.sort((u, v) => v - u);
+      const uq = []; ts.forEach(u => { if (!uq.length || uq[uq.length - 1] - u > 1e-5) uq.push(u); });
+      let top = uq.map(u => { const x = ax + (bx - ax) * u, y = ay + (by - ay) * u; return [x, y, roofZ(x, y)]; });
+      top = top.filter((p, i) => {
+        if (i === 0 || i === top.length - 1) return true;
+        const q = top[i - 1], r = top[i + 1];
+        const d1 = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, d2 = Math.hypot(r[0] - p[0], r[1] - p[1]) || 1;
+        return Math.abs((p[2] - q[2]) / d1 - (r[2] - p[2]) / d2) > 1e-3;
+      });
       const holes = [], glz = [], drs = [], at = (u, z) => (e.o === "h" ? [u, ay, z] : [ax, u, z]);
       if (e.o !== "d") {
         (m.windows || []).filter(w => w.o === e.o && !w.shape && onEdge(e.o, e.o === "h" ? w.y : w.x, e.o === "h" ? w.x : w.y, (e.o === "h" ? w.x : w.y) + w.len) === e).forEach(w => {
