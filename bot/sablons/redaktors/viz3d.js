@@ -907,46 +907,83 @@
           box(par, x, y + 32, w, 36, 1050, 1050 + vh, M.hob);
           return;
         }
+        const kitchenRun3d = (host, x, y, w, h, order0, o, zBase, toWorld) => {
+          if (w < 20) return;
+          const KMOD = { fridge: 600, sink: 800, sink1: 550, sink1w: 700, sink2: 850, sink15d: 950, sink2d: 1150, dish: 600, hob2: 450, hob4: 600 };
+          const order = order0.filter(k => k === "cab" || KMOD[k]);
+          const tot = order.reduce((a, k) => a + (k === "cab" ? 0 : KMOD[k]), 0);
+          if (!order.includes("cab") && tot < w - 1) order.push("cab");
+          const sc = tot > w ? w / tot : 1, left = Math.max(0, w - tot * sc), ncab = order.filter(q => q === "cab").length || 1;
+          let cx = x;
+          order.forEach(md => {
+            const mw = md === "cab" ? left / ncab : KMOD[md] * sc; if (mw < 20) return;
+            if (md === "fridge") {
+              box(host, cx + 4, y, mw - 8, h, 0, 2000, M.white);
+              box(host, cx + 8, y + h, mw - 16, 18, 20, 740, M.cab);
+              box(host, cx + 8, y + h, mw - 16, 18, 755, 1985, M.cab);
+              box(host, cx + 36, y + h + 18, 14, 24, 860, 1400, M.metal, true);
+            } else {
+              box(host, cx, y, mw, h - 45, 0, 100, M.dark);   // cokols
+              box(host, cx + 2, y, mw - 4, h - 16, 100, 860, M.cab);   // apakšējais skapītis
+              box(host, cx, y, mw, h + 12, 860, 900, M.oak);   // darba virsma
+              const nd = Math.max(1, Math.round(mw / 560)), dw = mw / nd;
+              for (let k = 0; k < nd; k++) {
+                box(host, cx + k * dw + 6, y + h - 16, dw - 12, 18, 108, 852, M.white);
+                box(host, cx + k * dw + dw / 2 - 55, y + h + 2, 110, 14, 790, 804, M.metal, true);
+              }
+              if (/^sink/.test(md)) ksink3d(host, cx, y, mw, h, md, o);
+              else if (/^hob/.test(md)) {
+                const two = md === "hob2", hw = two ? 300 : 560, hd = 520, hx = cx + (mw - hw) / 2, hy = y + (h - hd) / 2;
+                box(host, hx, hy, hw, hd, 900, 912, M.hob);
+                const pts = two ? [[.5, .28, 78], [.5, .72, 95]] : [[.28, .28, 92], [.72, .28, 76], [.28, .72, 76], [.72, .72, 92]];
+                pts.forEach(([a, b, r]) => cy(host, hx + hw * a, hy + hd * b, r, r, 911, 916, M.dark, 14));
+              }
+              // augšējie virtuves skapīši (virs darba virsmas)
+              const [wx, wy] = toWorld ? toWorld(cx + mw / 2, y + 170) : [cx + mw / 2, y + 170];
+              const topZ = Math.min(2120, roofZ(wx, wy) - zBase - 60);
+              if (topZ > 1650) {
+                box(host, cx + 2, y, mw - 4, 340, 1480, topZ, M.white);
+                for (let k = 0; k < nd; k++) box(host, cx + k * dw + 6, y + 340, dw - 12, 16, 1486, topZ - 6, M.cab);
+              }
+            }
+            cx += mw;
+          });
+        };
         if (t === "kitchen") {
           const [, x, y, w, h, mods = ["sink", "dish", "hob4", "fridge"], o] = f0;
           const KMOD = { fridge: 600, sink: 800, sink1: 550, sink1w: 700, sink2: 850, sink15d: 950, sink2d: 1150, dish: 600, hob2: 450, hob4: 600 };
           const sk = mods.find(q => /^sink/.test(q)), hb = mods.find(q => /^hob/.test(q));
           const has = k => mods.find(q => q === k || (k === "hob" && /^hob/.test(q)) || (k === "sink" && /^sink/.test(q)));
           const order = mods.includes("cab") ? mods.filter(k => k === "cab" || KMOD[k]) : ["fridge", "cab", "sink", "dish", "cab", "hob", "cab"].map(k => k === "hob" ? hb : k === "sink" ? sk : k).filter(k => k === "cab" || (k && has(k)));
-          const tot = order.reduce((a, k) => a + (k === "cab" ? 0 : KMOD[k]), 0), sc = tot > w ? w / tot : 1, left = Math.max(0, w - tot * sc), ncab = order.filter(q => q === "cab").length || 1;
-          let cx = x;
-          order.forEach(md => {
-            const mw = md === "cab" ? left / ncab : KMOD[md] * sc; if (mw < 20) return;
-            if (md === "fridge") {
-              box(par, cx + 4, y, mw - 8, h, 0, 2000, M.white);
-              box(par, cx + 8, y + h, mw - 16, 18, 20, 740, M.cab);
-              box(par, cx + 8, y + h, mw - 16, 18, 755, 1985, M.cab);
-              box(par, cx + 36, y + h + 18, 14, 24, 860, 1400, M.metal, true);
-            } else {
-              box(par, cx, y, mw, h - 45, 0, 100, M.dark);   // cokols
-              box(par, cx + 2, y, mw - 4, h - 16, 100, 860, M.cab);   // apakšējais skapītis
-              box(par, cx, y, mw, h + 12, 860, 900, M.oak);   // darba virsma
-              const nd = Math.max(1, Math.round(mw / 560)), dw = mw / nd;
-              for (let k = 0; k < nd; k++) {
-                box(par, cx + k * dw + 6, y + h - 16, dw - 12, 18, 108, 852, M.white);
-                box(par, cx + k * dw + dw / 2 - 55, y + h + 2, 110, 14, 790, 804, M.metal, true);
-              }
-              if (/^sink/.test(md)) ksink3d(par, cx, y, mw, h, md, o);
-              else if (/^hob/.test(md)) {
-                const two = md === "hob2", hw = two ? 300 : 560, hd = 520, hx = cx + (mw - hw) / 2, hy = y + (h - hd) / 2;
-                box(par, hx, hy, hw, hd, 900, 912, M.hob);
-                const pts = two ? [[.5, .28, 78], [.5, .72, 95]] : [[.28, .28, 92], [.72, .28, 76], [.28, .72, 76], [.72, .72, 92]];
-                pts.forEach(([a, b, r]) => cy(par, hx + hw * a, hy + hd * b, r, r, 911, 916, M.dark, 14));
-              }
-              // augšējie virtuves skapīši (virs darba virsmas)
-              const topZ = Math.min(2120, roofZ(cx + mw / 2, y + 170) - zBase - 60);
-              if (topZ > 1650) {
-                box(par, cx + 2, y, mw - 4, 340, 1480, topZ, M.white);
-                for (let k = 0; k < nd; k++) box(par, cx + k * dw + 6, y + 340, dw - 12, 16, 1486, topZ - 6, M.cab);
-              }
-            }
-            cx += mw;
-          });
+          kitchenRun3d(par, x, y, w, h, order, o, zBase);
+          return;
+        }
+        if (t === "kitchenL") {
+          const [, x, y, w = 2600, h = 600, L = 1800, side = "r", mods = ["fridge", "cab", "sink", "dish", "corner", "cab", "hob4", "cab"], o] = f0;
+          const d = Math.min(h, w - 100, L - 100), lenA = Math.max(0, w - d), lenB = Math.max(0, L - d), left = side === "l";
+          const arr = Array.isArray(mods) ? mods : ["fridge", "cab", "sink", "dish", "corner", "cab", "hob4", "cab"];
+          const ci = arr.indexOf("corner");
+          const mA = ci >= 0 ? arr.slice(0, ci) : ["fridge", "cab", arr.find(q => /^sink/.test(q)), arr.includes("dish") ? "dish" : null].filter(Boolean);
+          const mB = ci >= 0 ? arr.slice(ci + 1) : ["cab", arr.find(q => /^hob/.test(q)), "cab"].filter(Boolean);
+          const cx0 = left ? x : x + w - d;
+          // stūra skapītis + L-stūra virsma + augšējais stūra skapītis
+          box(par, cx0 + (left ? 0 : 45), y, d - 45, d - 45, 0, 100, M.dark);
+          box(par, cx0 + 2, y, d - 4, d - 4, 100, 860, M.cab);
+          box(par, left ? cx0 : cx0 - 12, y, d + 12, d + 12, 860, 900, M.oak);
+          const topZC = Math.min(2120, roofZ(cx0 + d / 2, y + d / 2) - zBase - 60);
+          if (topZC > 1650) {
+            box(par, cx0 + 2, y, d - 4, 340, 1480, topZC, M.white);
+            box(par, left ? cx0 : cx0 + d - 340, y + 340, 340, d - 342, 1480, topZC, M.white);
+          }
+          if (left) {
+            kitchenRun3d(par, x + d, y, lenA, d, mA.slice().reverse(), o, zBase);
+            const gB = new THREE.Group(); gB.position.set(x, 0, y + L); gB.rotation.y = Math.PI / 2; par.add(gB);
+            kitchenRun3d(gB, 0, 0, lenB, d, mB.slice().reverse(), o, zBase, (lx, ly) => [x + ly, y + L - lx]);
+          } else {
+            kitchenRun3d(par, x, y, lenA, d, mA, o, zBase);
+            const gB = new THREE.Group(); gB.position.set(x + w, 0, y + d); gB.rotation.y = -Math.PI / 2; par.add(gB);
+            kitchenRun3d(gB, 0, 0, lenB, d, mB, o, zBase, (lx, ly) => [x + w - ly, y + d + lx]);
+          }
           return;
         }
         if (t === "ksink") { ksink3d(par, f0[1], f0[2], f0[3] || 800, f0[4] || 520, f0[5] || "sink", f0[6]); return; }

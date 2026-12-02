@@ -1941,6 +1941,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     { n: "Krēsls", s: "430 × 450 · 3 dizaini", e: ["chair", 0, 0, "n"], center: true, ic: "ch", vy: 1 },
     { n: "Rakstāmgalds", s: "1200 × 600", e: ["desk", 0, 0, 1200, 600, "e"], w: 1200, h: 600, ic: "desk", vy: 1 },
     { n: "Virtuves virsma ar tehniku", s: "2600 × 600 · izlietne, trauku mašīna, plīts, ledusskapis", e: ["kitchen", 0, 0, 2600, 600, ["sink", "dish", "hob4", "fridge"]], w: 2600, h: 600, ic: "kit" },
+    { n: "L-veida virtuve", s: "2600 × 1800 · stūra virsma ar tehniku", e: ["kitchenL", 0, 0, 2600, 600, 1800, "r", ["fridge", "cab", "sink", "dish", "corner", "cab", "hob4", "cab"]], w: 2600, h: 1800, ic: "kitL" },
     { n: "Virtuves virsma (tukša)", s: "2400 × 600", e: ["R", 0, 0, 2400, 600], w: 2400, h: 600, ic: "ctr" },
     { n: "Virtuves izlietne", s: "800 × 520 · 6 veidi ar/bez žāvētāja", e: ["ksink", 0, 0, 800, 520, "sink"], w: 800, h: 520, ic: "ksink" },
     { n: "Televizors", s: "55″, uz sienas; diagonāli maina panelī", e: ["tv", 0, 0, 55], w: 1218, h: 70, ic: "tv" },
@@ -1993,6 +1994,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     desk: '<rect x="2.5" y="5" width="19" height="9" rx="1"/><circle cx="12" cy="18" r="2.5"/>',
     tv: '<rect x="2.5" y="5" width="19" height="12" rx="1.5"/><path d="M9 20.5h6M12 17v3.5"/>',
     kit: '<rect x="2" y="7.5" width="20" height="9"/><path d="M7 7.5v9M15 7.5v9"/><circle cx="18.5" cy="10.5" r="1"/><circle cx="18.5" cy="13.5" r="1"/><rect x="9" y="9.5" width="4" height="5" rx="1.5"/>',
+    kitL: '<path d="M2.5 4.5h19v15h-6.5V11h-12.5z"/><path d="M15 4.5V11M8 4.5V11"/><rect x="9.5" y="6.2" width="4" height="3.2" rx="1"/><circle cx="17.2" cy="14" r=".9"/><circle cx="19.3" cy="14" r=".9"/><circle cx="17.2" cy="16.5" r=".9"/><circle cx="19.3" cy="16.5" r=".9"/>',
     ctr: '<rect x="2" y="7.5" width="20" height="9"/><circle cx="6" cy="12" r="1.8"/><circle cx="10.5" cy="12" r="1.8"/><rect x="14" y="9.5" width="6" height="5" rx="1"/>',
     ksink: '<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><rect x="4.5" y="8.5" width="8.5" height="8" rx="1.5"/><path d="M15.5 9.5h4M15.5 12h4M15.5 14.5h4M8.7 6.5v3.5"/>',
     bas: '<rect x="4.5" y="5.5" width="15" height="13" rx="2"/><ellipse cx="12" cy="13" rx="4.5" ry="3.2"/><path d="M12 7.5v2"/>',
@@ -2187,7 +2189,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   $("bTopRaz").onclick = () => { if ($("razView").hidden) $("bKarkass").click(); };   // režīmu poga: ieslēdz ražošanu
   $("bTbMode").onclick = () => { if (!$("razView").hidden) $("razX").click(); };   // režīmu poga: atpakaļ uz skici   // ražošanas režīms (karkass un tāme) augšējā joslā   // 3D skats arī augšējā joslā blakus rakstlaukumam
   function startGuide(o) { const b = [...document.querySelectorAll("#libOpen button")].find(x => x.textContent.startsWith(o === "h" ? "Horiz." : "Vert.")); if (b && onBtn !== b) b.click(); }
-  { const GR = [["Guļamistaba", ["bed", "bed1", "ns", "wr"]], ["Dzīvojamā", ["sofa", "sofaL", "arm", "tbl", "ci", "ch", "desk", "tv"]], ["Virtuve un vannas istaba", ["kit", "ctr", "ksink", "bas", "wc", "wck", "sh", "sht", "wm"]], ["Kāpnes", ["st", "stL", "stR"]], ["Glabāšana un priekšnams", "fx1"], ["Dzīvojamā, kabinets", "fx2"], ["Tehnika un vannas istaba", "fx3"], ["Apkure", "fx4"]], host = $("libFurn");
+  { const GR = [["Guļamistaba", ["bed", "bed1", "ns", "wr"]], ["Dzīvojamā", ["sofa", "sofaL", "arm", "tbl", "ci", "ch", "desk", "tv"]], ["Virtuve un vannas istaba", ["kit", "kitL", "ctr", "ksink", "bas", "wc", "wck", "sh", "sht", "wm"]], ["Kāpnes", ["st", "stL", "stR"]], ["Glabāšana un priekšnams", "fx1"], ["Dzīvojamā, kabinets", "fx2"], ["Tehnika un vannas istaba", "fx3"], ["Apkure", "fx4"]], host = $("libFurn");
     const normQ = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     GR.forEach(([gn, ics]) => { const h = document.createElement("p"); h.className = "grp"; h.textContent = gn; h.dataset.gn = gn; host.appendChild(h);
       FURN_LIB.filter(f => typeof ics === "string" ? f.grp === ics : ics.includes(f.ic)).forEach(f => {
@@ -2411,7 +2413,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   function furnMirrorInfo(s) {
     const it = s && s.k === "furn" ? itemOf(model, s) : null; if (!it) return null;
     const base = baseF2(it), nm = String(base[0] || "").replace(/[13]$/, "");
-    if (nm === "sofaL" || nm === "kapnesL") return { label: "Spoguļot (kreisā / labā puse)", run: () => { const n = clone(model), f = baseF2(lvOf(n, s).furniture[s.i]); f[6] = f[6] === "l" ? "r" : "l"; commit(n); } };
+    if (nm === "sofaL" || nm === "kapnesL" || nm === "kitchenL") return { label: "Spoguļot (kreisā / labā puse)", run: () => { const n = clone(model), f = baseF2(lvOf(n, s).furniture[s.i]); f[6] = f[6] === "l" ? "r" : "l"; commit(n); } };
     if (nm === "kapnes" || nm === "trepes") return { label: "Apgriezt kāpšanas virzienu", run: () => { const n = clone(model), f = baseF2(lvOf(n, s).furniture[s.i]); f[5] = f[5] === "w" ? "e" : "w"; commit(n); } };
     if (nm === "ksink" && ["sink", "sink15d", "sink2d"].includes(base[5] || "sink")) return { label: "Spoguļot žāvētāja pusi", run: () => { const n = clone(model), f = baseF2(lvOf(n, s).furniture[s.i]); if (!f[6] || typeof f[6] !== "object") f[6] = {}; f[6].dr = f[6].dr === "l" ? "r" : "l"; commit(n); } };
     return null;
@@ -2708,7 +2710,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const L = lvOf(m, s); if (!L) return null;
     return (s.k === "win" ? L.windows : s.k === "door" ? L.doors : L.furniture || [])[s.i];
   }
-  const FURN = { kapnes: "Taisnas kāpnes", kapnesL: "L kāpnes", trepes: "Redeļu kāpnes", sofaL: "L dīvāns", galds: "Galds ar krēsliem", bed: "Gulta", nightstand: "Naktsgaldiņš", sofa: "Dīvāns", toilet: "Pods", shower: "Duša", basin: "Izlietne", ksink: "Virtuves izlietne", washer: "Veļasmašīna", tv: "Televizors", kitchen: "Virtuves virsma ar tehniku", chair: "Krēsls", armchair: "Atpūtas krēsls", wardrobe: "Skapis", desk: "Rakstāmgalds", stool: "Taburete", R: "Taisnstūris (galds, virsma)", Ci: "Aplis (galds)", Ln: "Līnija" };
+  const FURN = { kapnes: "Taisnas kāpnes", kapnesL: "L kāpnes", trepes: "Redeļu kāpnes", sofaL: "L dīvāns", galds: "Galds ar krēsliem", bed: "Gulta", nightstand: "Naktsgaldiņš", sofa: "Dīvāns", toilet: "Pods", shower: "Duša", basin: "Izlietne", ksink: "Virtuves izlietne", washer: "Veļasmašīna", tv: "Televizors", kitchen: "Virtuves virsma ar tehniku", kitchenL: "L-veida virtuve", chair: "Krēsls", armchair: "Atpūtas krēsls", wardrobe: "Skapis", desk: "Rakstāmgalds", stool: "Taburete", R: "Taisnstūris (galds, virsma)", Ci: "Aplis (galds)", Ln: "Līnija" };
   const KIND = { fixed: "Neverams", turn: "Vēramais", tilt: "Vēramais-gāžamais", hopper: "Gāžamais", casement2: "Divvērtņu", slide2: "Bīdāmais" };
   const PKIND = { fixed: "Neverama", turn: "Vērama", tilt: "Vērama-gāžama", hopper: "Gāžama" };
   const SIDE = { north: "ziemeļu", south: "dienvidu", east: "austrumu", west: "rietumu" };
@@ -4687,44 +4689,106 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
           zLab.appendChild(zSeg); g.append(zLab);
         }
       }
-      if (nm === "kitchen") {
-        const mods = Array.isArray(base[5]) ? base[5] : [], curSk = mods.find(m => /^sink/.test(m)) || "0", o = base[6] && typeof base[6] === "object" ? base[6] : {};
-        const yn = (k, t) => field(t, mods.some(m => m === k) ? "1" : "0", (n, v) => { const f = B(n); f[5] = (Array.isArray(f[5]) ? f[5] : []).filter(m => m !== k); if (v === "1") f[5].push(k); }, { 1: "Ir", 0: "Nav" });
+      if (nm === "kitchenL") {
+        g.append(
+          field("Garums A, mm", base[3], (n, v) => { const f = B(n); f[3] = Math.max(900, (+f[4] || 600) + 300, v); }),
+          field("Garums B, mm", base[5] || 1800, (n, v) => { const f = B(n); f[5] = Math.max(900, (+f[4] || 600) + 300, v); }),
+          field("Dziļums, mm", base[4] || 600, (n, v) => { const f = B(n); f[4] = Math.max(400, Math.min(900, v)); })
+        );
+      }
+      if (nm === "kitchen" || nm === "kitchenL") {
+        const isL = nm === "kitchenL", mi = isL ? 7 : 5, oi = isL ? 8 : 6;
+        const mods = Array.isArray(base[mi]) ? base[mi] : [], curSk = mods.find(m => /^sink/.test(m)) || "0", o = base[oi] && typeof base[oi] === "object" ? base[oi] : {};
+        const KM = { fridge: "Ledusskapis", sink: "Izlietne (1 + žāv.)", sink1: "Izlietne (1 bļoda)", sink1w: "Izlietne (1 plata)", sink2: "Izlietne (2 bļodas)", sink15d: "Izlietne (1,5 + žāv.)", sink2d: "Izlietne (2 + žāv.)", dish: "Trauku mašīna", hob2: "Plīts (2 riņķi)", hob4: "Plīts (4 riņķi)", cab: "Skapītis", corner: "Stūris" };
+        const eff = (() => {
+          if (isL) {
+            if (mods.includes("corner")) return mods.filter(m => KM[m]);
+            const hb = mods.find(m => /^hob/.test(m)), sk = mods.find(m => /^sink/.test(m));
+            return [mods.includes("fridge") && "fridge", "cab", sk, mods.includes("dish") && "dish", "corner", "cab", hb, "cab"].filter(Boolean);
+          }
+          if (mods.includes("cab")) return mods.filter(m => m === "cab" || (KM[m] && m !== "corner"));
+          const hb = mods.find(m => /^hob/.test(m)), sk = mods.find(m => /^sink/.test(m));
+          return ["fridge", "cab", "sink", "dish", "cab", "hob", "cab"].map(k => k === "hob" ? hb : k === "sink" ? sk : k).filter(k => k === "cab" || (k && mods.includes(k)));
+        })();
+        // formas pārslēdzējs: taisna ↔ L kreisā ↔ L labā (saglabā visu tehniku un uzstādījumus)
+        const fLab = document.createElement("label"); fLab.className = "full shseg"; fLab.textContent = "Forma";
+        const fSeg = document.createElement("div"); fSeg.className = "seg"; fSeg.style.gridTemplateColumns = "repeat(3, 1fr)";
+        const curSh = !isL ? "i" : (base[6] === "l" ? "l" : "r");
+        [["i", "Taisna"], ["l", "L kreisā"], ["r", "L labā"]].forEach(([sv, txt]) => {
+          const b2 = document.createElement("button"); b2.type = "button"; b2.textContent = txt; b2.setAttribute("aria-pressed", String(curSh === sv));
+          b2.onclick = () => {
+            if (curSh === sv) return;
+            const n2 = clone(model), f = B(n2), opt = f[oi] && typeof f[oi] === "object" ? Object.assign({}, f[oi]) : null;
+            if (sv === "i") {
+              const ms = eff.filter(m => m !== "corner");
+              const nf = ["kitchen", f[1], f[2], f[3], f[4] || 600, ms]; if (opt) nf.push(opt);
+              f.length = 0; nf.forEach(x => f.push(x));
+            } else if (isL) {
+              f[6] = sv;
+            } else {
+              const L0 = Math.max(1500, Math.min(2400, Math.round((f[3] || 2600) * .7 / 100) * 100));
+              const hi = eff.findIndex(m => /^hob/.test(m));
+              const ms = hi > 0 ? [...eff.slice(0, hi), "corner", "cab", ...eff.slice(hi)] : [...eff, "corner", "cab"];
+              const nf = ["kitchenL", f[1], f[2], Math.max(1200, f[3] || 2600), f[4] || 600, L0, sv, ms]; if (opt) nf.push(opt);
+              f.length = 0; nf.forEach(x => f.push(x));
+            }
+            commit(n2);
+          };
+          fSeg.appendChild(b2);
+        });
+        fLab.appendChild(fSeg); g.append(fLab);
+        const setMods = (f, arr) => { f[mi] = arr; };
+        const yn = (k, t) => field(t, eff.some(m => m === k) ? "1" : "0", (n, v) => {
+          const f = B(n), arr = eff.filter(m => m !== k);
+          if (v === "1") { const ci = arr.indexOf("corner"); if (ci >= 0) arr.splice(ci, 0, k); else arr.push(k); }
+          setMods(f, arr);
+        }, { 1: "Ir", 0: "Nav" });
         g.append(yn("fridge", "Ledusskapis"), yn("dish", "Trauku mašīna"));
         g.append(field("Izlietne", curSk, (n, v) => {
-          const f = B(n), arr = Array.isArray(f[5]) ? f[5].slice() : [], si = arr.findIndex(m => /^sink/.test(m));
-          if (v === "0") f[5] = arr.filter(m => !/^sink/.test(m));
-          else if (si >= 0) { arr[si] = v; f[5] = arr; }
-          else { arr.push(v); f[5] = arr; }
+          const f = B(n), arr = eff.slice(), si = arr.findIndex(m => /^sink/.test(m));
+          if (v === "0") setMods(f, arr.filter(m => !/^sink/.test(m)));
+          else if (si >= 0) { arr[si] = v; setMods(f, arr); }
+          else { const ci = arr.indexOf("corner"); if (ci >= 0) arr.splice(ci, 0, v); else arr.push(v); setMods(f, arr); }
         }, Object.assign({ 0: "Nav" }, KSINK_OPT), "full"));
         if (KSINK_DR.includes(curSk)) {
           const zLab = document.createElement("label"); zLab.className = "full shseg"; zLab.textContent = "Žāvētāja puse";
           const zSeg = document.createElement("div"); zSeg.className = "seg"; zSeg.style.gridTemplateColumns = "repeat(2, 1fr)";
           [["r", "Pa labi →"], ["l", "← Pa kreisi"]].forEach(([zv, txt]) => {
             const b2 = document.createElement("button"); b2.type = "button"; b2.textContent = txt; b2.setAttribute("aria-pressed", String((o.zav === "l" ? "l" : "r") === zv));
-            b2.onclick = () => { const n2 = clone(model), f = B(n2); if (!Array.isArray(f[5])) f[5] = mods.slice(); if (zv === "l") f[6] = Object.assign({}, f[6] && typeof f[6] === "object" ? f[6] : {}, { zav: "l" }); else if (f[6] && typeof f[6] === "object") { delete f[6].zav; if (!Object.keys(f[6]).length) f.length = 6; } commit(n2); };
+            b2.onclick = () => { const n2 = clone(model), f = B(n2); if (!Array.isArray(f[mi])) f[mi] = eff.slice(); if (zv === "l") f[oi] = Object.assign({}, f[oi] && typeof f[oi] === "object" ? f[oi] : {}, { zav: "l" }); else if (f[oi] && typeof f[oi] === "object") { delete f[oi].zav; if (!Object.keys(f[oi]).length) f.length = oi; } commit(n2); };
             zSeg.appendChild(b2);
           });
           zLab.appendChild(zSeg); g.append(zLab);
         }
-        g.append(field("Plīts virsma", mods.find(m => /^hob/.test(m)) || "0", (n, v) => { const f = B(n); f[5] = (Array.isArray(f[5]) ? f[5] : []).filter(m => !/^hob/.test(m)); if (v !== "0") f[5].push(v); }, { 0: "Nav", hob2: "2 riņķi", hob4: "4 riņķi" }, "full"));
-        // moduļu secība pa kreisi uz labi: ◀ ▶ pārbīda, skapīšus var pievienot un noņemt
-        const KM = { fridge: "Ledusskapis", sink: "Izlietne (1 + žāv.)", sink1: "Izlietne (1 bļoda)", sink1w: "Izlietne (1 plata)", sink2: "Izlietne (2 bļodas)", sink15d: "Izlietne (1,5 + žāv.)", sink2d: "Izlietne (2 + žāv.)", dish: "Trauku mašīna", hob2: "Plīts (2 riņķi)", hob4: "Plīts (4 riņķi)", cab: "Skapītis" };
-        const eff = (() => { if (mods.includes("cab")) return mods.filter(m => m === "cab" || KM[m]); const hb = mods.find(m => /^hob/.test(m)), sk = mods.find(m => /^sink/.test(m)); return ["fridge", "cab", "sink", "dish", "cab", "hob", "cab"].map(k => k === "hob" ? hb : k === "sink" ? sk : k).filter(k => k === "cab" || (k && mods.includes(k))); })();
-        const ord = document.createElement("div"); ord.className = "full"; const cap = document.createElement("p"); cap.className = "sub-cap full"; cap.textContent = "Secība pa kreisi uz labi"; ord.appendChild(cap);
-        const edit = fn => () => { const n = clone(model), f = B(n); const arr = eff.slice(); fn(arr); f[5] = arr; commit(n); };
+        g.append(field("Plīts virsma", eff.find(m => /^hob/.test(m)) || "0", (n, v) => {
+          const f = B(n), arr = eff.filter(m => !/^hob/.test(m));
+          if (v !== "0") arr.push(v);
+          setMods(f, arr);
+        }, { 0: "Nav", hob2: "2 riņķi", hob4: "4 riņķi" }, "full"));
+        // moduļu secība: ◀ ▶ pārbīda (L-veidā pāri stūrim starp A un B spārnu), skapīšus var pievienot un noņemt (kompaktas rindiņas čipi, lai augšējā josla neaizsedz plānu)
+        const ord = document.createElement("div"); ord.className = "full"; ord.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;align-items:center";
+        const cap = document.createElement("span"); cap.className = "sub-cap"; cap.style.cssText = "margin-right:4px;white-space:nowrap"; cap.textContent = isL ? "Secība (A → Stūris → B):" : "Secība:"; ord.appendChild(cap);
+        const edit = fn => () => { const n = clone(model), f = B(n); const arr = eff.slice(); fn(arr); setMods(f, arr); commit(n); };
+        let num = 0;
         eff.forEach((m, i) => {
-          const r = document.createElement("div"); r.className = "row"; r.style.cssText = "display:flex;gap:6px;align-items:center;margin:3px 0";
-          const t = document.createElement("span"); t.textContent = `${i + 1}. ${KM[m]}`; t.style.flex = "1"; r.appendChild(t);
-          const mb = (txt, ttl, ok, fn) => { const b2 = document.createElement("button"); b2.type = "button"; b2.textContent = txt; b2.title = ttl; b2.disabled = !ok; b2.onclick = edit(fn); r.appendChild(b2); };
-          mb("◀", "Pārbīda pa kreisi", i > 0, a => { [a[i - 1], a[i]] = [a[i], a[i - 1]]; });
-          mb("▶", "Pārbīda pa labi", i < eff.length - 1, a => { [a[i + 1], a[i]] = [a[i], a[i + 1]]; });
-          if (m === "cab") mb("✕", "Noņem skapīti", true, a => { a.splice(i, 1); });
+          const r = document.createElement("div"); r.className = "row";
+          r.style.cssText = m === "corner"
+            ? "display:inline-flex;gap:4px;align-items:center;padding:3px 8px;border-radius:6px;background:rgba(34,102,216,.14);border:1px solid rgba(34,102,216,.35);font-size:11.5px;font-weight:600"
+            : "display:inline-flex;gap:3px;align-items:center;padding:2px 6px;border-radius:6px;background:var(--bg2);border:1px solid var(--line);font-size:11.5px";
+          const t = document.createElement("span");
+          t.textContent = m === "corner" ? `◆ Stūris` : `${++num}. ${KM[m]}`;
+          r.appendChild(t);
+          if (m !== "corner") {
+            const mb = (txt, ttl, ok, fn) => { const b2 = document.createElement("button"); b2.type = "button"; b2.textContent = txt; b2.title = ttl; b2.disabled = !ok; b2.style.cssText = "padding:1px 4px;font-size:10.5px;min-width:0;line-height:1.2"; b2.onclick = edit(fn); r.appendChild(b2); };
+            mb("◀", "Pārbīda atpakaļ", i > 0, a => { [a[i - 1], a[i]] = [a[i], a[i - 1]]; });
+            mb("▶", "Pārbīda uz priekšu", i < eff.length - 1, a => { [a[i + 1], a[i]] = [a[i], a[i + 1]]; });
+            if (m === "cab") mb("✕", "Noņem skapīti", true, a => { a.splice(i, 1); });
+          }
           ord.appendChild(r);
         });
-        const add = document.createElement("button"); add.type = "button"; add.textContent = "+ Skapītis"; add.onclick = edit(a => { a.push("cab"); }); ord.appendChild(add);
+        const add = document.createElement("button"); add.type = "button"; add.textContent = "+ Skapītis"; add.style.cssText = "padding:3px 8px;font-size:11.5px"; add.onclick = edit(a => { a.push("cab"); }); ord.appendChild(add);
         g.append(ord);
-        const nt = document.createElement("p"); nt.className = "note full"; nt.textContent = "Moduļi iet pa kreisi uz labi ar ◀ ▶ norādītajā secībā, brīvo vietu aizpilda skapīši. Garumu maina ar lauku vai velkot malu."; g.append(nt);
+        const nt = document.createElement("p"); nt.className = "note full"; nt.textContent = isL ? "Velc zilos punktus uz tehnikas plānā (vai ar ◀ ▶ šeit), lai pārvietotu to pa virsmu vai pāri stūrim uz otru spārnu. Abus garumus maina laukos vai velkot malas; R pagriež par 90°." : "Velc zilos punktus uz tehnikas plānā (vai ar ◀ ▶ šeit), lai pārkārtotu to pa virsmu. Garumu maina laukā vai velkot malu."; g.append(nt);
       }
       if (nm === "Ci") g.append(field("Rādiuss, mm", base[3], (n, v) => { B(n)[3] = v; }));
       if (nm === "armchair") g.append(field("Izmērs, mm", base[3], (n, v) => { B(n)[3] = v; }));

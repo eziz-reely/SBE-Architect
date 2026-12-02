@@ -265,18 +265,18 @@
   const ksink = (x, y, w = 800, h = 520, kind = "sink", o) => drawKSink(x, y, w, h, kind, o, false);
   // ---------- virtuves virsma ar tehniku: moduļi pa kreisi uz labi (ledusskapis, izlietne, trauku mašīna, plīts virsma 2/4 riņķi), pārējais ir skapīši; aizmugure pret sienu ("n") ----------
   const KMOD = { fridge: 600, sink: 800, sink1: 550, sink1w: 700, sink2: 850, sink15d: 950, sink2d: 1150, dish: 600, hob2: 450, hob4: 600 };
-  const kitchen = (x, y, w, h, mods = ["sink", "dish", "hob4", "fridge"], o) => {
-    const sk = mods.find(m => /^sink/.test(m)), hb = mods.find(m => /^hob/.test(m));
-    const has = k => mods.find(m => m === k || (k === "hob" && /^hob/.test(m)) || (k === "sink" && /^sink/.test(m)));
-    // ja sarakstā ir "cab", tas ir paša lietotāja secība (pa kreisi uz labi); citādi vecā noklusētā secība
-    const order = mods.includes("cab") ? mods.filter(k => k === "cab" || KMOD[k]) : ["fridge", "cab", "sink", "dish", "cab", "hob", "cab"].map(k => k === "hob" ? hb : k === "sink" ? sk : k).filter(k => k === "cab" || (k && has(k)));
-    const tot = order.reduce((a, k) => a + (k === "cab" ? 0 : KMOD[k]), 0), k = tot > w ? w / tot : 1, left = Math.max(0, w - tot * k);
-    const ncab = order.filter(q => q === "cab").length;
+  const kRun = (x, y, w, h, order0, o, tr, noDash) => {
+    if (w < 1) return;
+    const i0 = F.length;
+    const list = order0.filter(k => k === "cab" || KMOD[k]);
+    const tot = list.reduce((a, k) => a + (k === "cab" ? 0 : KMOD[k]), 0);
+    if (!list.includes("cab") && tot < w - 1) list.push("cab");
+    const k = tot > w ? w / tot : 1, left = Math.max(0, w - tot * k), ncab = list.filter(q => q === "cab").length || 1;
     let cx = x;
-    order.forEach(m => {
+    list.forEach(m => {
       const mw = m === "cab" ? left / ncab : KMOD[m] * k;
       if (mw < 1) return;
-      if (m === "cab") { R(cx, y, mw, h, { sw: 3 }); Ln(cx, y + h - 30, cx + mw, y + h - 30, { dash: 1, sw: 2 }); }
+      if (m === "cab") { R(cx, y, mw, h, { sw: 3 }); if (!noDash) Ln(cx, y + h - 30, cx + mw, y + h - 30, { dash: 1, sw: 2 }); }
       else if (m === "fridge") { R(cx, y, mw, h, { sw: 3 }); Ln(cx, y, cx + mw, y + h, { sw: 2 }); Ln(cx + mw, y, cx, y + h, { sw: 2 }); }
       else if (m === "dish") { R(cx, y, mw, h, { sw: 3 }); R(cx + 40, y + 40, mw - 80, h - 80, { rx: 10, sw: 2.5 }); Ln(cx + 80, y + h - 90, cx + mw - 80, y + h - 90, { sw: 3 }); Ci(cx + mw / 2, y + h / 2 - 20, 90, { sw: 2 }); }
       else if (/^sink/.test(m)) {
@@ -291,7 +291,44 @@
       }
       cx += mw;
     });
-    Ln(x, y + h - 30, x + w, y + h - 30, { dash: 1, sw: 1.6 });
+    if (!noDash) Ln(x, y + h - 30, x + w, y + h - 30, { dash: 1, sw: 1.6 });
+    if (tr) for (let i = i0; i < F.length; i++) F[i].tr = tr + (F[i].tr ? " " + F[i].tr : "");
+  };
+  const kitchen = (x, y, w, h, mods = ["sink", "dish", "hob4", "fridge"], o) => {
+    const sk = mods.find(m => /^sink/.test(m)), hb = mods.find(m => /^hob/.test(m));
+    const has = k => mods.find(m => m === k || (k === "hob" && /^hob/.test(m)) || (k === "sink" && /^sink/.test(m)));
+    // ja sarakstā ir "cab", tas ir paša lietotāja secība (pa kreisi uz labi); citādi vecā noklusētā secība
+    const order = mods.includes("cab") ? mods.filter(k => k === "cab" || KMOD[k]) : ["fridge", "cab", "sink", "dish", "cab", "hob", "cab"].map(k => k === "hob" ? hb : k === "sink" ? sk : k).filter(k => k === "cab" || (k && has(k)));
+    kRun(x, y, w, h, order, o);
+  };
+  // ---------- L-veida virtuve: pamatspārns A (w garumā gar ziemeļu sienu) + sānu spārns B (L kopējā garumā kreisajā "l" vai labajā "r" pusē), dziļums h ----------
+  const kSplitL = mods => {
+    const arr = Array.isArray(mods) ? mods : ["fridge", "cab", "sink", "dish", "corner", "cab", "hob4", "cab"];
+    const ci = arr.indexOf("corner");
+    if (ci >= 0) return [arr.slice(0, ci), arr.slice(ci + 1)];
+    const sk = arr.find(m => /^sink/.test(m)), hb = arr.find(m => /^hob/.test(m));
+    const mA = ["fridge", "cab", sk, arr.includes("dish") ? "dish" : null].filter(Boolean);
+    const mB = ["cab", hb, "cab"].filter(Boolean);
+    return [mA, mB];
+  };
+  const kitchenL = (x, y, w = 2600, h = 600, L = 1800, side = "r", mods = ["fridge", "cab", "sink", "dish", "corner", "cab", "hob4", "cab"], o) => {
+    const d = Math.min(h, w - 100, L - 100), lenA = Math.max(0, w - d), lenB = Math.max(0, L - d);
+    const [mA, mB] = kSplitL(mods);
+    const left = side === "l", cx0 = left ? x : x + w - d;
+    R(cx0, y, d, d, { sw: 3 });   // stūra skapītis (h × h)
+    if (left) {
+      kRun(x + d, y, lenA, d, mA.slice().reverse(), o, null, true);
+      kRun(0, 0, lenB, d, mB.slice().reverse(), o, `translate(${x} ${y + L}) rotate(-90)`, true);
+      Ln(x + d - 30, y + d - 30, x + w, y + d - 30, { dash: 1, sw: 1.6 });
+      Ln(x + d - 30, y + d - 30, x + d - 30, y + L, { dash: 1, sw: 1.6 });
+      Pth(`M ${x} ${y} H ${x + w} V ${y + d} H ${x + d} V ${y + L} H ${x} Z`, { fill: "none", sw: 4 });
+    } else {
+      kRun(x, y, lenA, d, mA, o, null, true);
+      kRun(0, 0, lenB, d, mB, o, `translate(${x + w} ${y + d}) rotate(90)`, true);
+      Ln(x, y + d - 30, x + w - d + 30, y + d - 30, { dash: 1, sw: 1.6 });
+      Ln(x + w - d + 30, y + d - 30, x + w - d + 30, y + L, { dash: 1, sw: 1.6 });
+      Pth(`M ${x} ${y} H ${x + w} V ${y + L} H ${x + w - d} V ${y + d} H ${x} Z`, { fill: "none", sw: 4 });
+    }
   };
 
   // ---------- Papildu mēbeles un tehnika: viens simbols mmF(x, y, w, h, veids) ----------

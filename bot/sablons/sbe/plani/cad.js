@@ -644,7 +644,9 @@ function fitLvlMarks(svg) {
 function fitInFrame(svg) {
   const vb = svg.viewBox && svg.viewBox.baseVal; if (!vb || !vb.width) return;
   const fr = [...svg.querySelectorAll(":scope > rect")].find(r => +r.getAttribute("x") >= 15 && +r.getAttribute("x") <= 25 && +r.getAttribute("width") > vb.width * 0.8 && r.getAttribute("fill") === "none");
-  const F = fr ? [+fr.getAttribute("x") + 1, +fr.getAttribute("y") + 1, +fr.getAttribute("x") + +fr.getAttribute("width") - 1, +fr.getAttribute("y") + +fr.getAttribute("height") - 1] : [21, 11, vb.width - 11, vb.height - 11];
+  const ts = svg.querySelector('[data-block="title-strip"]'), tsX = ts && +ts.getAttribute("x1");
+  const rMax = tsX > 100 ? tsX - 2 : (fr ? +fr.getAttribute("x") + +fr.getAttribute("width") - 1 : vb.width - 11);
+  const F = fr ? [+fr.getAttribute("x") + 1, +fr.getAttribute("y") + 1, rMax, +fr.getAttribute("y") + +fr.getAttribute("height") - 1] : [21, 11, rMax, vb.height - 11];
   const inv = svg.getScreenCTM() && svg.getScreenCTM().inverse(); if (!inv) return;
   const boxOf = g => { const r = g.getBoundingClientRect(); if (!r.width || !r.height) return null; const a = new DOMPoint(r.x, r.y).matrixTransform(inv), b = new DOMPoint(r.x + r.width, r.y + r.height).matrixTransform(inv); return [a.x, a.y, b.x, b.y]; };
   const hit = (p, q) => Math.min(p[2], q[2]) - Math.max(p[0], q[0]) > 0.5 && Math.min(p[3], q[3]) - Math.max(p[1], q[1]) > 0.5;
@@ -686,7 +688,8 @@ function fitFasBlocks(svg) {
   const usr = b => !!+FOf[MP + b.side];   // lietotājs bloku pabīdījis pats: automātika to vairs neatgrūž (mēru robežkaste mēdz būt platāka par redzamo)
   const unclip = mmHideClipped(svg);
   try {
-    const vb = svg.viewBox && svg.viewBox.baseVal, LFT = 22, RGT = (vb && vb.width ? vb.width : 420) - 12, GAP = 4;
+    const vb = svg.viewBox && svg.viewBox.baseVal, ts = svg.querySelector('[data-block="title-strip"]'), tsX = ts && +ts.getAttribute("x1");
+    const LFT = 22, RGT = tsX > 100 ? tsX - 2 : (vb && vb.width ? vb.width : 420) - 12, GAP = 4;
     const extOf = b => { const bb = b.g.getBBox(); return [b.tx + b.k * bb.x, b.tx + b.k * (bb.x + bb.width)]; };
     const rows = {}; B.forEach(b => { const r = Math.round(b.ty); (rows[r] = rows[r] || []).push(b); });
     Object.values(rows).forEach(row => {

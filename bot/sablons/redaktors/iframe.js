@@ -92,7 +92,34 @@
     });
     return boxes;
   }
-  const contained = (boxes, i) => { const b = boxes[i]; return b ? Object.keys(boxes).map(Number).filter(j => j !== i && boxes[j][0] >= b[0] - 5 && boxes[j][1] >= b[1] - 5 && boxes[j][2] <= b[2] + 5 && boxes[j][3] <= b[3] + 5) : []; };
+  const rotPts = (pts, f) => {
+    if (!f || f[0] !== "_rot") return pts;
+    const p1 = rotPts(pts, f[4]), a = f[1] * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a), cx = f[2], cy = f[3];
+    return p1.map(([x, y]) => [cx + (x - cx) * cs - (y - cy) * sn, cy + (x - cx) * sn + (y - cy) * cs]);
+  };
+  // L-veida mēbeles (L dīvāns, L virtuve) sadala 2 īstajos taisnstūros, lai tukšais iekšējais stūris paliek brīvs (piem. kafijas galdiņam)
+  function furnParts(f, o) {
+    const q = baseF(f); if (!q) return [o];
+    const t = String(q[0]).replace(/[13]$/, "");
+    let ps = null;
+    if (t === "sofaL") {
+      const [, x, y, w, h, L = 900, side = "r"] = q, cx = side === "l" ? x : x + w - h;
+      ps = [[x, y, x + w, y + h], [cx, y + h, cx + h, y + h + L]];
+    } else if (t === "kitchenL") {
+      const [, x, y, w = 2600, h = 600, L = 1800, side = "r"] = q, d = Math.min(h, w - 100, L - 100), cx = side === "l" ? x : x + w - d;
+      ps = [[x, y, x + w, y + d], [cx, y + d, cx + d, y + L]];
+    }
+    if (!ps) return [o];
+    return ps.map(r => {
+      const pts = rotPts([[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]], f);
+      return [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1])), Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))];
+    });
+  }
+  const contained = (boxes, i, furn) => {
+    const b = boxes[i]; if (!b) return [];
+    const parts = furn && furn[i] ? furnParts(furn[i], b) : [b];
+    return Object.keys(boxes).map(Number).filter(j => j !== i && parts.some(p => boxes[j][0] >= p[0] - 5 && boxes[j][1] >= p[1] - 5 && boxes[j][2] <= p[2] + 5 && boxes[j][3] <= p[3] + 5));
+  };
   // the walls drawn between rooms: a wall is the gap between two room rectangles (or an outer wall)
   // telpu sienas vidus punkti gar loga / durvju sienu (garuma virzienā), uz kuriem logs pielīp
   function wallCenters(l, o, th) {
@@ -278,6 +305,8 @@
         if (near(handlePos(it.b, k), 3)) return { it, bl, p, rot: true };
         const sh = shHandlePos(lv(it.lv).furniture[it.i], k);
         if (sh && near(sh.pt, 2.8)) return { it, bl, p, shh: true };
+        const km = kitHandleHit(lv(it.lv).furniture[it.i], p, k);
+        if (km) return { it, bl, p, kitm: km };
         if (canSize(lv(it.lv).furniture[it.i])) for (const [z, q] of edgeHandles(it.b)) if (near(q, 2.4)) return { it, bl, p, rz: z };
       }
     }
@@ -314,6 +343,7 @@
     if (h.wall) return h.it.w.axis === "x" ? "wx" : "wy";
     if (h.rot) return "rot";
     if (h.shh) return "shh";
+    if (h.kitm) return "kitm";
     if (h.del) return "del";
     if (h.rz) return h.rz;
     if (h.it.k === "tvert") return "tc";
@@ -364,6 +394,73 @@
     const s = shInfo(f); if (!s) return null;
     const dist = Math.min(s.inD * 0.42, Math.max(s.o.galva === "siena" ? s.hy : 85, 4.8 / k));
     return { pt: shToWorld(f, [s.ax + s.nrm[0] * dist, s.ay + s.nrm[1] * dist]), anchor: shToWorld(f, [s.ax, s.ay]), s };
+  }
+  // virtuves tehnikas komponentes (taisnai un L-veida virtuvei): pārvilkšana ar spoka režīmu uz jebkuru virsmas vietu / otru spārnu
+  const KMOD_I = { fridge: 600, sink: 800, sink1: 550, sink1w: 700, sink2: 850, sink15d: 950, sink2d: 1150, dish: 600, hob2: 450, hob4: 600 };
+  const KNAME_I = { fridge: "Ledusskapis", sink: "Izlietne", sink1: "Izlietne", sink1w: "Izlietne", sink2: "Izlietne", sink15d: "Izlietne", sink2d: "Izlietne", dish: "Trauku mašīna", hob2: "Plīts (2)", hob4: "Plīts (4)", cab: "Skapītis" };
+  function kitEff(f) {
+    const q = baseF(f); if (!q) return null;
+    const t = String(q[0]).replace(/[13]$/, "");
+    if (t !== "kitchen" && t !== "kitchenL") return null;
+    const isL = t === "kitchenL", mi = isL ? 7 : 5;
+    const mods = Array.isArray(q[mi]) ? q[mi] : (isL ? ["fridge", "cab", "sink", "dish", "corner", "cab", "hob4", "cab"] : ["sink", "dish", "hob4", "fridge"]);
+    if (isL) {
+      if (mods.includes("corner")) return mods.filter(m => m === "corner" || m === "cab" || KMOD_I[m]);
+      const hb = mods.find(m => /^hob/.test(m)), sk = mods.find(m => /^sink/.test(m));
+      return [mods.includes("fridge") && "fridge", "cab", sk, mods.includes("dish") && "dish", "corner", "cab", hb, "cab"].filter(Boolean);
+    }
+    if (mods.includes("cab")) return mods.filter(m => m === "cab" || KMOD_I[m]);
+    const hb = mods.find(m => /^hob/.test(m)), sk = mods.find(m => /^sink/.test(m));
+    return ["fridge", "cab", "sink", "dish", "cab", "hob", "cab"].map(k => k === "hob" ? hb : k === "sink" ? sk : k).filter(k => k === "cab" || (k && mods.includes(k)));
+  }
+  function kitLayout(f, effOv) {
+    const q = baseF(f); if (!q) return null;
+    const t = String(q[0]).replace(/[13]$/, "");
+    if (t !== "kitchen" && t !== "kitchenL") return null;
+    const isL = t === "kitchenL", mi = isL ? 7 : 5, eff = effOv || kitEff(f), items = [];
+    const layRun = (sub, rw, rh, wing, mapPt) => {
+      if (rw < 1) return;
+      const list = sub.slice(), tot = list.reduce((a, q2) => a + (q2.m === "cab" ? 0 : KMOD_I[q2.m] || 0), 0);
+      if (!list.some(q2 => q2.m === "cab") && tot < rw - 1) list.push({ m: "cab", idx: -1 });
+      const sc = tot > rw ? rw / tot : 1, left = Math.max(0, rw - tot * sc), ncab = list.filter(q2 => q2.m === "cab").length || 1;
+      let u = 0;
+      list.forEach(q2 => {
+        const mw = q2.m === "cab" ? left / ncab : (KMOD_I[q2.m] || 0) * sc; if (mw < 1) return;
+        const pts = [[u, 0], [u + mw, 0], [u + mw, rh], [u, rh]].map(([a, b]) => shToWorld(f, mapPt(a, b)));
+        const c = shToWorld(f, mapPt(u + mw / 2, rh / 2));
+        items.push({ idx: q2.idx, m: q2.m, wing, u0: u, u1: u + mw, len: mw, rh, pts, c, mapPt, isApp: q2.idx >= 0 && q2.m !== "cab" && q2.m !== "corner" });
+        u += mw;
+      });
+    };
+    if (!isL) {
+      const [, x, y, w = 2600, h = 600] = q;
+      layRun(eff.map((m, idx) => ({ m, idx })), w, h, "", (u, v) => [x + u, y + v]);
+    } else {
+      const [, x, y, w = 2600, h = 600, L = 1800, side = "r"] = q;
+      const d = Math.min(h, w - 100, L - 100), lenA = Math.max(0, w - d), lenB = Math.max(0, L - d), left = side === "l";
+      const ci = eff.indexOf("corner");
+      const subA = (ci >= 0 ? eff.slice(0, ci) : eff).map((m, i) => ({ m, idx: i }));
+      const subB = (ci >= 0 ? eff.slice(ci + 1) : []).map((m, i) => ({ m, idx: ci + 1 + i }));
+      if (left) {
+        layRun(subA, lenA, d, "A", (u, v) => [x + w - u, y + v]);
+        layRun(subB, lenB, d, "B", (u, v) => [x + v, y + d + u]);
+      } else {
+        layRun(subA, lenA, d, "A", (u, v) => [x + u, y + v]);
+        layRun(subB, lenB, d, "B", (u, v) => [x + w - v, y + d + u]);
+      }
+    }
+    return { isL, mi, eff, items };
+  }
+  function kitHandleHit(f, p, k) {
+    const lay = kitLayout(f); if (!lay) return null;
+    let best = null, bd = Infinity;
+    lay.items.forEach(it => {
+      if (!it.isApp) return;
+      const r = Math.min(105, Math.min(it.len, it.rh) * 0.22, 1.35 / k), rad = Math.max(r * 1.5, 1.5 / k);
+      const d = Math.hypot(p[0] - it.c[0], p[1] - it.c[1]);
+      if (d < rad && d < bd) { bd = d; best = it; }
+    });
+    return best;
   }
 
   // ---- overlay drawing ----
@@ -485,6 +582,16 @@
     mk(o, "circle", { cx: ax, cy: ay, r: 0.7 / k, fill: "#2266d8" });
     mk(o, "circle", { cx: x, cy: y, r, fill: "#2266d8", stroke: "#fff", "stroke-width": 0.35 / k });
     mk(o, "path", { d: `M ${x - a} ${y} H ${x + a} M ${x} ${y - a} V ${y + a}`, stroke: "#fff", "stroke-width": 0.32 / k, "stroke-linecap": "round" });
+  }
+  function kitHandle(o, f, k) {   // zilie punkti uz katras virtuves tehnikas komponentes: velkot pārvieto pa virsmu / uz otru spārnu ar spoku
+    const lay = kitLayout(f); if (!lay) return;
+    const g = mk(o, "g", { class: "kmh" });
+    lay.items.forEach(it => {
+      if (!it.isApp) return;
+      const [x, y] = it.c, r = Math.min(105, Math.min(it.len, it.rh) * 0.22, 1.35 / k), a = r * 0.44;
+      mk(g, "circle", { cx: x, cy: y, r, fill: "#2266d8", "fill-opacity": 0.88, stroke: "#fff", "stroke-width": Math.min(22, 0.28 / k) });
+      mk(g, "path", { d: `M ${x - a} ${y} H ${x + a} M ${x} ${y - a} V ${y + a}`, stroke: "#fff", "stroke-width": Math.min(18, 0.24 / k), "stroke-linecap": "round" });
+    });
   }
   // ---- palīglīnijas: lapas koordinātās (mm uz papīra), tikai redaktorā; pielīp elementu malām un stūriem ----
   const GC = "#1a9bd7", GUIDES = () => ((M.projekts || {}).guides || []);
@@ -697,7 +804,7 @@
       if (bl.type === "plan" && (it.k === "door" || it.k === "win")) openDims(o, bl.lv, it, k);
       if (bl.type === "elev" && (it.k === "win" || it.k === "gw" || it.k === "decor" || it.k === "door")) elevDims(o, bl, it, k);
       if (it.k === "decor") sizeHandles(o, it.b, k);
-      if (it.k === "furn") { rotHandle(o, it.b, k); if (canSize(lv(it.lv).furniture[it.i])) sizeHandles(o, it.b, k); shHandle(o, lv(it.lv).furniture[it.i], k); }
+      if (it.k === "furn") { rotHandle(o, it.b, k); if (canSize(lv(it.lv).furniture[it.i])) sizeHandles(o, it.b, k); shHandle(o, lv(it.lv).furniture[it.i], k); kitHandle(o, lv(it.lv).furniture[it.i], k); }
       const t = sizeText(it);
       if (t) { const at = selPt && selPt.g === bl.g ? [selPt.p[0] + 4 / k, selPt.p[1] - 4 / k] : [it.b[0] + 7 / k, it.b[1] - 2.5 / k]; label(o, at[0], at[1], t, k); }
     }));
@@ -748,7 +855,7 @@
     if (!f) return null;
     const t = f[0].replace(/[13]$/, "");
     if (t === "bed") return f[5] === "n" || f[5] === "s" ? { x: 4, y: 3 } : { x: 3, y: 4 };
-    if (t === "sofaL") return { x: 3, y: 5 };
+    if (t === "sofaL" || t === "kitchenL") return { x: 3, y: 5 };
     if (t === "kapnes" || t === "kapnesL" || t === "trepes") return { x: 3, y: 4 };
     if (t === "shower") return { x: 3, y: 5 };   // duša: platums [3], dziļums [5] (nav = kvadrāts)
     if (t === "armchair") return { x: 3, y: 3 };
@@ -760,7 +867,8 @@
   function grow(f, sp, ax, end, g) {
     const isSh = f[0].replace(/[13]$/, "") === "shower";
     if (isSh && !(+f[5])) { if (f[4] == null) f[4] = []; f[5] = f[3]; }
-    const i = sp[ax], pi = ax === "x" ? 1 : 2, min = sp.ci ? 100 : isSh ? 600 : f[0].startsWith("sofaL") && ax === "y" ? 300 : 200;
+    const isKL = f[0].replace(/[13]$/, "") === "kitchenL";
+    const i = sp[ax], pi = ax === "x" ? 1 : 2, min = sp.ci ? 100 : isSh ? 600 : isKL ? Math.max(900, (+f[4] || 600) + 300) : f[0].startsWith("sofaL") && ax === "y" ? 300 : 200;
     if (sp.ci) { const r = Math.max(min, f[3] + g / 2); g = (r - f[3]) * 2; f[3] = +r.toFixed(1); f[pi] = +(f[pi] + (end === "hi" ? g / 2 : -g / 2)).toFixed(1); return; }
     const v = Math.max(min, f[i] + g); g = v - f[i]; f[i] = +v.toFixed(1);
     if (end === "lo") f[pi] = +(f[pi] - g).toFixed(1);
@@ -927,7 +1035,7 @@
     const cands = roomWallSegs(RR).map(s => ({ s, dist: segDist(s) })).filter(q => q.dist <= WALLR).sort((a, b2) => a.dist - b2.dist);
     if (!cands.length) return null;
     const b = it.b, c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], cl = (v, a, z) => Math.max(a, Math.min(z, v));
-    const others = Object.entries(d.boxes || {}).filter(([j]) => !grp.includes(+j) && !NOCOL.includes((baseF(L.furniture[+j]) || [""])[0])).map(e => e[1]);
+    const others = Object.entries(d.boxes || {}).filter(([j]) => !grp.includes(+j) && !NOCOL.includes((baseF(L.furniture[+j]) || [""])[0])).flatMap(([j, o]) => furnParts(L.furniture[+j], o));
     for (const { s } of cands) {
       const side = s.side, hz = side === "n" || side === "s";
       const turn = ((DIRS.indexOf(side) - DIRS.indexOf(cur)) % 4 + 4) % 4 * 90;
@@ -1056,23 +1164,32 @@
     const onWall = (q, side) => segs.some(s => s.side === side && Math.abs((side === "w" ? q[0] : side === "e" ? q[2] : side === "n" ? q[1] : q[3]) - s.at) < 1 && (side === "w" || side === "e" ? s.lo < q[3] - 1 && s.hi > q[1] + 1 : s.lo < q[2] - 1 && s.hi > q[0] + 1));
     if (group.length && (baseF(L.furniture[group[0]]) || [""])[0] === "ksink") return [dx, dy];   // virtuves izlietne stāv uz darba virsmas (R)
     let nb = [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy];
-    const others = Object.entries(boxes || {}).filter(([j, o]) => !group.includes(+j) && !NOCOL.includes((baseF(L.furniture[+j]) || [""])[0])
-      && !(!fresh && o[0] <= b[0] + 1 && o[1] <= b[1] + 1 && o[2] >= b[2] - 1 && o[3] >= b[3] - 1)).map(e => e[1]);   // ja jau stāv uz tās (paklājs), neatgrūž
+    const dragParts = group.length === 1 && L.furniture[group[0]] ? furnParts(L.furniture[group[0]], b) : [b];
+    const others = Object.entries(boxes || {}).filter(([j]) => !group.includes(+j) && !NOCOL.includes((baseF(L.furniture[+j]) || [""])[0]))
+      .flatMap(([j, o]) => furnParts(L.furniture[+j], o))
+      .filter(o => !(!fresh && o[0] <= b[0] + 1 && o[1] <= b[1] + 1 && o[2] >= b[2] - 1 && o[3] >= b[3] - 1));   // ja jau stāv uz tās (paklājs), neatgrūž
     for (let pass = 0; pass < 3; pass++) {
       let moved = false;
       for (const o of others) {
-        const ox = Math.min(nb[2], o[2]) - Math.max(nb[0], o[0]), oy = Math.min(nb[3], o[3]) - Math.max(nb[1], o[1]);
-        if (ox <= 1 || oy <= 1) continue;
-        const cs = [[o[0] - nb[2], 0], [o[2] - nb[0], 0], [0, o[1] - nb[3]], [0, o[3] - nb[1]]].sort((a, b2) => Math.abs(a[0] + a[1]) - Math.abs(b2[0] + b2[1]));
-        const c = cs.find(q => inR([nb[0] + q[0], nb[1] + q[1], nb[2] + q[0], nb[3] + q[1]])) || cs[0];   // tikai tā, lai paliek telpā
-        nb = [nb[0] + c[0], nb[1] + c[1], nb[2] + c[0], nb[3] + c[1]]; moved = true;
+        for (const dp0 of dragParts) {
+          const sx = nb[0] - b[0], sy = nb[1] - b[1], dp = [dp0[0] + sx, dp0[1] + sy, dp0[2] + sx, dp0[3] + sy];
+          const ox = Math.min(dp[2], o[2]) - Math.max(dp[0], o[0]), oy = Math.min(dp[3], o[3]) - Math.max(dp[1], o[1]);
+          if (ox <= 1 || oy <= 1) continue;
+          const cs = [[o[0] - dp[2], 0], [o[2] - dp[0], 0], [0, o[1] - dp[3]], [0, o[3] - dp[1]]].sort((a, b2) => Math.abs(a[0] + a[1]) - Math.abs(b2[0] + b2[1]));
+          const c = cs.find(q => inR([nb[0] + q[0], nb[1] + q[1], nb[2] + q[0], nb[3] + q[1]])) || cs[0];   // tikai tā, lai paliek telpā
+          nb = [nb[0] + c[0], nb[1] + c[1], nb[2] + c[0], nb[3] + c[1]]; moved = true;
+        }
       }
       if (!moved) break;
     }
     for (const o of others) {   // pielīp pie blakus mēbeles, ja sprauga mazāka par 120 mm
-      const ovY = Math.min(nb[3], o[3]) - Math.max(nb[1], o[1]) > 0, ovX = Math.min(nb[2], o[2]) - Math.max(nb[0], o[0]) > 0;
-      if (ovY) { const g1 = o[0] - nb[2], g2 = nb[0] - o[2]; if (g1 > 0 && g1 < F2 && !onWall(nb, "w") && inR([nb[0] + g1, nb[1], nb[2] + g1, nb[3]])) { nb[0] += g1; nb[2] += g1; } else if (g2 > 0 && g2 < F2 && !onWall(nb, "e") && inR([nb[0] - g2, nb[1], nb[2] - g2, nb[3]])) { nb[0] -= g2; nb[2] -= g2; } }
-      if (ovX) { const g1 = o[1] - nb[3], g2 = nb[1] - o[3]; if (g1 > 0 && g1 < F2 && !onWall(nb, "n") && inR([nb[0], nb[1] + g1, nb[2], nb[3] + g1])) { nb[1] += g1; nb[3] += g1; } else if (g2 > 0 && g2 < F2 && !onWall(nb, "s") && inR([nb[0], nb[1] - g2, nb[2], nb[3] - g2])) { nb[1] -= g2; nb[3] -= g2; } }
+      const sx = nb[0] - b[0], sy = nb[1] - b[1];
+      for (const dp0 of dragParts) {
+        const dp = [dp0[0] + sx, dp0[1] + sy, dp0[2] + sx, dp0[3] + sy];
+        const ovY = Math.min(dp[3], o[3]) - Math.max(dp[1], o[1]) > 0, ovX = Math.min(dp[2], o[2]) - Math.max(dp[0], o[0]) > 0;
+        if (ovY) { const g1 = o[0] - dp[2], g2 = dp[0] - o[2]; if (g1 > 0 && g1 < F2 && !onWall(nb, "w") && inR([nb[0] + g1, nb[1], nb[2] + g1, nb[3]])) { nb[0] += g1; nb[2] += g1; break; } else if (g2 > 0 && g2 < F2 && !onWall(nb, "e") && inR([nb[0] - g2, nb[1], nb[2] - g2, nb[3]])) { nb[0] -= g2; nb[2] -= g2; break; } }
+        if (ovX) { const g1 = o[1] - dp[3], g2 = dp[1] - o[3]; if (g1 > 0 && g1 < F2 && !onWall(nb, "n") && inR([nb[0], nb[1] + g1, nb[2], nb[3] + g1])) { nb[1] += g1; nb[3] += g1; break; } else if (g2 > 0 && g2 < F2 && !onWall(nb, "s") && inR([nb[0], nb[1] - g2, nb[2], nb[3] - g2])) { nb[1] -= g2; nb[3] -= g2; break; } }
+      }
     }
     return [+(nb[0] - b[0]).toFixed(1), +(nb[1] - b[1]).toFixed(1)];
   }
@@ -1169,7 +1286,7 @@
       if (f[0] === "_rot" && Math.abs(f[2] - c[0]) < 1 && Math.abs(f[3] - c[1]) < 1) { f[1] = (((f[1] + deg) % 360) + 360) % 360; if (!f[1]) L.furniture[j] = f[4]; }
       else L.furniture[j] = ["_rot", (deg + 360) % 360, +c[0].toFixed(1), +c[1].toFixed(1), f];
     };
-    const grp = [i, ...contained(boxes, i)];
+    const grp = [i, ...contained(boxes, i, L.furniture)];
     grp.forEach(turn);
     const [dx, dy] = fit(l, rotBox(b, c, deg), 0, 0);
     if (dx || dy) grp.forEach(j => shiftF(L.furniture[j], dx, dy));
@@ -1452,7 +1569,7 @@
         return N;
       }
       if (it.k === "furn") {
-        const grp = [it.i, ...contained(d.boxes, it.i)];
+        const grp = [it.i, ...contained(d.boxes, it.i, lv(it.lv).furniture)];
         if (z !== "move") {
           const r = resizeFurn(N, it.lv, it.i, it.b, z, z === "l" || z === "r" ? dx : dy);
           if (!r) return null; d.nb = r.nb; return r.N;
@@ -1653,6 +1770,59 @@
     const sName = { n: "Augšējā siena", e: "Labā siena", s: "Apakšējā siena", w: "Kreisā siena" }[scrSide];
     label(g, hc[0] + 3 / k, hc[1] - 3 / k, `${sName} · ${r.pos ? (r.pos > 0 ? "+" : "−") + Math.abs(r.pos) + " mm" : "vidū"}`, k);
   }
+  function kitPick(f, srcIdx, pt) {
+    const lay0 = kitLayout(f); if (!lay0) return null;
+    const eff0 = lay0.eff, mod = eff0[srcIdx]; if (!mod || mod === "cab" || mod === "corner") return null;
+    const rest = eff0.filter((_, i) => i !== srcIdx);
+    let best = null;
+    for (let ins = 0; ins <= rest.length; ins++) {
+      const cand = [...rest.slice(0, ins), mod, ...rest.slice(ins)];
+      const lay = kitLayout(f, cand);
+      const tgt = lay && lay.items.find(q => q.idx === ins);
+      if (!tgt) continue;
+      const dist = Math.hypot(pt[0] - tgt.c[0], pt[1] - tgt.c[1]);
+      if (!best || dist < best.dist) best = { ins, cand, lay, tgt, dist, mod, srcIdx, src: lay0.items.find(q => q.idx === srcIdx) };
+    }
+    return best;
+  }
+  function kitGhost(d) {
+    const bl = d.h.bl, k = ek(bl), o = overlay(bl.g), f = lv(d.h.it.lv).furniture[d.h.it.i], r = d.km;
+    o.querySelectorAll(".gh").forEach(e => e.remove());
+    o.querySelectorAll(".kmh").forEach(e => e.setAttribute("opacity", "0.15"));
+    if (!r || !r.tgt) return;
+    const g = mk(o, "g", { class: "gh" });
+    const poly = pts => pts.map(p => p.join(",")).join(" ");
+    const toW = (it, u, v) => shToWorld(f, it.mapPt(it.u0 + u, v));
+    const sw1 = Math.min(18, 0.26 / k), sw2 = Math.min(32, 0.42 / k), dsh = `${Math.min(75, 1.1 / k)} ${Math.min(50, 0.7 / k)}`;
+    // 1) sākotnējā pozīcija (pieklusināta)
+    if (r.src) mk(g, "polygon", { points: poly(r.src.pts), fill: "rgba(120,120,120,.14)", stroke: "#777", "stroke-width": sw1, "stroke-dasharray": dsh });
+    // 2) visu pārkārtoto virsmas moduļu spoks
+    r.lay.items.forEach(it => {
+      if (it.idx === r.ins) return;
+      mk(g, "polygon", { points: poly(it.pts), fill: "rgba(34,102,216,.06)", stroke: "rgba(34,102,216,.45)", "stroke-width": sw1, "stroke-dasharray": dsh });
+    });
+    // 3) velkamās komponentes spoks jaunajā vietā + tās simbols pareizajā orientācijā
+    const t = r.tgt, mw = t.len, mh = t.rh;
+    mk(g, "polygon", { points: poly(t.pts), fill: "rgba(34,102,216,.20)", stroke: "#2266d8", "stroke-width": sw2, "stroke-dasharray": dsh });
+    const ln = (u0, v0, u1, v1) => { const a = toW(t, u0, v0), b = toW(t, u1, v1); mk(g, "line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: "#2266d8", "stroke-width": sw1 }); };
+    const rc = (u0, v0, rw, rh) => { const ps = [[u0, v0], [u0 + rw, v0], [u0 + rw, v0 + rh], [u0, v0 + rh]].map(([a, b]) => toW(t, a, b)); mk(g, "polygon", { points: poly(ps), fill: "none", stroke: "#2266d8", "stroke-width": sw1 }); };
+    const ci = (u0, v0, rad) => { const c = toW(t, u0, v0); mk(g, "circle", { cx: c[0], cy: c[1], r: rad, fill: "none", stroke: "#2266d8", "stroke-width": sw1 }); };
+    if (r.mod === "fridge") { ln(0, 0, mw, mh); ln(mw, 0, 0, mh); }
+    else if (r.mod === "dish") { rc(45, 45, mw - 90, mh - 90); ci(mw / 2, mh / 2 - 20, Math.min(85, mw * 0.16)); }
+    else if (/^sink/.test(r.mod)) { rc(40, 50, mw - 80, mh - 100); rc(70, 95, Math.max(120, mw * 0.46), mh - 170); ln(mw * 0.35, 55, mw * 0.35, 140); }
+    else if (/^hob/.test(r.mod)) {
+      const two = r.mod === "hob2", hw = Math.min(mw - 40, two ? 300 : 540), hd = Math.min(mh - 60, 500), x0 = (mw - hw) / 2, y0 = (mh - hd) / 2;
+      rc(x0, y0, hw, hd);
+      (two ? [[.5, .28, 72], [.5, .72, 90]] : [[.28, .28, 86], [.72, .28, 70], [.28, .72, 70], [.72, .72, 86]]).forEach(([a, b, rad]) => ci(x0 + hw * a, y0 + hd * b, Math.min(rad, hw * 0.22)));
+    }
+    if (r.src && Math.hypot(r.src.c[0] - t.c[0], r.src.c[1] - t.c[1]) > 40) {
+      mk(g, "line", { x1: r.src.c[0], y1: r.src.c[1], x2: t.c[0], y2: t.c[1], stroke: "#2266d8", "stroke-width": sw1, "stroke-dasharray": dsh });
+    }
+    mk(g, "circle", { cx: t.c[0], cy: t.c[1], r: Math.min(75, 1.1 / k), fill: "#2266d8", stroke: "#fff", "stroke-width": sw1 });
+    const nm = KNAME_I[r.mod] || r.mod;
+    const posTxt = r.lay.isL ? `→ ${t.wing} spārns` : `→ #${r.cand.slice(0, r.ins + 1).filter(q => q !== "corner").length}`;
+    label(g, t.c[0] + 3 / k, t.c[1] - 4 / k, `${nm} ${posTxt}`, k);
+  }
   // [MM] fasādes bloka nobīde pa lapu (projekts.fasOff, lapas mm): bultas ← → un redaktora paneļa pogas
   function fasNudge(N, side, d) { N.projekts = N.projekts || {}; const F = N.projekts.fasOff = Object.assign({}, N.projekts.fasOff), k = MP() + side, v = Math.round(((+F[k] || 0) + d) * 2) / 2; if (v) F[k] = v; else delete F[k]; if (!Object.keys(F).length) delete N.projekts.fasOff; return N; }
   window.__fasNudge = (side, d) => { post({ t: "edit", model: fasNudge(clone(M), side, d), sel }); };
@@ -1764,7 +1934,7 @@
     }
   }
 
-  const cur = z => (z === "l" || z === "r" || z === "wx" ? "ew-resize" : z === "t" || z === "b" || z === "wy" ? "ns-resize" : z === "rot" || z === "shh" ? "grab" : z === "del" ? "pointer" : z === "tc" ? "crosshair" : SELC);
+  const cur = z => (z === "l" || z === "r" || z === "wx" ? "ew-resize" : z === "t" || z === "b" || z === "wy" ? "ns-resize" : z === "rot" || z === "shh" || z === "kitm" ? "grab" : z === "del" ? "pointer" : z === "tc" ? "crosshair" : SELC);
 
   // lineāli kā ArchiCAD: izvelc palīglīniju no kreisās vai augšējās malas, atpakaļ uz lineālu to dzēš
   const RUL = 16;
@@ -2129,6 +2299,10 @@
     }
     if (h.shh) {   // dušas galvas un maisītāja pārvilkšana uz citu sienu vai gar sienu
       drag = { h, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, zone: "shh", sh: null, moved: false };
+      document.body.style.cursor = "grabbing"; return true;
+    }
+    if (h.kitm) {   // virtuves komponentes pārvilkšana ar spoka režīmu uz citu virsmas pusi / spārnu
+      drag = { h, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, zone: "kitm", srcIdx: h.kitm.idx, km: null, moved: false };
       document.body.style.cursor = "grabbing"; return true;
     }
     if (pickMode && pick && !e.altKey && !e.ctrlKey && !e.metaKey && !h.wall && ["win", "door", "furn", "gw"].includes(h.it.k)) return pickInject(h, true);   // pipetes režīms: parasts klikšķis uzliek paņemtos iestatījumus
@@ -2522,6 +2696,11 @@
       drag.sh = shPick(f, a, e.altKey);
       if (drag.moved) shGhost(drag); return;
     }
+    if (drag.zone === "kitm") {
+      const f = lv(drag.h.it.lv).furniture[drag.h.it.i];
+      drag.km = kitPick(f, drag.srcIdx, a);
+      if (drag.moved) kitGhost(drag); return;
+    }
     if (drag.moved) showGhost(drag, applyC(drag, drag.dx, drag.dy));
     if (drag.moved && drag.gp0 && !drag.nudge) {   // kursors uz punkta ~0,6 s: tas kļūst par atsauci (SketchUp secinājums)
       clearTimeout(drag.dwT); const cp = a.slice();
@@ -2620,6 +2799,14 @@
       if (!f[6] || typeof f[6] !== "object") f[6] = {};
       f[6].siena = d.sh.wl;
       if (d.sh.pos) f[6].pos = d.sh.pos; else delete f[6].pos;
+      post({ t: "edit", model: N, sel }); return;
+    }
+    if (d.zone === "kitm") {
+      document.querySelectorAll("g.mm-ov .gh").forEach(x => x.remove());
+      if (!d.moved || !d.km) { post({ t: "hint", text: "Velc zilo punktu uz citu virtuves virsmas vietu (arī otru L spārnu), lai pārvietotu tehniku." }); drawSel(); return; }
+      const N = clone(M), f = baseF(lv(d.h.it.lv, N).furniture[d.h.it.i]);
+      const mi = String(f[0]).replace(/[13]$/, "") === "kitchenL" ? 7 : 5;
+      f[mi] = d.km.cand;
       post({ t: "edit", model: N, sel }); return;
     }
     if (!d.moved && d.h && d.h.wall) {   // klikšķis uz sienas (bez vilkšanas): siena kļūst izvēlēta; tad var ierakstīt mm (piem. -1000 un Enter)
@@ -2801,7 +2988,7 @@
     if (place) { post({ t: "ctx", cx: e.clientX, cy: e.clientY, sel, block, hasClip: !!(clip && clip.length), isoB, placing: true }); return; }
     const h = hit(e.clientX, e.clientY);
     if (h && h.bl) block = h.bl.type === "elev" ? "elev-" + h.bl.side : h.bl.lv === "loft" ? "loft" : "plan";
-    if (h && !h.wall && !h.del && !h.rot && !h.shh) {
+    if (h && !h.wall && !h.del && !h.rot && !h.shh && !h.kitm) {
       const inGrp = sel && sel.more && sel.more.length && (same(h.it, sel) || sel.more.some(m => same(m, h.it)));
       if (!inGrp) {
         const ns = h.it.k === "tedge" || h.it.k === "tvert" ? { k: "ter", i: Math.floor(h.it.i / 100), lv: "main" } : { k: h.it.k, i: h.it.i, lv: h.it.lv, ...(h.it.up != null ? { up: h.it.up } : {}) };
