@@ -71,8 +71,43 @@
     for (let k = 1; k < n; k++) { const t = L * k / n; horiz ? Ln(x + t, front === "s" ? y + h - 22 : y, x + t, front === "s" ? y + h : y + 22, { sw: 4 }) : Ln(front === "e" ? x + w - 22 : x, y + t, front === "e" ? x + w : x + 22, y + t, { sw: 4 }); }
     for (let k = 0; k < n; k++) { const t = L * (k + .5) / n; horiz ? Ci(x + t, front === "s" ? y + h + 25 : y - 25, 14, s) : Ci(front === "e" ? x + w + 25 : x - 25, y + t, 14, s); }
   };
-  const armchair1 = (x, y, sz) => { R(x, y, sz, sz, { rx: 50 }); Ln(x + sz - 180, y, x + sz - 180, y + sz, { sw: 3 }); };
-  const armchair3 = (x, y, sz) => { armchair(x, y, sz); Pth(`M ${x + sz * .28} ${y + sz * .5} L ${x + sz * .42} ${y + sz * .36} L ${x + sz * .56} ${y + sz * .5} L ${x + sz * .42} ${y + sz * .64} Z`, { sw: 3 }); };
+  // ---------- 3 atpūtas krēsla dizaini (armchair1: moderns taisns, armchair: klasisks mīkstais, armchair3: apaļais čaulas) ----------
+  const armchair1 = (x, y, sz) => {
+    const aw = sz * 0.145, bw = sz * 0.175;
+    R(x, y, sz, sz, { rx: 28 });
+    R(x + 14, y + 14, sz - 28, aw, { rx: 14, sw: 3.6 });
+    R(x + 14, y + sz - 14 - aw, sz - 28, aw, { rx: 14, sw: 3.6 });
+    R(x + sz - 14 - bw, y + 14 + aw - 8, bw, sz - 28 - 2 * aw + 16, { rx: 14, sw: 3.6 });
+    R(x + 22, y + 22 + aw, sz - 42 - bw, sz - 44 - 2 * aw, { rx: 18, sw: 3.2 });
+    R(x + 42, y + 42 + aw, sz - 82 - bw, sz - 84 - 2 * aw, { rx: 12, sw: 1.5, fill: "none" });
+    R(x + sz - 28 - bw - sz * 0.14, y + sz * 0.24, sz * 0.13, sz * 0.52, { rx: 22, sw: 2.8 });
+  };
+  const armchair3 = (x, y, sz) => {
+    const X = t => +(x + sz * t).toFixed(1), Y = t => +(y + sz * t).toFixed(1);
+    Pth(`M ${X(.16)} ${Y(.18)} Q ${X(-.02)} ${Y(.50)} ${X(.16)} ${Y(.82)} L ${X(.76)} ${Y(.82)} Q ${X(.92)} ${Y(.50)} ${X(.76)} ${Y(.18)} Z`, { sw: 4.5 });
+    Pth(`M ${X(.20)} ${Y(.24)} Q ${X(.06)} ${Y(.50)} ${X(.20)} ${Y(.76)} L ${X(.66)} ${Y(.76)} Q ${X(.78)} ${Y(.50)} ${X(.66)} ${Y(.24)} Z`, { sw: 1.6, fill: "none" });
+    Ci(X(.44), Y(.50), +(sz * 0.024).toFixed(1), { sw: 2 });
+    Pth(`M ${X(.14)} ${Y(.19)} C ${X(.22)} ${Y(.02)} ${X(.56)} ${Y(.00)} ${X(.78)} ${Y(.08)} C ${X(.96)} ${Y(.16)} ${X(1)} ${Y(.34)} ${X(1)} ${Y(.50)} C ${X(1)} ${Y(.66)} ${X(.96)} ${Y(.84)} ${X(.78)} ${Y(.92)} C ${X(.56)} ${Y(1)} ${X(.22)} ${Y(.98)} ${X(.14)} ${Y(.81)} Q ${X(.10)} ${Y(.74)} ${X(.22)} ${Y(.72)} C ${X(.36)} ${Y(.80)} ${X(.58)} ${Y(.80)} ${X(.70)} ${Y(.72)} C ${X(.80)} ${Y(.65)} ${X(.82)} ${Y(.58)} ${X(.82)} ${Y(.50)} C ${X(.82)} ${Y(.42)} ${X(.80)} ${Y(.35)} ${X(.70)} ${Y(.28)} C ${X(.58)} ${Y(.20)} ${X(.36)} ${Y(.20)} ${X(.22)} ${Y(.28)} Q ${X(.10)} ${Y(.26)} ${X(.14)} ${Y(.19)} Z`, { sw: 5 });
+    Pth(`M ${X(.18)} ${Y(.23)} C ${X(.30)} ${Y(.11)} ${X(.62)} ${Y(.10)} ${X(.76)} ${Y(.18)} C ${X(.88)} ${Y(.26)} ${X(.91)} ${Y(.38)} ${X(.91)} ${Y(.50)} C ${X(.91)} ${Y(.62)} ${X(.88)} ${Y(.74)} ${X(.76)} ${Y(.82)} C ${X(.62)} ${Y(.90)} ${X(.30)} ${Y(.89)} ${X(.18)} ${Y(.77)}`, { sw: 1.6, fill: "none" });
+    Pth(`M ${X(.62)} ${Y(.30)} Q ${X(.79)} ${Y(.50)} ${X(.62)} ${Y(.70)} Q ${X(.54)} ${Y(.50)} ${X(.62)} ${Y(.30)} Z`, { sw: 3 });
+  };
+  // ---------- 3 parastā krēsla dizaini (chair1: klasisks taisns, chair: izliekts standarta, chair3: puskrēsls ar roku balstiem) ----------
+  const chair1 = (cx, cy, face = "n") => {
+    const tr = at(cx, cy, face);
+    Pth("M -182 -148 L 182 -148 Q 198 -148 202 -128 L 208 188 Q 208 212 184 214 L -184 214 Q -208 212 -208 188 L -202 -128 Q -198 -148 -182 -148 Z", { sw: 4.8, tr });
+    Pth("M -154 -116 L 154 -116 Q 166 -116 170 -100 L 174 164 Q 174 182 156 184 L -156 184 Q -174 182 -174 164 L -170 -100 Q -166 -116 -154 -116 Z", { sw: 1.8, fill: "none", tr });
+    R(-194, -212, 388, 56, { rx: 14, sw: 4.8, tr });
+    Ln(-156, -184, 156, -184, { sw: 1.8, tr });
+    R(-188, -206, 28, 44, { rx: 6, sw: 2.2, tr });
+    R(160, -206, 28, 44, { rx: 6, sw: 2.2, tr });
+  };
+  const chair3 = (cx, cy, face = "n") => {
+    const tr = at(cx, cy, face);
+    Pth("M -186 -132 Q -200 175 -168 208 Q 0 228 168 208 Q 200 175 186 -132 Z", { sw: 4.8, tr });
+    Pth("M -152 -96 Q -164 146 -138 176 Q 0 192 138 176 Q 164 146 152 -96 Z", { sw: 1.6, fill: "none", tr });
+    Pth("M -228 88 C -234 -72 -184 -218 0 -238 C 184 -218 234 -72 228 88 Q 226 112 204 110 Q 186 108 184 82 C 186 -54 144 -172 0 -190 C -144 -172 -186 -54 -184 82 Q -186 108 -204 110 Q -226 112 -228 88 Z", { sw: 4.8, tr });
+    Pth("M -206 76 C -210 -62 -164 -195 0 -214 C 164 -195 210 -62 206 76", { sw: 1.5, fill: "none", tr });
+  };
   // galds ar krēsliem gar garajām malām
   const galds = (x, y, w, h, v = 2) => {
     R(x, y, w, h, { rx: 20 });
@@ -276,7 +311,13 @@
     else if (k === "tmasina") { R(x + 40, y + 40, w - 80, h - 80, { rx: 10, sw: 2.5 }); Ci(cx, cy - 20, Math.min(90, m * .16), { sw: 2 }); Ln(x + 80, y + h - 90, x + w - 80, y + h - 90, { sw: 3 }); }
     else if (k === "plits") { const r = m * .15; [[.28, .28, 1.1], [.72, .28, .85], [.28, .72, .85], [.72, .72, 1.1]].forEach(([a, b, q]) => { Ci(x + w * a, y + h * b, r * q, { sw: 3 }); Ci(x + w * a, y + h * b, r * q * .5, { sw: 2 }); }); }
     else if (k === "vanna") { R(x + 70, y + 70, w - 140, h - 140, { rx: Math.min(260, (h - 140) / 2), sw: 3 }); Ci(x + 230, cy, 28, { sw: 2.5 }); Ci(x + 110, cy, 22, { sw: 2.5 }); }
-    else if (k === "vskapis") { R(cx - Math.min(w * .35, 260), y + 60, Math.min(w * .7, 520), h - 150, { rx: 70, sw: 3 }); Ci(cx, y + 45, 18, { sw: 2.5 }); Ci(cx, cy, 16, { sw: 2.5 }); }
+    else if (k === "vskapis") {
+      const bw = Math.min(w * .7, 520), bh = Math.max(180, h - 135), bx = cx - bw / 2, by = y + 76, rx = Math.min(70, bw * .24, bh * .28);
+      R(bx, by, bw, bh, { rx, sw: 3.4 });
+      R(bx + 12, by + 12, bw - 24, bh - 24, { rx: Math.max(12, rx - 10), sw: 1.4, fill: "none" });
+      Ci(cx, by + bh / 2, 20, { sw: 2.2 }); Ci(cx, by + bh / 2, 9, { sw: 1.4 });
+      bTap(cx, y + 38, "n", Math.min(1, h / 460));
+    }
     else if (k === "pakaramais") { Ln(x + 40, cy, x + w - 40, cy, { sw: 5 }); const n = Math.max(3, Math.round(w / 160)); for (let i = 0; i < n; i++) { const px = x + 80 + (w - 160) * i / (n - 1); Ln(px - 30, y + 40, px + 30, y + h - 40, { sw: 2.5 }); } }
     else if (k === "apavi") { Ln(x, cy, x + w, cy, { sw: 2.5 }); const n = Math.max(2, Math.round(w / 400)); for (let i = 1; i < n; i++) Ln(x + w * i / n, y, x + w * i / n, y + h, { sw: 2.5 }); }
     else if (k === "kamins") { R(x + w * .18, y + h * .3, w * .64, h * .7, { sw: 3 }); Pth(`M ${cx - w * .12} ${y + h * .9} Q ${cx - w * .16} ${y + h * .62} ${cx} ${y + h * .45} Q ${cx + w * .16} ${y + h * .62} ${cx + w * .12} ${y + h * .9}`, { sw: 2.5 }); Ci(cx, y + h * .14, Math.min(90, m * .12), { sw: 2.5 }); }

@@ -146,6 +146,74 @@ def _mm_extra(cad):
     a = 'function cadPlan(parent, v, opt = {}) {'
     assert a in cad, 'SBE cad.js: nav atrasts cadPlan'
     cad = cad.replace(a, TINT + a, 1)
+    # [MM] mēbeļu teksts (piem. veļasmašīnas iniciāļi "VM")
+    a = '    if (f.t === "l") el("line", { x1: f.x1, y1: f.y1, x2: f.x2, y2: f.y2, stroke: f.stroke || C.furn, "stroke-width": f.sw || 7, "stroke-linecap": "round", ...(f.dash ? { "stroke-dasharray": "50 35" } : {}), ...(f.tr ? { transform: f.tr } : {}) }, g);'
+    assert a in cad, 'SBE cad.js: nav atrasta furniture līnija'
+    cad = cad.replace(a, a + '\n    if (f.t === "tx") { const t_ = el("text", { x: f.x, y: f.y, "text-anchor": "middle", "dominant-baseline": "central", "font-size": f.fs || 140, "font-family": "Barlow, sans-serif", "font-weight": f.fw || 700, fill: f.fill || C.furn, ...(f.tr ? { transform: f.tr } : {}) }, g); t_.textContent = f.tx; }', 1)
+    a = '  const Pth = (d, o = {}) => F.push({ t: "p", d, sw: S, ...o });'
+    assert a in cad, 'SBE cad.js: nav atrasts Pth'
+    cad = cad.replace(a, a + '\n  const Tx = (x, y, tx, o = {}) => F.push({ t: "tx", x, y, tx, ...o });', 1)
+    # [MM] WC / vannas istabas izlietne ar detalizētu krānu
+    a = 'const basin = (x, y, w, h, wall) => {'
+    assert a in cad, 'SBE cad.js: nav atrasts basin'
+    i0 = cad.index(a); i1 = cad.index('\n  };', i0) + 5
+    cad = cad[:i0] + '''const bTap = (tx, ty, wall = "n", sc = 1) => {   // [MM] WC / vannas istabas izlietnes maisītājs (krāns)
+    const s2 = Math.max(0.68, Math.min(1.05, sc)), r = v => +(v * s2).toFixed(1);
+    const tr = `translate(${(+tx).toFixed(1)} ${(+ty).toFixed(1)}) rotate(${({ n: 0, e: 90, s: 180, w: 270 }[wall] || 0)})`;
+    Ci(0, 0, r(22), { sw: 2.6, tr });
+    Pth(`M ${r(-10)} 0 L ${r(-7.5)} ${r(96)} Q 0 ${r(104)} ${r(7.5)} ${r(96)} L ${r(10)} 0 Z`, { sw: 2.6, tr });
+    Ln(r(-4), r(88), r(4), r(88), { sw: 1.5, tr });
+    Ci(0, 0, r(15), { sw: 2.4, tr });
+    R(r(-5.5), r(-4), r(11), r(46), { rx: r(4.5), sw: 2.2, tr });
+    Ci(0, 0, r(4), { sw: 1.4, fill: C.furn, tr });
+  };
+  const basin = (x, y, w, h, wall = "n") => {   // [MM] WC / vannas istabas izlietne ar krānu, dubultu malu un noteci
+    wall = wall || "n";
+    R(x, y, w, h, { rx: 14 });
+    const horiz = wall === "n" || wall === "s", dep = horiz ? h : w, wid = horiz ? w : h;
+    const deck = Math.max(66, Math.min(86, dep * 0.19)), side = Math.max(44, Math.min(72, wid * 0.12)), front = Math.max(38, Math.min(58, dep * 0.12));
+    const bw = horiz ? Math.max(180, Math.min(480, w - 2 * side)) : Math.max(160, Math.min(350, w - deck - front));
+    const bh = horiz ? Math.max(160, Math.min(350, h - deck - front)) : Math.max(180, Math.min(480, h - 2 * side));
+    const bx = wall === "w" ? x + deck : wall === "e" ? x + w - deck - bw : x + (w - bw) / 2;
+    const by = wall === "n" ? y + deck : wall === "s" ? y + h - deck - bh : y + (h - bh) / 2;
+    const rx = +Math.min(105, bw * 0.28, bh * 0.28).toFixed(1);
+    R(+bx.toFixed(1), +by.toFixed(1), +bw.toFixed(1), +bh.toFixed(1), { rx, sw: 3.8 });
+    if (bw > 120 && bh > 120) R(+(bx + 13).toFixed(1), +(by + 13).toFixed(1), +(bw - 26).toFixed(1), +(bh - 26).toFixed(1), { rx: +Math.max(14, rx - 11).toFixed(1), sw: 1.5, fill: "none" });
+    Ci(+(bx + bw / 2).toFixed(1), +(by + bh / 2).toFixed(1), 22, { sw: 2.4 });
+    Ci(+(bx + bw / 2).toFixed(1), +(by + bh / 2).toFixed(1), 10, { sw: 1.5 });
+    const tx = wall === "e" ? x + w - deck * 0.5 : wall === "w" ? x + deck * 0.5 : x + w / 2;
+    const ty = wall === "n" ? y + deck * 0.5 : wall === "s" ? y + h - deck * 0.5 : y + h / 2;
+    bTap(tx, ty, wall, Math.min(1, dep / 440));
+  };''' + cad[i1:]
+    # [MM] detalizēta veļasmašīna ar vadības paneli un izvēles iniciāļiem (piem. "VM")
+    a = 'const washer = (x, y) => { R(x, y, 600, 600, { rx: 20 }); Ci(x + 300, y + 330, 190, s); Ci(x + 300, y + 330, 140, s); R(x + 60, y + 40, 200, 60, { rx: 10, sw: 3 }); };'
+    assert a in cad, 'SBE cad.js: nav atrasts washer'
+    cad = cad.replace(a, '''const washer = (x, y, txt) => {   // [MM] detalizēta veļasmašīna ar vadības paneli, cilindru un izvēles iniciāļiem (piem. "VM")
+    const lb = txt && typeof txt === "object" ? String(txt.txt || "").trim() : String(txt || "").trim();
+    R(x, y, 600, 600, { rx: 24 });
+    R(x + 18, y + 18, 564, 564, { rx: 16, sw: 1.8, fill: "none" });
+    Ln(x + 18, y + 116, x + 582, y + 116, { sw: 2.8 });
+    R(x + 42, y + 40, 174, 56, { rx: 10, sw: 2.8 });
+    Ln(x + 66, y + 78, x + 192, y + 78, { sw: 1.8 });
+    Ci(x + 300, y + 68, 28, { sw: 2.8 });
+    Ci(x + 300, y + 68, 12, { sw: 1.6 });
+    Ln(x + 300, y + 44, x + 300, y + 54, { sw: 2 });
+    R(x + 380, y + 44, 110, 46, { rx: 7, sw: 2.2 });
+    Ci(x + 526, y + 56, 9, { sw: 2 }); Ci(x + 554, y + 56, 9, { sw: 2 }); Ci(x + 540, y + 82, 10, { sw: 2.2 });
+    Ci(x + 300, y + 356, 194, { sw: 3.6 });
+    Ci(x + 300, y + 356, 148, { sw: 2.4 });
+    if (lb) {
+      Ci(x + 300, y + 356, 124, { sw: 1.4, dash: true, fill: "none" });
+      const fs = lb.length <= 2 ? 142 : lb.length === 3 ? 112 : lb.length <= 5 ? 86 : 68;
+      Tx(x + 300, y + 358, lb, { fs, fw: 700 });
+    } else {
+      Ci(x + 300, y + 356, 108, { sw: 1.5, dash: true, fill: "none" });
+      for (let i = 0; i < 3; i++) {
+        const a = i * Math.PI * 2 / 3 - Math.PI / 2;
+        Ln(+(x + 300 + Math.cos(a) * 110).toFixed(1), +(y + 356 + Math.sin(a) * 110).toFixed(1), +(x + 300 + Math.cos(a) * 144).toFixed(1), +(y + 356 + Math.sin(a) * 144).toFixed(1), { sw: 2.2 });
+      }
+    }
+  };''', 1)
     # [MM] duša: taisnstūris (platums × dziļums), stikla sienu var izslēgt, dušas galva uz sienas vai griestos
     a = 'const shower = (x, y, sz, glass) => {'
     assert a in cad, 'SBE cad.js: nav atrasts shower'
