@@ -2616,7 +2616,9 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       const bGd = mk2("button", "Palīglīnijas no 1. stāva"); bGd.type = "button"; bGd.style.cssText = "width:auto;padding:0 10px"; bGd.title = "Pievieno palīglīnijas mansarda plānā pa visām 1. stāva starpsienām";
       bGd.onclick = () => toFrame({ mmGhostGuides: true });
       const bOff = mk2("button", "Izslēgt"); bOff.type = "button"; bOff.style.cssText = "width:auto;padding:0 10px"; bOff.onclick = () => toggleGhost(false);
-      box.append(bEd, bCt, bGd, bOff);
+      const bAdd = mk2("button", "+ Pievienot paneli"); bAdd.type = "button"; bAdd.style.cssText = "width:auto;padding:0 10px"; bAdd.title = "Pievieno jaunu mansarda paneli (2 klikšķi pretējos stūros; vidus paliek atvērts)";
+      bAdd.onclick = () => { endPlace(); if (moveOn) setMove(false); placing = { t: "zone", lv: "loft" }; $("hint").textContent = "Jauns mansarda panelis: uzklikšķini pirmo stūri, tad pretējo stūri (pielīp ārsienām un 1. stāva starpsienām). Esc atceļ."; toFrame({ mmPlace: placing }); railSync(); };
+      box.append(bEd, bAdd, bCt, bGd, bOff);
       return;
     }
     box.hidden = !(on || wait); box.textContent = "";
@@ -4391,11 +4393,13 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         cb.onclick = () => { endPlace(); if (moveOn) setMove(false); placing = { t: "zone", poly: true, redo: sel.i, lv: sel.lv === "loft" ? "loft" : "main" }; $("hint").textContent = "Telpas kontūrs: klikšķi jaunajos stūros, klikšķis pirmajā punktā noslēdz. Esc atceļ."; toFrame({ mmPlace: placing }); railSync(); };
         r.appendChild(cb);
         if (sel.lv === "loft") {
+          const ab = document.createElement("button"); ab.type = "button"; ab.textContent = "+ Pievienot paneli"; ab.title = "Uzzīmē papildu mansarda paneli (piem., otrā mājas galā, atstājot vidu tukšu)";
+          ab.onclick = () => { endPlace(); if (moveOn) setMove(false); placing = { t: "zone", lv: "loft" }; $("hint").textContent = "Jauns mansarda panelis: uzklikšķini pirmo stūri, tad pretējo stūri (pielīp ārsienām un 1. stāva starpsienām). Esc atceļ."; toFrame({ mmPlace: placing }); railSync(); };
           const gb = document.createElement("button"); gb.type = "button"; gb.textContent = loftGhost ? "1. stāvs: IESL." : "1. stāvs (Ghost)"; gb.className = loftGhost ? "pri" : ""; gb.title = "Parāda 1. stāva starpsienas zem mansarda plāna (pielipšana velkot malas)";
           gb.onclick = () => toggleGhost();
           const gl = document.createElement("button"); gl.type = "button"; gl.textContent = "Palīglīnijas no 1. stāva"; gl.title = "Uzliek palīglīnijas pa 1. stāva starpsienu malām mansarda plānā";
           gl.onclick = () => { if (!loftGhost) toggleGhost(true); toFrame({ mmGhostGuides: true }); };
-          r.append(gb, gl);
+          r.append(ab, gb, gl);
         }
         p.append(r); }
       { const r = document.createElement("div"); r.className = "row", fb = document.createElement("button"); fb.type = "button"; fb.textContent = "Ievietot mēbeles"; fb.title = "Pats ievieto mēbeles pēc telpas nosaukuma (guļamistaba, duša, viesistaba) un neaizsedz logus un durvis";
@@ -4415,19 +4419,25 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       return;
     }
     if (sel.k === "idim") {
-      h.textContent = "Mērķēde"; sub.textContent = where + " · automātiskā ķēde caur visām sienām";
-      g.append(field(it[0] === "x" ? "Līnija Y, mm" : "Līnija X, mm", it[1], (n, v) => { idOwn(n, sel)[sel.i][1] = v; }, null, "full"));
-      if (sel.seg) {   // [MM] izvēlētais telpas mērs: jauns garums un siena, kas kustēsies
-        const X = it[0] === "x", sg = sel.seg, hiN = X ? "Austrumu (labā) siena" : "Dienvidu (apakšējā) siena", loN = X ? "Rietumu (kreisā) siena" : "Ziemeļu (augšējā) siena";
-        const f1 = field("Posma mērs, mm", sg.b - sg.a, (n, v) => { toFrame({ mmIdim: { len: v, side: sel.side || "hi", seg: sel.seg } }); throw "async"; }, null, "full"); f1.title = "Ieraksti jaunu garumu vai +N / −N; kustas izvēlētā siena, telpas un mēri pārrēķinās";
-        const lb = document.createElement("label"), se = document.createElement("select"); lb.className = "full"; lb.textContent = "Kura siena kustas";
-        [["hi", hiN], ["lo", loN]].forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; if ((sel.side || "hi") === v) o.selected = true; se.append(o); });
-        se.onchange = () => toFrame({ mmIdim: { side: se.value } }); lb.append(se);
-        g.append(f1, lb);
+      const X = it[0] === "x";
+      h.textContent = sel.seg ? "Iekšējais mērs" : "Mērķēde";
+      sub.textContent = where + (sel.seg ? ` · ${Math.round(sel.seg.b - sel.seg.a)} mm · ieraksti vērtību vai +N / −N` : " · automātiskā ķēde caur visām sienām");
+      if (sel.seg) {   // [MM] izvēlētais telpas mērs: jauns garums (+N / -N) un kura siena pārvietojas (starpsiena vai ārsiena)
+        const sg = sel.seg, sd = sel.side || "hi", W = sel.walls || {};
+        const tag = k => W[k] === "int" ? " (starpsiena)" : W[k] === "ext" ? " (ārsiena)" : "";
+        const f1 = field("Posma mērs, mm", Math.round(sg.b - sg.a), (n, v) => { toFrame({ mmIdim: { len: v, side: sel.side || "hi", seg: sel.seg } }); throw "async"; });
+        f1.title = "Ieraksti jaunu garumu (piem. 2600) vai +N / −N; pārvietojas izvēlētā siena, telpas un citas sienas pielāgojas";
+        const sideSeg = iconSeg("Siena pārvietojas", sd,
+          X ? [["lo", null, "← Kreisā" + tag("lo")], ["hi", null, "Labā" + tag("hi") + " →"]]
+            : [["lo", null, "↑ Augšējā" + tag("lo")], ["hi", null, "Apakšējā" + tag("hi") + " ↓"]],
+          null, { pick: v => toFrame({ mmIdim: { side: v } }) });
+        g.append(pGrp(f1, sideSeg));
       }
-      p.append(h, sub, g);
+      g.append(pGrp(field(X ? "Līnija Y, mm" : "Līnija X, mm", it[1], (n, v) => { idOwn(n, sel)[sel.i][1] = v; })));
+      const hd = document.createElement("div"); hd.className = "sel-hd"; hd.append(h, sub);
+      p.append(hd, g);
       const r0 = document.createElement("div"); r0.className = "row"; const b0 = document.createElement("button"); b0.type = "button"; b0.className = "del"; b0.textContent = "Dzēst ķēdi"; b0.onclick = del; r0.appendChild(b0); p.appendChild(r0);
-      const nt = document.createElement("p"); nt.className = "note"; nt.textContent = "Velc ķēdi: tā pielīp citām tās pašas ass mēru līnijām, lai mēri būtu vienā taisnē."; p.appendChild(nt);
+      const nt = document.createElement("p"); nt.className = "note"; nt.textContent = "Uzklikšķini uz mēra skaitļa, lai ierakstītu jaunu vērtību (+N / −N). Velc ķēdi, lai to pārbīdītu."; p.appendChild(nt);
       return;
     }
     if (sel.k === "fmk") {
