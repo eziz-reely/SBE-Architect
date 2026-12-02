@@ -2384,7 +2384,7 @@
         if (segEdit(t, t)) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); return; }
       }
     }, true); }
-  // ---- izvēlēta siena: ierakstīts skaitlis + Enter. Ārsiena: garuma izmaiņa (kustas gals, kuram tuvāk uzklikšķināts); starpsiena: pārbīde. Bultiņas: pārbīde pa 10 / 100 mm
+  // ---- izvēlēta siena: ierakstīts skaitlis + Enter. Ārsiena: garuma izmaiņa (kustas gals, kuram tuvāk uzklikšķināts); starpsiena: pārbīde. Bultiņas: pārbīde pa 1 / 10 mm
   let wBuf = "";
   function wallDone(N, nsel) {
     if (!N) { post({ t: "hint", text: "Tā nevar: kāda telpa kļūtu šaurāka par 600 mm vai mainītos citas sienas biezums." }); return; }
@@ -2481,6 +2481,19 @@
       }
       if (!N.wallCuts.length) delete N.wallCuts;
       i = N.freeWalls.findIndex(f => f[4] === o && Math.abs(f[X ? 0 : 1] - w.lo) < 1 && Math.abs(f[X ? 2 : 3] - th) < 1 && Math.abs((far ? f[s] : f[s] + f[q]) - end) < 2);   // jau pagarināta: turpina to pašu
+      if (i < 0 && !w.ext) {   // [MM] starpsienas pagarināšana mājas iekšpusē: vispirms īsta starpsiena (vienots posms ar pareizu biezumu un telpu sadalījumu)
+        const tgt = +(far ? end + d : end - d).toFixed(1), inH = tgt >= -10 && tgt <= S + 10;
+        if (inH) {
+          const tgt2 = Math.max(T, Math.min(S - T, tgt)), N2 = clone(M);
+          const rE = moveWallEnd(N2, Object.assign({}, w, { endIdx: far ? 1 : 0 }), end, tgt2, (a + b) / 2, th);
+          if (!rE.err) {
+            const nm = rE.N || N2, na = Math.max(T, far ? a : Math.min(a, tgt2)), nb = Math.min(S - T, far ? Math.max(b, tgt2) : b);
+            const nw = Object.assign({}, w, { v0: +na.toFixed(1), v1: +nb.toFixed(1) });
+            sel = { k: "wall", i: nw.axis + ":" + Math.round(nw.lo), lv: sel.lv, w: nw, at: (X ? [cc, far ? nb : na] : [far ? nb : na, cc]).map(Math.round) };
+            post({ t: "edit", model: nm, sel, resized: 1 }); return;
+          }
+        }
+      }
       if (i < 0) { N.freeWalls.push((X ? [w.lo, end, th, 0, o] : [end, w.lo, 0, th, o]).concat(w.ext ? [] : ["i"])); i = N.freeWalls.length - 1; }   // "i" = starpsienas pagarinājums (plānā kā starpsiena, fasādēs neredzams)
     }
     const f = N.freeWalls[i]; if (!f) return;
@@ -2518,7 +2531,7 @@
     if (k === "Backspace" && wBuf) { wBuf = wBuf.slice(0, -1); show(); return true; }
     if (k === "Enter" && wBuf) { const v = parseFloat(wBuf); wBuf = ""; const pk = endPick; endPick = false; if (v && pk) wallExtend(selFar() ? v : -v, "tiesi"); else if (v) (ext && sel.w.free == null ? wallShift : wallExtend)(v); else drawSel(); return true; }
     if (k === "Escape" && wBuf) { wBuf = ""; drawSel(); post({ t: "hint", text: "" }); return true; }
-    const st = e.shiftKey ? 100 : 10, X = sel.w.axis === "x", dv = X ? { ArrowLeft: -st, ArrowRight: st }[k] : { ArrowUp: -st, ArrowDown: st }[k];
+    const st = e.shiftKey ? 10 : 1, X = sel.w.axis === "x", dv = X ? { ArrowLeft: -st, ArrowRight: st }[k] : { ArrowUp: -st, ArrowDown: st }[k];
     if (dv) { wallShift(dv); return true; }
     if (/^Arrow/.test(k)) return true;
     if (k === "Delete" || k === "Backspace") {
@@ -3149,9 +3162,9 @@
   }
   function roomRects(X) { return (X.rooms || []).flatMap((rm, ri) => rm.r.map((q, qi) => ({ ri, qi, b: [q[0], q[1], q[0] + q[2], q[1] + q[3]] }))); }
   // kādā taisnstūrī ies starpsiena (centrs c, no a līdz b) un kā to sadalīt
-  function partitionSpec(X, vertical, c, a, b) {
+  function partitionSpec(X, vertical, c, a, b, th) {
     if (b < a) [a, b] = [b, a];
-    const h = PTv() / 2, mid = (a + b) / 2;
+    const h = (th || PTv()) / 2, mid = (a + b) / 2;
     for (const e of roomRects(X)) {
       const [x0, y0, x1, y1] = e.b, U0 = vertical ? x0 : y0, U1 = vertical ? x1 : y1, V0 = vertical ? y0 : x0, V1 = vertical ? y1 : x1;
       if (c < U0 || c > U1 || mid < V0 || mid > V1) continue;
@@ -3170,8 +3183,8 @@
     }
     return { err: "Uzklikšķini telpas iekšpusē." };
   }
-  function addPartition(N, vertical, c, a, b) {
-    const sp = partitionSpec(N, vertical, c, a, b); if (sp.err) return sp;
+  function addPartition(N, vertical, c, a, b, th) {
+    const sp = partitionSpec(N, vertical, c, a, b, th); if (sp.err) return sp;
     const rm = N.rooms[sp.e.ri], q = rm.r[sp.e.qi], cen = r => [r[0] + r[2] / 2, r[1] + r[3] / 2];
     rm.r[sp.e.qi] = sp.parts[0];
     if (sp.full && rm.r.length === 1 && sp.parts.length === 2) {   // pilna siena vienā taisnstūrī: otra puse kļūst par jaunu telpu
@@ -3185,7 +3198,7 @@
   }
 
   // starpsiena drīkst šķērsot esošas sienas un telpas: tā tiek automātiski sadalīta pa telpām un savienota ar sienām
-  function acrossPlan(X, vertical, c, a, b) {
+  function acrossPlan(X, vertical, c, a, b, th) {
     if (b < a) [a, b] = [b, a];
     const segs = [];
     roomRects(X).forEach(e => {
@@ -3195,14 +3208,14 @@
       segs.push([a <= V0 + 300 ? V0 : sa, b >= V1 - 300 ? V1 : sb]);
     });
     segs.sort((p, q) => p[0] - q[0]);
-    const ok = segs.filter(sg => !partitionSpec(X, vertical, c, sg[0], sg[1]).err);
-    if (!ok.length) { const e = partitionSpec(X, vertical, c, a, b); return { err: e.err || "Šeit starpsienu likt nevar." }; }
+    const ok = segs.filter(sg => !partitionSpec(X, vertical, c, sg[0], sg[1], th).err);
+    if (!ok.length) { const e = partitionSpec(X, vertical, c, a, b, th); return { err: e.err || "Šeit starpsienu likt nevar." }; }
     return { segs: ok, a: ok[0][0], b: ok[ok.length - 1][1] };
   }
   // starpsiena pāri zonu robežai bez sienas (piem. pēc kontūras maiņas vai dzēstas sienas): telpu malas tiek pārbīdītas līdz sienas virsmām, sprauga = siena
-  function trimAcross(N, vertical, c, a, b) {
+  function trimAcross(N, vertical, c, a, b, th) {
     if (b < a) [a, b] = [b, a];
-    const h = PTv() / 2, lo = c - h, hi = c + h, hits = [];
+    const h = (th || PTv()) / 2, lo = c - h, hi = c + h, hits = [];
     N.rooms.forEach((rm, ri) => (rm.r || []).forEach((q, qi) => {
       const U0 = vertical ? q[0] : q[1], U1 = U0 + (vertical ? q[2] : q[3]), V0 = vertical ? q[1] : q[0], V1 = V0 + (vertical ? q[3] : q[2]);
       if (Math.min(U1, hi) - Math.max(U0, lo) > 1 && Math.min(V1, b) - Math.max(V0, a) > 50) hits.push({ ri, qi, q, U0, U1, V0, V1 });
@@ -3223,10 +3236,10 @@
     [...new Set(hits.map(e => e.ri))].forEach(ri => { const rm = N.rooms[ri]; if (rm.r.every(q => q.length === 4)) rm.r = mergeBoxes(rm.r.map(q => [q[0], q[1], q[0] + q[2], q[1] + q[3]])).map(b => [b[0], b[1], +(b[2] - b[0]).toFixed(1), +(b[3] - b[1]).toFixed(1)]); });   // apvieno telpas gabalus
     return { N };
   }
-  function addPartitionAcross(N, vertical, c, a, b) {
-    { const t = trimAcross(N, vertical, c, a, b); if (t) return t; }
-    const pl = acrossPlan(N, vertical, c, a, b); if (pl.err) return pl;
-    for (const sg of pl.segs) { const r = addPartition(N, vertical, c, sg[0], sg[1]); if (r.err) return r; }
+  function addPartitionAcross(N, vertical, c, a, b, th) {
+    { const t = trimAcross(N, vertical, c, a, b, th); if (t) return t; }
+    const pl = acrossPlan(N, vertical, c, a, b, th); if (pl.err) return pl;
+    for (const sg of pl.segs) { const r = addPartition(N, vertical, c, sg[0], sg[1], th); if (r.err) return r; }
     return { N };
   }
   // sienas posms starp divām telpām: [ass, lo, hi, v0, v1, istaba]
@@ -3281,14 +3294,14 @@
     hw.pairs.forEach(p => { const d = Math.abs((ix ? p.v1 : p.v0) - e); if (d < bd) { bd = d; best = p; } });
     return Object.assign({}, best || hw.w, { endIdx: ix });
   }
-  function moveWallEnd(N, w, e0, uRaw, mid) {
-    const X = w.axis === "x", cc = (w.lo + w.hi) / 2;
+  function moveWallEnd(N, w, e0, uRaw, mid, th) {
+    const X = w.axis === "x", cc = (w.lo + w.hi) / 2, wth = th || +(w.hi - w.lo).toFixed(1);
     uRaw = r10(uRaw); let u = Math.max(w.v0, Math.min(w.v1, uRaw)); if (Math.abs(uRaw - e0) < 10) return { err: "Nav ko mainīt." };
     const beyond = w.endIdx === 1 ? uRaw > w.v1 + 10 : uRaw < w.v0 - 10;   // aiz sienas robežas: turpina pa telpām un sienām
     if (beyond) {
       const lim = w.endIdx === 1 ? w.v1 : w.v0;
-      if (Math.abs(lim - e0) >= 10) { const r1 = moveWallEnd(N, Object.assign({}, w), e0, lim, mid); if (r1.err && r1.err !== "Šeit nav ko aizpildīt ar sienu.") return r1; }
-      PMIN = 150; try { return addPartitionAcross(N, X, cc, lim, uRaw); } finally { PMIN = 600; }   // pagarinot siena var būt īsa
+      if (Math.abs(lim - e0) >= 10) { const r1 = moveWallEnd(N, Object.assign({}, w), e0, lim, mid, wth); if (r1.err && r1.err !== "Šeit nav ko aizpildīt ar sienu.") return r1; }
+      PMIN = 50; try { return addPartitionAcross(N, X, cc, lim, uRaw, wth); } finally { PMIN = 600; }   // pagarinot siena var būt īsa
     }
     if (Math.abs(u - e0) < 10) return { err: "Nav ko mainīt." };
     const shrink = (w.endIdx === 1 && u < e0) || (w.endIdx === 0 && u > e0);
