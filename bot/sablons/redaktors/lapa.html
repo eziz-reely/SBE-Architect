@@ -1758,6 +1758,13 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   // mansarda tās pašas telpas taisnstūri bez spraugām (≤ 400 mm): sprauga plānā tiktu zīmēta kā starpsiena (piem., pēc paneļa malas pabīdīšanas pie pakāpiena/nišas)
   function loftHeal(m) {
     if (!m.loft || !m.loft.rooms) return;
+    { const L = m.loft, rs = L.rooms, fv = rs.findIndex(r => r.void), ls = rs.map(r => !r.void).lastIndexOf(true);
+      if (fv >= 0 && ls > fv) {
+        const ord = rs.map((r, i) => ({ r, i })).sort((a, b) => (a.r.void ? 1 : 0) - (b.r.void ? 1 : 0) || a.i - b.i), map = {};
+        ord.forEach((o, ni) => { map[o.i] = ni; }); L.rooms = ord.map(o => o.r);
+        ["stampAt", "stampScale"].forEach(k => { if (!L[k]) return; const o = L[k], r = {}; Object.keys(o).forEach(j => { if (map[j] != null) r[map[j]] = o[j]; }); L[k] = r; });
+        if (sel && sel.k === "stamp" && sel.lv === "loft" && map[sel.i] != null) sel = Object.assign({}, sel, { i: map[sel.i] });
+      } }
     m.loft.rooms.forEach(rm => { const R = rm.r || [];
       for (let it = 0; it < 4; it++) { let ch = false;
         R.forEach(a => R.forEach(b => { if (a === b) return;
@@ -6152,7 +6159,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
 
   // noklusējums: būvasis precīzi uz C24 karkasa ārmalu (maināms uz fasādi vai sienas centru); vecie projekti bez izvēles tiek pārrēķināti vienreiz
   try { const P0 = model.projekts = model.projekts || {}; if (!P0.asu_piesaiste && model.axes && model.poly && !(P0.asisMan)) { P0.asu_piesaiste = "c24"; snapAxes(model, "c24"); } } catch (e) { console.error("snapAxes", e.message); }
-  panel(); try { matsPane(); } catch (e) { console.error("matsPane", e.message); } render();
+  try { loftHeal(model); } catch (e) {} panel(); try { matsPane(); } catch (e) { console.error("matsPane", e.message); } render();
   (async () => {
     if (!window.claude || !window.claude.use) return;
     const [d, l] = await Promise.all([claude.use("db").catch(() => null), claude.use("downloads").catch(() => null)]);

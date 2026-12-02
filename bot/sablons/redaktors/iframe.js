@@ -3716,8 +3716,14 @@
       return { N: N0, sel: { k: "stamp", i: redo, lv: lvn === "loft" ? "loft" : "main" } };
     }
     const lcnt = lvn === "loft" ? (N.rooms || []).filter(rm => !rm.void).length : 0;
-    N.rooms.push({ n: lvn === "loft" ? (lcnt ? "LOFT " + (lcnt + 1) : "LOFT") : "Telpa", en: lvn === "loft" ? "Loft" : "Room", r: R.map(q => q.slice()) });
-    const ni = N.rooms.length - 1; N.stampAt[ni] = ctr; N.stampScale[ni] = 0.7;
+    const nr = { n: lvn === "loft" ? (lcnt ? "LOFT " + (lcnt + 1) : "LOFT") : "Telpa", en: lvn === "loft" ? "Loft" : "Room", r: R.map(q => q.slice()) };
+    const vi = lvn === "loft" ? N.rooms.findIndex(rm => rm.void) : -1;
+    let ni;
+    if (vi >= 0) {
+      N.rooms.splice(vi, 0, nr); ni = vi;
+      ["stampAt", "stampScale"].forEach(k => { const o = N[k] || {}, r = {}; Object.keys(o).forEach(j => { const n2 = +j; r[n2 >= vi ? n2 + 1 : n2] = o[j]; }); N[k] = r; });
+    } else { N.rooms.push(nr); ni = N.rooms.length - 1; }
+    N.stampAt[ni] = ctr; N.stampScale[ni] = 0.7;
     if (lvn === "loft") loftSyncLines(N0);
     return { N: N0, sel: { k: "stamp", i: ni, lv: lvn === "loft" ? "loft" : "main" }, nameFocus: true };
   }
