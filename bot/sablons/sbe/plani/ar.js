@@ -661,9 +661,7 @@ function openingView(g, x, y, w, h, kind, door, sc, hl = true, PN = null, cas = 
     if (k) R(gx - fw, gy, fw, gh, { fill: fc, ...thin });   // mullion
     if (sash) R(gx, gy, pw, gh, { fill: fc, ...ln });
     const a0 = gx + i, a1 = gx + pw - i, b0 = gy + i, b1 = gy + gh - i;
-    R(a0, b0, a1 - a0, b1 - b0, { fill: "#8fadbb", ...thin });
-    const sh = Math.min(330 * sc, (b1 - b0) * .25), sv = Math.min(190 * sc, (a1 - a0) * .15);
-    el("polygon", { points: `${a0},${b0} ${a1},${b0} ${a1},${b1} ${a1 - sv},${b1} ${a1 - sv},${b0 + sh} ${a0},${b0 + sh}`, fill: "rgba(20,40,52,.38)" }, g);
+    R(a0, b0, a1 - a0, b1 - b0, { fill: "#8fadbb", ...thin });   // [MM] specifikācijā stikls bez ēnām
     sashSym(g, sash ? gx : a0, sash ? gy : b0, sash ? pw : a1 - a0, sash ? gh : b1 - b0, p, { ...dsh, stroke: "#111" });
     if (p.slide) el("path", { d: `M ${gx + pw * .2} ${gy + gh / 2} H ${gx + pw * .8} m -1 -.6 l 1 .6 l -1 .6`, fill: "none", stroke: "#111", "stroke-width": .2 }, g);
   }

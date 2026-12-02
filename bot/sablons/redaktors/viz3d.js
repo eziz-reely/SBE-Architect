@@ -395,7 +395,13 @@
           { const fg = new THREE.CylinderGeometry(58, 40, 50, 20, 1, true); const fm = new THREE.Mesh(fg, gutM); fm.position.copy(P1).setY(P1.y + 5); grp.add(fm); }   // notekas piltuve teknes dibenā
           cylB(P1, P2, 40, gutM); ball(P2, 40, gutM); if (jog) { cylB(P2, P3, 40, gutM); ball(P3, 40, gutM); } cylB(P3, P4, 40, gutM);
           for (let z = free ? 1e9 : 600; z < P3.y - 250; z += 1100) { const cl = new THREE.Mesh(new THREE.CylinderGeometry(46, 46, 30, 16), clampM); cl.position.set(P4.x, z, P4.z); grp.add(cl); }
-          const foot = free ? pt(pe, off + 170, -215) : pt(pw, wo + 170, -215); ball(P4, 40, gutM); cylB(P4, foot, 40, gutM);   // apakšējais ceļgals uz āru
+          const foot = free ? pt(pe, off + 170, -215) : pt(pw, wo + 170, -215); ball(P4, 40, gutM);   // apakšējais ceļgals uz āru
+          { // [MM] izteka kā īsta caurule: dobs gals (sieniņa 1,5 mm, iekšpuse tumša), nevis pilns cilindrs
+            const d = new THREE.Vector3().subVectors(foot, P4), L = d.length(), q = new THREE.Quaternion().setFromUnitVectors(up, d.clone().normalize()), ri = 38.5;
+            const tube = (rr, mt) => { const me = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, L, 20, 1, true), mt); me.position.copy(P4).addScaledVector(d, .5); me.quaternion.copy(q); grp.add(me); return me; };
+            tube(40, gutM); tube(ri, new THREE.MeshLambertMaterial({ color: "#1c1f22", side: THREE.BackSide })).userData.noEdge = true;
+            const rg = new THREE.Mesh(new THREE.RingGeometry(ri, 40, 20), new THREE.MeshLambertMaterial({ color: gutM.color, side: THREE.DoubleSide }));
+            rg.position.copy(foot); rg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.clone().normalize()); grp.add(rg); }
         });
       };
       const RE = [];   // vēja dēļu gali pie kores: 100 mm plakanā daļa starp tiem tiek aizpildīta
