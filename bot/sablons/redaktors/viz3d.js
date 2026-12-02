@@ -273,7 +273,8 @@
             grp.add(obox([cx + o[0] * (T / 2 + 13), cy + o[1] * (T / 2 + 13), z0 - 12.5], t, cas > 0 ? L + 20 : L + 200, 26, 25, sillM));   // [MM] palodze kā 2D: ar aplodām 10 mm aiz ailas (ieiet aplodā), bez aplodām 100 mm
             if (cas > 0 && !scand) dripFlash(face, o3, cas, sillM, grp);   // lāsenis virs aplodām (arī slīpajām malām)
             if (scand) {   // [MM] skandināvu aploda: sānu dēļi nedaudz zem palodzes (vienā gabalā ar sāniem), augšējais dēlis platāks un augstāks, lāsenis uz tā
-              const ext = 110, ov_ = 35, top_ = Math.round(cas * 1.25), off = T / 2 + 9.5, zb = z0 - (w && w.casingAll ? cas : 0), LT = L + 2 * cas + 2 * ov_;
+              const ext = 30 + cas + 40, ov_ = 35, top_ = Math.round(cas * 1.25), off = T / 2 + 9.5, zb = z0 - (w && w.casingAll ? cas : 0), LT = L + 2 * cas + 2 * ov_;
+              grp.add(obox([cx + o[0] * off, cy + o[1] * off, zb - 30 - cas / 2], t, L, 19, cas, casM));   // apakšējais dēlis zem palodzes starp sānu dēļiem
               grp.add(obox([cx + o[0] * (off + 2), cy + o[1] * (off + 2), z1 + top_ / 2], t, LT, 23, top_, casM));
               [-1, 1].forEach(sg => { const d_ = sg * (L / 2 + cas / 2); grp.add(obox([cx + t[0] * d_ + o[0] * off, cy + t[1] * d_ + o[1] * off, zb - ext / 2 + 1], t, cas, 19, ext + 2, casM)); });
               grp.add(obox([cx + o[0] * (T / 2 + 18), cy + o[1] * (T / 2 + 18), z1 + top_ + 1], t, LT + 6, 36, 2, sillM));   // lāsenis: plāksne uz augšējā dēļa

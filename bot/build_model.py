@@ -865,7 +865,8 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
         ('      R(u0 - cl, u1 + cr, z0 - CB, z1 + cas, { fill: cc, ...ln });',
          '      R(u0 - cl, u1 + cr, z0 - CB, z1 + cas, { fill: cc, ...ln });\n'
          '      if (CSS_ === "scand") {   // [MM] skandināvu aploda: sānu dēļi nedaudz zem palodzes, augšējais dēlis nedaudz platāks un augstāks par sāniem\n'
-         '        const ext = 110, ov_ = 35, top_ = Math.round(cas * 1.25);\n'
+         '        const ov_ = 35, top_ = Math.round(cas * 1.25), bt_ = z0 - CB - 30, ext = 30 + cas + 40;   // bt_: apakšējā dēļa augša (zem palodzes)\n'
+         '        R(u0, u1, bt_ - cas, bt_, { fill: cc, ...ln });   // apakšējais dēlis starp sānu dēļiem\n'
          '        [[u0 - cl, u0], [u1, u1 + cr]].forEach(([a_, b_]) => {   // sānu dēlis turpinās zem palodzes vienā gabalā (bez šķērslīnijas)\n'
          '          R(a_ + 4, b_ - 4, z0 - CB - ext, z0 - CB + 12, { fill: cc });\n'
          '          el("path", { d: `M ${a_} ${-(z0 - CB + 12)} V ${-(z0 - CB - ext)} H ${b_} V ${-(z0 - CB + 12)}`, fill: "none", ...ln }, gg); });\n'
