@@ -148,7 +148,7 @@
   let AXB = 3150;
   function axBaseSync(bl) {
     if (M.axOff && M.axOff.n != null) return;
-    const ys = [...bl.g.querySelectorAll("circle")].filter(c => Math.abs(+c.getAttribute("r") - 300) < 1 && +c.getAttribute("cy") < 0 && +c.getAttribute("cy") > -20000).map(c => -(+c.getAttribute("cy")) - 300);
+    const ys = [...bl.g.querySelectorAll("circle")].filter(c => (c.getAttribute("data-axbub") === "1" || Math.abs(+c.getAttribute("r") - 300) < 1) && +c.getAttribute("cy") < 0 && +c.getAttribute("cy") > -20000).map(c => -(+c.getAttribute("cy")) - (+c.getAttribute("r") || 300));
     if (!ys.length) return;
     const pts = [].concat(M.porch ? [M.porch.poly] : [], (M.terraces || []).map(t => t.poly)).flat(), exn = Math.max(0, ...pts.map(q => -q[1]));
     AXB = Math.min(...ys) - (exn > 0 ? exn + 400 : 0);

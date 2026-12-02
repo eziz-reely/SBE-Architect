@@ -274,7 +274,7 @@ def _mm_extra(cad):
     # [MM] piezīmes plānā: projekts.notes_off sarakstā esošās netiek zīmētas; katra piezīme ir atsevišķa grupa ar data-note (dzēšanai redaktorā)
     a = '  notes.forEach((t, i) => { const ls = wrap(t, 64); T_(ex, 0, yL, `${i + 1}.`, { fs: 2.4, fill: "#333" }); ls.forEach((l, j) => T_(ex, 5, yL + j * 3.6, l, { fs: 2.4, fill: "#333" })); yL += ls.length * 3.6 + 1; });'
     assert a in cad, 'SBE cad.js: nav atrastas piezīmes'
-    cad = cad.replace(a, '  const _noff = (window.AR && AR.projekts && AR.projekts.notes_off) || [];\n  notes.filter(t => !_noff.includes(t)).forEach((t, i) => { const ls = wrap(t, 64), gn = el("g", { "data-note": t }, ex); T_(gn, 0, yL, `${i + 1}.`, { fs: 2.4, fill: "#333" }); ls.forEach((l, j) => T_(gn, 5, yL + j * 3.6, l, { fs: 2.4, fill: "#333" })); yL += ls.length * 3.6 + 1; });', 1)
+    cad = cad.replace(a, '  const _noff = (window.AR && AR.projekts && AR.projekts.notes_off) || [], _nCh = Math.max(36, Math.floor((WX - 6) / 2.2));\n  notes.filter(t => !_noff.includes(t)).forEach((t, i) => { const ls = wrap(t, _nCh), gn = el("g", { "data-note": t }, ex); T_(gn, 0, yL, `${i + 1}.`, { fs: 2.4, fill: "#333" }); ls.forEach((l, j) => T_(gn, 5, yL + j * 3.6, l, { fs: 2.4, fill: "#333" })); yL += ls.length * 3.6 + 1; });', 1)
     for a, b in [
         # stabs fasādē: augstums q.h (mm virs ±0,000); virs jumta pārkares apakšas tiek nogriezts pa pārkari (gala fasādē pa slīpumu)
         ('    el("rect", { x: u, y: -eEdge, width: s, height: eEdge + fT, fill: pq && pq.tex ? `url(#${terPat(g, pq, 0, 0)})` : (pq && pq.col) || (window.AR && AR.projekts && AR.projekts.tonis_sw) || "#c68a58", stroke: C.ink, "stroke-width": 4 }, g);',
@@ -455,7 +455,7 @@ def build(model_path, langs=None):
     if m.get('loft'):   # mansards: tās pašas ārsienas, savas telpas, logi un mēbeles
         blocks += rev_block({**m, **lf_m, 'id': m['id'] + ' mansards'}, REV + 1)
     cad = cad.replace(anchor, blocks + anchor, 1)
-    AXH = 'function padRects(v) {   // [MM] wallPad → taisnstūri [x, y, w, h, o] fasādēm\n  return (v.wallPad || []).map(q => { const L = q.b - q.a; return q.side === "west" ? [-q.t, q.a, q.t, L, "v"] : q.side === "east" ? [v.W, q.a, q.t, L, "v"] : q.side === "north" ? [q.a, -q.t, L, q.t, "h"] : [q.a, v.D, L, q.t, "h"]; });\n}\nfunction axOffs(v, opt) {   // [MM] asu galu attālums katrā pusē: pēc noklusējuma ārpus mērķēdēm un ārtelpām (lieveņa, terases), v.axOff to pārraksta\n  const base = opt.axOff || 3150, pts = [].concat((v.porch ? [v.porch.poly] : []), (v.terraces || []).map(t => t.poly)).flat();\n  const ex = { n: Math.max(0, ...pts.map(q => -q[1])), s: Math.max(0, ...pts.map(q => q[1] - v.D)), w: Math.max(0, ...pts.map(q => -q[0])), e: Math.max(0, ...pts.map(q => q[0] - v.W)) };\n  const r = {}; ["n", "s", "w", "e"].forEach(k => { r[k] = (v.axOff && v.axOff[k] != null) ? v.axOff[k] : base + (ex[k] > 0 ? ex[k] + 400 : 0); });\n  return r;\n}\nfunction terFix(t) {   // [MM] lietotāja terase: kopija ar stūru statņiem (t.corners), ja nav norādīti\n  const xs = t.poly.map(q => q[0]), ys = t.poly.map(q => q[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, sz = 300;\n  const posts = t.posts || (t.corners ? t.poly.map(q => [q[0] > cx ? q[0] - sz : q[0], q[1] > cy ? q[1] - sz : q[1], sz]) : []);\n  return Object.assign({}, t, { __ter: 1, posts });\n}\nfunction terPat(g, pc, x0, y0) {   // [MM] terases tekstūra (augšupielādēta), pagriežama: tekstūras platums texW mm\n  const id = "tp" + Math.random().toString(36).slice(2, 7), w = pc.texW || 1000, h = pc.texH || w;\n  const pat = el("pattern", { id, patternUnits: "userSpaceOnUse", width: w, height: h, patternTransform: `rotate(${pc.texRot || 0}) translate(${x0 || 0} ${y0 || 0})` }, g);\n  el("image", { href: pc.tex, width: w, height: h, preserveAspectRatio: "none" }, pat);\n  return id;\n}\nfunction postVisible(v, side, q) {   // [MM] brīvais stabs fasādē redzams tikai, ja māja to neaizsedz (stabi otrā mājas pusē nerādās)\n  const X = side === "west" || side === "east", pos = side === "south" || side === "east", c = X ? q.y + q.d / 2 : q.x + q.w / 2, front = X ? (pos ? q.x + q.w : q.x) : (pos ? q.y + q.d : q.y), P = v.poly;\n  let ext = null;\n  for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length], u0 = X ? A[1] : A[0], u1 = X ? B[1] : B[0], w0 = X ? A[0] : A[1], w1 = X ? B[0] : B[1];\n    if ((u0 - c) * (u1 - c) > 0 || u0 === u1) continue; const w = w0 + (w1 - w0) * (c - u0) / (u1 - u0); ext = ext == null ? w : (pos ? Math.max(ext, w) : Math.min(ext, w)); }\n  for (const f of (v.freeWalls || []).filter(f_ => f_[5] !== \"i\")) { const fu0 = X ? f[1] : f[0], fu1 = X ? f[1] + f[3] : f[0] + f[2], ff = X ? (pos ? f[0] + f[2] : f[0]) : (pos ? f[1] + f[3] : f[1]); if (c > fu0 && c < fu1 && (pos ? ff > front + 50 : ff < front - 50)) return false; }   // izbīdītā siena priekšā aizsedz stabu\n  return ext == null || (pos ? front >= ext - 50 : front <= ext + 50);\n}\nfunction terEdge(pc, side, v) {   // [MM] terases redzamā mala fasādē: tikai ja iziet aiz fasādes līnijas\n  const xs = pc.poly.map(q => q[0]), ys = pc.poly.map(q => q[1]), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...ys), d = Math.max(...ys);\n  const bx = b <= 1 || a >= v.W - 1, by = d <= 1 || c >= v.D - 1;   // terase blakus mājai: no sāniem redzama kā dēļu plātne\n  if ((side === "north" || side === "south") && bx) return [[a, c], [b, c]];\n  if ((side === "west" || side === "east") && by) return [[a, c], [b, c]];\n  // [MM] mala redzama tur, kur māja (ieliekumos, nišās) ir tālāk par terases malu: paraugs gar malu pret mājas kontūru\n  const X = side === "west" || side === "east", pos = side === "south" || side === "east", lo = X ? c : a, hi = X ? d : b, edge = side === "south" ? d : side === "north" ? c : side === "east" ? b : a, P = v.poly;\n  let m0 = null, m1 = null;\n  for (let u = lo; u <= hi + 0.5; u += Math.max(20, (hi - lo) / 400)) {\n    let ext = null;\n    for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length], u0 = X ? A[1] : A[0], u1 = X ? B[1] : B[0], w0 = X ? A[0] : A[1], w1 = X ? B[0] : B[1];\n      if ((u0 - u) * (u1 - u) > 0 || u0 === u1) continue; const w = w0 + (w1 - w0) * (u - u0) / (u1 - u0); ext = ext == null ? w : (pos ? Math.max(ext, w) : Math.min(ext, w)); }\n    if (ext == null || (pos ? edge > ext + 50 : edge < ext - 50)) { if (m0 == null) m0 = u; m1 = u; }\n  }\n  if (m0 == null) return [];\n  return X ? [[edge, m0], [edge, m1]] : [[m0, edge], [m1, edge]];\n}\n'
+    AXH = 'function padRects(v) {   // [MM] wallPad → taisnstūri [x, y, w, h, o] fasādēm\n  return (v.wallPad || []).map(q => { const L = q.b - q.a; return q.side === "west" ? [-q.t, q.a, q.t, L, "v"] : q.side === "east" ? [v.W, q.a, q.t, L, "v"] : q.side === "north" ? [q.a, -q.t, L, q.t, "h"] : [q.a, v.D, L, q.t, "h"]; });\n}\nfunction arDimK() { return window.AR_PK ? Math.min(1.15, 0.01 / window.AR_PK) : 1; }\nfunction arRowGeo() { const k = arDimK(), rk = Math.max(0.72, Math.min(1, k)); return { k, rk, first: Math.round(650 * rk), step: Math.round(600 * rk), tagE: Math.round(250 * Math.max(0.76, Math.min(1, k))), axGap: Math.round(450 * rk), bubR: Math.round(300 * Math.max(0.6, Math.min(1, k))) }; }\nfunction planChainReach(v, opt) {\n  if (opt && opt.noDims) return { n: 0, s: 0, w: 0, e: 0 };\n  const RG = arRowGeo(), E0 = opt && opt.tags ? RG.tagE : 0, CO = (window.AR && AR.projekts && AR.projekts.chainOff) || {};\n  const XP = [].concat(v.porch ? [v.porch.poly] : [], (v.terraces || []).map(t => t.poly)).flat();\n  const ex = { n: Math.max(0, ...XP.map(q => -q[1])), s: Math.max(0, ...XP.map(q => q[1] - v.D)), w: Math.max(0, ...XP.map(q => -q[0])), e: Math.max(0, ...XP.map(q => q[0] - v.W)) };\n  const at = (k, val) => v.poly.filter(p => p[k] === val).map(p => p[1 - k]);\n  const axX = opt && opt.axes && v.axes && v.axes.x.length > 1 ? v.axes.x.map(a => a[0]) : null;\n  const axY = opt && opt.axes && v.axes && v.axes.y.length > 1 ? v.axes.y.map(a => a[0]) : null;\n  const wins = (pred, a) => (v.windows || []).filter(pred).flatMap(w => [a(w), a(w) + w.len]);\n  const ent = sd => v.entryInChain !== false ? (v.doors || []).filter(d => d.entry && (d.o === "h" ? (d.y < v.D / 2 ? "north" : "south") : (d.x < v.W / 2 ? "west" : "east")) === sd).flatMap(d => d.o === "h" ? [d.x, d.x + d.w] : [d.y, d.y + d.w]) : [];\n  const HID = v.dimOff || [], uniq = p => [...new Set(p.map(Math.round))];\n  const cnt = (open, wall, ax, sid) => {\n    const rows = [open], kinds = ["o"], wl = uniq([...wall, ...(ax ? [Math.min(...ax), Math.max(...ax)] : [])]);\n    if (wl.length > 2) { rows.push(wl); kinds.push("w"); }\n    if (ax) { if (ax.length > 2) { rows.push(ax); kinds.push("a"); } rows.push([Math.min(...ax), Math.max(...ax)]); kinds.push("t"); }\n    else if (wl.length > 2) { rows.push([Math.min(...wl), Math.max(...wl)]); kinds.push("t"); }\n    if (rows.length > 1 && uniq(open).length <= 2) { rows.shift(); kinds.shift(); }\n    return kinds.filter(kd => !HID.includes(sid + ":" + kd)).length;\n  };\n  const bot = [0, v.W]; v.poly.forEach(p => { if (p[1] === v.D) bot.push(p[0]); });\n  const cc = {\n    n: cnt([0, v.W, ...wins(w => w.o === "h" && chSide(v, w) === "north", w => w.x), ...ent("north")], [0, v.W, ...at(1, 0)], axX, "n"),\n    w: cnt([0, v.D, ...wins(w => w.o === "v" && chSide(v, w) === "west", w => w.y), ...ent("west")], [0, v.D, ...at(0, 0)], axY, "w"),\n    e: cnt([0, v.D, ...wins(w => w.o === "v" && chSide(v, w) === "east", w => w.y), ...ent("east")], [0, v.D, ...at(0, v.W)], axY, "e"),\n    s: cnt([0, v.W, ...ent("south"), ...wins(w => w.o === "h" && chSide(v, w) === "south", w => w.x)], bot, axX, "s"),\n  };\n  const out = {};\n  ["n", "s", "w", "e"].forEach(k => { out[k] = cc[k] > 0 ? E0 + (ex[k] > 0 ? ex[k] + 300 : 0) + (CO[k] || 0) + RG.first + RG.step * (cc[k] - 1) : 0; });\n  return out;\n}\nfunction axOffs(v, opt) {   // [MM] asu galu attālums katrā pusē: vienmēr ārpus mērķēdēm un ārtelpām (lieveņa, terases); v.axOff pārraksta tikai uz āru\n  const RG = arRowGeo(), base = (opt && opt.axOff) || Math.round(1650 * RG.rk), pts = [].concat((v.porch ? [v.porch.poly] : []), (v.terraces || []).map(t => t.poly)).flat();\n  const ex = { n: Math.max(0, ...pts.map(q => -q[1])), s: Math.max(0, ...pts.map(q => q[1] - v.D)), w: Math.max(0, ...pts.map(q => -q[0])), e: Math.max(0, ...pts.map(q => q[0] - v.W)) };\n  const ch = planChainReach(v, opt || {}), r = {};\n  ["n", "s", "w", "e"].forEach(k => { const minC = ch[k] ? ch[k] + RG.axGap : 0, def = Math.max(base + (ex[k] > 0 ? ex[k] + 400 : 0), minC); r[k] = (v.axOff && v.axOff[k] != null) ? Math.max(v.axOff[k], minC) : def; });\n  return r;\n}\nfunction terFix(t) {   // [MM] lietotāja terase: kopija ar stūru statņiem (t.corners), ja nav norādīti\n  const xs = t.poly.map(q => q[0]), ys = t.poly.map(q => q[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, sz = 300;\n  const posts = t.posts || (t.corners ? t.poly.map(q => [q[0] > cx ? q[0] - sz : q[0], q[1] > cy ? q[1] - sz : q[1], sz]) : []);\n  return Object.assign({}, t, { __ter: 1, posts });\n}\nfunction terPat(g, pc, x0, y0) {   // [MM] terases tekstūra (augšupielādēta), pagriežama: tekstūras platums texW mm\n  const id = "tp" + Math.random().toString(36).slice(2, 7), w = pc.texW || 1000, h = pc.texH || w;\n  const pat = el("pattern", { id, patternUnits: "userSpaceOnUse", width: w, height: h, patternTransform: `rotate(${pc.texRot || 0}) translate(${x0 || 0} ${y0 || 0})` }, g);\n  el("image", { href: pc.tex, width: w, height: h, preserveAspectRatio: "none" }, pat);\n  return id;\n}\nfunction postVisible(v, side, q) {   // [MM] brīvais stabs fasādē redzams tikai, ja māja to neaizsedz (stabi otrā mājas pusē nerādās)\n  const X = side === "west" || side === "east", pos = side === "south" || side === "east", c = X ? q.y + q.d / 2 : q.x + q.w / 2, front = X ? (pos ? q.x + q.w : q.x) : (pos ? q.y + q.d : q.y), P = v.poly;\n  let ext = null;\n  for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length], u0 = X ? A[1] : A[0], u1 = X ? B[1] : B[0], w0 = X ? A[0] : A[1], w1 = X ? B[0] : B[1];\n    if ((u0 - c) * (u1 - c) > 0 || u0 === u1) continue; const w = w0 + (w1 - w0) * (c - u0) / (u1 - u0); ext = ext == null ? w : (pos ? Math.max(ext, w) : Math.min(ext, w)); }\n  for (const f of (v.freeWalls || []).filter(f_ => f_[5] !== \"i\")) { const fu0 = X ? f[1] : f[0], fu1 = X ? f[1] + f[3] : f[0] + f[2], ff = X ? (pos ? f[0] + f[2] : f[0]) : (pos ? f[1] + f[3] : f[1]); if (c > fu0 && c < fu1 && (pos ? ff > front + 50 : ff < front - 50)) return false; }   // izbīdītā siena priekšā aizsedz stabu\n  return ext == null || (pos ? front >= ext - 50 : front <= ext + 50);\n}\nfunction terEdge(pc, side, v) {   // [MM] terases redzamā mala fasādē: tikai ja iziet aiz fasādes līnijas\n  const xs = pc.poly.map(q => q[0]), ys = pc.poly.map(q => q[1]), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...ys), d = Math.max(...ys);\n  const bx = b <= 1 || a >= v.W - 1, by = d <= 1 || c >= v.D - 1;   // terase blakus mājai: no sāniem redzama kā dēļu plātne\n  if ((side === "north" || side === "south") && bx) return [[a, c], [b, c]];\n  if ((side === "west" || side === "east") && by) return [[a, c], [b, c]];\n  // [MM] mala redzama tur, kur māja (ieliekumos, nišās) ir tālāk par terases malu: paraugs gar malu pret mājas kontūru\n  const X = side === "west" || side === "east", pos = side === "south" || side === "east", lo = X ? c : a, hi = X ? d : b, edge = side === "south" ? d : side === "north" ? c : side === "east" ? b : a, P = v.poly;\n  let m0 = null, m1 = null;\n  for (let u = lo; u <= hi + 0.5; u += Math.max(20, (hi - lo) / 400)) {\n    let ext = null;\n    for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length], u0 = X ? A[1] : A[0], u1 = X ? B[1] : B[0], w0 = X ? A[0] : A[1], w1 = X ? B[0] : B[1];\n      if ((u0 - u) * (u1 - u) > 0 || u0 === u1) continue; const w = w0 + (w1 - w0) * (u - u0) / (u1 - u0); ext = ext == null ? w : (pos ? Math.max(ext, w) : Math.min(ext, w)); }\n    if (ext == null || (pos ? edge > ext + 50 : edge < ext - 50)) { if (m0 == null) m0 = u; m1 = u; }\n  }\n  if (m0 == null) return [];\n  return X ? [[edge, m0], [edge, m1]] : [[m0, edge], [m1, edge]];\n}\n'
     NOSILL_JS = ('function mmNoSill(v, w) {   // [MM] terase loga priekšā ir vienā līmenī ar loga apakšu vai augstāk: palodzes un tās ēnas nav\n'
                  '  const P_ = (v.projekts || {}).__nosill === false ? null : (v.terraces || []).filter(t => t.poly && t.poly.length > 2 && (t.up || t.th));\n'
                  '  if (!P_ || !P_.length) return false;\n'
@@ -535,11 +535,25 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
   });
 """
     ar = ar.replace('  // axes under the section\n  const ax = s.o === "v" ? v.axes.y : v.axes.x;', SEC_RAIL + '  // axes under the section\n  const ax = s.o === "v" ? v.axes.y : v.axes.x;', 1)
-    # MM labojumi SBE plānam: īsākas asis (axOff), plāns bez izmēriem (noDims), telpa bez zīmes (void)
-    for a, b in [('el("line", { x1: x, y1: -3150, x2: x, y2: v.D + 3150, ...dash }, ag);\n      bub(x, -3450, n); bub(x, v.D + 3450, n);',
-                  'const AX = axOffs(v, opt); const onW = true; if (onW) { el("line", { x1: x, y1: -AX.n, x2: x, y2: -30, ...dash }, ag); el("line", { x1: x, y1: v.D + 30, x2: x, y2: v.D + AX.s, ...dash }, ag); } else el("line", { x1: x, y1: -AX.n, x2: x, y2: v.D + AX.s, ...dash }, ag);\n      bub(x, -AX.n - 300, n); bub(x, v.D + AX.s + 300, n);'),
+    # MM labojumi SBE plānam: īsākas asis (axOff), plāns bez izmēriem (noDims), telpa bez zīmes (void), mērogam pielāgotas ķēdes un burbuļi
+    for a, b in [('const bub = (cx, cy, n) => { el("circle", { cx, cy, r: 300, fill: "#fff", stroke: C.ink, "stroke-width": 12 }, ag); T_(ag, cx, cy + 92, n, { a: "middle", fs: 260, fw: 500 }); };',
+                  'const RG_ = arRowGeo(), BR_ = RG_.bubR, bub = (cx, cy, n) => { el("circle", { cx, cy, r: BR_, fill: "#fff", stroke: C.ink, "stroke-width": 12, "data-axbub": 1 }, ag); T_(ag, cx, cy + Math.round(92 * RG_.k), n, { a: "middle", fs: 260, fw: 500 }); };'),
+                 ('el("line", { x1: x, y1: -3150, x2: x, y2: v.D + 3150, ...dash }, ag);\n      bub(x, -3450, n); bub(x, v.D + 3450, n);',
+                  'const AX = axOffs(v, opt); const onW = true; if (onW) { el("line", { x1: x, y1: -AX.n, x2: x, y2: -30, ...dash }, ag); el("line", { x1: x, y1: v.D + 30, x2: x, y2: v.D + AX.s, ...dash }, ag); } else el("line", { x1: x, y1: -AX.n, x2: x, y2: v.D + AX.s, ...dash }, ag);\n      bub(x, -AX.n - BR_, n); bub(x, v.D + AX.s + BR_, n);'),
                  ('el("line", { x1: -3150, y1: y, x2: v.W + (longPlan ? 1600 : 3150), y2: y, ...dash }, ag);\n      bub(-3450, y, n); bub(v.W + (longPlan ? 1900 : 3450), y, n);',
-                  'const AX = axOffs(v, opt); const onW = true, XE = v.W + (longPlan ? 1600 : AX.e); if (onW) { el("line", { x1: -AX.w, y1: y, x2: -30, y2: y, ...dash }, ag); el("line", { x1: v.W + 30, y1: y, x2: XE, y2: y, ...dash }, ag); } else el("line", { x1: -AX.w, y1: y, x2: XE, y2: y, ...dash }, ag);\n      bub(-AX.w - 300, y, n); bub(v.W + (longPlan ? 1900 : AX.e + 300), y, n);'),
+                  'const AX = axOffs(v, opt); const onW = true, XE = v.W + (longPlan ? Math.max(1600, AX.e) : AX.e); if (onW) { el("line", { x1: -AX.w, y1: y, x2: -30, y2: y, ...dash }, ag); el("line", { x1: v.W + 30, y1: y, x2: XE, y2: y, ...dash }, ag); } else el("line", { x1: -AX.w, y1: y, x2: XE, y2: y, ...dash }, ag);\n      bub(-AX.w - BR_, y, n); bub(XE + BR_, y, n);'),
+                 ('  const w = t.length * 98 + 90;\n  el("rect", { x: x - w / 2, y: y - 105, width: w, height: 210, rx: 40, fill: "none", stroke: C.ink, "stroke-width": 6 }, g);\n  T_(g, x, y + 52, t, { a: "middle", fs: 145, fw: 600 });',
+                  '  const TK = Math.min(1, arDimK()), w = (t.length * 98 + 90) * TK, hh = Math.round(105 * TK);\n  el("rect", { x: x - w / 2, y: y - hh, width: w, height: 2 * hh, rx: Math.round(40 * TK), fill: "none", stroke: C.ink, "stroke-width": 6 }, g);\n  T_(g, x, y + Math.round(52 * TK), t, { a: "middle", fs: 145, fw: 600 });'),
+                 ('      const n0 = tg.childNodes.length, off = 330;',
+                  '      const n0 = tg.childNodes.length, TK_ = Math.min(1, arDimK()), off = Math.round(330 * Math.max(0.72, TK_)), tHH = Math.round(105 * TK_);'),
+                 ('ld(cx, face - out * T / 2, cx, ty - out * 105);', 'ld(cx, face - out * T / 2, cx, ty - out * tHH);'),
+                 ('ld(face - out * T / 2, cy, tx - out * 105, cy);', 'ld(face - out * T / 2, cy, tx - out * tHH, cy);'),
+                 ('  if (opt.sections) sectionLines(g, v);',
+                  '  if (opt.sections) { const AX_ = axOffs(v, opt), RG__ = arRowGeo(); sectionLines(g, v, Math.max(AX_.n, AX_.s, AX_.w, AX_.e) + RG__.bubR + Math.round(160 * RG__.rk)); }'),
+                 ('  const L = (x1, y1, x2, y2, sw = 7) => el("line", { x1, y1, x2, y2, stroke: C.line, "stroke-width": sw, "stroke-linecap": "butt" }, g);\n  if (axis === "x") L(a0 - 120, at, a1 + 120, at); else L(at, a0 - 120, at, a1 + 120);\n  // architectural ticks: short witness line across the dim line + 45° slash\n  pts.forEach(p => {\n    if (axis === "x") { L(p, at - 130, p, at + 130, 6); L(p - 75, at + 75, p + 75, at - 75, 16); if (ext) L(p, at, p, at + ext, 5); }\n    else { L(at - 130, p, at + 130, p, 6); L(at - 75, p + 75, at + 75, p - 75, 16); if (ext) L(at, p, at + ext, p, 5); }\n  });',
+                  '  const CK = arDimK(), ovh = Math.round(120 * CK), wt = Math.round(130 * CK), sl = Math.round(75 * CK);\n  const L = (x1, y1, x2, y2, sw = 7) => el("line", { x1, y1, x2, y2, stroke: C.line, "stroke-width": sw, "stroke-linecap": "butt" }, g);\n  if (axis === "x") L(a0 - ovh, at, a1 + ovh, at); else L(at, a0 - ovh, at, a1 + ovh);\n  // architectural ticks: short witness line across the dim line + 45° slash\n  pts.forEach(p => {\n    if (axis === "x") { L(p, at - wt, p, at + wt, 6); L(p - sl, at + sl, p + sl, at - sl, 16); if (ext) L(p, at, p, at + ext, 5); }\n    else { L(at - wt, p, at + wt, p, 6); L(at - sl, p + sl, at + sl, p - sl, 16); if (ext) L(at, p, at + ext, p, 5); }\n  });'),
+                 ('    if (len < 200) { if (i === 0) mm = pts[0] - 260; else if (i === pts.length - 2) mm = pts[i + 1] + 260; else continue; }\n    const off = len < 700 && len >= 200 && i % 2 ? -230 : 0;\n    const txt = len.toLocaleString("lv-LV").replace(/\\s/g, " "), dfs = 190 * DIMK();\n    const t = axis === "x" ? T_(g, mm, at - 70 + off, txt, { a: "middle", fs: dfs }) : T_(g, at - 70 + off, mm, txt, { a: "middle", fs: dfs, tr: `rotate(-90 ${at - 70 + off} ${mm})` });',
+                  '    if (len < 200 * CK) { if (i === 0) mm = pts[0] - Math.round(260 * CK); else if (i === pts.length - 2) mm = pts[i + 1] + Math.round(260 * CK); else continue; }\n    const off = len < 700 * CK && len >= 200 * CK && i % 2 ? -Math.round(220 * CK) : 0, toff = Math.round(70 * CK);\n    const txt = len.toLocaleString("lv-LV").replace(/\\s/g, " "), dfs = 190 * DIMK();\n    const t = axis === "x" ? T_(g, mm, at - toff + off, txt, { a: "middle", fs: dfs }) : T_(g, at - toff + off, mm, txt, { a: "middle", fs: dfs, tr: `rotate(-90 ${at - toff + off} ${mm})` });'),
                  ('lvlMark(g, ...(v.levelAt || [7750, 8250]), lv(0)', 'lvlMark(g, ...(v.levelAt || [7750, 8250]), lv(v.level || 0)'),
                  # loga puse pēc vietas pie ārsienas (x pie rietumu/austrumu malas), out tikai citur: kopēts out=-1 austrumu sienas logam apgrieza vēršanos uz āru
                  ('const winSide = (v, w) => (typeof w.side === "string" && w.side) || (w.o === "v" && w.out ?',
@@ -757,8 +771,8 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
          '    }\n'
          '    // sarkanajam: balta fascija ar mazu jumta toņa skārda lentu; pārējiem tikai tieva (100 mm) skārda mala, dēļi iet līdz jumtam\n    if (FAS) {'),
         # [MM] ārējo mēru ķēžu līnijas atzīmē (data-chain), lai redaktorā jauns mērs pielīp tām
-        ('  if (axis === "x") L(a0 - 120, at, a1 + 120, at); else L(at, a0 - 120, at, a1 + 120);',
-         '  { const ml = axis === "x" ? L(a0 - 120, at, a1 + 120, at) : L(at, a0 - 120, at, a1 + 120); if (!inner && ml && ml.setAttribute) ml.setAttribute("data-chain", axis + ":" + at); }'),
+        ('  if (axis === "x") L(a0 - ovh, at, a1 + ovh, at); else L(at, a0 - ovh, at, a1 + ovh);',
+         '  { const ml = axis === "x" ? L(a0 - ovh, at, a1 + ovh, at) : L(at, a0 - ovh, at, a1 + ovh); if (!inner && ml && ml.setAttribute) ml.setAttribute("data-chain", axis + ":" + at); }'),
         # [MM] ieliekums fasādē: papildus ēnai skaidra kontūra (augša, apakša un malas), lai redzams, kas ar fasādi notiek
         ('    [u0, u1].forEach(u => u > 0 && u < span && el("line", { x1: u, y1: ROOF.plinth, x2: u, y2: -eEdge, stroke: C.ink, "stroke-width": 14 }, g));',
          '    el("rect", { x: u0, y: -eEdge, width: u1 - u0, height: eEdge + ROOF.plinth, fill: "none", stroke: "#000", "stroke-width": 30 }, g);'),
@@ -784,7 +798,7 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
          '  const g = el("g", { "data-block": "plan" }, parent);\n  window.__SA = v.stampAt || {};\n  const pts = v.poly.map(p => p.join(",")).join(" ");'),
         # [MM] ārējās mēru ķēdes sākas aiz terasēm un lieveņa (noklusēti nedrīkst iet pāri tām)
         ('  const S = opt.axes ? 1 : 0, E = opt.tags ? 300 : 0;',
-         '  const S = opt.axes ? 1 : 0, E0 = opt.tags ? 300 : 0, XP = [].concat(v.porch ? [v.porch.poly] : [], (v.terraces || []).map(t => t.poly)).flat(),\n'
+         '  const S = opt.axes ? 1 : 0, RG_S = arRowGeo(), E0 = opt.tags ? RG_S.tagE : 0, XP = [].concat(v.porch ? [v.porch.poly] : [], (v.terraces || []).map(t => t.poly)).flat(),\n'
          '    EXN = Math.max(0, ...XP.map(q => -q[1])), EXS = Math.max(0, ...XP.map(q => q[1] - v.D)), EXW = Math.max(0, ...XP.map(q => -q[0])), EXE = Math.max(0, ...XP.map(q => q[0] - v.W)), E = E0, CO = (window.AR && AR.projekts && AR.projekts.chainOff) || {};'),
         ('axX, "x", -1, -E);', 'axX, "x", -1, -E - (EXN ? EXN + 300 : 0) - (CO.n || 0));'),
         ('axY, "y", -1, -E);', 'axY, "y", -1, -E - (EXW ? EXW + 300 : 0) - (CO.w || 0));'),
@@ -845,17 +859,48 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
         '  const c = (window.AR && AR.projekts && AR.projekts.palodzes_prof) || {};\n'
         '  return c.on === false ? 0 : (+c.h > 0 ? +c.h : 30);\n'
         '}\n'
-        'function arScalePlan(v) {\n'
-        '  for (const d of [50, 75]) { const s = 1 / d; if ((v.W + 6900) * s <= 222 && (v.D + 6900) * s <= 148) return [s, d]; }\n'
-        '  return [0.01, 100];\n'
-        '}\n')
+        'function arPlanGeo(v) {   // [MM] kopīgs mērogs un pozīcija lapā 1. stāvam, mansardam un jumta plānam (būvasis sakrīt lapā)\n'
+        '  const P = (window.AR && AR.projekts) || {}, A = P.ar || {};\n'
+        '  const forced = +(P.arPlanScale || A.planScale || 0);\n'
+        '  const off = P.arPlanOff || A.planOff || [0, 0], ox = +off[0] || 0, oy = +off[1] || 0;\n'
+        '  const OS = P.ov_side || {}, ov0 = ROOF.ov || 0;\n'
+        '  const od = q => (!ROOF.hip && OS[q] != null && !isNaN(+OS[q])) ? +OS[q] : ov0;\n'
+        '  const parM = !!(ROOF.mono && monoFacade(v, "x").par);\n'
+        '  const oN = parM ? 0 : od("north"), oS = parM ? 0 : od("south"), oW = parM ? 0 : od("west"), oE = parM ? 0 : od("east");\n'
+        '  const evalAt = d => {\n'
+        '    const s = 1 / d, prev = window.AR_PK; window.AR_PK = s === 0.01 ? null : s;\n'
+        '    const RG = arRowGeo(), axP = axOffs(v, { axes: true, tags: true });\n'
+        '    const rN = Math.max(axP.n, oN + (ROOF.hip ? RG.first + RG.axGap : Math.round(700 * RG.rk) + RG.axGap));\n'
+        '    const rS = Math.max(axP.s, oS + Math.round(780 * RG.rk) + 2 * RG.step + RG.axGap);\n'
+        '    const rW = Math.max(axP.w, oW + RG.first + RG.step + RG.axGap);\n'
+        '    const rE = Math.max(axP.e, oE + RG.first + RG.step + RG.axGap);\n'
+        '    const bubPad = 2 * RG.bubR + Math.round(200 * RG.rk);\n'
+        '    const mL = rW + bubPad, mR = rE + bubPad, mT = rN + bubPad, mB = rS + bubPad;\n'
+        '    window.AR_PK = prev;\n'
+        '    return { s, d, mL, mR, mT, mB, totW: (v.W + mL + mR) * s, totH: (v.D + mT + mB) * s, rAx: { n: rN, s: rS, w: rW, e: rE } };\n'
+        '  };\n'
+        '  let pick = null;\n'
+        '  if (forced >= 25 && forced <= 300) pick = evalAt(forced);\n'
+        '  else {\n'
+        '    for (const d of [50, 75, 100, 125, 150]) { const q = evalAt(d); if (q.totW <= 268 && q.totH <= 178) { pick = q; break; } }\n'
+        '    if (!pick) pick = evalAt(150);\n'
+        '  }\n'
+        '  const schedX = pick.totW <= 223 ? 252 : Math.min(296, Math.max(252, Math.ceil(23 + pick.totW + 5)));\n'
+        '  const wx = Math.max(108, 404 - schedX);\n'
+        '  const autoX = 23 + ((schedX - 4 - 23) - pick.totW) / 2 + pick.mL * pick.s;\n'
+        '  const autoY = 13 + ((191 - 13) - pick.totH) / 2 + pick.mT * pick.s;\n'
+        '  return Object.assign(pick, { px: +(autoX + ox).toFixed(2), py: +(autoY + oy).toFixed(2), schedX, wx });\n'
+        '}\n'
+        'function arScalePlan(v) { const G = arPlanGeo(v); return [G.s, G.d]; }\n')
     n0 = ar.index('function wrap(t, n) {')
     ar = ar[:n0] + ARFIX + ar[n0:]
     for a_, b_ in [
+        ('  mebel: "Pirmā stāva plāns ar mēbeļu izvietojumu",\n  jumts: "Jumta plāns",',
+         '  mebel: "Pirmā stāva plāns ar mēbeļu izvietojumu",\n  mansards: "Mansarda plāns",\n  jumts: "Jumta plāns",'),
         # [MM] pamatu un komunikāciju plāns kā AR lapa
         # [MM] griezumi virs diviem: 3. un 4. griezums nāk atsevišķā lapā "griez2" (lapu saraksts tiek sinhronizēts ar griezumu skaitu)
         ('  const total = ARC.parts.length, out = [];',
-         '  { const ns = (v.sections || []).length, gi = ARC.parts.indexOf("griez"), g2 = ARC.parts.indexOf("griez2");   // [MM] papildu griezumu lapa\n    if (gi >= 0 && ns > 2 && g2 < 0) ARC.parts.splice(gi + 1, 0, "griez2"); else if (ns <= 2 && g2 >= 0) ARC.parts.splice(g2, 1);\n    ARC.parts.forEach(k_ => { const m_ = /^viz(\\d+)$/.exec(k_); if (m_) AR_PARTS[k_] = (((ARC.projekts || {}).ar_vizl || [])[+m_[1] - 1] || {}).n || "Vizualizācijas"; });\n    if (ns > 2) { const q = v.sections.slice(2, 4).map(z => z.n); AR_PARTS.griez2 = q.length > 1 ? `Griezumi ${q[0]}-${q[0]} un ${q[1]}-${q[1]}` : `Griezums ${q[0]}-${q[0]}`; } }\n  const total = ARC.parts.length, out = [];'),
+         '  { const ns = (v.sections || []).length, gi = ARC.parts.indexOf("griez"), g2 = ARC.parts.indexOf("griez2");   // [MM] papildu griezumu lapa\n    if (gi >= 0 && ns > 2 && g2 < 0) ARC.parts.splice(gi + 1, 0, "griez2"); else if (ns <= 2 && g2 >= 0) ARC.parts.splice(g2, 1);\n    ARC.parts.forEach(k_ => { const m_ = /^viz(\\d+)$/.exec(k_); if (m_) AR_PARTS[k_] = (((ARC.projekts || {}).ar_vizl || [])[+m_[1] - 1] || {}).n || "Vizualizācijas"; });\n    if (ns > 2) { const q = v.sections.slice(2, 4).map(z => z.n); AR_PARTS.griez2 = q.length > 1 ? `Griezumi ${q[0]}-${q[0]} un ${q[1]}-${q[1]}` : `Griezums ${q[0]}-${q[0]}`; } }\n  const PG_ = arPlanGeo(v), LF_ = typeof V !== "undefined" ? V.find(x => x.id === "A" && x.rev === v.rev + 1) : null;\n  const total = ARC.parts.length, out = [];'),
         ('    if (k === "griez") {\n      const [s1, s2] = v.sections;\n      section(el("g", { "data-block": "sec-2", transform: "translate(52 122) scale(0.01)" }, svg), v, s2);\n      section(el("g", { "data-block": "sec-1", transform: "translate(52 222) scale(0.01)" }, svg), v, s1);',
          '    if (k === "griez" || k === "griez2") {\n      const G2 = k === "griez2", [s1, s2] = G2 ? [v.sections[2], v.sections[3]] : v.sections;\n      if (s2) section(el("g", { "data-block": "sec-" + (G2 ? 4 : 2), transform: "translate(52 122) scale(0.01)" }, svg), v, s2);\n      section(el("g", { "data-block": "sec-" + (G2 ? 3 : 1), transform: `translate(52 ${s2 ? 222 : 172}) scale(0.01)` }, svg), v, s1);'),
         # [MM] vizualizāciju lapas AR komplektā (ARC.parts atslēgas viz1, viz2 …): lapa ar rakstlauku, bildes un tukšas lapas "pievienot attēlu" laukums
@@ -874,11 +919,24 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
          '    }\n'),
         ('const r = 300, ar = 1.414 * r, d = s.look, sheet = arNo("griez");',
          'const r = 300, ar = 1.414 * r, d = s.look, sheet = (si >= 2 && arNo("griez2")) || arNo("griez");'),
-        ('    if (k === "plan" || k === "mebel") {', '    if (/^pam\\d$/.test(k)) { out.push(pamArSheet(v, k, sc => sheet(k, title, sc))); return; }\n    if (k === "plan" || k === "mebel") {'),
+        ('    if (k === "plan" || k === "mebel") {',
+         '    if (/^pam\\d$/.test(k)) { out.push(pamArSheet(v, k, sc => sheet(k, title, sc))); return; }\n'
+         '    if (k === "mansards") {\n'
+         '      if (!LF_) return;\n'
+         '      window.AR_PK = PG_.s === 0.01 ? null : PG_.s; window.AR_PD = PG_.d; window.MM_SCALE = PG_.d; window.AR_PGEO = PG_;\n'
+         '      const svg = planSheet(LF_, { sheetEl: sheet(k, title, "1:" + PG_.d), furniture: true, tags: false, wallTags: false, wallLegend: false, sections: false, symbols: false, notes: arNotes(["Mansarda stāva plāns.", "Izmēri līdz konstrukcijas virsmai."]), markTables: false, heading: "MANSARDA PLĀNS", tag: "-mansards", planGeo: PG_, isLoft: true });\n'
+         '      window.AR_PK = null; window.AR_PD = 100; window.MM_SCALE = 100; window.AR_PGEO = null;\n'
+         '      out.push(svg); return;\n'
+         '    }\n'
+         '    if (k === "plan" || k === "mebel") {'),
         ('      const svg = planSheet(v, { sheetEl: sheet(k, title, "1:100"),',
-         '      const [ps_, pd_] = arScalePlan(v); window.AR_PK = ps_ === 0.01 ? null : ps_; window.AR_PD = pd_; window.MM_SCALE = pd_;\n      const svg = planSheet(v, { sheetEl: sheet(k, title, "1:" + pd_),'),
+         '      window.AR_PK = PG_.s === 0.01 ? null : PG_.s; window.AR_PD = PG_.d; window.MM_SCALE = PG_.d; window.AR_PGEO = PG_;\n      const svg = planSheet(v, { sheetEl: sheet(k, title, "1:" + PG_.d), planGeo: PG_,'),
         ('      out.push(svg); return;\n    }\n    const svg = sheet(k, title, k === "mezgli"',
-         '      window.AR_PK = null; window.AR_PD = 100; window.MM_SCALE = 100;\n      out.push(svg); return;\n    }\n    const [fs_, fd_] = (k === "fas1" || k === "fas2") ? arScaleFas(v, H) : [0.01, 100];\n    const svg = sheet(k, title, k === "fas1" || k === "fas2" ? "1:" + fd_ : k === "mezgli"'),
+         '      window.AR_PK = null; window.AR_PD = 100; window.MM_SCALE = 100; window.AR_PGEO = null;\n      out.push(svg); return;\n    }\n    const [fs_, fd_] = (k === "fas1" || k === "fas2") ? arScaleFas(v, H) : [0.01, 100];\n    const svg = sheet(k, title, k === "jumts" ? "1:" + PG_.d : (k === "fas1" || k === "fas2") ? "1:" + fd_ : k === "mezgli"'),
+        ('    if (k === "jumts") {\n      roofPlan(el("g", { transform: "translate(57 50) scale(0.01)" }, svg), v);\n      sheetHeading(svg, 26, 197, 199, "JUMTA PLĀNS");',
+         '    if (k === "jumts") {\n      window.AR_PK = PG_.s === 0.01 ? null : PG_.s; window.AR_PD = PG_.d; window.MM_SCALE = PG_.d; window.AR_PGEO = PG_;\n      const rg_ = el("g", { "data-ar-plan": "1", transform: `translate(${PG_.px} ${PG_.py}) scale(${PG_.s})` }, svg);\n      roofPlan(rg_, v); if (PG_.s !== 0.01) arFix(rg_, Math.min(1.15, 0.01 / PG_.s));\n      sheetHeading(svg, 26, 197, 199, "JUMTA PLĀNS");\n      window.AR_PK = null; window.AR_PD = 100; window.MM_SCALE = 100; window.AR_PGEO = null;'),
+        ('      notesBlock(svg, 252, 22, 152, [notes[0], UNITS, ...notes.slice(1)]);',
+         '      notesBlock(svg, PG_.schedX, 22, PG_.wx, [notes[0], UNITS, ...notes.slice(1)]);'),
         ('      elevation(el("g", { "data-block": "elev-" + a, transform: `translate(52 150) scale(0.01)` }, svg), v, a, { levels: true, title: `FASĀDE ASĪS ${sideAxes(v, a)}` });\n'
          '      elevation(el("g", { "data-block": "elev-" + b, transform: `translate(266 150) scale(0.01)` }, svg), v, b, { levels: true, title: `FASĀDE ASĪS ${sideAxes(v, b)}` });\n',
          '      { const La = v.W + 2 * ROOF.ov, Lb = v.D + 2 * ROOF.ov, wa = (k === "fas1" ? v.D : v.D) , xa = 40 + ROOF.ov * fs_, xb = Math.min(266, xa + La * fs_ + 60 + ROOF.ov * fs_);\n'
@@ -974,7 +1032,14 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
     ar = ar.replace(a_, 'const LAYERS = k => { const s = (ARC && ARC.layers && ARC.layers[k]) || null; return s && s.layers.some(l => l[2] === "n") ? { ...s, layers: s.layers.map(l => l[2] === "n" ? [l[0] + " (" + l[1] + " mm latojumā)", 0, ""] : l) } : s; };', 1)
     for a_, b_ in [
         ('  const g = el("g", { transform: "translate(61 50) scale(0.01)" }, svg);\n  cadPlan(g, v, { furniture: o.furniture ?? true, axes: true, levels: true, tag: o.tag || "-a3", tags: o.tags ?? !!v.marks, wallTags: o.wallTags, sections: o.sections });',
-         '  const g = el("g", { transform: window.AR_PK ? `translate(${27 + 3450 * window.AR_PK} ${22 + 3450 * window.AR_PK}) scale(${window.AR_PK})` : "translate(61 50) scale(0.01)" }, svg);\n  cadPlan(g, v, { furniture: o.furniture ?? true, axes: true, levels: true, tag: o.tag || "-a3", tags: o.tags ?? !!v.marks, wallTags: o.wallTags, sections: o.sections });\n  if (window.AR_PK) arFix(g, 0.01 / window.AR_PK);'),
+         '  const pg_ = o.planGeo || window.AR_PGEO || null, ps_ = pg_ ? pg_.s : (window.AR_PK || 0.01);\n'
+         '  const tr_ = pg_ ? `translate(${pg_.px} ${pg_.py}) scale(${ps_})` : (window.AR_PK ? `translate(${27 + 3450 * window.AR_PK} ${22 + 3450 * window.AR_PK}) scale(${window.AR_PK})` : "translate(61 50) scale(0.01)");\n'
+         '  const g = el("g", Object.assign({ transform: tr_ }, pg_ ? { "data-ar-plan": "1" } : {}), svg);\n'
+         '  cadPlan(g, v, { furniture: o.furniture ?? true, axes: true, levels: true, tag: o.tag || "-a3", tags: o.tags ?? !!v.marks, wallTags: o.wallTags, sections: o.sections });\n'
+         '  if (ps_ !== 0.01) arFix(g, Math.min(1.15, 0.01 / ps_));'),
+        ('  const ex = el("g", { "data-block": "schedule", transform: "translate(252 22)" }, svg);\n  const WX = 152;',
+         '  const sx_ = (o.planGeo && o.planGeo.schedX) || 252, WX = (o.planGeo && o.planGeo.wx) || 152;\n  const ex = el("g", { "data-block": "schedule", transform: `translate(${sx_} 22)` }, svg);'),
+        ('    const RH = 5.6, c1 = 14, c2 = 118,', '    const RH = 5.6, c1 = 14, c2 = WX - 34,'),
         ('  T_(svg, 26 + hd.length * 2.75 + 6, 197, "M 1:100", { fs: 3.4, fill: "#444" });\n  el("line", { x1: 26, y1: 199,', '  T_(svg, 26 + hd.length * 2.75 + 6, 197, "M 1:" + (window.AR_PD || 100), { fs: 3.4, fill: "#444" });\n  el("line", { x1: 26, y1: 199,'),
         ('ttl.length * 262 + 350', '(ttl.length * 262 + 350) * (window.AR_K || 1)'),
     ]:
@@ -991,9 +1056,13 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
             '  return B;\n}\n'
             'function footA(v) { return footList(v).reduce((s, e) => s + e.a, 0); }\n')
     cad = cad.replace('polyArea(v.poly)', 'footA(v)')
-    for a_, b_ in [('    box(y, 4);\n', '    const FL = footList(v);\n    box(y, 3 + FL.length);\n'),
-                   ('    ln(c2, y + RH, c2, y + 4 * RH);\n', '    ln(c2, y + RH, c2, y + (3 + FL.length) * RH);\n'),
-                   ('    y = 4 * RH + 8;\n', '    y = (3 + FL.length) * RH + 8;\n')]:
+    for a_, b_ in [('    box(y, 4);\n', '    const FL = footList(v);\n    if (!o.isLoft) {\n    box(y, 3 + FL.length);\n'),
+                   ('    ln(c2, y + RH, c2, y + 4 * RH);\n', '    ln(c2, y + RH, c2, y + (3 + FL.length) * RH);\n    }\n'),
+                   ('    y = 4 * RH + 8;\n', '    y = o.isLoft ? 0 : (3 + FL.length) * RH + 8;\n'),
+                   ('const OUT = [].concat(v.porch ? [v.porch] : [], (v.terraces || []).filter(t => !t.up && !t.pak)), n = v.rooms.length, pr = OUT.length ? OUT.length + 1 : 0, rows = n + 4 + pr;',
+                    'const RM_ = o.isLoft ? v.rooms.filter(rm => !rm.void) : v.rooms, OUT = o.isLoft ? [] : [].concat(v.porch ? [v.porch] : [], (v.terraces || []).filter(t => !t.up && !t.pak)), n = RM_.length, pr = OUT.length ? OUT.length + 1 : 0, rows = n + 4 + pr;'),
+                   ('    v.rooms.forEach((rm, i) => {\n      const yy = y + (3 + i) * RH, a = area(rm); net += a;',
+                    '    RM_.forEach((rm, i) => {\n      const yy = y + (3 + i) * RH, a = area(rm); net += a;')]:
         assert a_ in cad, 'cad.js: nav atrasts ' + a_[:30]
         cad = cad.replace(a_, b_, 1)
     a_ = 'cell(c2 / 2, y + 2 * RH, "Dzīvojamā māja", { a: "middle" }); cell(WX - 2, y + 2 * RH, m2(footA(v)), { a: "end" }); ln(0, y + 3 * RH, WX, y + 3 * RH);\n    cell(c2 - 2, y + 3 * RH, "Kopā:", { a: "end" }); cell(WX - 2, y + 3 * RH, m2(footA(v)), { a: "end" });'
@@ -1010,8 +1079,8 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
     else if (wl.length > 2) { rows.push([Math.min(...wl), Math.max(...wl)]); kinds.push("t"); }
     else rows[0] = [...open, ...wl];
     if (rows.length > 1 && uniq(open).length <= 2) { rows.shift(); kinds.shift(); }   // atveru ķēde bez atverēm = tas pats kopējais izmērs, nedublē
-    const HID = v.dimOff || []; let vi = 0;
-    rows.forEach((p, i) => { const key = sid + ":" + kinds[i]; if (HID.includes(key)) return; const gg = el("g", { "data-dimrow": key }, dg); chainCad(gg, p, dir, base + sgn * (650 + 600 * vi++)); });
+    const HID = v.dimOff || [], RG_C = arRowGeo(); let vi = 0;
+    rows.forEach((p, i) => { const key = sid + ":" + kinds[i]; if (HID.includes(key)) return; const gg = el("g", { "data-dimrow": key }, dg); chainCad(gg, p, dir, base + sgn * (RG_C.first + RG_C.step * vi++)); });
   };
 ''')
     cad = cad.replace(old, new, 1)
@@ -1025,12 +1094,17 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
     cad = '\n'.join(_sl)
     cad = cad.replace('function cadPlan(', 'const chSide = (v, w) => (typeof w.side === "string" && w.side) || (w.o === "h" ? (w.y < v.D / 2 && !w.porch ? "north" : "south") : (w.x < v.W / 2 ? "west" : "east"));\nfunction cadPlan(', 1)
     assert cad.count(', "s");') >= 1, 'cad.js: ķēžu izsaukumi bez atslēgām'
-    # [MM] jumta plāns: pārkare pa malām (projekts.ov_side), nevis vienāda visām malām
+    # [MM] jumta plāns: pārkare pa malām (projekts.ov_side), mērogam pielāgotas ķēdes un asis (saskaņots ar 1. stāva un mansarda plānu)
     i_ = cad.index('function roofPlan(parent, v) {'); j_ = cad.index('\n}\n', i_) + 3
     rp = cad[i_:j_]
     for a_, b_ in [
         ('const g = el("g", { "data-block": "plan" }, parent), ov = ROOF.ov, W = v.W, Dd = v.D;',
-         'const g = el("g", { "data-block": "plan" }, parent), ov = ROOF.ov, W = v.W, Dd = v.D;\n  const OS_ = (window.AR && AR.projekts && AR.projekts.ov_side) || {}, od_ = q => (!ROOF.hip && OS_[q] != null && !isNaN(+OS_[q])) ? +OS_[q] : ov, oW = od_("west"), oE = od_("east"), oN = od_("north"), oS = od_("south");'),
+         'const g = el("g", { "data-block": "plan" }, parent), ov = ROOF.ov, W = v.W, Dd = v.D, RG_R = arRowGeo(), BR_R = RG_R.bubR;\n  const OS_ = (window.AR && AR.projekts && AR.projekts.ov_side) || {}, od_ = q => (!ROOF.hip && OS_[q] != null && !isNaN(+OS_[q])) ? +OS_[q] : ov, oW = od_("west"), oE = od_("east"), oN = od_("north"), oS = od_("south");'),
+        ('const bub = (cx, cy, n) => { el("circle", { cx, cy, r: 300, fill: "#fff", stroke: C.ink, "stroke-width": 12 }, g); T_(g, cx, cy + 92, n, { a: "middle", fs: 260, fw: 500 }); };\n  v.axes.x.forEach(([x, n]) => { el("line", { x1: x, y1: -2700, x2: x, y2: Dd + 3150, ...dash }, g); bub(x, -3000, n); bub(x, Dd + 3450, n); });\n  v.axes.y.forEach(([y, n]) => { el("line", { x1: -2700, y1: y, x2: W + 2850, y2: y, ...dash }, g); bub(-3000, y, n); bub(W + 3150, y, n); });',
+         'const rAx_ = (window.AR_PGEO && window.AR_PGEO.rAx) || { n: Math.max(oN + RG_R.first + RG_R.axGap, 1800), s: Math.max(oS + RG_R.first + 2 * RG_R.step + RG_R.axGap, 2400), w: Math.max(oW + RG_R.first + RG_R.step + RG_R.axGap, 2000), e: Math.max(oE + RG_R.first + RG_R.step + RG_R.axGap, 2000) };\n'
+         '  const bub = (cx, cy, n) => { el("circle", { cx, cy, r: BR_R, fill: "#fff", stroke: C.ink, "stroke-width": 12, "data-axbub": 1 }, g); T_(g, cx, cy + Math.round(92 * RG_R.k), n, { a: "middle", fs: 260, fw: 500 }); };\n'
+         '  v.axes.x.forEach(([x, n]) => { el("line", { x1: x, y1: -rAx_.n, x2: x, y2: Dd + rAx_.s, ...dash }, g); bub(x, -rAx_.n - BR_R, n); bub(x, Dd + rAx_.s + BR_R, n); });\n'
+         '  v.axes.y.forEach(([y, n]) => { el("line", { x1: -rAx_.w, y1: y, x2: W + rAx_.e, y2: y, ...dash }, g); bub(-rAx_.w - BR_R, y, n); bub(W + rAx_.e + BR_R, y, n); });'),
         ('const box = [-ov, -ov, W + 2 * ov, Dd + 2 * ov];', 'const box = [-oW, -oN, W + oW + oE, Dd + oN + oS];'),
         ('r0 = -ov + hi, r1 = W + ov - hi', 'r0 = -oW + hi, r1 = W + oE - hi'),
         (': [[[-ov, -ov], [W + ov, -ov], [W + ov, ym], [-ov, ym], "x"], [[-ov, ym], [W + ov, ym], [W + ov, Dd + ov], [-ov, Dd + ov], "x"]];',
@@ -1039,14 +1113,19 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
         ('[-ov, Dd + ov].forEach((y, k) => {', '[-oN, Dd + oS].forEach((y, k) => {'),
         ('`M ${-ov} ${y} V ${yo} H ${W + ov} V ${y}`', '`M ${-oW} ${y} V ${yo} H ${W + oE} V ${y}`'),
         ('[-ov + 140, W + ov - 140].forEach(x => el("circle"', '[-oW + 140, W + oE - 140].forEach(x => el("circle"'),
-        ('leader(W * .55, -ov - 150, W * .55 + 350, -ov - 700, "1");', 'leader(W * .55, -oN - 150, W * .55 + 350, -oN - 700, "1");'),
-        ('leader(W * .45, Dd + ov + 150, W * .45 + 350, Dd + ov + 700, "1");', 'leader(W * .45, Dd + oS + 150, W * .45 + 350, Dd + oS + 700, "1");'),
-        ('leader(-ov + 140, -ov - 75, -ov + 520, -ov - 700, "2");', 'leader(-oW + 140, -oN - 75, -oW + 520, -oN - 700, "2");'),
-        ('leader(W + ov - 140, Dd + ov + 75, W + ov - 520 - 260, Dd + ov + 700, "2");', 'leader(W + oE - 140, Dd + oS + 75, W + oE - 520 - 260, Dd + oS + 700, "2");'),
-        ('chainCad(dg, [-ov, ...v.axes.x.map(a => a[0]), W + ov], "x", Dd + 1250);', 'chainCad(dg, [-oW, ...v.axes.x.map(a => a[0]), W + oE], "x", Dd + 1250);'),
-        ('chainCad(dg, [-ov, W + ov], "x", Dd + 2450);', 'chainCad(dg, [-oW, W + oE], "x", Dd + 2450);'),
-        ('chainCad(dg, [-ov, 0, Dd / 2, Dd, Dd + ov], "y", -1250);', 'chainCad(dg, [-oN, 0, Dd / 2, Dd, Dd + oS], "y", -1250);'),
-        ('chainCad(dg, [-ov, Dd + ov], "y", -1850);', 'chainCad(dg, [-oN, Dd + oS], "y", -1850);'),
+        ('leader(W * .55, -ov - 150, W * .55 + 350, -ov - 700, "1");', 'leader(W * .55, -oN - 150, W * .55 + Math.round(350 * RG_R.rk), -oN - Math.round(620 * RG_R.rk), "1");'),
+        ('leader(W * .45, Dd + ov + 150, W * .45 + 350, Dd + ov + 700, "1");', 'leader(W * .45, Dd + oS + 150, W * .45 + Math.round(350 * RG_R.rk), Dd + oS + Math.round(520 * RG_R.rk), "1");'),
+        ('leader(-ov + 140, -ov - 75, -ov + 520, -ov - 700, "2");', 'leader(-oW + 140, -oN - 75, -oW + Math.round(520 * RG_R.rk), -oN - Math.round(620 * RG_R.rk), "2");'),
+        ('leader(W + ov - 140, Dd + ov + 75, W + ov - 520 - 260, Dd + ov + 700, "2");', 'leader(W + oE - 140, Dd + oS + 75, W + oE - Math.round(780 * RG_R.rk), Dd + oS + Math.round(520 * RG_R.rk), "2");'),
+        ('if (ROOF.hip) chainCad(dg, [-ov, r0, r1, W + ov], "x", -1250);', 'if (ROOF.hip) chainCad(dg, [-oW, r0, r1, W + oE], "x", -oN - RG_R.first);'),
+        ('chainCad(dg, [-ov, ...v.axes.x.map(a => a[0]), W + ov], "x", Dd + 1250);', 'chainCad(dg, [-oW, ...v.axes.x.map(a => a[0]), W + oE], "x", Dd + oS + Math.round(780 * RG_R.rk));'),
+        ('chainCad(dg, [Math.min(...ax), Math.max(...ax)], "x", Dd + 1850);', 'chainCad(dg, [Math.min(...ax), Math.max(...ax)], "x", Dd + oS + Math.round(780 * RG_R.rk) + RG_R.step);'),
+        ('chainCad(dg, [-ov, W + ov], "x", Dd + 2450);', 'chainCad(dg, [-oW, W + oE], "x", Dd + oS + Math.round(780 * RG_R.rk) + 2 * RG_R.step);'),
+        ('if (ay.length > 2) chainCad(dg, ay, "y", W + 1350);', 'if (ay.length > 2) chainCad(dg, ay, "y", W + oE + RG_R.first);'),
+        ('chainCad(dg, [Math.min(...ay), Math.max(...ay)], "y", W + (ay.length > 2 ? 1950 : 1350));', 'chainCad(dg, [Math.min(...ay), Math.max(...ay)], "y", W + oE + RG_R.first + (ay.length > 2 ? RG_R.step : 0));'),
+        ('chainCad(dg, [-ov, 0, Dd / 2, Dd, Dd + ov], "y", -1250);', 'chainCad(dg, [-oN, 0, Dd / 2, Dd, Dd + oS], "y", -oW - RG_R.first);'),
+        ('chainCad(dg, [-ov, Dd + ov], "y", -1850);', 'chainCad(dg, [-oN, Dd + oS], "y", -oW - RG_R.first - RG_R.step);'),
+        ('if (arNo("griez")) sectionLines(g, v);', 'if (arNo("griez")) sectionLines(g, v, Math.max(rAx_.n, rAx_.s, rAx_.w, rAx_.e) + BR_R + Math.round(160 * RG_R.rk));'),
         # [MM] notekas un caurules: tās pašas, ko fasādēs (projekts.notekas), kas nodzēstas fasādē, pazūd arī jumta plānā
         ('const OS_ =', 'const NT_ = k => ((window.AR && AR.projekts && AR.projekts.notekas) || {})[k] !== false;\n  const OS_ ='),
         ('if (!ROOF.hip) el("path", { d: `M ${-oW}', 'if (!ROOF.hip && NT_(k ? "south" : "north")) el("path", { d: `M ${-oW}'),
@@ -1061,6 +1140,28 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
         assert a_ in rp, 'ar.js roofPlan: nav atrasts ' + a_[:50]
         rp = rp.replace(a_, b_, 1)
     cad = cad[:i_] + rp + cad[j_:]
+    # [MM] roofPlanMono un roofPlanL: tie paši mērogam pielāgotie asu burbuļi, asu gali un ķēdes
+    for a_, b_ in [
+        ('  const bub = (cx, cy, n) => { el("circle", { cx, cy, r: 300, fill: "#fff", stroke: C.ink, "stroke-width": 12 }, g); T_(g, cx, cy + 92, n, { a: "middle", fs: 260, fw: 500 }); };\n  v.axes.x.forEach(([x, n]) => { el("line", { x1: x, y1: -2700, x2: x, y2: Dd + 3150, ...dash }, g); bub(x, -3000, n); bub(x, Dd + 3450, n); });\n  v.axes.y.forEach(([y, n]) => { el("line", { x1: -2700, y1: y, x2: W + 2850, y2: y, ...dash }, g); bub(-3000, y, n); bub(W + 3150, y, n); });',
+         '  const RG_M = arRowGeo(), BR_M = RG_M.bubR, rAx_M = (window.AR_PGEO && window.AR_PGEO.rAx) || { n: 2700, s: 3150, w: 2700, e: 2850 };\n'
+         '  const bub = (cx, cy, n) => { el("circle", { cx, cy, r: BR_M, fill: "#fff", stroke: C.ink, "stroke-width": 12, "data-axbub": 1 }, g); T_(g, cx, cy + Math.round(92 * RG_M.k), n, { a: "middle", fs: 260, fw: 500 }); };\n'
+         '  v.axes.x.forEach(([x, n]) => { el("line", { x1: x, y1: -rAx_M.n, x2: x, y2: Dd + rAx_M.s, ...dash }, g); bub(x, -rAx_M.n - BR_M, n); bub(x, Dd + rAx_M.s + BR_M, n); });\n'
+         '  v.axes.y.forEach(([y, n]) => { el("line", { x1: -rAx_M.w, y1: y, x2: W + rAx_M.e, y2: y, ...dash }, g); bub(-rAx_M.w - BR_M, y, n); bub(W + rAx_M.e + BR_M, y, n); });'),
+        ('  chainCad(dg, [x0, ...ax, x1], "x", Dd + oS + 1100);\n  chainCad(dg, [Math.min(...ax), Math.max(...ax)], "x", Dd + oS + 1700);\n  chainCad(dg, [x0, x1], "x", Dd + oS + 2300);\n  chainCad(dg, [y0, ...ay, y1], "y", W + oE + 1100);\n  chainCad(dg, [Math.min(...ay), Math.max(...ay)], "y", W + oE + 1700);\n  chainCad(dg, [y0, y1], "y", -oW - 1100);',
+         '  const mS0 = Dd + oS + Math.round(780 * RG_M.rk);\n'
+         '  chainCad(dg, [x0, ...ax, x1], "x", mS0);\n  chainCad(dg, [Math.min(...ax), Math.max(...ax)], "x", mS0 + RG_M.step);\n  chainCad(dg, [x0, x1], "x", mS0 + 2 * RG_M.step);\n'
+         '  chainCad(dg, [y0, ...ay, y1], "y", W + oE + RG_M.first);\n  chainCad(dg, [Math.min(...ay), Math.max(...ay)], "y", W + oE + RG_M.first + RG_M.step);\n  chainCad(dg, [y0, y1], "y", -oW - RG_M.first);'),
+        ('  const bub = (cx, cy, n) => { el("circle", { cx, cy, r: 300, fill: "#fff", stroke: C.ink, "stroke-width": 12 }, g); T_(g, cx, cy + 92, n, { a: "middle", fs: 260, fw: 500 }); };\n  v.axes.x.forEach(([x, n]) => { el("line", { x1: x, y1: y0 - 2200, x2: x, y2: y1 + 2650, ...dash }, g); bub(x, y0 - 2500, n); bub(x, y1 + 2950, n); });\n  v.axes.y.forEach(([y, n]) => { el("line", { x1: x0 - 2200, y1: y, x2: x1 + 2350, y2: y, ...dash }, g); bub(x0 - 2500, y, n); bub(x1 + 2650, y, n); });',
+         '  const RG_L = arRowGeo(), BR_L = RG_L.bubR, rAx_L = (window.AR_PGEO && window.AR_PGEO.rAx) || { n: 2200, s: 2650, w: 2200, e: 2350 };\n'
+         '  const bub = (cx, cy, n) => { el("circle", { cx, cy, r: BR_L, fill: "#fff", stroke: C.ink, "stroke-width": 12, "data-axbub": 1 }, g); T_(g, cx, cy + Math.round(92 * RG_L.k), n, { a: "middle", fs: 260, fw: 500 }); };\n'
+         '  v.axes.x.forEach(([x, n]) => { el("line", { x1: x, y1: -rAx_L.n, x2: x, y2: Dd + rAx_L.s, ...dash }, g); bub(x, -rAx_L.n - BR_L, n); bub(x, Dd + rAx_L.s + BR_L, n); });\n'
+         '  v.axes.y.forEach(([y, n]) => { el("line", { x1: -rAx_L.w, y1: y, x2: W + rAx_L.e, y2: y, ...dash }, g); bub(-rAx_L.w - BR_L, y, n); bub(W + rAx_L.e + BR_L, y, n); });'),
+        ('  chainCad(dg, [x0, ...ax, x1], "x", y1 + 1100); chainCad(dg, [Math.min(...ax), Math.max(...ax)], "x", y1 + 1700); chainCad(dg, [x0, x1], "x", y1 + 2300);\n  chainCad(dg, [y0, ...ay, y1], "y", x1 + 1100); chainCad(dg, [Math.min(...ay), Math.max(...ay)], "y", x1 + 1700); chainCad(dg, [y0, y1], "y", x0 - 1100);',
+         '  const lS0 = y1 + Math.round(780 * RG_L.rk);\n'
+         '  chainCad(dg, [x0, ...ax, x1], "x", lS0); chainCad(dg, [Math.min(...ax), Math.max(...ax)], "x", lS0 + RG_L.step); chainCad(dg, [x0, x1], "x", lS0 + 2 * RG_L.step);\n'
+         '  chainCad(dg, [y0, ...ay, y1], "y", x1 + RG_L.first); chainCad(dg, [Math.min(...ay), Math.max(...ay)], "y", x1 + RG_L.first + RG_L.step); chainCad(dg, [y0, y1], "y", x0 - RG_L.first);'),
+    ]:
+        if a_ in cad: cad = cad.replace(a_, b_, 1)
     # [MM] fasādes: zem būvasu mēru ķēdes kopējais būvasu izmērs (ja asu ir vairāk nekā divas)
     a_ = '    if (ax.length > 1) chainCad(AG, axU, "x", 1000, 0, true);'
     assert a_ in cad, 'cad.js: nav atrasta fasādes asu ķēde'

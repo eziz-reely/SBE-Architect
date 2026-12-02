@@ -1121,6 +1121,19 @@ details.tr .trb .group > .cap { margin-bottom: 6px; }
   header .tb > #bTray { display: none; }
   #viewTabs { left: 6px; bottom: 6px; max-width: calc(100% - 12px); }
 }
+.arplanctl { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); }
+.arplanctl .ap-lbl { margin: 0; font-size: 11px; font-weight: 600; color: var(--muted); }
+.arplanctl .ap-sc { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+.arplanctl .ap-sc button { height: 26px; padding: 0 4px; font-size: 12px; font-weight: 600; background: var(--paper); color: var(--ink); border: 1px solid var(--line2); border-radius: 5px; }
+.arplanctl .ap-sc button:hover { border-color: var(--accent); }
+.arplanctl .ap-sc button[aria-checked="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.arplanctl .ap-xy { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.arplanctl .ap-xy label { display: grid; gap: 2px; font-size: 11px; color: var(--muted); }
+.arplanctl .ap-xy input { height: 26px; padding: 0 6px; font-size: 12px; }
+.arplanctl .ap-nd { display: grid; grid-template-columns: repeat(4, 1fr) auto; gap: 3px; }
+.arplanctl .ap-nd button { height: 25px; padding: 0 6px; font-size: 11.5px; font-weight: 600; background: var(--paper); color: var(--ink); border: 1px solid var(--line2); border-radius: 5px; white-space: nowrap; }
+.arplanctl .ap-nd button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.arplanctl .pnote { margin: 0; font-size: 11px; color: var(--muted); line-height: 1.3; }
 </style>
 <script>try { const t = localStorage.getItem("mmTheme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; if (localStorage.getItem("mmTrayShut") === "1") document.documentElement.classList.add("tray-shut"); } catch (_) {}</script>
 
@@ -1156,6 +1169,8 @@ details.tr .trb .group > .cap { margin-bottom: 6px; }
           </div>
         </div>
         <div id="arBox" class="arbox" hidden>
+          <p class="pcap">Plānu mērogs un pozīcija</p>
+          <div id="arPlanPop" class="arplanctl"></div>
           <p class="pcap">AR lapas · numurē pēc kārtas</p>
           <div id="arParts" class="chk"></div>
           <p class="pcap">Rakstlaukums</p>
@@ -1215,6 +1230,10 @@ details.tr .trb .group > .cap { margin-bottom: 6px; }
       <span class="tseg modeseg" id="topMode" role="radiogroup" aria-label="Režīms"><button type="button" data-m="skice" role="radio">Skice</button><button type="button" data-m="ar" role="radio">AR</button></span>
       <p class="cap">Valoda</p>
       <span class="tseg" id="topLang" role="radiogroup" aria-label="Valoda"><button type="button" data-lg="lv" role="radio">LV</button><button type="button" data-lg="en" role="radio">EN</button></span>
+      <div id="arPlanSideBox" hidden>
+        <p class="cap" style="margin-top:10px">AR plānu mērogs un pozīcija</p>
+        <div id="arPlanSide" class="arplanctl"></div>
+      </div>
       <div id="lapaSets"></div>
       <p class="cap">Eksports</p>
       <button type="button" id="bExpSide" title="Atvērt eksporta logu (tas pats, kas augšējā joslā)">Eksportēt…</button>
@@ -1425,8 +1444,9 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     return t;
   }
   // ---- AR projekts: visas AR lapas no SBE, lapu izvēle, numerācija pēc secības, rakstlaukums vienā vietā ----
-  const AR_ALL = [["visp", "Vispārīgie rādītāji"], ["plan", "1. stāva plāns ar izmēriem"], ["mebel", "1. stāva plāns ar mēbelēm"], ["jumts", "Jumta plāns"], ["griez", "Griezumi 1-1 un 2-2"],
+  const AR_ALL = [["visp", "Vispārīgie rādītāji"], ["plan", "1. stāva plāns ar izmēriem"], ["mebel", "1. stāva plāns ar mēbelēm"], ["mansards", "Mansarda plāns"], ["jumts", "Jumta plāns"], ["griez", "Griezumi 1-1 un 2-2"],
     ["fas1", "Fasādes (dienvidi, rietumi)"], ["fas2", "Fasādes (ziemeļi, austrumi)"], ["sienas", "Sienu specifikācija"], ["logi", "Logu un durvju specifikācija"], ["mezgli", "Logu montāžas mezgli"]];
+  const arAllFor = m => AR_ALL.filter(([k]) => k !== "mansards" || !!m.loft);
   const arOn = m => !!(m.projekts && m.projekts.ar && m.projekts.ar.on);
   // ---- vizualizāciju lapas: papildu lapas ar bildēm (Skicei un AR atsevišķi); bildes ir lapas mm, x/y kreisais augšējais stūris, r pagrieziens ap centru ----
   const vizKey = m => arOn(m) ? "ar_vizl" : "vizl";
@@ -1452,7 +1472,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   const pamAr = m => { const P = m.projekts || {}, PP = P.pamatu_plans; return PP && PP.ar && P.pamati !== "platne" ? pamSheetsOf(PP) : []; };
   // AR lapu secība: pamatu lapas uzreiz pēc vispārīgajiem rādītājiem
   function arPartsOf(m) {
-    const off = (m.projekts.ar.off || []), a = AR_ALL.map(x => x[0]).filter(k => !off.includes(k)), pm = pamAr(m).map((_, i) => "pam" + (i + 1));
+    const off = (m.projekts.ar.off || []), a = arAllFor(m).map(x => x[0]).filter(k => !off.includes(k)), pm = pamAr(m).map((_, i) => "pam" + (i + 1));
     const i = a.indexOf("visp"); a.splice(i < 0 ? 0 : i + 1, 0, ...pm);
     return arWithViz(m, a).map(x => x.k || "viz" + (x.v + 1));
   }
@@ -1529,7 +1549,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     void withRoof;
     { // aplodu tonis un notekas no modeļa (materiāli)
       const P = m.projekts || {}, tk = TONES[P.tonis] ? P.tonis : "peleks", tn = TONES[tk], lg = P.logu_tonis || tn.logi || "RAL 7016";
-      const X = { notekas_u: P.notekas_u || null, palodzes_prof: P.palodzes_prof || null, ievade: m.ievade || P.ievade || {}, pitch: (m.jumts || {}).pitch || P.pitch, sienas_hex: P.sienas_hex || null, wall_style: P.wall_style || null, fdims: P.fdims || null, fasMarks: P.fasMarks === undefined ? null : P.fasMarks, fasOff: P.fasOff || null, stampMode: P.stampMode || null, stampMul: P.stampMul || null, dimMul: P.dimMul || null, fHide: P.fHide || null, fOff: P.fOff || null, lvlHide: P.lvlHide || null, lvlFlip: P.lvlFlip || null, lvlOff: P.lvlOff || null, lvlPos: P.lvlPos || null, ov_side: P.ov_side || null, chainOff: P.chainOff || null, tblOff: P.tblOff || null, wallPad: m.wallPad || null, apdare_orient: P.apdare_orient || null, notes_off: P.notes_off || null, fasade_side: P.fasade_side || null, fasade_wall: P.fasade_wall || null, kompozicija: P.kompozicija || null, titul: P.titul || null, parkare_hex: P.parkare_hex || null, parkare_side: P.parkare_side || null, parkare_side_ral: P.parkare_side_ral || null, fascia_hex: P.fascia_hex || null, fascia_ral: P.fascia_ral || null, fascia_side: P.fascia_side || null, fascia_side_ral: P.fascia_side_ral || null, roofL: roofLGrid(m), parkare_ral: P.parkare_ral || null, ar_vizl: P.ar_vizl || null, fasade_lum: P.fasade_hex && P.fasade_tex ? [1, 3, 5].reduce((a, i, j) => a + [.299, .587, .114][j] * parseInt(P.fasade_hex.slice(i, i + 2), 16), 0) / 255 : (tn.lum || .25), layer_marks: P.layer_marks || null, fonts: P.fonts || null, ...("modela_nosaukums" in P ? { modela_nosaukums: P.modela_nosaukums } : {}), ...(Array.isArray(P.adrese) ? { adrese: P.adrese } : {}), logo: P.logo || null, arOn: arOn(m), arParts: arOn(m) ? arPartsOf(m) : null, pamatu_plans: P.pamatu_plans || null, arTb: (P.ar && P.ar.tb) || {}, arData: (P.ar && P.ar.data) || {}, uznemums: P.uznemums || (window.MM_LOCAL || {}).company || "", vejkaste: (m.jumts || {}).vejkaste !== false, palodzes: P.palodzes || null, aplodas: P.aplodas || null, notekas: P.notekas || {}, tonis: tk, tonis_lv: P.fasade_hex && P.fasade_ral ? P.fasade_ral : tn.lv, tonis_en: P.fasade_hex && P.fasade_ral ? P.fasade_ral : tn.en, tonis_sw: P.fasade_hex || tn.sw, sturi: P.sturi_opc ? (P.sturi_opc === "nav" ? 0 : 90) : (tn.sturi || 0), sturi_opc: P.sturi_opc || null, sturi_hex: P.sturi_opc ? ({ balts: "#F2F0EA", melns: "#1d1d1d", tonis: tn.sw }[P.sturi_opc] || "#F2F0EA") : null, fascia: tn.vejmala === "balta", logi: lg, logi_hex: P.logu_hex || (RAL[lg] || [0, "#383E42"])[1],
+      const X = { notekas_u: P.notekas_u || null, palodzes_prof: P.palodzes_prof || null, ievade: m.ievade || P.ievade || {}, pitch: (m.jumts || {}).pitch || P.pitch, sienas_hex: P.sienas_hex || null, wall_style: P.wall_style || null, fdims: P.fdims || null, fasMarks: P.fasMarks === undefined ? null : P.fasMarks, fasOff: P.fasOff || null, stampMode: P.stampMode || null, stampMul: P.stampMul || null, dimMul: P.dimMul || null, fHide: P.fHide || null, fOff: P.fOff || null, lvlHide: P.lvlHide || null, lvlFlip: P.lvlFlip || null, lvlOff: P.lvlOff || null, lvlPos: P.lvlPos || null, ov_side: P.ov_side || null, chainOff: P.chainOff || null, tblOff: P.tblOff || null, wallPad: m.wallPad || null, apdare_orient: P.apdare_orient || null, notes_off: P.notes_off || null, fasade_side: P.fasade_side || null, fasade_wall: P.fasade_wall || null, kompozicija: P.kompozicija || null, titul: P.titul || null, parkare_hex: P.parkare_hex || null, parkare_side: P.parkare_side || null, parkare_side_ral: P.parkare_side_ral || null, fascia_hex: P.fascia_hex || null, fascia_ral: P.fascia_ral || null, fascia_side: P.fascia_side || null, fascia_side_ral: P.fascia_side_ral || null, roofL: roofLGrid(m), parkare_ral: P.parkare_ral || null, ar_vizl: P.ar_vizl || null, fasade_lum: P.fasade_hex && P.fasade_tex ? [1, 3, 5].reduce((a, i, j) => a + [.299, .587, .114][j] * parseInt(P.fasade_hex.slice(i, i + 2), 16), 0) / 255 : (tn.lum || .25), layer_marks: P.layer_marks || null, fonts: P.fonts || null, ...("modela_nosaukums" in P ? { modela_nosaukums: P.modela_nosaukums } : {}), ...(Array.isArray(P.adrese) ? { adrese: P.adrese } : {}), logo: P.logo || null, arOn: arOn(m), arParts: arOn(m) ? arPartsOf(m) : null, arPlanScale: (P.ar && +P.ar.planScale) || 0, arPlanOff: (P.ar && Array.isArray(P.ar.planOff)) ? P.ar.planOff : null, pamatu_plans: P.pamatu_plans || null, arTb: (P.ar && P.ar.tb) || {}, arData: (P.ar && P.ar.data) || {}, uznemums: P.uznemums || (window.MM_LOCAL || {}).company || "", vejkaste: (m.jumts || {}).vejkaste !== false, palodzes: P.palodzes || null, aplodas: P.aplodas || null, notekas: P.notekas || {}, tonis: tk, tonis_lv: P.fasade_hex && P.fasade_ral ? P.fasade_ral : tn.lv, tonis_en: P.fasade_hex && P.fasade_ral ? P.fasade_ral : tn.en, tonis_sw: P.fasade_hex || tn.sw, sturi: P.sturi_opc ? (P.sturi_opc === "nav" ? 0 : 90) : (tn.sturi || 0), sturi_opc: P.sturi_opc || null, sturi_hex: P.sturi_opc ? ({ balts: "#F2F0EA", melns: "#1d1d1d", tonis: tn.sw }[P.sturi_opc] || "#F2F0EA") : null, fascia: tn.vejmala === "balta", logi: lg, logi_hex: P.logu_hex || (RAL[lg] || [0, "#383E42"])[1],
         pamati: P.pamati === "platne" ? "platne" : "stabveida", pamatu_augstums: +P.pamatu_augstums > 0 ? +P.pamatu_augstums : null, cokols: P.cokols || "RAL 9005", cokols_hex: P.cokols === "RAL 7016" ? "#383E42" : "#1d1d1d", cokols_k: P.cokols_k || null, cokols_plate: P.cokols_plate && P.cokols_plate !== "betons" ? P.cokols_plate : null, cokols_plate_hex: ({ "RAL 9005": "#2b2b2d", "RAL 7016": "#575c60" })[P.cokols_plate] || "#9b9c98" };
       const ov = `;window.MM_EDITOR=1;(function(){var P=AR.projekts=AR.projekts||{},X=${JSON.stringify(X)};for(var k in X)P[k]=X[k];var PL=${JSON.stringify(P.piragi_layers||null)};if(PL&&AR.layers)for(var lk in PL){if(AR.layers[lk])AR.layers[lk].layers=PL[lk];}var PN=${JSON.stringify(P.piragi_names||null)};if(PN&&AR.layers)for(var nk in PN){if(AR.layers[nk]&&PN[nk])AR.layers[nk].name=PN[nk];}var WT=${JSON.stringify((P.wall_types||[]).map(function(w){return{id:w.id,name:w.name,layers:w.layers}}))};if(AR.layers)WT.forEach(function(w){if(w.id&&w.layers)AR.layers[w.id]={name:w.name||w.id,layers:w.layers};});var F0=AR.floor||{},pg=X.pamatu_augstums||F0.posts_ground||(F0.foundation==="stabi"?F0.above:0)||600;AR.floor=X.pamati==="platne"?{foundation:"plate",above:180,posts_ground:pg}:{foundation:"stabi",above:pg,posts_ground:pg};var PZ={stabveida:[["Pamati: stabveida pamati.","Cokols: metāla apdare "+X.cokols+"."],["Foundation: post foundation.","Plinth: metal cladding "+X.cokols+"."]],platne:[["Pamati: pamatu plātne.",X.cokols_plate?"Cokols: tonēts betons "+X.cokols_plate+".":"Cokols: betons."],["Foundation: slab foundation.",X.cokols_plate?"Plinth: tinted concrete "+X.cokols_plate+".":"Plinth: concrete."]]}[X.pamati],fx=function(a,re,nw){a=(a||[]).filter(function(t){return !re.test(t)});return nw.concat(a)};P.piezimes=fx(P.piezimes,/^(Pamati|Cokols):/,PZ[0]);P.piezimes_en=fx(P.piezimes_en,/^(Foundation|Plinth):/,PZ[1]);AR.win=AR.win||{};AR.win.colorOut=X.logi;var tc=function(c){return c==="tonis"?X.tonis_sw:c};AR.win.casingColor=tc(X.aplodas)||X.logi;AR.win.sillColor=tc(X.palodzes);if(X.arOn){AR.parts=X.arParts;AR.tb=Object.assign({},AR.tb,X.arTb);AR.data=Object.assign({},AR.data,X.arData);AR.tb.logo=X.arTb&&X.arTb.logo?X.arTb.logo:X.logo==="none"?"":(X.logo||((!X.uznemums||X.uznemums==="MM Homes")&&window.MM_LOGO)||"");}})();`;
       if (P.fasade_hex && P.fasade_tex) h = h.replace(/const CLAD_TEX = "data:image\/jpeg;base64,[^"]*";/, () => `const CLAD_TEX = "data:image/jpeg;base64,${P.fasade_tex}";`);
@@ -4977,13 +4997,41 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     });
     P.appendChild(mkEl("p", "pnote", ar ? "AR lapā rādās pirmie divi griezumi. Jaunu griezumu pievieno ar rīku „Griezums” kreisajā joslā." : "Skices lapā rādās atzīmētie griezumi; kompozīcija sakārtojas pati. Jaunu griezumu pievieno ar rīku „Griezums” kreisajā joslā."));
   }
+  function renderArPlanCtl(host) {
+    if (!host) return;
+    host.innerHTML = "";
+    const A = (model.projekts && model.projekts.ar) || {};
+    const curSc = +A.planScale || 0;
+    const off = Array.isArray(A.planOff) ? [+A.planOff[0] || 0, +A.planOff[1] || 0] : [0, 0];
+    const setSc = v => { const n = clone(model); n.projekts = n.projekts || {}; n.projekts.ar = n.projekts.ar || arDefaults(n); if (v) n.projekts.ar.planScale = v; else delete n.projekts.ar.planScale; commit(n); syncAr(); };
+    const setOff = (x, y) => { const n = clone(model); n.projekts = n.projekts || {}; n.projekts.ar = n.projekts.ar || arDefaults(n); const nx = Math.max(-120, Math.min(120, Math.round(x * 10) / 10)), ny = Math.max(-120, Math.min(120, Math.round(y * 10) / 10)); if (nx || ny) n.projekts.ar.planOff = [nx, ny]; else delete n.projekts.ar.planOff; commit(n); syncAr(); };
+    const scRow = document.createElement("div"); scRow.className = "ap-sc"; scRow.setAttribute("role", "radiogroup"); scRow.setAttribute("aria-label", "Plānu mērogs");
+    [[0, "Auto"], [50, "1:50"], [75, "1:75"], [100, "1:100"], [125, "1:125"], [150, "1:150"]].forEach(([v, t]) => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(curSc === v));
+      b.onclick = () => { if (curSc !== v) setSc(v); }; scRow.append(b);
+    });
+    const xy = document.createElement("div"); xy.className = "ap-xy";
+    const mkIn = (lbl, val, fn) => { const l = document.createElement("label"); l.textContent = lbl; const i = document.createElement("input"); i.type = "number"; i.step = "1"; i.min = "-120"; i.max = "120"; i.value = String(val); i.onchange = () => fn(+i.value || 0); l.append(i); return l; };
+    xy.append(mkIn("Nobīde X, mm", off[0], v => setOff(v, off[1])), mkIn("Nobīde Y, mm", off[1], v => setOff(off[0], v)));
+    const nd = document.createElement("div"); nd.className = "ap-nd";
+    [["◀", -5, 0, "Pa kreisi 5 mm"], ["▶", 5, 0, "Pa labi 5 mm"], ["▲", 0, -5, "Uz augšu 5 mm"], ["▼", 0, 5, "Uz leju 5 mm"]].forEach(([t, dx, dy, ti]) => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.title = ti; b.onclick = () => setOff(off[0] + dx, off[1] + dy); nd.append(b);
+    });
+    const rst = document.createElement("button"); rst.type = "button"; rst.textContent = "Centrēt"; rst.title = "Atgriezt automātisku centrēšanu (0, 0)"; rst.disabled = !off[0] && !off[1]; rst.onclick = () => setOff(0, 0); nd.append(rst);
+    const nt = document.createElement("p"); nt.className = "pnote"; nt.textContent = "Kopīgs mērogs un pozīcija: 1. stāvam, mansardam un jumta plānam.";
+    host.append(scRow, xy, nd, nt);
+  }
   function syncAr() {
     syncSec();
     syncKm();
     const A = (model.projekts || {}).ar, on = !!(A && A.on);
     document.querySelectorAll(".modeseg button").forEach(b => b.setAttribute("aria-checked", String((b.dataset.m === "ar") === on)));
     topSync();
-    $("arBox").hidden = !on; if (!on) return;
+    $("arBox").hidden = !on;
+    if ($("arPlanSideBox")) $("arPlanSideBox").hidden = !on;
+    if (!on) return;
+    renderArPlanCtl($("arPlanPop"));
+    renderArPlanCtl($("arPlanSide"));
     if (!A.vizInit) {   // pirmoreiz AR: skices vizualizāciju lapas kļūst par AR pirmajām lapām (tālāk AR lapas ir neatkarīgas, vietu maina ▲ ▼)
       const n = clone(model); n.projekts.ar.vizInit = true; const sk = n.projekts.vizl || [];
       if (sk.length && !(n.projekts.ar_vizl || []).length) n.projekts.ar_vizl = clone(sk).map(S => Object.assign(S, { at: 0 }));
@@ -4993,7 +5041,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     $("arParts").innerHTML = "";
     const PPa = (model.projekts || {}).pamatu_plans, stab = (model.projekts || {}).pamati !== "platne";
     const pamRows = stab ? (PPa && PPa.ar ? pamSheetsOf(PPa).map((L, i) => ["pam" + (i + 1), L.length === 3 ? "Pamatu un komunikāciju plāns" : L.map(k => PAMV.find(x => x[0] === k)[1]).join(" + ")]) : [["pam1", "Pamatu un komunikāciju plāns"]]) : [];
-    const LIST = AR_ALL.slice(); { const i = LIST.findIndex(x => x[0] === "visp"); LIST.splice(i + 1, 0, ...pamRows); }
+    const arList = arAllFor(model), LIST = arList.slice(); { const i = LIST.findIndex(x => x[0] === "visp"); LIST.splice(i + 1, 0, ...pamRows); }
     let onIdx = 0, vDone = 0;
     const vizRow = (S, si) => {   // vizualizāciju lapa sarakstā: ķeksis (ieslēgt/izslēgt), numurs, nosaukums, ▲ ▼ pārbīde, × dzēst
       const lb = document.createElement("label"), cb = document.createElement("input"), nb = document.createElement("b"), sp = document.createElement("span");
@@ -5016,7 +5064,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       cb.type = "checkbox"; cb.checked = isPam ? !!(PPa && PPa.ar) : !off.includes(k);
       if (cb.checked) { flushViz(onIdx); onIdx++; } nb.textContent = cb.checked ? "AR-" + (++no) : "–"; sp.textContent = t; if (!cb.checked) lb.className = "off";
       if (isPam) { cb.onchange = () => { const n = clone(model); pamPP(n).ar = cb.checked; commit(n); syncAr(); }; lb.append(cb, nb, sp); $("arParts").append(lb); return; }
-      cb.onchange = () => { const n = clone(model), a = n.projekts.ar; a.off = AR_ALL.map(x => x[0]).filter(x => x === k ? !cb.checked : (a.off || []).includes(x)); if (a.off.length === AR_ALL.length) { cb.checked = true; return; } commit(n); syncAr(); };
+      cb.onchange = () => { const n = clone(model), a = n.projekts.ar; a.off = arList.map(x => x[0]).filter(x => x === k ? !cb.checked : (a.off || []).includes(x)); if (a.off.length === arList.length) { cb.checked = true; return; } commit(n); syncAr(); };
       lb.append(cb, nb, sp); $("arParts").append(lb);
     });
     flushViz(1e9);   // vizualizāciju lapas, kas ir pēc visām parastajām
