@@ -277,7 +277,19 @@
       const mw = m === "cab" ? left / ncab : KMOD[m] * k;
       if (mw < 1) return;
       if (m === "cab") { R(cx, y, mw, h, { sw: 3 }); if (!noDash) Ln(cx, y + h - 30, cx + mw, y + h - 30, { dash: 1, sw: 2 }); }
-      else if (m === "fridge") { R(cx, y, mw, h, { sw: 3 }); Ln(cx, y, cx + mw, y + h, { sw: 2 }); Ln(cx + mw, y, cx, y + h, { sw: 2 }); }
+      else if (m === "fridge") {
+        R(cx, y, mw, h, { sw: 3 });
+        const sx = cx + mw / 2, sy = y + h / 2, sr = Math.min(mw, h) * 0.27, arm = sr * 0.34;
+        for (let a = 0; a < 3; a++) {
+          const t = a * Math.PI / 3, dx = Math.cos(t), dy = Math.sin(t);
+          Ln(sx - dx * sr, sy - dy * sr, sx + dx * sr, sy + dy * sr, { sw: 1.8 });
+          for (const end of [-1, 1]) for (const side of [-1, 1]) {
+            const bx = sx + dx * sr * 0.62 * end, by = sy + dy * sr * 0.62 * end;
+            const bt = t + (end < 0 ? Math.PI : 0) + Math.PI + side * Math.PI / 4;
+            Ln(bx, by, bx + Math.cos(bt) * arm, by + Math.sin(bt) * arm, { sw: 1.8 });
+          }
+        }
+      }
       else if (m === "dish") { R(cx, y, mw, h, { sw: 3 }); R(cx + 40, y + 40, mw - 80, h - 80, { rx: 10, sw: 2.5 }); Ln(cx + 80, y + h - 90, cx + mw - 80, y + h - 90, { sw: 3 }); Ci(cx + mw / 2, y + h / 2 - 20, 90, { sw: 2 }); }
       else if (/^sink/.test(m)) {
         R(cx, y, mw, h, { sw: 3 });

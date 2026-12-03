@@ -1833,7 +1833,18 @@
     const ln = (u0, v0, u1, v1) => { const a = toW(t, u0, v0), b = toW(t, u1, v1); mk(g, "line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: "#2266d8", "stroke-width": sw1 }); };
     const rc = (u0, v0, rw, rh) => { const ps = [[u0, v0], [u0 + rw, v0], [u0 + rw, v0 + rh], [u0, v0 + rh]].map(([a, b]) => toW(t, a, b)); mk(g, "polygon", { points: poly(ps), fill: "none", stroke: "#2266d8", "stroke-width": sw1 }); };
     const ci = (u0, v0, rad) => { const c = toW(t, u0, v0); mk(g, "circle", { cx: c[0], cy: c[1], r: rad, fill: "none", stroke: "#2266d8", "stroke-width": sw1 }); };
-    if (r.mod === "fridge") { ln(0, 0, mw, mh); ln(mw, 0, 0, mh); }
+    if (r.mod === "fridge") {
+      const sx = mw / 2, sy = mh / 2, sr = Math.min(mw, mh) * 0.27, arm = sr * 0.34;
+      for (let a = 0; a < 3; a++) {
+        const t = a * Math.PI / 3, dx = Math.cos(t), dy = Math.sin(t);
+        ln(sx - dx * sr, sy - dy * sr, sx + dx * sr, sy + dy * sr);
+        for (const end of [-1, 1]) for (const side of [-1, 1]) {
+          const bx = sx + dx * sr * 0.62 * end, by = sy + dy * sr * 0.62 * end;
+          const bt = t + (end < 0 ? Math.PI : 0) + Math.PI + side * Math.PI / 4;
+          ln(bx, by, bx + Math.cos(bt) * arm, by + Math.sin(bt) * arm);
+        }
+      }
+    }
     else if (r.mod === "dish") { rc(45, 45, mw - 90, mh - 90); ci(mw / 2, mh / 2 - 20, Math.min(85, mw * 0.16)); }
     else if (/^sink/.test(r.mod)) { rc(40, 50, mw - 80, mh - 100); rc(70, 95, Math.max(120, mw * 0.46), mh - 170); ln(mw * 0.35, 55, mw * 0.35, 140); }
     else if (/^hob/.test(r.mod)) {
