@@ -775,10 +775,11 @@ function monoProfileRoof(g, N, span, FAS, vt, GUT, side) {
   const u = s => N.sd > 0 ? s : span - s, top = s => N.lo + s * N.tn + N.th, P = (x, z) => `${x},${-z}`;
   const sL = -N.oL, sH = span + N.oH, PKH = typeof mmParkHex === "function" ? mmParkHex(side) : null;
   el("polygon", { points: [P(u(sL), top(sL)), P(u(sH), top(sH)), P(u(sH), top(sH) - N.th), P(u(sL), top(sL) - N.th)].join(" "), fill: PKH || (FAS ? "#F2F0EA" : "#4a5055"), stroke: C.ink, "stroke-width": 12 }, g);
-  if (FAS) el("polygon", { points: [P(u(sL) - 20 * N.sd, top(sL) + 5), P(u(sH) + 20 * N.sd, top(sH) + 5), P(u(sH) + 20 * N.sd, top(sH) - 60), P(u(sL) - 20 * N.sd, top(sL) - 60)].join(" "), fill: "#4a5055", stroke: C.ink, "stroke-width": 12 }, g);
-  const ue = u(sL), sg = ue < span / 2 ? -1 : 1, zt = top(sL) - N.th + 30;   // notekas šķērsgriezums pie zemākās malas
+  // Vējmala gala skatā ir tikai plāna skārda kontūrlīnija.
+  if (FAS) el("polyline", { points: [P(u(sL) - 20 * N.sd, top(sL) - 8), P(u(sH) + 20 * N.sd, top(sH) - 8)].join(" "), fill: "none", stroke: "#4a5055", "stroke-width": 12, "stroke-linecap": "square" }, g);
+  const ue = u(sL), sg = ue < span / 2 ? -1 : 1, zt = top(sL) - N.th - 70;   // notekas šķērsgriezums pie zemākās malas
   // Notekcaurule šajā gala profilā netiek zīmēta kā vertikāla līnija.
-  el("path", { d: `M ${ue} ${-zt} H ${ue + sg * 160} A 80 80 0 0 ${sg < 0 ? 0 : 1} ${ue} ${-zt} Z`, fill: GUT, stroke: C.ink, "stroke-width": 10 }, g);
+  el("path", { d: `M ${ue} ${-zt} H ${ue + sg * 180} A 90 90 0 0 ${sg < 0 ? 0 : 1} ${ue} ${-zt} Z`, fill: GUT, stroke: C.ink, "stroke-width": 12 }, g);
 }
 function elevation(parent, v, side, opt = { levels: true }) {
   const g = el("g", {}, parent);
