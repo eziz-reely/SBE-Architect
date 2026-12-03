@@ -774,12 +774,10 @@ function parapetCap(g, N, span) {
 function monoProfileRoof(g, N, span, FAS, vt, GUT, side) {
   const u = s => N.sd > 0 ? s : span - s, top = s => N.lo + s * N.tn + N.th, P = (x, z) => `${x},${-z}`;
   const sL = -N.oL, sH = span + N.oH, PKH = typeof mmParkHex === "function" ? mmParkHex(side) : null;
-  el("polygon", { points: [P(u(sL), top(sL)), P(u(sH), top(sH)), P(u(sH), top(sH) - vt), P(u(sL), top(sL) - vt)].join(" "), fill: PKH || (FAS ? "#F2F0EA" : "#4a5055"), stroke: C.ink, "stroke-width": 12 }, g);
+  el("polygon", { points: [P(u(sL), top(sL)), P(u(sH), top(sH)), P(u(sH), top(sH) - N.th), P(u(sL), top(sL) - N.th)].join(" "), fill: PKH || (FAS ? "#F2F0EA" : "#4a5055"), stroke: C.ink, "stroke-width": 12 }, g);
   if (FAS) el("polygon", { points: [P(u(sL) - 20 * N.sd, top(sL) + 5), P(u(sH) + 20 * N.sd, top(sH) + 5), P(u(sH) + 20 * N.sd, top(sH) - 60), P(u(sL) - 20 * N.sd, top(sL) - 60)].join(" "), fill: "#4a5055", stroke: C.ink, "stroke-width": 12 }, g);
-  const ue = u(sL), sg = ue < span / 2 ? -1 : 1, uc = ue + sg * 70, uw = sg < 0 ? -90 : span + 90, zt = top(sL) - 70;   // pusapaļa tekne zemajā malā
-  const d = `M ${uc} ${-(zt - 40)} L ${uc} ${-(zt - 260)} L ${uw} ${-(zt - 700)} L ${uw} ${150}`;
-  el("path", { d, fill: "none", stroke: C.ink, "stroke-width": 98, "stroke-linejoin": "round" }, g);
-  el("path", { d, fill: "none", stroke: GUT, "stroke-width": 80, "stroke-linejoin": "round" }, g);
+  const ue = u(sL), sg = ue < span / 2 ? -1 : 1, zt = top(sL) - N.th + 30;   // notekas šķērsgriezums pie zemākās malas
+  // Notekcaurule šajā gala profilā netiek zīmēta kā vertikāla līnija.
   el("path", { d: `M ${ue} ${-zt} H ${ue + sg * 160} A 80 80 0 0 ${sg < 0 ? 0 : 1} ${ue} ${-zt} Z`, fill: GUT, stroke: C.ink, "stroke-width": 10 }, g);
 }
 function elevation(parent, v, side, opt = { levels: true }) {
