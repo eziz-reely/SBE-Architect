@@ -265,6 +265,22 @@
   const ksink = (x, y, w = 800, h = 520, kind = "sink", o) => drawKSink(x, y, w, h, kind, o, false);
   // ---------- virtuves virsma ar tehniku: moduļi pa kreisi uz labi (ledusskapis, izlietne, trauku mašīna, plīts virsma 2/4 riņķi), pārējais ir skapīši; aizmugure pret sienu ("n") ----------
   const KMOD = { fridge: 600, sink: 800, sink1: 550, sink1w: 700, sink2: 850, sink15d: 950, sink2d: 1150, dish: 600, hob2: 450, hob4: 600 };
+  // Tehniska sešu staru sniegpārsliņa ledusskapim (ArchiCAD tipa plāna apzīmējums).
+  const mmSnowflake = (cx, cy, size) => {
+    const r = size * 0.34, branch = r * 0.28;
+    for (let i = 0; i < 3; i++) {
+      const a = i * Math.PI / 3, dx = Math.cos(a) * r, dy = Math.sin(a) * r;
+      Ln(cx - dx, cy - dy, cx + dx, cy + dy, { sw: 2.5 });
+      for (const sign of [-1, 1]) {
+        const ex = cx + sign * dx * 0.58, ey = cy + sign * dy * 0.58;
+        const radial = a + (sign < 0 ? Math.PI : 0);
+        for (const side of [-1, 1]) {
+          const ba = radial + side * 0.82;
+          Ln(ex, ey, ex + Math.cos(ba) * branch, ey + Math.sin(ba) * branch, { sw: 2.2 });
+        }
+      }
+    }
+  };
   const kRun = (x, y, w, h, order0, o, tr, noDash) => {
     if (w < 1) return;
     const i0 = F.length;
@@ -279,16 +295,8 @@
       if (m === "cab") { R(cx, y, mw, h, { sw: 3 }); if (!noDash) Ln(cx, y + h - 30, cx + mw, y + h - 30, { dash: 1, sw: 2 }); }
       else if (m === "fridge") {
         R(cx, y, mw, h, { sw: 3 });
-        const sx = cx + mw / 2, sy = y + h / 2, sr = Math.min(mw, h) * 0.27, arm = sr * 0.34;
-        for (let a = 0; a < 3; a++) {
-          const t = a * Math.PI / 3, dx = Math.cos(t), dy = Math.sin(t);
-          Ln(sx - dx * sr, sy - dy * sr, sx + dx * sr, sy + dy * sr, { sw: 1.8 });
-          for (const end of [-1, 1]) for (const side of [-1, 1]) {
-            const bx = sx + dx * sr * 0.62 * end, by = sy + dy * sr * 0.62 * end;
-            const bt = t + (end < 0 ? Math.PI : 0) + Math.PI + side * Math.PI / 4;
-            Ln(bx, by, bx + Math.cos(bt) * arm, by + Math.sin(bt) * arm, { sw: 1.8 });
-          }
-        }
+        // Ledusskapja korpuss ar tehnisku sniegpārsliņas apzīmējumu.
+        mmSnowflake(cx + mw / 2, y + h / 2, Math.min(mw, h));
       }
       else if (m === "dish") { R(cx, y, mw, h, { sw: 3 }); R(cx + 40, y + 40, mw - 80, h - 80, { rx: 10, sw: 2.5 }); Ln(cx + 80, y + h - 90, cx + mw - 80, y + h - 90, { sw: 3 }); Ci(cx + mw / 2, y + h / 2 - 20, 90, { sw: 2 }); }
       else if (/^sink/.test(m)) {
@@ -356,7 +364,10 @@
     else if (k === "plaukts") { const n = Math.max(2, Math.round(w / 400)); for (let i = 1; i < n; i++) Ln(x + w * i / n, y, x + w * i / n, y + h, { sw: 2.5 }); Ln(x, y + 30, x + w, y + 30, { sw: 2.5 }); }
     else if (k === "zgalds") { R(x + 50, y + 50, w - 100, h - 100, { rx: 8, sw: 2.5 }); }
     else if (k === "tvgalds") { Ln(x, y + h - 40, x + w, y + h - 40, { sw: 2.5 }); const n = Math.max(2, Math.round(w / 550)); for (let i = 1; i < n; i++) Ln(x + w * i / n, y + h - 40, x + w * i / n, y + h, { sw: 2.5 }); }
-    else if (k === "ledus") { Ln(x, y, x + w, y + h, { sw: 2 }); Ln(x + w, y, x, y + h, { sw: 2 }); Ln(x + 40, y + h + 22, x + w * .45, y + h + 22, { sw: 5 }); }
+    else if (k === "ledus") {
+      // Atsevišķā ledusskapja simbols ar tehnisku sniegpārsliņu.
+      mmSnowflake(cx, cy, m);
+    }
     else if (k === "tmasina") { R(x + 40, y + 40, w - 80, h - 80, { rx: 10, sw: 2.5 }); Ci(cx, cy - 20, Math.min(90, m * .16), { sw: 2 }); Ln(x + 80, y + h - 90, x + w - 80, y + h - 90, { sw: 3 }); }
     else if (k === "plits") { const r = m * .15; [[.28, .28, 1.1], [.72, .28, .85], [.28, .72, .85], [.72, .72, 1.1]].forEach(([a, b, q]) => { Ci(x + w * a, y + h * b, r * q, { sw: 3 }); Ci(x + w * a, y + h * b, r * q * .5, { sw: 2 }); }); }
     else if (k === "vanna") { R(x + 70, y + 70, w - 140, h - 140, { rx: Math.min(260, (h - 140) / 2), sw: 3 }); Ci(x + 230, cy, 28, { sw: 2.5 }); Ci(x + 110, cy, 22, { sw: 2.5 }); }
