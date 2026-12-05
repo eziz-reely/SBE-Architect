@@ -774,12 +774,20 @@ function parapetCap(g, N, span) {
 function monoProfileRoof(g, N, span, FAS, vt, GUT, side) {
   const u = s => N.sd > 0 ? s : span - s, top = s => N.lo + s * N.tn + N.th, P = (x, z) => `${x},${-z}`;
   const sL = -N.oL, sH = span + N.oH, PKH = typeof mmParkHex === "function" ? mmParkHex(side) : null;
-  el("polygon", { points: [P(u(sL), top(sL)), P(u(sH), top(sH)), P(u(sH), top(sH) - N.th), P(u(sL), top(sL) - N.th)].join(" "), fill: PKH || (roofSeams() ? "#40464b" : "url(#shingle)"), stroke: C.ink, "stroke-width": 12 }, g);
-  // Vējmala gala skatā ir tikai plāna skārda kontūrlīnija.
-  if (FAS) el("polyline", { points: [P(u(sL) - 20 * N.sd, top(sL) - 8), P(u(sH) + 20 * N.sd, top(sH) - 8)].join(" "), fill: "none", stroke: "#4a5055", "stroke-width": 12, "stroke-linecap": "square" }, g);
-  const ue = u(sL), sg = ue < span / 2 ? -1 : 1, zt = top(sL) - vt - 10;   // notekas šķērsgriezums pie zemākās malas
-  // Notekcaurule šajā gala profilā netiek zīmēta kā vertikāla līnija.
-  el("path", { d: `M ${ue} ${-zt} H ${ue + sg * 180} A 90 90 0 0 ${sg < 0 ? 0 : 1} ${ue} ${-zt} Z`, fill: GUT, stroke: C.ink, "stroke-width": 12 }, g);
+  const NOT = s => !(window.AR && AR.projekts && AR.projekts.notekas && AR.projekts.notekas[s] === false);
+  const Mf = (ROOF.mono || {}).fall || "", gOn = !Mf || NOT(Mf), pOn = !Mf || (NOT(Mf[0] + side[0]) && NOT(side[0] + Mf[0]));
+  el("polygon", { points: [P(u(sL), top(sL)), P(u(sH), top(sH)), P(u(sH), top(sH) - vt), P(u(sL), top(sL) - vt)].join(" "), fill: PKH || (FAS ? "#F2F0EA" : "#4a5055"), stroke: C.ink, "stroke-width": 12 }, g);
+  if (FAS) el("polygon", { points: [P(u(sL) - 20 * N.sd, top(sL) + 5), P(u(sH) + 20 * N.sd, top(sH) + 5), P(u(sH) + 20 * N.sd, top(sH) - 60), P(u(sL) - 20 * N.sd, top(sL) - 60)].join(" "), fill: "#4a5055", stroke: C.ink, "stroke-width": 12 }, g);
+  const ue = u(sL), sg = ue < span / 2 ? -1 : 1, uc = ue + sg * 70, uw = ue < span / 2 ? -90 : span + 90, zt = top(sL) - (FAS ? 70 : 90);   // notekas šķērsgriezums un notekcaurule pie zemākās malas
+  if (pOn) {
+    const zEnd = 50 - ROOF.plinth, gn = Math.abs(uc - uw) > 160, zk = Math.min(zt - 260, N.lo - 160), px = gn ? uw : uc;
+    const d = gn ? `M ${uc} ${-(zt - 40)} L ${uc} ${-zk} L ${uw} ${-(zk - Math.abs(uc - uw))} L ${uw} ${-zEnd}` : `M ${uc} ${-(zt - 40)} L ${uc} ${-zEnd}`;
+    el("path", { d, fill: "none", stroke: C.ink, "stroke-width": 118, "stroke-linejoin": "round", "data-keep": 1 }, g);
+    el("path", { d, fill: "none", stroke: GUT, "stroke-width": 100, "stroke-linejoin": "round", "data-keep": 1 }, g);
+    el("line", { x1: px - sg * 22, y1: -((gn ? zk - Math.abs(uc - uw) : zt) - 80), x2: px - sg * 22, y2: -zEnd - 20, stroke: "rgba(255,255,255,.22)", "stroke-width": 8 }, g);
+    for (let z = 600; z < (gn ? zk - Math.abs(uc - uw) : zt) - 600; z += 1100) el("rect", { x: px - 65, y: -z - 25, width: 130, height: 50, fill: "#24282b", stroke: "#000", "stroke-width": 5 }, g);
+  }
+  if (gOn) el("path", { d: `M ${ue} ${-zt} H ${ue + sg * 180} A 90 90 0 0 ${sg < 0 ? 0 : 1} ${ue} ${-zt} Z`, fill: GUT, stroke: C.ink, "stroke-width": 10 }, g);
 }
 function elevation(parent, v, side, opt = { levels: true }) {
   const g = el("g", {}, parent);
@@ -815,7 +823,7 @@ function elevation(parent, v, side, opt = { levels: true }) {
   el("line", { x1: -1600, y1: ROOF.plinth, x2: span + 1600, y2: ROOF.plinth, stroke: C.ink, "stroke-width": 45, "data-keep": 1 }, g);
 
   // wall cladding
-  const wallPoly = LP ? [P(0, -fT), P(span, -fT), ...LP.wall.slice().reverse().map(q => P(q[0], q[1]))] : MN && MN.par ? parapetWall(MN, span, fT, P) : MN && MN.role === "prof" ? [P(0, -fT), P(span, -fT), P(span, MN.zw(span)), P(0, MN.zw(0))] : gable ? [P(0, -fT), P(span, -fT), P(span, roofTopW), P(span / 2, ridgeTop), P(0, roofTopW)] : [P(0, -fT), P(span, -fT), P(span, FAS ? eEdge : eEdge + thV - 20), P(0, FAS ? eEdge : eEdge + thV - 20)];
+  const wallPoly = LP ? [P(0, -fT), P(span, -fT), ...LP.wall.slice().reverse().map(q => P(q[0], q[1]))] : MN && MN.par ? parapetWall(MN, span, fT, P) : MN && MN.role === "prof" ? [P(0, -fT), P(span, -fT), P(span, MN.zw(span) + MN.th - (FAS ? vt - 10 : 20)), P(0, MN.zw(0) + MN.th - (FAS ? vt - 10 : 20))] : gable ? [P(0, -fT), P(span, -fT), P(span, roofTopW), P(span / 2, ridgeTop), P(0, roofTopW)] : [P(0, -fT), P(span, -fT), P(span, FAS ? eEdge : eEdge + thV - 20), P(0, FAS ? eEdge : eEdge + thV - 20)];
   const wid = "wall-" + side + "-" + Math.random().toString(36).slice(2, 7);
   el("polygon", { points: wallPoly.join(" ") }, el("clipPath", { id: wid }, g));
   boards(el("g", { "clip-path": `url(#${wid})` }, g), 0, span, -(gable || LP || (MN && (MN.role === "prof" || MN.par)) ? ridgeTop : (FAS ? eEdge : eEdge + thV - 20)), fT, side.length);
