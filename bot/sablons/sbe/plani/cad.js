@@ -775,7 +775,8 @@ function monoProfileRoof(g, N, span, FAS, vt, GUT, side) {
   const u = s => N.sd > 0 ? s : span - s, top = s => N.lo + s * N.tn + N.th, P = (x, z) => `${x},${-z}`;
   const sL = -N.oL, sH = span + N.oH, PKH = typeof mmParkHex === "function" ? mmParkHex(side) : null;
   const NOT = s => !(window.AR && AR.projekts && AR.projekts.notekas && AR.projekts.notekas[s] === false);
-  const Mf = (ROOF.mono || {}).fall || "", gOn = !Mf || NOT(Mf), pOn = !Mf || (NOT(Mf[0] + side[0]) && NOT(side[0] + Mf[0]));
+  const opp = { north: "south", south: "north", east: "west", west: "east" }[side] || side, pk = (a, b) => (a === "north" || a === "south") ? a[0] + b[0] : b[0] + a[0];
+  const Mf = (ROOF.mono || {}).fall || "", gOn = !Mf || NOT(Mf), pOn = !Mf || NOT(pk(Mf, side)) || NOT(pk(Mf, opp));
   el("polygon", { points: [P(u(sL), top(sL)), P(u(sH), top(sH)), P(u(sH), top(sH) - vt), P(u(sL), top(sL) - vt)].join(" "), fill: PKH || (FAS ? "#F2F0EA" : "#4a5055"), stroke: C.ink, "stroke-width": 12 }, g);
   if (FAS) el("polygon", { points: [P(u(sL) - 20 * N.sd, top(sL) + 5), P(u(sH) + 20 * N.sd, top(sH) + 5), P(u(sH) + 20 * N.sd, top(sH) - 60), P(u(sL) - 20 * N.sd, top(sL) - 60)].join(" "), fill: "#4a5055", stroke: C.ink, "stroke-width": 12 }, g);
   const ue = u(sL), sg = ue < span / 2 ? -1 : 1, uc = ue + sg * 70, uw = ue < span / 2 ? -90 : span + 90, zt = top(sL) - (FAS ? 70 : 90);   // notekas šķērsgriezums un notekcaurule pie zemākās malas

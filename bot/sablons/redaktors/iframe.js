@@ -256,16 +256,22 @@
         const a = s === "north" || s === "south" ? q.x : q.y, l = s === "north" || s === "south" ? q.w : q.d, u0 = Math.min(mapU(s, a), mapU(s, a + l)), u1 = Math.max(mapU(s, a), mapU(s, a + l));
         out.push({ k: "post", i, lv: "main", b: [u0, -postTop(s, q, u0, u1), u1, 0], pad: 30, side: s });
       });
-      const NT = ((X.projekts || {}).notekas || {});
-      // notekas un notekcaurules: katra atsevišķi (north/south = noteka, nw/ne/sw/se = caurule stūrī)
-      const ez = (X.jumts && X.jumts.eave) || 2600, sp = span(s), on = key => NT[key] !== false, gut = (key, b) => { if (on(key)) out.push({ k: "gut", i: key, lv: "main", b, pad: 30, side: s }); };
-      if (s === "north" || s === "south") {
+      const NT = ((X.projekts || {}).notekas || {}), J = X.jumts || {};
+      const mf = (J.forma === "vienslipa" || J.forma === "parapets") ? (["north", "south", "east", "west"].includes(J.krit) ? J.krit : "south") : null;
+      const oppOf = { north: "south", south: "north", east: "west", west: "east" }, pkOf = (a, b) => (a === "north" || a === "south") ? a[0] + b[0] : b[0] + a[0];
+      // notekas un notekcaurules: katra atsevišķi (north/south = noteka, nw/ne/sw/se = caurule stūrī); sānskatā redzama arī tālākā caurule, ja tuvākā nodzēsta
+      const ez = J.eave || 2600, sp = span(s), on = key => NT[key] !== false, gut = (key, b) => { if (on(key)) out.push({ k: "gut", i: key, lv: "main", b, pad: 30, side: s }); };
+      if (mf ? s === mf : (s === "north" || s === "south")) {
         gut(s, [-120, -(ez + 330), sp + 120, -(ez - 120)]);
-        [180, sp - 180].forEach(u0 => { const k0 = s[0] + (s === "north" ? (u0 < sp / 2 ? "e" : "w") : (u0 < sp / 2 ? "w" : "e")), u = (((X.projekts || {}).notekas_u || {})[k0]) ?? u0; gut(k0, [u - 90, -(ez - 120), u + 90, 250]); });   // caurules pozīciju var pārbīdīt (notekas_u)
-      } else [-1, 1].forEach(sd => {
-        const LS = s === "west" ? (sd < 0 ? "north" : "south") : (sd < 0 ? "south" : "north"), ue = sd < 0 ? 0 : sp, uc = ue + sd * 70;
+        const ends = s === "north" ? ["east", "west"] : s === "south" ? ["west", "east"] : s === "east" ? ["south", "north"] : ["north", "south"];
+        [180, sp - 180].forEach((u0, idx) => { const k0 = pkOf(s, ends[idx]), u = (((X.projekts || {}).notekas_u || {})[k0]) ?? u0; gut(k0, [u - 90, -(ez - 120), u + 90, 250]); });   // caurules pozīciju var pārbīdīt (notekas_u)
+      } else if (!mf || s !== oppOf[mf]) [-1, 1].forEach(sd => {
+        const LS = s === "west" ? (sd < 0 ? "north" : "south") : s === "east" ? (sd < 0 ? "south" : "north") : s === "south" ? (sd < 0 ? "west" : "east") : (sd < 0 ? "east" : "west");
+        if (mf && LS !== mf) return;
+        const ov_ = ((X.projekts || {}).ov_side || {})[LS] ?? (J.ov || 0), ue = sd < 0 ? -ov_ : sp + ov_, uc = ue + sd * 70, uw = sd < 0 ? -90 : sp + 90, px = Math.abs(uc - uw) > 160 ? uw : uc;
         gut(LS, sd < 0 ? [ue - 170, -(ez + 330), ue + 10, -(ez - 40)] : [ue - 10, -(ez + 330), ue + 170, -(ez - 40)]);
-        gut(LS[0] + s[0], [uc - 80, -(ez - 40), uc + 80, 250]);
+        const pk0 = pkOf(LS, s), pk1 = pkOf(LS, oppOf[s]);
+        gut(on(pk0) ? pk0 : pk1, [px - 80, -(ez - 40), px + 80, 250]);
       });
       (X.doors || []).forEach((d, i) => {   // visas ārdurvis savā fasādē (klikšķis atlasa, panelī stils)
         const od = window.mmOutDoor ? window.mmOutDoor(X, d) : d.entry, sd = window.mmWinSide ? window.mmWinSide(X, d) : "south";
