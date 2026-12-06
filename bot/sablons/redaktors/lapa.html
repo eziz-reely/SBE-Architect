@@ -2560,6 +2560,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       const q = Object.assign({}, n.projekts.palodzes_prof); if (v === "nav") q.on = false; else delete q.on;
       if (Object.keys(q).length) n.projekts.palodzes_prof = q; else delete n.projekts.palodzes_prof; }, "Palodzes profils zem logiem visai mājai (arī sadaļā Materiāli)");
   }
+  let zonePoly = false;   // telpas kontūra maiņas veids: false = taisnstūris, true = polilīnija
   function toolOpt() {
     const box = $("toolOpt"); if (!box) return;
     { const cur = onBtn ? OPENB.indexOf(onBtn) : -1, g = cur >= 0 ? grpOf(cur) : null;
@@ -2611,6 +2612,16 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       box.appendChild(mk2("Piesaiste", "ta")); sw([["fasade", "Pa fasādi", "Ass uz fasādes ārmalas"], ["c24", "C24 ārējā mala", "Ass uz C24 karkasa ārmalas, " + axOff("c24") + " mm no fasādes"], ["brivi", "Brīvi", "Ass jebkurā vietā, pielīp tikai pie ārsienas, terases malas un esošām asīm; ar peli precīzi gar terases ārmalu"]], "snap");
       box.appendChild(mk2("Klikšķis plānā: pielīp ārsienai, terasei un esošām asīm", "ta")); return;
     }
+    if (placing && placing.t === "zone" && placing.redo != null) {   // telpas kontūra maiņa: taisnstūris (2 klikšķi) vai polilīnija
+      box.hidden = false; box.textContent = ""; box.style.flexWrap = ""; box.style.rowGap = ""; box.style.paddingRight = "";
+      const mk2 = (txt, cls) => { const e = document.createElement("span"); e.textContent = txt; e.className = cls; return e; };
+      box.appendChild(mk2("Telpas kontūrs", "tn"));
+      [[false, "apbR", "Taisnstūris: divi klikšķi pretējos stūros"], [true, "apbP", "Polilīnija: klikšķi stūros, klikšķis pirmajā punktā noslēdz"]].forEach(([pl, ic, tt]) => {
+        const b = document.createElement("button"); b.type = "button"; b.title = tt; b.setAttribute("aria-label", tt); b.setAttribute("aria-pressed", String(!!placing.poly === pl)); b.className = !!placing.poly === pl ? "on" : ""; b.innerHTML = icon(ic);
+        b.onclick = () => { zonePoly = pl; placing.poly = pl; placing.p0 = null; placing.pts = []; $("hint").textContent = pl ? "Telpas kontūrs: klikšķi jaunajos stūros, klikšķis pirmajā punktā noslēdz. Esc atceļ." : "Telpas kontūrs: divi klikšķi pretējos stūros. Esc atceļ."; toFrame({ mmPlace: placing }); toolOpt(); }; box.appendChild(b); });
+      box.appendChild(mk2(placing.poly ? "Polilīnija" : "Taisnstūris", "ta"));
+      return;
+    }
     const wait = model.apbuve_wait, on = !!(placing && placing.t === "apbuve"), onLoftCard = !!(sel && sel.k === "stamp" && sel.lv === "loft");
     if (!(on || wait) && loftGhost && model.loft && !onLoftCard) {   // Ghost režīma ātrā josla mansarda paneļa labošanai un palīglīnijām (ja telpas kartīte jau nav atvērta)
       box.hidden = false; box.textContent = ""; box.style.flexWrap = ""; box.style.rowGap = ""; box.style.paddingRight = "";
@@ -2619,7 +2630,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       const bEd = mk2("button", "Rediģēt mansarda paneli"); bEd.type = "button"; bEd.style.cssText = "width:auto;padding:0 10px"; bEd.title = "Izvēlas mansarda paneli un parāda tā velkamās malas (pielīp 1. stāva starpsienām)";
       bEd.onclick = () => { endPlace(); if (moveOn) setMove(false); toFrame({ mmEditLoft: true }); };
       const bCt = mk2("button", "Mainīt kontūru"); bCt.type = "button"; bCt.style.cssText = "width:auto;padding:0 10px"; bCt.title = "Pārzīmē mansarda paneļa kontūru (taisnleņķa polilīnija ar pielipšanu pie 1. stāva starpsienām)";
-      bCt.onclick = () => { const idx = (model.loft.rooms || []).findIndex(rm => !rm.void && rm.r && rm.r.length); if (idx < 0) return; endPlace(); if (moveOn) setMove(false); placing = { t: "zone", poly: true, redo: idx, lv: "loft" }; $("hint").textContent = "Mansarda kontūrs: klikšķi jaunajos stūros (pielīp 1. stāva starpsienām), klikšķis pirmajā punktā noslēdz. Esc atceļ."; toFrame({ mmPlace: placing }); railSync(); };
+      bCt.onclick = () => { const idx = (model.loft.rooms || []).findIndex(rm => !rm.void && rm.r && rm.r.length); if (idx < 0) return; endPlace(); if (moveOn) setMove(false); placing = { t: "zone", poly: zonePoly, redo: idx, lv: "loft" }; toolOpt(); $("hint").textContent = "Mansarda kontūrs: klikšķi jaunajos stūros (pielīp 1. stāva starpsienām), klikšķis pirmajā punktā noslēdz. Esc atceļ."; toFrame({ mmPlace: placing }); railSync(); };
       const bGd = mk2("button", "Palīglīnijas no 1. stāva"); bGd.type = "button"; bGd.style.cssText = "width:auto;padding:0 10px"; bGd.title = "Pievieno palīglīnijas mansarda plānā pa visām 1. stāva starpsienām";
       bGd.onclick = () => toFrame({ mmGhostGuides: true });
       const bOff = mk2("button", "Izslēgt"); bOff.type = "button"; bOff.style.cssText = "width:auto;padding:0 10px"; bOff.onclick = () => toggleGhost(false);
@@ -4396,8 +4407,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       if (sel.lv === "loft" && !rm.void) { const bad = loftEdgeCheck(model, rm); sub.textContent += bad.length ? " · ⚠ mala nav uz 1. stāva starpsienas malas: " + bad.join(", ") : " · malas sakrīt ar 1. stāva starpsienu malām"; }
       g.append(field("Nosaukums", rm.n || "", (n, v) => { lvOf(n, sel).rooms[sel.i].n = v; }, "text", "full"));
       p.append(h, sub, g);
-      { const r = document.createElement("div"); r.className = "row", cb = document.createElement("button"); cb.type = "button"; cb.textContent = "Mainīt kontūru"; cb.title = "Uzzīmē telpas jauno kontūru (taisnleņķa polilīnija); atbrīvotā vieta pievienojas blakus telpai";
-        cb.onclick = () => { endPlace(); if (moveOn) setMove(false); placing = { t: "zone", poly: true, redo: sel.i, lv: sel.lv === "loft" ? "loft" : "main" }; $("hint").textContent = "Telpas kontūrs: klikšķi jaunajos stūros, klikšķis pirmajā punktā noslēdz. Esc atceļ."; toFrame({ mmPlace: placing }); railSync(); };
+      { const r = document.createElement("div"); r.className = "row", cb = document.createElement("button"); cb.type = "button"; cb.textContent = "Mainīt kontūru"; cb.title = "Uzzīmē telpas jauno kontūru: taisnstūris (2 klikšķi) vai taisnleņķa polilīnija (veidu maina augšējā joslā)";
+        cb.onclick = () => { endPlace(); if (moveOn) setMove(false); placing = { t: "zone", poly: zonePoly, redo: sel.i, lv: sel.lv === "loft" ? "loft" : "main" }; $("hint").textContent = zonePoly ? "Telpas kontūrs: klikšķi jaunajos stūros, klikšķis pirmajā punktā noslēdz. Esc atceļ." : "Telpas kontūrs: divi klikšķi pretējos stūros. Polilīniju izvēlies augšējā joslā. Esc atceļ."; toolOpt(); toFrame({ mmPlace: placing }); railSync(); };
         r.appendChild(cb);
         if (sel.lv === "loft") {
           const ab = document.createElement("button"); ab.type = "button"; ab.textContent = "+ Pievienot paneli"; ab.title = "Uzzīmē papildu mansarda paneli (piem., otrā mājas galā, atstājot vidu tukšu)";

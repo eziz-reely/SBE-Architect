@@ -91,7 +91,7 @@ def scan():
             except Exception:
                 continue
             P = m.get('projekts') or {}
-            rooms = [[round(v) for v in r[:4]] for rm in (m.get('rooms') or []) for r in (rm.get('r') or [])]   # r[4:] = sienu pielaides
+            rooms = [[round(v) for v in r[:4]] for rm in (m.get('rooms') or []) for r in (rm.get('r') or []) if r]   # r[4:] = sienu pielaides
             out.append({'key': key_of(dp), 'company': co, 'ckey': key_of(base), 'id': m.get('id', os.path.basename(dp)),
                         'folder': os.path.basename(dp),
                         'name': P.get('modela_nosaukums') or m.get('nosaukums') or m.get('id'),

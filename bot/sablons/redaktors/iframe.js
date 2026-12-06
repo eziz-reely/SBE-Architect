@@ -3289,7 +3289,7 @@
       if (bm != null) return { v: Math.round(bm * 10) / 10, hit: true, mid: true }; }
     return best != null ? { v: best, hit: true } : { v: r10(v), hit: false };
   }
-  function roomRects(X) { return (X.rooms || []).flatMap((rm, ri) => rm.r.map((q, qi) => ({ ri, qi, b: [q[0], q[1], q[0] + q[2], q[1] + q[3]] }))); }
+  function roomRects(X) { return (X.rooms || []).flatMap((rm, ri) => rm.r.map((q, qi) => q && { ri, qi, b: [q[0], q[1], q[0] + q[2], q[1] + q[3]] }).filter(Boolean)); }   // tukšus (null) taisnstūrus izlaiž
   // kādā taisnstūrī ies starpsiena (centrs c, no a līdz b) un kā to sadalīt
   function partitionSpec(X, vertical, c, a, b, th) {
     if (b < a) [a, b] = [b, a];
@@ -3314,6 +3314,7 @@
   }
   function addPartition(N, vertical, c, a, b, th) {
     const sp = partitionSpec(N, vertical, c, a, b, th); if (sp.err) return sp;
+    if (!sp.parts.length) return { err: "Starpsiena aizpilda visu taisnstūri." };   // citādi r[qi] = undefined un roomRects met kļūdu
     const rm = N.rooms[sp.e.ri], q = rm.r[sp.e.qi], cen = r => [r[0] + r[2] / 2, r[1] + r[3] / 2];
     rm.r[sp.e.qi] = sp.parts[0];
     if (sp.full && rm.r.length === 1 && sp.parts.length === 2) {   // pilna siena vienā taisnstūrī: otra puse kļūst par jaunu telpu
@@ -3718,7 +3719,7 @@
         if (x1 <= q[0] || x0 >= qx1 || y1 <= q[1] || y0 >= qy1) { out.push(q); return; }
         const ix0 = Math.max(x0, q[0]), ix1 = Math.min(x1, qx1), iy0 = Math.max(y0, q[1]), iy1 = Math.min(y1, qy1), A = (a, b, c, d) => c - a > 1 && d - b > 1 && out.push([a, b, +(c - a).toFixed(1), +(d - b).toFixed(1)]);
         A(q[0], q[1], qx1, iy0); A(q[0], iy1, qx1, qy1); A(q[0], iy0, ix0, iy1); A(ix1, iy0, qx1, iy1); }); rest = out; });
-      rest = rest.filter(q => q[2] > 1 && q[3] > 1);
+      rest = rest.filter(q => Math.min(q[2], q[3]) >= 400);   // sienas platuma atlikumi (piem., izgrieztas sienas posms) nekļūst par jaunu telpu: siena atjaunojas
       if (rest.length) {
         const vd = lvn === "loft" ? N.rooms.find((r, ri) => ri !== redo && r.void) : null;
         if (vd) {
