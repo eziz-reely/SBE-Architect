@@ -3289,7 +3289,7 @@
       if (bm != null) return { v: Math.round(bm * 10) / 10, hit: true, mid: true }; }
     return best != null ? { v: best, hit: true } : { v: r10(v), hit: false };
   }
-  function roomRects(X) { return (X.rooms || []).flatMap((rm, ri) => rm.r.map((q, qi) => ({ ri, qi, b: [q[0], q[1], q[0] + q[2], q[1] + q[3]] }))); }
+  function roomRects(X) { return (X.rooms || []).flatMap((rm, ri) => rm.r.map((q, qi) => q && { ri, qi, b: [q[0], q[1], q[0] + q[2], q[1] + q[3]] }).filter(Boolean)); }   // tukšus (null) taisnstūrus izlaiž
   // kādā taisnstūrī ies starpsiena (centrs c, no a līdz b) un kā to sadalīt
   function partitionSpec(X, vertical, c, a, b, th) {
     if (b < a) [a, b] = [b, a];
@@ -3314,6 +3314,7 @@
   }
   function addPartition(N, vertical, c, a, b, th) {
     const sp = partitionSpec(N, vertical, c, a, b, th); if (sp.err) return sp;
+    if (!sp.parts.length) return { err: "Starpsiena aizpilda visu taisnstūri." };   // citādi r[qi] = undefined un roomRects met kļūdu
     const rm = N.rooms[sp.e.ri], q = rm.r[sp.e.qi], cen = r => [r[0] + r[2] / 2, r[1] + r[3] / 2];
     rm.r[sp.e.qi] = sp.parts[0];
     if (sp.full && rm.r.length === 1 && sp.parts.length === 2) {   // pilna siena vienā taisnstūrī: otra puse kļūst par jaunu telpu
