@@ -3719,7 +3719,7 @@
         if (x1 <= q[0] || x0 >= qx1 || y1 <= q[1] || y0 >= qy1) { out.push(q); return; }
         const ix0 = Math.max(x0, q[0]), ix1 = Math.min(x1, qx1), iy0 = Math.max(y0, q[1]), iy1 = Math.min(y1, qy1), A = (a, b, c, d) => c - a > 1 && d - b > 1 && out.push([a, b, +(c - a).toFixed(1), +(d - b).toFixed(1)]);
         A(q[0], q[1], qx1, iy0); A(q[0], iy1, qx1, qy1); A(q[0], iy0, ix0, iy1); A(ix1, iy0, qx1, iy1); }); rest = out; });
-      rest = rest.filter(q => q[2] > 1 && q[3] > 1);
+      rest = rest.filter(q => Math.min(q[2], q[3]) >= 400);   // sienas platuma atlikumi (piem., izgrieztas sienas posms) nekļūst par jaunu telpu: siena atjaunojas
       if (rest.length) {
         const vd = lvn === "loft" ? N.rooms.find((r, ri) => ri !== redo && r.void) : null;
         if (vd) {
