@@ -6,6 +6,7 @@
     const VIEWS = [["S", "Fasāde S", 0], ["E", "Fasāde A", 90], ["N", "Fasāde Z", 180], ["W", "Fasāde R", 270],
       ["SE", "3/4 DA", 45], ["NE", "3/4 ZA", 135], ["NW", "3/4 ZR", 225], ["SW", "3/4 DR", 315]];
     const ATM = __MM_ATMOS__, KAR_SNAP = __MM_KAR3D__;
+    window.MM_KAR_SNAP = KAR_SNAP;
     function syncKar() { document.querySelectorAll("#v3mode button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.k === "1") === !!V.kar))); if ($("v3kBox")) $("v3kBox").hidden = !V.kar; }
     const ATM_KEYS = Object.keys(ATM);
     const CAM_H = 1600, ASPECT = 1.5, fovOf = mm => 2 * Math.atan(12 / mm) * 180 / Math.PI;

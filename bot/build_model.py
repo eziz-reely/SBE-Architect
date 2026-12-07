@@ -233,7 +233,7 @@ def _mm_extra(cad):
       const wx = wl === "w" ? x : wl === "e" ? x + w : cx, wy = wl === "n" ? y : wl === "s" ? y + d : cy;
       const trW = `translate(${wx.toFixed(1)} ${wy.toFixed(1)}) rotate(${rotW})`;
       const dy = Math.round(Math.max(76, Math.min(86, inD * 0.095))), dw = 48;
-      const dl = Math.round(Math.max(260, Math.min(900, L - 140, L * 0.72)));
+      const dl = Math.round(Math.max(260, Math.min(800, L - 140, L * 0.72)));   // līnijtraps plānos nedrīkst pārsniegt 800 mm
       R(x, y, w, d, { sw: 3.6, stroke: "#8c8c8c", dash: true });
       Ln(-L / 2, 0, -dl / 2, dy, { sw: 2.8, stroke: "#8a8a8a", tr: trW });
       Ln(L / 2, 0, dl / 2, dy, { sw: 2.8, stroke: "#8a8a8a", tr: trW });

@@ -1391,7 +1391,7 @@ def frame3d(m):
         else:
             continue
         pi = len(panels)
-        panels.append({'id': P.id, 'kind': P.kind, 'o': [_r(o[0]), _r(o[1])], 'd': [_r(dr[0]), _r(dr[1])], 'n': [_r(ni[0]), _r(ni[1])]})
+        panels.append({'id': P.id, 'kind': P.kind, 'o': [_r(o[0]), _r(o[1])], 'd': [_r(dr[0]), _r(dr[1])], 'n': [_r(ni[0]), _r(ni[1])], 'D': _r(P.D), 'L': _r(P.L)})
         for q in P.m:
             u0, u1, z0, z1, role = q['u0'], q['u1'], q['z0'], q['z1'], q['loma']
             if q.get('poly'):
@@ -1407,10 +1407,11 @@ def frame3d(m):
                 poly = [(u0, z0), (u1, z0), (u1, P.top_at(u1) - pl), (u0, P.top_at(u0) - pl)]
             else:
                 poly = [(u0, z0), (u1, z0), (u1, z1), (u0, z1)]
-            mem.append([pi, role, [[_r(a), _r(b)] for a, b in poly], _r(q['h']), q['nos']])   # 5. = detaļas nosaukums (SketchUp eksportam)
+            mem.append([pi, role, [[_r(a), _r(b)] for a, b in poly], _r(q['h']), q['nos'], int(q.get('sd') or 0)])   # 5. = nosaukums, 6. = pagrieztā statņa puse
     rafters, rafs = res['jumts']['rafs3d']
     DJ = res['DJ']
-    return {'id': res.get('id'), 'D': res['D'], 'DJ': DJ, 'B': B, 'paneli': panels, 'det': mem, 'spares': rafters, 'rafs': rafs, 'B2': B}
+    warn = [f'{P.id}: {w}' for P in res['paneli'] for w in P.warn]
+    return {'id': res.get('id'), 'D': res['D'], 'DJ': DJ, 'B': B, 'paneli': panels, 'det': mem, 'spares': rafters, 'rafs': rafs, 'B2': B, 'warn': warn}
 
 if __name__ == '__main__':
     if len(sys.argv) < 2:

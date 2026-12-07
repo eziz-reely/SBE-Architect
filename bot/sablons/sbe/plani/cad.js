@@ -180,12 +180,15 @@ function drawWalls(g, v, cid) {
     const s0 = Math.min(A[p], B[p]), s1 = Math.max(A[p] + A[q], B[p] + B[q]); A[p] = s0; A[q] = s1 - s0; walls.splice(j, 1); j = walls.length;
   }
   // redaktora saīsinātās starpsienas: [o, ass, no, līdz] izgriež sienas posmu, telpas nemainās
+  const cutBoxes = [];
   (v.wallCuts || []).forEach(([o, c, a, b]) => {
     for (let i = walls.length - 1; i >= 0; i--) {
       const wl = walls[i]; if (wl[4] !== o) continue;
       const vv = o === "v", [p, q, l, m] = vv ? [1, 3, 0, 2] : [0, 2, 1, 3];
       if (Math.abs(wl[l] + wl[m] / 2 - c) > 3) continue;
       const s0 = wl[p], s1 = wl[p] + wl[q]; if (b <= s0 || a >= s1) continue;
+      const ca = Math.max(s0, a), cb = Math.min(s1, b);
+      if (cb - ca > 1) cutBoxes.push(vv ? [wl[0], ca, wl[2], cb - ca, o] : [ca, wl[1], cb - ca, wl[3], o]);
       const parts = []; if (a > s0 + 1) parts.push([s0, a]); if (b < s1 - 1) parts.push([b, s1]);
       walls.splice(i, 1, ...parts.map(([u0, u1]) => { const n = wl.slice(); n[p] = u0; n[q] = u1 - u0; return n; }));
     }
@@ -229,6 +232,9 @@ function drawWalls(g, v, cid) {
   R.forEach(([x, y, w, h]) => el("rect", { x, y, width: w, height: h, fill: "none", stroke: C.line, "stroke-width": 2 * (8 + 14 * WL("inner")) }, g));
   // fills overlap by 8 mm: no anti-aliased hairline where two rectangles meet
   R.forEach(([x, y, w, h]) => el("rect", { x: x - 8, y: y - 8, width: w + 16, height: h + 16, fill: "#fff" }, g));
+  // izgrieztie starpsienu posmi (wallCuts): gala noslēga līnijas un tīra atvere starp blakus telpām
+  cutBoxes.forEach(([x, y, w, h]) => el("rect", { x, y, width: w, height: h, fill: "none", stroke: C.line, "stroke-width": 2 * 14 * WL("inner") }, g));
+  cutBoxes.forEach(([x, y, w, h, o]) => { const vv = o === "v"; el("rect", { x: vv ? x - 16 : x, y: vv ? y : y - 16, width: vv ? w + 32 : w, height: vv ? h : h + 32, fill: "#fff" }, g); });
   // a partition meeting the outer wall merges with it: no contour line across the joint, the hatching runs on
   { const pf = (typeof SOLID !== "undefined" && SOLID) || "#fff", SK = typeof SOLID !== "undefined" && SOLID;
     walls.forEach(wl => {

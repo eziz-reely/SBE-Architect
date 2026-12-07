@@ -8,7 +8,7 @@
   const r10 = v => Math.round(v / 10) * 10;
   const T = Math.min(...M.rooms.flatMap(r => r.r.map(q => q[0])));   // ārsienas biezums
   const SNAP = 60, MINR = 600, GWB = ED.gwBase || 0;                                       // mēbele pielīp sienai tuvāk par 150 mm; telpa ne šaurāka par 600 mm
-  let sel = ED.sel || null, drag = null, clip = ED.clip || null, pick = ED.pick || null, pickMode = !!(ED.pick && ED.pickOn), loftGhost = !!ED.loftGhost;   // pickMode: pēc Alt+klikšķa (paņemt) kursors = šļirce; loftGhost: 1. stāva starpsienas redzamas zem mansarda plāna
+  let sel = ED.sel || null, drag = null, clip = ED.clip || null, pick = ED.pick || null, pickMode = !!(ED.pick && ED.pickOn), loftGhost = !!ED.loftGhost, karGhost = !!ED.karGhost, karData = ED.karData || null;   // loftGhost: 1. stāva starpsienas mansardā; karGhost: 1. stāva karkass (statņi, kastes, ailu pielipšana)
   { const st = document.createElement("style"); st.textContent = "body{-webkit-user-select:none;user-select:none;touch-action:none}"; document.head.appendChild(st); }
 
   const sheet = () => document.querySelector("svg.a3");
@@ -721,6 +721,212 @@
       });
     }
   }
+  // ---- Karkasa Ghost (1. stāvs): C24 statņi, T/L pieslēguma kastes, ailu konflikti un pielipšana kastēm ----
+  function karLayerDims() {
+    let dExt = 145, off = 71;
+    try {
+      const s1 = typeof LAYERS === "function" && LAYERS("S1") && LAYERS("S1").layers;
+      if (Array.isArray(s1)) {
+        let o = 0;
+        for (const l of s1) {
+          const t = +l[1] || 0, kd = l[2] || "";
+          if (kd === "i" || (/^C24/i.test(String(l[0] || "")) && t >= 95)) { dExt = t; off = o; break; }
+          if (kd !== "n") o += t;
+        }
+      }
+    } catch (_) {}
+    return { dExt, off };
+  }
+  function karPlanGeom(X) {
+    X = X || M;
+    const B = 45, { dExt, off } = karLayerDims(), W = +X.W || 0, D = +X.D || 0;
+    const panels = [], boxes = [], studs = [], conflicts = [];
+    const pushBox = (o, c, lo, hi, u0, u1, kind) => {
+      if (u1 - u0 < 40) return;
+      if (boxes.some(b => b.o === o && Math.abs(b.c - c) < 40 && Math.abs(b.u0 - u0) < 25 && Math.abs(b.u1 - u1) < 25)) return;
+      boxes.push({ o, c: +c.toFixed(1), lo: +lo.toFixed(1), hi: +hi.toFixed(1), u0: +u0.toFixed(1), u1: +u1.toFixed(1), kind });
+    };
+    // 1) Ja ir svaigi karkass.py dati (karData no servera vai sākotnējā momentuzņēmuma), projicē reālās detaļas plānā
+    if (karData && Array.isArray(karData.paneli) && Array.isArray(karData.det)) {
+      const byPan = karData.paneli.map(() => []);
+      karData.paneli.forEach((P, pi) => {
+        const hz = Math.abs(P.d[0]) > Math.abs(P.d[1]), pD = +P.D || dExt, pL = +P.L || 0;
+        if (pL > 0) {
+          const pts = [[0, 0], [pL, 0], [pL, pD], [0, pD]].map(([u, v]) => [P.o[0] + P.d[0] * u + P.n[0] * v, P.o[1] + P.d[1] * u + P.n[1] * v]);
+          const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+          panels.push({ x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), id: P.id, kind: P.kind });
+        }
+        byPan[pi] = { P, hz, pD, juncs: [] };
+      });
+      karData.det.forEach(item => {
+        const [pi, role, poly, hh, nos, sd] = item;
+        if (!/^(stud|junction|junction_rot|king|jack|ridge)$/.test(role || "") && !(nos && /^VERT/.test(nos))) return;
+        const info = byPan[pi]; if (!info) return;
+        const { P, hz, pD } = info;
+        const us = poly.map(q => q[0]), u0 = Math.min(...us), u1 = Math.max(...us);
+        const isRot = role === "junction_rot";
+        const v0 = isRot ? (sd < 0 ? 0 : Math.max(0, pD - B)) : 0, v1 = isRot ? (sd < 0 ? Math.min(B, pD) : pD) : pD;
+        const pts = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, v]) => [P.o[0] + P.d[0] * u + P.n[0] * v, P.o[1] + P.d[1] * u + P.n[1] * v]);
+        const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+        const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+        studs.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0, role });
+        if (role === "junction" || role === "junction_rot") {
+          const pU0 = hz ? x0 : y0, pU1 = hz ? x1 : y1, lo = hz ? Math.min(P.o[1], P.o[1] + P.n[1] * pD) : Math.min(P.o[0], P.o[0] + P.n[0] * pD);
+          info.juncs.push({ u0: pU0, u1: pU1, lo, hi: lo + pD, c: lo + pD / 2 });
+        }
+      });
+      byPan.forEach(info => {
+        if (!info || !info.juncs.length) return;
+        const js = info.juncs.slice().sort((a, b) => a.u0 - b.u0);
+        let cur = Object.assign({}, js[0]);
+        for (let i = 1; i < js.length; i++) {
+          if (js[i].u0 <= cur.u1 + 55) cur.u1 = Math.max(cur.u1, js[i].u1);
+          else { pushBox(info.hz ? "h" : "v", cur.c, cur.lo, cur.hi, cur.u0, cur.u1, "T"); cur = Object.assign({}, js[i]); }
+        }
+        pushBox(info.hz ? "h" : "v", cur.c, cur.lo, cur.hi, cur.u0, cur.u1, "T");
+      });
+    } else {
+      // 2) Tūlītējs tiešsaistes C24 karkasa aprēķins no modeļa (strādā arī bez servera un reāllaikā velkot)
+      const walls = [
+        { o: "h", lo: off, hi: off + dExt, c: off + dExt / 2, u0: off, u1: W - off, ext: true, dp: dExt },
+        { o: "h", lo: D - off - dExt, hi: D - off, c: D - off - dExt / 2, u0: off, u1: W - off, ext: true, dp: dExt },
+        { o: "v", lo: off, hi: off + dExt, c: off + dExt / 2, u0: off + dExt, u1: D - off - dExt, ext: true, dp: dExt },
+        { o: "v", lo: W - off - dExt, hi: W - off, c: W - off - dExt / 2, u0: off + dExt, u1: D - off - dExt, ext: true, dp: dExt },
+      ];
+      wallStrips("main").forEach(([wx, wy, ww, wh, wo]) => {
+        if (wx < -10 || wy < -10 || wx + ww > W + 10 || wy + wh > D + 10) return;
+        const v = wo === "v", th = v ? ww : wh, dp = Math.max(45, +(th - 50).toFixed(1)), pad = (th - dp) / 2;
+        walls.push({ o: wo, lo: (v ? wx : wy) + pad, hi: (v ? wx : wy) + pad + dp, c: (v ? wx : wy) + th / 2, u0: v ? wy : wx, u1: v ? wy + wh : wx + ww, ext: false, dp });
+      });
+      walls.forEach((wl, wi) => {
+        const hz = wl.o === "h";
+        panels.push({ x: hz ? wl.u0 : wl.lo, y: hz ? wl.lo : wl.u0, w: hz ? wl.u1 - wl.u0 : wl.dp, h: hz ? wl.dp : wl.u1 - wl.u0, kind: wl.ext ? "arsiena" : "starpsiena" });
+        const addS = (a, b, role, sd) => {
+          if (b - a < 10) return;
+          const v0 = role === "junction_rot" ? (sd < 0 ? wl.lo : wl.hi - B) : wl.lo;
+          const v1 = role === "junction_rot" ? (sd < 0 ? wl.lo + B : wl.hi) : wl.hi;
+          studs.push(hz ? { x: a, y: v0, w: b - a, h: v1 - v0, role } : { x: v0, y: a, w: v1 - v0, h: b - a, role });
+        };
+        addS(wl.u0, wl.u0 + B, "stud", 0); addS(wl.u1 - B, wl.u1, "stud", 0);
+        const fixed = [[wl.u0, wl.u0 + B], [wl.u1 - B, wl.u1]];
+        if (wl.ext && hz) {   // ārsienas stūru kastes
+          const sd = wl.c < D / 2 ? 1 : -1;
+          addS(wl.u0 + B, wl.u0 + B + dExt, "junction_rot", sd); addS(wl.u0 + B + dExt, wl.u0 + 2 * B + dExt, "junction", 0);
+          addS(wl.u1 - B - dExt, wl.u1 - B, "junction_rot", sd); addS(wl.u1 - 2 * B - dExt, wl.u1 - B - dExt, "junction", 0);
+          pushBox("h", wl.c, wl.lo, wl.hi, wl.u0, wl.u0 + 2 * B + dExt, "L");
+          pushBox("h", wl.c, wl.lo, wl.hi, wl.u1 - 2 * B - dExt, wl.u1, "L");
+          fixed.push([wl.u0, wl.u0 + 2 * B + dExt], [wl.u1 - 2 * B - dExt, wl.u1]);
+        }
+        // T-mezglu kastes: perpendikulārās starpsienas, kas pieslēdzas šai sienai
+        walls.forEach((q, qi) => {
+          if (qi === wi || q.o === wl.o || q.ext) return;
+          [[q.u0, q.u1], [q.u1, q.u0]].forEach(([endC, othC]) => {
+            if (Math.abs(endC - wl.c) > wl.dp / 2 + 80 || q.c < wl.u0 - 10 || q.c > wl.u1 + 10) return;
+            const sd = othC > wl.c ? 1 : -1, jw = Math.max(45, q.dp), ju0 = q.c - jw / 2, ju1 = q.c + jw / 2;
+            if (ju0 - B < wl.u0 - 5 || ju1 + B > wl.u1 + 5) return;
+            addS(ju0 - B, ju0, "junction", 0); addS(ju0, ju1, "junction_rot", sd); addS(ju1, ju1 + B, "junction", 0);
+            pushBox(wl.o, wl.c, wl.lo, wl.hi, ju0 - B, ju1 + B, "T");
+            fixed.push([ju0 - B, ju1 + B]);
+          });
+        });
+        // ailu statņi (durvis un logi šajā sienā)
+        const ops = [];
+        (X.doors || []).forEach(dr => { if (dr.o !== wl.o) return; const dc = (hz ? dr.y : dr.x) + (+dr.th || 195) / 2; if (Math.abs(dc - wl.c) > 95) return; const a0 = hz ? dr.x : dr.y, a1 = a0 + dr.w; if (a1 > wl.u0 && a0 < wl.u1) ops.push([a0, a1]); });
+        if (wl.ext) (X.windows || []).forEach(wn => { if (wn.o !== wl.o) return; const wc = (hz ? wn.y : wn.x) + T / 2; if (Math.abs(wc - wl.c) > 120) return; const a0 = hz ? wn.x : wn.y, a1 = a0 + wn.len; if (a1 > wl.u0 && a0 < wl.u1) ops.push([a0, a1]); });
+        ops.forEach(([a0, a1]) => {
+          addS(a0 - B, a0, "king", 0); addS(a0 - 2 * B, a0 - B, "king", 0);
+          addS(a1, a1 + B, "king", 0); addS(a1 + B, a1 + 2 * B, "king", 0);
+          fixed.push([a0 - 2 * B, a1 + 2 * B]);
+        });
+        // parastie c/c 600 statņi brīvajos posmos
+        for (let u = wl.u0 + 600; u < wl.u1 - B - 40; u += 600) {
+          if (fixed.some(([f0, f1]) => u + B > f0 - 40 && u < f1 + 40)) continue;
+          addS(u, u + B, "stud", 0);
+        }
+      });
+    }
+    // 3) Konfliktu pārbaude: vai kāda durvju vai loga aila pārklājas ar kasti vai atstāj < 45 mm spraugu
+    const checkOp = (o, a0, a1, wc, name) => {
+      boxes.forEach(b => {
+        if (b.o !== o || Math.abs(b.c - wc) > 95) return;
+        if (a0 < b.u1 - 1 && a1 > b.u0 + 1) {
+          const c0 = Math.max(a0, b.u0), c1 = Math.min(a1, b.u1);
+          conflicts.push({ x: o === "h" ? c0 : b.lo - 15, y: o === "h" ? b.lo - 15 : c0, w: o === "h" ? Math.max(30, c1 - c0) : b.hi - b.lo + 30, h: o === "h" ? b.hi - b.lo + 30 : Math.max(30, c1 - c0), msg: name + " pārklājas ar kasti" });
+        } else {
+          const g = a0 >= b.u1 ? a0 - b.u1 : b.u0 - a1;
+          if (g > 1 && g < B - 1) {
+            const c0 = a0 >= b.u1 ? b.u1 : a1, c1 = a0 >= b.u1 ? a0 : b.u0;
+            conflicts.push({ x: o === "h" ? c0 : b.lo - 15, y: o === "h" ? b.lo - 15 : c0, w: o === "h" ? Math.max(25, c1 - c0) : b.hi - b.lo + 30, h: o === "h" ? b.hi - b.lo + 30 : Math.max(25, c1 - c0), msg: `${name}: sprauga ${Math.round(g)} mm līdz kastei (< 45 mm)` });
+          }
+        }
+      });
+    };
+    (X.doors || []).forEach(dr => { const hz = dr.o === "h"; checkOp(dr.o, hz ? dr.x : dr.y, (hz ? dr.x : dr.y) + dr.w, (hz ? dr.y : dr.x) + (+dr.th || 195) / 2, "Durvis"); });
+    (X.windows || []).forEach(wn => { const hz = wn.o === "h"; checkOp(wn.o, hz ? wn.x : wn.y, (hz ? wn.x : wn.y) + wn.len, (hz ? wn.y : wn.x) + T / 2, "Logs"); });
+    return { panels, boxes, studs, conflicts };
+  }
+  function karSnapOpening(o, v, len, lim, th) {
+    if (!karGhost) return null;
+    const kg = karPlanGeom(M), hz = o.o === "h", wc = (hz ? o.y : o.x) + (th || T) / 2, B = 45;
+    const cands = [];
+    kg.boxes.forEach(b => {
+      if (b.o !== o.o || Math.abs(b.c - wc) > 105) return;
+      [[0, "Kaste (0 mm)", 0, 75], [B, "Kaste +45 mm", 1, 55], [2 * B, "Kaste +90 mm", 2, 40]].forEach(([gap, lbl, prio, rad]) => {
+        cands.push({ nv: b.u1 + gap, lineAt: b.u1 + gap, lbl, prio, rad });
+        cands.push({ nv: b.u0 - gap - len, lineAt: b.u0 - gap, lbl, prio, rad });
+      });
+    });
+    kg.studs.forEach(st => {
+      if (st.role !== "stud") return;
+      const sc = hz ? st.y + st.h / 2 : st.x + st.w / 2;
+      if (Math.abs(sc - wc) > 105) return;
+      const s0 = hz ? st.x : st.y, s1 = hz ? st.x + st.w : st.y + st.h;
+      cands.push({ nv: s1, lineAt: s1, lbl: "Statnis", prio: 3, rad: 32 });
+      cands.push({ nv: s0 - len, lineAt: s0, lbl: "Statnis", prio: 3, rad: 32 });
+    });
+    let best = null;
+    cands.forEach(c => {
+      if (c.nv < T - 1 || c.nv > lim - T - len + 1) return;
+      const d = Math.abs(c.nv - v);
+      if (d > c.rad) return;
+      if (!best || c.prio < best.prio || (c.prio === best.prio && d < best.d)) best = Object.assign({ d }, c);
+    });
+    return best ? { v: +Math.max(T, Math.min(lim - T - len, best.nv)).toFixed(1), lineAt: +best.lineAt.toFixed(1), lbl: best.lbl } : null;
+  }
+  function drawKarGhost() {
+    document.querySelectorAll("g.mm-kar-ghost").forEach(e => e.remove());
+    if (!karGhost) return;
+    const bl = blocks().find(b => b.type === "plan" && b.lv === "main"); if (!bl) return;
+    const k = ek(bl), ov = bl.g.querySelector(":scope > g.mm-ov");
+    const g = document.createElementNS(NS, "g");
+    g.setAttribute("class", "mm-ghost-ed mm-kar-ghost"); g.setAttribute("pointer-events", "none");
+    if (ov) bl.g.insertBefore(g, ov); else bl.g.appendChild(g);
+    const kg = karPlanGeom(M);
+    // 1) Karkasa paneļu robežas
+    kg.panels.forEach(p => { mk(g, "rect", { x: p.x, y: p.y, width: p.w, height: p.h, fill: "rgba(139,90,43,.07)", stroke: "#8b5a2b", "stroke-width": 0.35 / k, "stroke-opacity": 0.48, "stroke-dasharray": `${1.8 / k} ${1.2 / k}` }); });
+    // 2) Visi C24 statņi (parastie, ailu un kastu)
+    kg.studs.forEach(st => {
+      const isBox = st.role === "junction" || st.role === "junction_rot", isOp = st.role === "king" || st.role === "jack";
+      const col = isBox ? "#0b7285" : isOp ? "#d97706" : "#8b5a2b";
+      const op = isBox ? 0.38 : isOp ? 0.36 : 0.28;
+      mk(g, "rect", { x: st.x, y: st.y, width: st.w, height: st.h, fill: col, "fill-opacity": op, stroke: col, "stroke-width": (isBox ? 0.5 : 0.32) / k, "stroke-opacity": isBox ? 0.85 : 0.65 });
+      if (st.role === "junction_rot") mk(g, "path", { d: `M ${st.x} ${st.y} L ${st.x + st.w} ${st.y + st.h} M ${st.x + st.w} ${st.y} L ${st.x} ${st.y + st.h}`, stroke: col, "stroke-width": 0.32 / k, "stroke-opacity": 0.75 });
+    });
+    // 3) Pieslēgumu kastes (T / L mezgli) — izceltas kontūras
+    kg.boxes.forEach(b => {
+      const hz = b.o === "h", x = hz ? b.u0 : b.lo, y = hz ? b.lo : b.u0, w = hz ? b.u1 - b.u0 : b.hi - b.lo, h = hz ? b.hi - b.lo : b.u1 - b.u0;
+      mk(g, "rect", { x, y, width: w, height: h, fill: "none", stroke: "#0b7285", "stroke-width": 0.65 / k, "stroke-opacity": 0.9, "data-kbox": 1 });
+    });
+    // 4) Konflikti starp ailām un kastēm (kompakts sarkans izcēlums, neaizsedz durvis)
+    kg.conflicts.forEach(cf => {
+      mk(g, "rect", { x: cf.x, y: cf.y, width: cf.w, height: cf.h, fill: "rgba(220,38,38,.26)", stroke: "#dc2626", "stroke-width": 16, "stroke-dasharray": "45 30", "data-kconf": 1 });
+      const cx = cf.x + cf.w / 2, cy = cf.y + cf.h / 2, r = Math.min(75, Math.max(45, 0.7 / k));
+      mk(g, "circle", { cx, cy, r, fill: "#dc2626", stroke: "#fff", "stroke-width": 10 });
+      const tx = mk(g, "text", { x: cx, y: cy, fill: "#fff", "font-size": r * 1.35, "font-family": "system-ui,sans-serif", "font-weight": 700, "text-anchor": "middle", "dominant-baseline": "central" });
+      tx.textContent = "!";
+    });
+    post({ t: "karInfo", boxes: kg.boxes.length, conflicts: kg.conflicts.length });
+  }
   // pielipšanas punkti lapas koordinātās: visu elementu malas plānos un fasādēs, sienu un telpu malas, stūri
   function guidePts() {
     const sv = sheet(), RI = sv.getScreenCTM().inverse(), xs = [], ys = [], pts = [];
@@ -789,7 +995,7 @@
     return { k: "wall", i: w.axis + ":" + Math.round(w.lo), lv: "main", w: { axis: w.axis, lo: w.lo, hi: w.hi, ext: true, poly: !!w.poly, v0: w.v0, v1: w.v1 }, at: p.map(Math.round), face: { side, u0, u1 } };
   }
   function drawSel() {
-    drawGhost();
+    drawGhost(); drawKarGhost();
     drawGuides();
     document.querySelectorAll("g.mm-ov").forEach(o => o.remove());
     if (!sel) return;
@@ -1360,6 +1566,7 @@
     level(N); level(N.loft);
     if (N.axes && N.axes[axis]) N.axes[axis].forEach(a => { a[0] = +f(a[0]).toFixed(1); });
     (N.innerDims || []).forEach(d => { if (d[0] !== axis) d[1] = +f(d[1]).toFixed(1); });
+    (N.wallCuts || []).forEach(c => { if ((c[0] === "v") === X) c[1] = +f(c[1]).toFixed(1); else { c[2] = +f(c[2]).toFixed(1); c[3] = +f(c[3]).toFixed(1); } });
     if (!X) (N.gableWins || []).forEach(g => { g.u0 = +f(g.u0).toFixed(1); g.u1 = +f(g.u1).toFixed(1); });
   }
   function stamps(N0, N) {   // room names follow their room's centre
@@ -1662,8 +1869,12 @@
           }
         }
         let v = o[key] + q; v = Math.max(T, Math.min(lim - T - len, v));
-        d.snapLine = null;
-        if (!d.alt && !d.shift && !d.nudge) {   // logs / durvis pielīp telpas sienas vidum (ar Alt vai Shift neliek)
+        d.snapLine = null; d.karSnap = null;
+        if (karGhost && it.lv === "main" && !d.alt && !d.nudge) {   // Karkasa Ghost: durvju / loga aila pielīp pie kastes vai statņa
+          const ks = karSnapOpening(o, v, len, lim, it.k === "win" ? T : o.th);
+          if (ks) { v = ks.v; d.snapLine = [o.o === "h" ? "y" : "x", ks.lineAt]; d.karSnap = ks.lbl; }
+        }
+        if (!d.karSnap && !d.alt && !d.shift && !d.nudge) {   // logs / durvis pielīp telpas sienas vidum (ar Alt vai Shift neliek)
           const c = v + len / 2, cs = wallCenters(it.lv, o, it.k === "win" ? T : o.th), best = cs.sort((a, b2) => Math.abs(a - c) - Math.abs(b2 - c))[0];
           if (best != null && Math.abs(best - c) < Math.min(60, pxmm(it.lv, 7, 60))) { v = Math.max(T, Math.min(lim - T - len, +(best - len / 2).toFixed(1))); d.snapLine = [o.o === "h" ? "y" : "x", best]; }   // pielipšana tikai tuvu (≈7 px, max 60 mm), nevis 220 mm
         }
@@ -1948,7 +2159,7 @@
       return;
     }
     if (GHK.includes(it.k) && (it.k !== "dim" || d.zone === "move")) {   // [UI3] mēru ķēdes, būvasis, mēri: spoks no paša zīmējuma
-      if (d.snapLine) { const [ax, at] = d.snapLine; mk(g, "line", Object.assign(ax === "x" ? { x1: -1500, y1: at, x2: M.W + 1500, y2: at } : { x1: at, y1: -1500, x2: at, y2: M.D + 1500 }, { stroke: ACC, "stroke-width": 0.3 / k, "stroke-dasharray": `${1.2 / k} ${0.8 / k}` })); }
+      if (d.snapLine) { const [ax, at] = d.snapLine, sc = d.karSnap ? "#0b7285" : ACC; mk(g, "line", Object.assign(ax === "x" ? { x1: -1500, y1: at, x2: M.W + 1500, y2: at } : { x1: at, y1: -1500, x2: at, y2: M.D + 1500 }, { stroke: sc, "stroke-width": (d.karSnap ? 0.55 : 0.3) / k, "stroke-dasharray": `${1.2 / k} ${0.8 / k}` })); }
       ghostDraw(g, d, N, k); return;
     }
     let b;
@@ -1970,9 +2181,9 @@
       mk(g, "line", { x1: q[0], y1: q[1], x2: q[2], y2: q[3], stroke: ACC, "stroke-width": 2.2 / k, "stroke-linecap": "round" }); }
     const L2 = lv(it.lv, N);
     let t;
-    if (it.k === "win") { const w = L2.windows[it.i]; t = bl.type === "elev" ? `${w.len} mm  ·  ${w.sill ?? 0}–${w.head ?? 2100}` : `${w.len} mm  ·  ${w.o === "h" ? w.x : w.y}`; }
+    if (it.k === "win") { const w = L2.windows[it.i]; t = (bl.type === "elev" ? `${w.len} mm  ·  ${w.sill ?? 0}–${w.head ?? 2100}` : `${w.len} mm  ·  ${w.o === "h" ? w.x : w.y}`) + (d.karSnap ? `  ·  ${d.karSnap}` : ""); }
     else if (it.k === "gw") { const w = N.gableWins[it.i], H = gwHeights(N, w); t = `${w.u1 - w.u0} × ${H.hMax} mm  ·  ${w.z0}${w.z1 ? "–" + w.z1 : "–" + H.zTop}` + (d.gwWarn ? "  ⚠ zem mansarda paneļa augšas" : ""); }
-    else if (it.k === "door") { const w = L2.doors[it.i]; t = `${w.o === "h" ? w.x : w.y}`; }
+    else if (it.k === "door") { const w = L2.doors[it.i]; t = `${w.o === "h" ? w.x : w.y}` + (d.karSnap ? `  ·  ${d.karSnap}` : ""); }
     else if (it.k === "decor") t = `${Math.round(b[2] - b[0])} × ${Math.round(b[3] - b[1])} mm`;
     else if (it.k === "post" && bl.type === "elev") t = d.zone === "t" ? (d.postCut ? "līdz jumta pārkarei (nogriezts pa pārkari)" : `augstums ${Math.round(-b[1])} mm`) : `platums ${Math.round(b[2] - b[0])} mm  ·  no stūra ${Math.round(b[0])}`;
     else if (it.k === "stamp") t = "Telpas nosaukums";
@@ -2363,8 +2574,9 @@
       drag = { h, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, zone: "kitm", srcIdx: h.kitm.idx, km: null, moved: false };
       document.body.style.cursor = "grabbing"; return true;
     }
-    if (pickMode && pick && !e.altKey && !e.ctrlKey && !e.metaKey && !h.wall && ["win", "door", "furn", "gw"].includes(h.it.k)) return pickInject(h, true);   // pipetes režīms: parasts klikšķis uzliek paņemtos iestatījumus
-    if (e.altKey && !h.wall && ["win", "door", "furn", "gw"].includes(h.it.k)) return pickInject(h, e.ctrlKey || e.metaKey);   // [TRE] Alt+klikšķis paņem objekta iestatījumus, Ctrl+Alt+klikšķis uzliek tos citam tāda paša veida objektam (kā ArchiCAD pipete)
+    const PK_OK = ["win", "door", "furn", "gw", "post", "ter", "tedge", "tvert"];
+    if (pickMode && pick && !e.altKey && !e.ctrlKey && !e.metaKey && !h.wall && PK_OK.includes(h.it.k)) return pickInject(h, true);   // šļirces režīms: parasts klikšķis uzliek paņemtos iestatījumus un izmērus
+    if (e.altKey && !h.wall && PK_OK.includes(h.it.k)) return pickInject(h, e.ctrlKey || e.metaKey);   // [TRE] Alt+klikšķis (pipete) paņem iestatījumus un izmērus; Ctrl+Alt+klikšķis vai klikšķis šļirces režīmā uzliek citam objektam
     const grpOk = h.bl.type === "plan" && !h.wall && GRP.includes(h.it.k) && h.it.lv !== "loft";
     const grpE = h.bl.type === "elev" && !h.wall && (h.it.k === "win" || h.it.k === "gw") && sel && (sel.k === "win" || sel.k === "gw");   // [TRE] fasādē logus var atlasīt grupā (Ctrl vai Shift + klikšķis) un mainīt kopīgus iestatījumus
     const grpP = !h.wall && h.it.k === "post" && sel && sel.k === "post";   // stabus (plānā vai fasādē) var atlasīt grupā ar Shift/Ctrl, kā SketchUp
@@ -2386,29 +2598,82 @@
     document.body.style.cursor = drag.copy ? CPC : h.wall || drag.zone === "move" ? MVC : cur(drag.zone);
     return true;
   };
-  // iestatījumu pārnese: pozīcija, izmērs un virziens paliek, pārējie iestatījumi tiek pārņemti
-  const PK_SKIP = { win: ["x", "y", "o", "side", "out", "len", "parts"], door: ["x", "y", "o", "w", "th", "entry", "side"] };
-  const PK_TXT = { win: "logs", door: "durvis", furn: "mēbele", gw: "slīpais logs" };
-  function pickObj(k, lvn, i) { return k === "gw" ? M.gableWins[i] : k === "furn" ? lv(lvn).furniture[i] : lv(lvn)[k === "win" ? "windows" : "doors"][i]; }
+  // ArchiCAD pipete (Alt+klikšķis) un šļirce (klikšķis): pārnes gan izmērus, gan iestatījumus logiem, durvīm, mēbelēm, stabiem, terasēm un gala logiem
+  const PK_SKIP = { win: ["x", "y", "o", "side", "out", "id"], door: ["x", "y", "o", "th", "entry", "side", "hinge", "id"] };
+  const PK_TXT = { win: "Logs", door: "Durvis", furn: "Mēbele", gw: "Slīpais logs", post: "Stabs", ter: "Terase" };
+  const pkKind = it => (it.k === "tedge" || it.k === "tvert") ? "ter" : it.k;
+  const pkIdx = it => (it.k === "tedge" || it.k === "tvert") ? Math.floor(it.i / 100) : it.i;
+  const furnInner = f => Array.isArray(f) && f[0] === "_rot" ? f[4] : f;
+  function pickObj(k, lvn, i, srcM) {
+    const X = srcM || M;
+    if (k === "gw") return (X.gableWins || [])[i];
+    if (k === "post") return (X.posts || [])[i];
+    if (k === "ter") return (X.terraces || [])[i];
+    if (k === "furn") return lv(lvn, X).furniture[i];
+    return lv(lvn, X)[k === "win" ? "windows" : "doors"][i];
+  }
+  function pickDesc(k, o) {
+    if (!o) return PK_TXT[k] || k;
+    if (k === "win") return `Logs (${Math.round(o.len || 0)} × ${Math.round((o.head ?? 2100) - (o.sill ?? 0))} mm)`;
+    if (k === "door") return `Durvis (${Math.round(o.w || 0)} × ${Math.round(o.h || 2100)} mm)`;
+    if (k === "furn") { const f = furnInner(o); if (!f) return "Mēbele"; if (f[0] === "Ci") return `Mēbele (Ø${Math.round(f[3] || 0)} mm)`; if (f[0] === "shower") return `Duša (${Math.round(f[3] || 0)} × ${Math.round(+f[5] || f[3] || 0)} mm)`; return (typeof f[3] === "number" && typeof f[4] === "number") ? `Mēbele (${Math.round(f[3])} × ${Math.round(f[4])} mm)` : "Mēbele"; }
+    if (k === "post") return `Stabs (${Math.round(+o.w || 200)} × ${Math.round(+o.d || +o.w || 200)} mm)`;
+    if (k === "gw") return `Slīpais logs (${Math.round(Math.abs((o.u1 || 0) - (o.u0 || 0)))} mm)`;
+    if (k === "ter") return `Terase (${Math.round(+o.th || 120)} mm)`;
+    return PK_TXT[k] || k;
+  }
   function pickInject(h, inject) {
-    const k = h.it.k;
+    const k = pkKind(h.it), idx = pkIdx(h.it);
     if (!inject) {
-      pick = { k, o: clone(pickObj(k, h.it.lv, h.it.i)) };
-      pickMode = true; document.body.style.cursor = INJ; post({ t: "pick", pick, on: true }); post({ t: "hint", text: `Paņemti ${PK_TXT[k]} iestatījumi. Klikšķis uz cita tāda objekta tos uzliek, Alt+klikšķis paņem no jauna, Esc beidz.` }); return true;
+      const obj = pickObj(k, h.it.lv, idx);
+      if (!obj) return true;
+      const desc = pickDesc(k, obj);
+      pick = { k, o: clone(obj), desc };
+      pickMode = true; document.body.style.cursor = INJ; post({ t: "pick", pick, on: true });
+      post({ t: "hint", text: `Šļirce gatava: ${desc}. Klikšķini uz cita tāda paša elementa, lai uzliktu; Alt+klikšķis paņem citu; Esc beidz.` }); return true;
     }
-    if (!pick) { post({ t: "hint", text: "Vispirms ar Alt+klikšķi paņem iestatījumus no objekta." }); return true; }
-    if (pick.k !== k) { post({ t: "hint", text: `Paņemti ${PK_TXT[pick.k]} iestatījumi; tos var uzlikt tikai tāda paša veida objektam.` }); return true; }
-    const N = clone(M), t = pickObj(k, h.it.lv, h.it.i), src = pick.o; let tt = k === "gw" ? N.gableWins[h.it.i] : k === "furn" ? lv(h.it.lv, N).furniture[h.it.i] : lv(h.it.lv, N)[k === "win" ? "windows" : "doors"][h.it.i];
-    void t;
-    if (k === "furn") { for (let j = 5; j < Math.max(src.length, tt.length); j++) { if (src[j] === undefined) tt.length = Math.min(tt.length, j); else tt[j] = clone(src[j]); } }
-    else if (k === "gw") { ["casing", "casingAll"].forEach(f => { delete tt[f]; if (src[f] !== undefined) tt[f] = src[f]; }); }
-    else {
-      const skip = PK_SKIP[k]; Object.keys(tt).forEach(f => { if (!skip.includes(f) && !["id"].includes(f) && src[f] === undefined && ["casing", "casingAll", "kind", "tilt", "hinge", "sill", "head", "side", "color"].includes(f)) delete tt[f]; });
+    if (!pick) { post({ t: "hint", text: "Vispirms turot Alt uzklikšķini uz elementa, lai paņemtu tā izmērus un iestatījumus." }); return true; }
+    if (pick.k !== k) { post({ t: "hint", text: `Šļircē ir ${pick.desc || PK_TXT[pick.k]} — tos var uzlikt tikai tāda paša veida elementam (${PK_TXT[pick.k]}).` }); return true; }
+    const N = clone(M), src = pick.o, tt = pickObj(k, h.it.lv, idx, N);
+    if (!tt) return true;
+    if (k === "furn") {
+      const sf = furnInner(src), tf = furnInner(tt);
+      if (sf && tf && typeof sf[3] === "number" && typeof tf[3] === "number") {
+        if (sf[0] === "Ci" && tf[0] === "Ci") {
+          tf[3] = sf[3];
+        } else if (sf[0] === "shower" && tf[0] === "shower") {
+          const sw = +sf[3] || 800, sd = +sf[5] || sw, tw = +tf[3] || 800, td = +tf[5] || tw, cx = tf[1] + tw / 2, cy = tf[2] + td / 2;
+          tf[3] = sw; if (sf[4] !== undefined) tf[4] = clone(sf[4]); tf[5] = sd; if (sf[6] !== undefined) tf[6] = clone(sf[6]);
+          tf[1] = +(cx - sw / 2).toFixed(1); tf[2] = +(cy - sd / 2).toFixed(1);
+          if (Array.isArray(tt) && tt[0] === "_rot") { tt[2] = +cx.toFixed(1); tt[3] = +cy.toFixed(1); }
+        } else if (sf[0] !== "Ln" && tf[0] !== "Ln" && typeof sf[4] === "number" && typeof tf[4] === "number") {
+          const cx = tf[1] + tf[3] / 2, cy = tf[2] + tf[4] / 2;
+          tf[3] = sf[3]; tf[4] = sf[4];
+          tf[1] = +(cx - tf[3] / 2).toFixed(1); tf[2] = +(cy - tf[4] / 2).toFixed(1);
+          if (Array.isArray(tt) && tt[0] === "_rot") { tt[2] = +cx.toFixed(1); tt[3] = +cy.toFixed(1); }
+          if (sf[0] === tf[0]) { for (let j = 5; j < Math.max(sf.length, tf.length); j++) { if (j === 5 && typeof tf[5] === "string" && ["n", "e", "s", "w"].includes(tf[5])) continue; if (sf[j] === undefined) tf.length = Math.min(tf.length, j); else tf[j] = clone(sf[j]); } }
+        }
+      }
+    } else if (k === "gw") {
+      const sw = Math.abs((src.u1 || 0) - (src.u0 || 0)), mid = ((tt.u0 || 0) + (tt.u1 || 0)) / 2;
+      if (sw >= 200) { const sp = (tt.side === "east" || tt.side === "west") ? N.D : N.W; tt.u0 = +Math.max(T, Math.min(sp - T - sw, mid - sw / 2)).toFixed(1); tt.u1 = +(tt.u0 + sw).toFixed(1); }
+      ["z0", "z1", "gap", "kind", "casing", "casingAll"].forEach(f => { delete tt[f]; if (src[f] !== undefined) tt[f] = clone(src[f]); });
+    } else if (k === "post") {
+      const cx = tt.x + (+tt.w || 200) / 2, cy = tt.y + (+tt.d || +tt.w || 200) / 2;
+      ["w", "d", "h", "col", "ral", "tex", "texW", "texRot"].forEach(f => { delete tt[f]; if (src[f] !== undefined) tt[f] = clone(src[f]); });
+      tt.x = +(cx - (+tt.w || 200) / 2).toFixed(1); tt.y = +(cy - (+tt.d || +tt.w || 200) / 2).toFixed(1);
+    } else if (k === "ter") {
+      ["th", "preset", "col", "ral", "tex", "texRot", "texW", "corners", "apb", "up"].forEach(f => { delete tt[f]; if (src[f] !== undefined) tt[f] = clone(src[f]); });
+    } else {
+      const skip = PK_SKIP[k], lk = k === "win" ? "len" : "w", ak = tt.o === "h" ? "x" : "y", lim = tt.o === "h" ? N.W : N.D;
+      const oldMid = (tt[ak] || 0) + (tt[lk] || 0) / 2;
+      Object.keys(tt).forEach(f => { if (!skip.includes(f) && src[f] === undefined && ["casing", "casingAll", "kind", "tilt", "sill", "head", "h", "stils", "sprosi", "sprosiV", "color", "noLeaf", "parts"].includes(f)) delete tt[f]; });
       Object.keys(src).forEach(f => { if (!skip.includes(f)) tt[f] = clone(src[f]); });
-      if (k === "win") { delete tt.parts; if (src.parts && src.parts.length) { const tot = src.parts.reduce((a, p) => a + p.len, 0) || 1; tt.parts = src.parts.map(p => Object.assign(clone(p), { len: Math.round(p.len / tot * tt.len) })); const df = tt.len - tt.parts.reduce((a, p) => a + p.len, 0); tt.parts[tt.parts.length - 1].len += df; } }
+      if (tt[lk] > 0) tt[ak] = +Math.max(T, Math.min(lim - T - tt[lk], oldMid - tt[lk] / 2)).toFixed(1);
+      if (k === "win" && src.parts && src.parts.length) { const tot = src.parts.reduce((a, p) => a + p.len, 0) || 1; tt.parts = src.parts.map(p => Object.assign(clone(p), { len: Math.round(p.len / tot * tt.len) })); const df = tt.len - tt.parts.reduce((a, p) => a + p.len, 0); tt.parts[tt.parts.length - 1].len += df; }
     }
-    sel = { k, i: h.it.i, lv: h.it.lv };
-    post({ t: "edit", model: N, sel }); post({ t: "hint", text: "Iestatījumi uzlikti." }); return true;
+    sel = { k, i: idx, lv: h.it.lv };
+    post({ t: "edit", model: N, sel }); post({ t: "hint", text: `Uzlikti iestatījumi: ${pick.desc || PK_TXT[k]} (vari turpināt klikšķināt uz citiem vai spiest Esc).` }); return true;
   }
   // ---- atveru mēru ķēdes izmērs: klikšķis uz skaitļa, ieraksti jaunu vērtību, Enter. Sprauga (starp malu/logu un logu) bīda blakus logu, loga platums maina loga garumu
   { const SIDE_OF = { n: "north", e: "west", w: "east", s: "south" };
@@ -2835,7 +3100,7 @@
     if (place) { hover(null); return; }
     if (!drag) {
       const h = hit(e.clientX, e.clientY);
-      document.body.style.cursor = pickMode ? (e.altKey ? PIC : INJ) : h ? (moveMode ? MVC : h.wall ? SELC : cur(zone(h))) : (moveMode ? MVC : SELC); hover(h);   // pēc noklusējuma atlases bulta (kā SketchUp); move kursors tikai ar M režīmu
+      document.body.style.cursor = e.altKey ? PIC : pickMode ? INJ : h ? (moveMode ? MVC : h.wall ? SELC : cur(zone(h))) : (moveMode ? MVC : SELC); hover(h);   // Alt = pipete (paņemt), šļirces režīms = uzlikt, citādi atlases bulta
       document.querySelectorAll("g.mm-ov .gph").forEach(x => x.remove());
       if (h && h.it.k === "post" && sel && sel.k === "post") { const pq = M.posts[h.it.i], q = nearestGrab([pq.x, pq.y, pq.x + pq.w, pq.y + pq.d], h.p); mk(overlay(h.bl.g), "circle", { class: "gph", cx: q[0], cy: q[1], r: 1.9 / ek(h.bl), fill: ACC, "fill-opacity": 0.35, stroke: ACC, "stroke-width": 0.5 / ek(h.bl) }); }
       return;
@@ -3212,6 +3477,9 @@
     }
     if (m && "mmMove" in m) { moveMode = !!m.mmMove; document.body.style.cursor = moveMode ? MVC : ""; return; }
     if (m && "mmGhost" in m) { loftGhost = !!m.mmGhost; drawGhost(); return; }
+    if (m && "mmKarGhost" in m) { karGhost = !!m.mmKarGhost; if ("karData" in m) karData = m.karData; drawKarGhost(); return; }
+    if (m && "mmPickOff" in m) { pickMode = false; document.body.style.cursor = ""; post({ t: "pick", pick, on: false }); return; }
+    if (m && "mmAlt" in m) { altCur(!!m.mmAlt); return; }
     if (m && m.mmEditLoft && M.loft) {
       const idx = (M.loft.rooms || []).findIndex(rm => !rm.void && rm.r && rm.r.length);
       if (idx >= 0) { sel = { k: "stamp", i: idx, lv: "loft" }; drawSel(); post({ t: "sel", sel }); post({ t: "hint", text: "Mansarda panelis izvēlēts: velc tā atvērtās malas (tās pielīp 1. stāva starpsienām) vai spied „Mainīt kontūru”." }); }
@@ -3397,20 +3665,35 @@
     }
     return null;
   }
+  function addWallCut(N, oc, cc, u0, u1) {
+    if (u1 < u0) [u0, u1] = [u1, u0];
+    if (u1 - u0 < 10) return;
+    const cuts = N.wallCuts = N.wallCuts || [];
+    let a = +u0.toFixed(1), b = +u1.toFixed(1), c = +cc.toFixed(1);
+    for (let i = cuts.length - 1; i >= 0; i--) {
+      const q = cuts[i];
+      if (q[0] === oc && Math.abs(q[1] - c) <= 3 && q[3] >= a - 2 && q[2] <= b + 2) {
+        a = Math.min(a, q[2]); b = Math.max(b, q[3]); cuts.splice(i, 1);
+      }
+    }
+    cuts.push([oc, c, +a.toFixed(1), +b.toFixed(1)]);
+  }
   function cutWall(N, w, u0, u1) {
     if (u1 < u0) [u0, u1] = [u1, u0];
     u0 = Math.max(w.v0, u0); u1 = Math.min(w.v1, u1);
     if (u1 - u0 < 100) return { err: "Posms par īsu." };
     const X = w.axis === "x";
-    N.rooms[w.ri].r.push(X ? [w.lo, u0, +(w.hi - w.lo).toFixed(1), +(u1 - u0).toFixed(1)] : [u0, w.lo, +(u1 - u0).toFixed(1), +(w.hi - w.lo).toFixed(1)]);
+    addWallCut(N, X ? "v" : "h", (w.lo + w.hi) / 2, u0, u1);
     N.doors = (N.doors || []).filter(d => { const dx = X ? d.o === "v" && Math.abs(d.x - w.lo) < 2 : d.o === "h" && Math.abs(d.y - w.lo) < 2, a = X ? d.y : d.x; return !(dx && a < u1 && a + d.w > u0); });
     return { N };
   }
   function toolPoint(l, axis, v) { const t = snapI(l, axis, v, 250); return t; }
 
   // ---- sienas posmu gali: velc rokturi, lai posmu pagarinātu (aizpilda izgriezto atveri) vai saīsinātu ----
-  function wallSegs(w) {   // redzamie sienas posmi: v0..v1 mīnus izgrieztie laukumi (taisnstūri, kas pilnībā aizpilda sienas joslu)
-    const X = w.axis === "x", cov = roomRects(M).map(r => r.b).filter(b => X ? b[0] <= w.lo + 1 && b[2] >= w.hi - 1 : b[1] <= w.lo + 1 && b[3] >= w.hi - 1).map(b => X ? [b[1], b[3]] : [b[0], b[2]]).sort((a, c) => a[0] - c[0]);
+  function wallSegs(w) {   // redzamie sienas posmi: v0..v1 mīnus izgrieztie laukumi (wallCuts un vecie telpu taisnstūri)
+    const X = w.axis === "x", oc = X ? "v" : "h", cc = (w.lo + w.hi) / 2;
+    const cov = roomRects(M).map(r => r.b).filter(b => X ? b[0] <= w.lo + 1 && b[2] >= w.hi - 1 : b[1] <= w.lo + 1 && b[3] >= w.hi - 1).map(b => X ? [b[1], b[3]] : [b[0], b[2]])
+      .concat((M.wallCuts || []).filter(c => c[0] === oc && Math.abs(c[1] - cc) <= 3).map(c => [c[2], c[3]])).sort((a, c) => a[0] - c[0]);
     const out = []; let cur = w.v0;
     cov.forEach(([a, b]) => { if (a > cur + 1) out.push([cur, Math.min(a, w.v1)]); cur = Math.max(cur, b); });
     if (cur < w.v1 - 1) out.push([cur, w.v1]);
@@ -3458,6 +3741,16 @@
       return did ? { N } : (last || { err: "Posms par īsu." });
     }
     let ch = 0;
+    if (N.wallCuts && N.wallCuts.length) {
+      const oc = X ? "v" : "h", next = [];
+      N.wallCuts.forEach(c => {
+        if (c[0] !== oc || Math.abs(c[1] - cc) > 3 || c[3] <= a + 1 || c[2] >= b - 1) { next.push(c); return; }
+        ch++;
+        if (a - c[2] > 1) next.push([c[0], c[1], c[2], +a.toFixed(1)]);
+        if (c[3] - b > 1) next.push([c[0], c[1], +b.toFixed(1), c[3]]);
+      });
+      if (next.length) N.wallCuts = next; else delete N.wallCuts;
+    }
     for (const rm of N.rooms || []) {
       const out = [];
       rm.r.forEach(q => {
@@ -3734,7 +4027,19 @@
         if (x1 <= q[0] || x0 >= qx1 || y1 <= q[1] || y0 >= qy1) { out.push(q); return; }
         const ix0 = Math.max(x0, q[0]), ix1 = Math.min(x1, qx1), iy0 = Math.max(y0, q[1]), iy1 = Math.min(y1, qy1), A = (a, b, c, d) => c - a > 1 && d - b > 1 && out.push([a, b, +(c - a).toFixed(1), +(d - b).toFixed(1)]);
         A(q[0], q[1], qx1, iy0); A(q[0], iy1, qx1, qy1); A(q[0], iy0, ix0, iy1); A(ix1, iy0, qx1, iy1); }); rest = out; });
-      rest = rest.filter(q => Math.min(q[2], q[3]) >= 400);   // sienas platuma atlikumi (piem., izgrieztas sienas posms) nekļūst par jaunu telpu: siena atjaunojas
+      if (lvn !== "loft") {
+        const allR = (N.rooms || []).flatMap(rm => rm.r || []);
+        rest.forEach(q => {
+          if (Math.min(q[2], q[3]) >= 400) return;
+          const th = Math.min(q[2], q[3]), ln = Math.max(q[2], q[3]);
+          if (th < 80 || th > 260 || ln < 100) return;
+          const v = q[2] <= q[3], lo = v ? q[0] : q[1], hi = lo + th, u0 = v ? q[1] : q[0], u1 = u0 + ln;
+          const touchLo = allR.some(r => Math.abs((v ? r[0] + r[2] : r[1] + r[3]) - lo) <= 5 && Math.min(v ? r[1] + r[3] : r[0] + r[2], u1) - Math.max(v ? r[1] : r[0], u0) > 50);
+          const touchHi = allR.some(r => Math.abs((v ? r[0] : r[1]) - hi) <= 5 && Math.min(v ? r[1] + r[3] : r[0] + r[2], u1) - Math.max(v ? r[1] : r[0], u0) > 50);
+          if (touchLo && touchHi) addWallCut(N, v ? "v" : "h", lo + th / 2, u0, u1);
+        });
+      }
+      rest = rest.filter(q => Math.min(q[2], q[3]) >= 400);   // sienas platuma atlikumi nekļūst par jaunu telpu (atveres starp telpām saglabājas wallCuts)
       if (rest.length) {
         const vd = lvn === "loft" ? N.rooms.find((r, ri) => ri !== redo && r.void) : null;
         if (vd) {
@@ -4324,13 +4629,19 @@
   // krāsas spainis (SketchUp "Paint Bucket"): klikšķis uzliek materiālu, Alt+klikšķis paņem to no elementa
   const svgCur = (svg, x, y, fb) => `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}") ${x} ${y}, ${fb}`;
   const BKC = svgCur("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><g stroke='#fff' stroke-width='3.4' stroke-linejoin='round' fill='#fff'><path d='M10 8l12-3 5 14-11 6-6-10z'/></g><g stroke='#1d2733' stroke-width='1.5' stroke-linejoin='round' stroke-linecap='round'><path d='M10 8l12-3 5 14-11 6-6-10z' fill='#e9f1fb'/><path d='M13 8c1-5 8-6 9-3' fill='none'/><path d='M10 8l5 3 11-4' fill='none'/></g><path d='M6 18c1.6 2.2 2.4 3.6 2.4 4.6a2.4 2.4 0 0 1-4.8 0c0-1 .8-2.4 2.4-4.6z' fill='#2266d8' stroke='#fff' stroke-width='1'/></svg>", 6, 26, "cell");
-  const INJ = svgCur("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><g stroke='#fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round' fill='none'><path d='M5 27l3-1 11-11-3-3L5 23z'/><path d='M18 8l5-5 5 5-5 5M15 11l6 6'/></g><g stroke='#1d2733' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' fill='#fff'><path d='M5 27l3-1 11-11-3-3L5 23z'/><path d='M18 8l5-5 5 5-5 5M15 11l6 6' fill='none'/></g></svg>", 5, 27, "copy");
+  // Šļirce (INJ): oranža piepildīta šļirce ar pilienu galā (iestatījumu uzlikšanai); Pipete (PIC): zila pipete ar tukšu galu (paņemšanai ar Alt)
+  const INJ = svgCur("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><g stroke='#fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round' fill='none'><path d='M4 28l4-2 12-12-4-4L4 22z'/><path d='M18 6l8 8M22 4l6 6M22 10l3-3'/></g><g stroke='#1d2733' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><path d='M7 25l11-11-4-4-11 11z' fill='#f97316'/><path d='M4 28l3-3 1 1-4 2z' fill='#d9480f'/><path d='M15 9l4 4M18 6l8 8M22 10l4-4M23 3l6 6' fill='none'/><circle cx='4.5' cy='28' r='2' fill='#d9480f' stroke='#fff' stroke-width='0.8'/></g></svg>", 4, 28, "copy");
   const PIC = svgCur("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><g stroke='#fff' stroke-width='3.4' stroke-linecap='round' fill='none'><path d='M6 26l3-1 12-12-3-3L6 22z'/><path d='M19 8l5-5 5 5-5 5'/></g><g stroke='#1d2733' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' fill='none'><path d='M6 26l3-1 12-12-3-3L6 22z' fill='#e9f1fb'/><path d='M19 8l5-5 5 5-5 5z' fill='#2266d8'/></g></svg>", 5, 27, "copy");
-  // spainis ↔ pipete: kursors mainās uzreiz, kad nospied/atlaiž Alt (nevis tikai pie nākamās peles kustības)
-  const bktCur = alt => { if (place && place.t === "bucket") document.body.style.cursor = alt ? PIC : BKC; };
-  addEventListener("keydown", e => { if (e.key === "Alt") { if (place && place.t === "bucket") e.preventDefault(); bktCur(true); } }, true);
-  addEventListener("keyup", e => { if (e.key === "Alt") { if (place && place.t === "bucket") e.preventDefault(); bktCur(false); } }, true);
-  addEventListener("blur", () => bktCur(false));
+  // Alt kursors (pipete ↔ šļirce / spainis / atlase): mainās uzreiz, kad nospied vai atlaiž Alt
+  const altCur = alt => {
+    if (place && place.t === "bucket") { document.body.style.cursor = alt ? PIC : BKC; return; }
+    if (drag || place) return;
+    document.body.style.cursor = alt ? PIC : pickMode ? INJ : (moveMode ? MVC : SELC);
+  };
+  addEventListener("keydown", e => { if (e.key === "Alt") { if (!drag) e.preventDefault(); altCur(true); } }, true);
+  addEventListener("keyup", e => { if (e.key === "Alt") { altCur(false); } }, true);
+  addEventListener("blur", () => altCur(false));
+  if (pickMode) document.body.style.cursor = INJ;
   const DIMC = svgCur("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><g stroke='#fff' stroke-width='3.4' stroke-linecap='round' fill='none'><path d='M5 27l2-6 13-13 4 4-13 13z'/></g><g stroke='#1d2733' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'><path d='M5 27l2-6 13-13 4 4-13 13z' fill='#e0342a'/><path d='M5 27l2-6 4 4z' fill='#1d2733'/><path d='M4 5h9M5 3v4M12 3v4' fill='none'/></g></svg>", 5, 27, "crosshair");
   const CPC = svgCur("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><g stroke='#fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round' fill='none'><path d='M14 3v22M3 14h22M14 3l-3 3m3-3 3 3M14 25l-3-3m3 3 3-3M3 14l3-3m-3 3 3 3M25 14l-3-3m3 3-3 3'/><path d='M24 20v8M20 24h8'/></g><g stroke='#1d2733' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' fill='none'><path d='M14 3v22M3 14h22M14 3l-3 3m3-3 3 3M14 25l-3-3m3 3 3-3M3 14l3-3m-3 3 3 3M25 14l-3-3m3 3-3 3'/><path d='M24 20v8M20 24h8' stroke='#e0342a'/></g></svg>", 14, 14, "copy");
   const GDC = svgCur("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><g stroke='#fff' stroke-width='3.4' stroke-linejoin='round' fill='#fff'><rect x='8' y='5' width='17' height='14' rx='4'/></g><g stroke='#1d2733' stroke-width='1.4' stroke-linejoin='round'><rect x='8' y='5' width='17' height='14' rx='4' fill='#e9f1fb'/><circle cx='16' cy='11' r='3.2' fill='#e0342a' stroke='none'/><path d='M9 19l-3 7h6' fill='none'/></g><path d='M6 26l-.5.5' stroke='#1d2733' stroke-width='2' stroke-linecap='round'/></svg>", 5, 27, "crosshair");
