@@ -39,3 +39,6 @@ Vajag Python 3 un pārlūku. Windows PowerShell vispirms: `$env:PYTHONIOENCODING
 4. Neraksti API atslēgas (`GEMINI_API_KEY` tikai vides mainīgajā). Neaiztiec `PROJEKTI/` un klientu datus.
 5. `.py` failos rindu beigas var būt CRLF (autocrlf); patchojot lasi ar universal newlines.
 6. Kopijas citur nelabo: galvenā versija ir šis repo.
+
+## Labojumi (`labojumi/`)
+Lietotāja labojumu saraksts ar ekrānuzņēmumiem. Kad lūdz izpildīt labojumus, izlasi `labojumi/AI.md` un dari pēc tā. Tāfele: `python labojumi/labojumi.py` → http://127.0.0.1:8765.
