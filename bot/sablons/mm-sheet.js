@@ -268,7 +268,7 @@ function mmSkSecs(v) {
   return [{ s: { n: "1", o: "h", at: Math.round(q ? q[1] + q[3] / 2 : v.D / 2), look: -1 }, i: 0 }];
 }
 // bloku izmēri (lapas mm) pie mēroga SC; fiksētie (tabulas, materiāli) no mēroga nav atkarīgi
-function mmBlockSizes(v, lf, L, K, SC, aw, vizBlk) {
+function mmBlockSizes(v, lf, L, K, SC, aw, vizBlk, tight = false) {
   const k = 1 / SC, RG = roofGeo(v), ids = (K.elementi || []).filter(id => id !== "viz"), out = [];
   const skOn = ids.includes("griez");
   const ov = (typeof ROOF !== "undefined" && ROOF.ov) ? ROOF.ov : 500;
@@ -280,7 +280,7 @@ function mmBlockSizes(v, lf, L, K, SC, aw, vizBlk) {
       ? axOffs(vv, { axes: true, tags: false, axOff: 1650 })
       : { n: 2300 + e.t, s: 2300 + e.b, w: 2300 + e.l, e: 2300 + e.r };
     const longE = vv.W > 15500 ? Math.max(1600, ax.e) : ax.e;
-    const pad = 2 * br + 120 + (withSec ? 260 : 0);
+    const pad = 2 * br + (tight ? 60 : 120) + (withSec ? (tight ? 200 : 260) : 0);
     let pL = ax.w + pad, pR = longE + pad, pT = ax.n + pad, pB = ax.s + pad;
     (vv.userDims || []).forEach(d => {
       if (d[0] === "x") { if (d[1] < 0) pT = Math.max(pT, -d[1] + 420); if (d[1] > vv.D) pB = Math.max(pB, d[1] - vv.D + 420); }
@@ -297,12 +297,12 @@ function mmBlockSizes(v, lf, L, K, SC, aw, vizBlk) {
       out.push({ id, w: (m.pL + vv.W + m.pR) * k, h: (m.pT + vv.D + m.pB) * k + 9, pL: m.pL, pT: m.pT });
     } else if (/^fas_/.test(id)) {
       const sd = id.slice(4), gb = sd === "east" || sd === "west", sp = gb ? v.D : v.W, se = sideExt(sd);
-      const fL1 = Math.max(2700, ov + 2250) + se.l;                      // kreisā josla ar līmeņu atzīmēm
-      const fR1 = Math.max(hasH ? 1200 : 1000, ov + 400, 1150) + se.r;   // labā josla (mājas augstuma mērs + zemes līnija)
-      const fL0 = Math.max(ov + 250, 950) + se.l;                        // pārī savienotā labā fasāde (bez kreisajām atzīmēm)
-      const fR0 = Math.max(hasH ? 1200 : 1000, ov + 400, 950) + se.r;
+      const fL1 = (tight ? Math.max(2150, ov + 1750) : Math.max(2700, ov + 2250)) + se.l;                               // kreisā josla ar līmeņu atzīmēm
+      const fR1 = (tight ? Math.max(hasH ? 850 : 700, ov + 250) : Math.max(hasH ? 1200 : 1000, ov + 400, 1150)) + se.r;   // labā josla (mājas augstuma mērs + zemes līnija)
+      const fL0 = (tight ? Math.max(ov + 200, 700) : Math.max(ov + 250, 950)) + se.l;                                     // pārī savienotā labā fasāde (bez kreisajām atzīmēm)
+      const fR0 = (tight ? Math.max(hasH ? 850 : 700, ov + 250) : Math.max(hasH ? 1200 : 1000, ov + 400, 950)) + se.r;
       const w1 = (fL1 + sp + fR1) * k, w0 = (fL0 + sp + fR0) * k;
-      out.push({ id, w: w1, h: fH, fm: fL1, w1, fm1: fL1, w0, fm0: fL0 });
+      out.push({ id, w: w1, h: fH, fm: fL1, w1, fm1: fL1, w0, fm0: fL0, gr: tight ? 600 : null });
     } else if (id === "griez") mmSkSecs(v).forEach((q, j) => { const sp = q.s.o === "v" ? v.D : v.W; out.push({ id, si: j, w: (sp + 4800) * k, h: (RG.ridgeTop + 3100) * k + 6 }); });   // katrs izvēlētais griezums savs bloks
     else if (id === "expl") { const nr = mmRooms(v).length + (lf ? mmRooms(lf).length + 2 : 0); out.push({ id, w: 66, h: 6.5 + (nr + 2) * 5 + 12 }); }
     else if (id === "mat") { const n = mmMatList(L).length, cols = Math.max(1, Math.min(Math.ceil(n / 3), Math.floor((aw || 220) / 72))), R = Math.max(3, Math.ceil(n / cols)); out.push({ id, w: Math.max(74, cols * 72), h: 12 + Math.min(n, R) * 11 + 5, R }); }
@@ -356,12 +356,16 @@ function mmDockPlan(v, lf, L, bw, wantExpl, wantMat) {
   return { h: Math.max(eh, mh), ew, mw, tabs, mats, eCols, mCols, mRows };
 }
 // grupēto bloku varianti vienā mērogā SC: plāni savā blokā, fasādes savā blokā, griezumi savā blokā
-function mmSmartLayoutAt(v, lf, L, E, area, gap, SC, K, dockInfo) {
+function mmSmartLayoutAt(v, lf, L, E, area, gap, SC, K, dockInfo, opts) {
   const [ax, ay, aw, ah] = area, has = id => E.includes(id);
+  const tight = !!(opts && opts.tight), relaxed = !!(opts && opts.relaxed);
   const hasExpl = has("expl") && !(dockInfo && dockInfo.tabs.length);
   const hasMat = has("mat") && !(dockInfo && dockInfo.mats.length);
   const vizOn = has("viz") && K.viz && K.viz.src, vizRatio = vizOn ? ((K.viz.w || 4) / (K.viz.h || 3)) : 0;
-  const sz = mmBlockSizes(v, lf, L, { elementi: E.filter(id => id !== "expl" && id !== "mat" && id !== "viz") }, SC, aw);
+  const vizTargetW = vizOn && +K.viz.bw > 0 ? +K.viz.bw : 0;
+  const vizMinW = vizTargetW > 0 ? Math.min(44, Math.max(24, vizTargetW)) : 44;
+  const vizMinH = vizTargetW > 0 ? Math.min(28, Math.max(18, vizTargetW / vizRatio)) : 28;
+  const sz = mmBlockSizes(v, lf, L, { elementi: E.filter(id => id !== "expl" && id !== "mat" && id !== "viz") }, SC, aw, null, tight);
   const g1 = id => sz.find(b => b.id === id);
   const plans = [g1("plan"), lf && g1("loft")].filter(Boolean);
   const F = sd => (has("fas_" + sd) ? g1("fas_" + sd) : null);
@@ -391,10 +395,19 @@ function mmSmartLayoutAt(v, lf, L, E, area, gap, SC, K, dockInfo) {
     return { w: Math.min(mw, Math.max(MMIN, cols * 72 - 2)), h: 11 + R * 10.5 + 4, R };
   };
   const packVizIn = (x, y, w, h) => {
-    if (!vizOn || w < 44 || h < 28) return null;
-    let vw = w, vh = vw / vizRatio;
-    if (vh > h) { vh = h; vw = vh * vizRatio; }
-    if (vw < 42 || vh < 26) return null;
+    if (!vizOn || w < vizMinW || h < vizMinH) return null;
+    let vw, vh;
+    if (vizTargetW > 0) {
+      vw = Math.min(w, vizTargetW); vh = vw / vizRatio;
+      if (vh > h) { vh = h; vw = vh * vizRatio; }
+      const reqW = Math.min(42, Math.max(22, vizTargetW * 0.7));
+      const reqH = Math.min(26, Math.max(16, (vizTargetW / vizRatio) * 0.7));
+      if (vw < reqW || vh < reqH) return null;
+    } else {
+      vw = w; vh = vw / vizRatio;
+      if (vh > h) { vh = h; vw = vh * vizRatio; }
+      if (vw < 42 || vh < 26) return null;
+    }
     return { x: x + (w - vw) / 2, y: y + (h - vh) / 2, w: vw, h: vh };
   };
   // plānu bloka varianti: vertikāli (1. stāvs virs mansarda) vai blakus (ja 2 stāvi)
@@ -506,49 +519,50 @@ function mmSmartLayoutAt(v, lf, L, E, area, gap, SC, K, dockInfo) {
     const mLocs = nMat ? ["L", "R", "B"] : ["_"];
     const sLocs = secs.length ? ["B", "L", "R"] : ["_"];
     for (const pT of tLocs) for (const pM of mLocs) for (const pS of sLocs) {
-      const LW0 = hasP ? PS.w : ((pT === "L" || pM === "L" || pS === "L") ? Math.min(aw - FS.w - gap, 130) : 0);
-      const RW0 = hasF ? FS.w : ((pT === "R" || pM === "R" || pS === "R") ? Math.min(aw - PS.w - gap, 180) : 0);
-      if (LW0 < 0 || RW0 < 0) continue;
+      let LW0 = hasP ? PS.w : ((pT === "L" || pM === "L" || pS === "L") ? Math.min(aw - FS.w - gap, 130) : 0);
+      let RW0 = hasF ? FS.w : ((pT === "R" || pM === "R" || pS === "R") ? Math.min(aw - PS.w - gap, 180) : 0);
+      if (LW0 < 0 || RW0 < 0) { if (!relaxed) continue; LW0 = Math.max(0, LW0); RW0 = Math.max(0, RW0); }
       const LW = Math.max(LW0, pS === "L" ? SS.w : 0, pM === "L" ? MMIN : 0, pT === "L" ? TMIN : 0);
       const RW = Math.max(RW0, pS === "R" ? SS.w : 0, pM === "R" ? MMIN : 0, pT === "R" ? TMIN : 0);
       const usedW = LW + (LW && RW ? gap : 0) + RW;
-      if (usedW > aw + .01) continue;
+      if (!relaxed && usedW > aw + .01) continue;
       const pkL = packPocket(LW || aw, pT === "L", pM === "L", pS === "L" ? SS : null, ah - PS.h - (PS.h ? gap + 2 : 0));
       const pkR = packPocket(RW || aw, pT === "R", pM === "R", pS === "R" ? SS : null, ah - FS.h - (FS.h ? gap + 2 : 0));
-      const pkB = packPocket(aw, pT === "B", pM === "B", pS === "B" ? SS : null);
+      const pkB = packPocket(relaxed ? Math.max(aw, SS.w) : aw, pT === "B", pM === "B", pS === "B" ? SS : null);
       if (!pkL || !pkR || !pkB) continue;
       const hL = PS.h + (PS.h && pkL.h ? gap + 2 : 0) + pkL.h;
       const hR = FS.h + (FS.h && pkR.h ? gap + 2 : 0) + pkR.h;
       const topH = Math.max(hL, hR);
       const totH = topH + (topH && pkB.h ? gap + 2 : 0) + pkB.h;
-      if (totH > ah + .01) continue;
-      const slackX = aw - usedW, midG = LW && RW ? Math.min(slackX * .55, 22) : 0;
-      const xL = ax + (slackX - midG) / 2, xR = xL + LW + (LW && RW ? gap + midG : 0);
-      const slackY = ah - totH, y0 = ay + (vizOn ? 0 : Math.min(slackY * .25, 10));
+      if (!relaxed && totH > ah + .01) continue;
+      const slackX = aw - usedW, midG = LW && RW ? Math.min(Math.max(0, slackX) * .55, 22) : 0;
+      const xL = ax + (Math.max(0, slackX) - midG) / 2, xR = xL + LW + (LW && RW ? gap + midG : 0);
+      const slackY = Math.max(0, ah - totH), y0 = ay + (vizOn ? 0 : Math.min(slackY * .25, 10));
       let viz = null;
       if (vizOn) {
         const pockets = [];
-        if (LW && ah - (y0 - ay) - hL - (pkB.h ? pkB.h + gap : 0) - gap > 28) pockets.push([xL, y0 + hL + gap, LW, (ay + ah - (pkB.h ? pkB.h + gap : 0)) - (y0 + hL + gap)]);
-        if (RW && ah - (y0 - ay) - hR - (pkB.h ? pkB.h + gap : 0) - gap > 28) pockets.push([xR, y0 + hR + gap, RW, (ay + ah - (pkB.h ? pkB.h + gap : 0)) - (y0 + hR + gap)]);
-        if (ay + ah - (y0 + totH + gap) > 28) pockets.push([ax, y0 + totH + gap, aw, ay + ah - (y0 + totH + gap)]);
+        if (LW && ah - (y0 - ay) - hL - (pkB.h ? pkB.h + gap : 0) - gap >= vizMinH) pockets.push([xL, y0 + hL + gap, LW, (ay + ah - (pkB.h ? pkB.h + gap : 0)) - (y0 + hL + gap)]);
+        if (RW && ah - (y0 - ay) - hR - (pkB.h ? pkB.h + gap : 0) - gap >= vizMinH) pockets.push([xR, y0 + hR + gap, RW, (ay + ah - (pkB.h ? pkB.h + gap : 0)) - (y0 + hR + gap)]);
+        if (ay + ah - (y0 + totH + gap) >= vizMinH) pockets.push([ax, y0 + totH + gap, aw, ay + ah - (y0 + totH + gap)]);
         pockets.forEach(rc => { const vz = packVizIn(...rc); if (vz && (!viz || vz.w * vz.h > viz.w * viz.h)) viz = vz; });
-        if (!viz) continue;
+        if (!viz && !relaxed) continue;
       }
       const place = [];
       PS.items.forEach(b => place.push({ id: b.id, x: xL + b.dx, y: y0 + b.dy, w: b.w, h: b.h, pL: b.pL, pT: b.pT }));
-      FS.items.forEach(b => place.push({ id: b.id, x: xR + b.dx, y: y0 + b.dy, w: b.w, h: b.h, fm: b.fm, levels: b.levels }));
+      FS.items.forEach(b => place.push({ id: b.id, x: xR + b.dx, y: y0 + b.dy, w: b.w, h: b.h, fm: b.fm, levels: b.levels, gr: b.gr }));
       if (pkL.h) place.push(...pkL.emit(xL, y0 + PS.h + (PS.h ? gap + 2 : 0)));
       if (pkR.h) place.push(...pkR.emit(xR, y0 + FS.h + (FS.h ? gap + 2 : 0)));
-      if (pkB.h) place.push(...pkB.emit(ax + (aw - pkB.w) / 2, y0 + topH + (topH ? gap + 2 : 0)));
+      if (pkB.h) place.push(...pkB.emit(ax + Math.max(0, aw - pkB.w) / 2, y0 + topH + (topH ? gap + 2 : 0)));
       const bal = 1 - Math.abs(hL - hR) / Math.max(1, ah);
-      const pref = (isLand ? 35 : 0) + (FS.mode === "grid2" ? 18 : 0) + (PS.mode === "col" ? 10 : 0) + (!lf && pT === "L" && pM === "L" ? 32 : 0) + (lf && pT === "R" ? 16 : 0) + bal * 20 + (viz ? viz.w * viz.h * .02 : 0) - totH * .04;
+      const ovPen = relaxed ? (-Math.max(0, usedW - aw) * 20 - Math.max(0, totH - ah) * 20 - (vizOn && !viz ? 500 : 0)) : 0;
+      const pref = (isLand ? 35 : 0) + (FS.mode === "grid2" ? 18 : 0) + (PS.mode === "col" ? 10 : 0) + (!lf && pT === "L" && pM === "L" ? 32 : 0) + (lf && pT === "R" ? 16 : 0) + bal * 20 + (viz ? viz.w * viz.h * .02 : 0) - totH * .04 + ovPen;
       consider({ place, viz, mode: "LR" }, pref);
     }
   }
 
   // === ŠABLONS 2: VERTIKĀLAS JOSLAS (TB) — 1. josla PLĀNI (+ eksplikācija blakus), 2. josla FASĀDES, 3. josla GRIEZUMI / MATERIĀLI / VIZ ===
   for (const PS of planShapes) for (const FS of fasShapes) for (const SS of secShapes) {
-    if (PS.w > aw + .01 || FS.w > aw + .01) continue;
+    if (!relaxed && (PS.w > aw + .01 || FS.w > aw + .01)) continue;
     const tLocs = tabs0.length ? ["beside", "bot"] : ["_"];
     for (const tLoc of tLocs) {
       let exBeside = null, band1W = PS.w, band1H = PS.h;
@@ -558,33 +572,34 @@ function mmSmartLayoutAt(v, lf, L, E, area, gap, SC, K, dockInfo) {
         if (!tg) continue;
         exBeside = tg; band1W = PS.w + gap + tg.w; band1H = Math.max(PS.h, tg.h);
       } else if (tLoc === "beside") continue;
-      const pkBot = packPocket(aw, tLoc === "bot", nMat > 0, secs.length ? SS : null);
+      const pkBot = packPocket(relaxed ? Math.max(aw, SS.w) : aw, tLoc === "bot", nMat > 0, secs.length ? SS : null);
       if (!pkBot) continue;
       const bands = [];
       if (PS.items.length) bands.push({ k: "P", w: band1W, h: band1H });
       if (FS.items.length) bands.push({ k: "F", w: FS.w, h: FS.h });
       if (pkBot.h) bands.push({ k: "B", w: pkBot.w, h: pkBot.h });
       const totH = bands.reduce((a, b) => a + b.h, 0) + gap * Math.max(0, bands.length - 1);
-      if (totH > ah + .01) continue;
-      const gy = bands.length > 1 ? gap + Math.min(12, (ah - totH) / (bands.length - 1) * (vizOn ? .15 : .65)) : gap;
+      if (!relaxed && totH > ah + .01) continue;
+      const gy = bands.length > 1 ? gap + Math.max(0, Math.min(12, (ah - totH) / (bands.length - 1) * (vizOn ? .15 : .65))) : gap;
       const usedH = bands.reduce((a, b) => a + b.h, 0) + gy * Math.max(0, bands.length - 1);
-      const yStart = ay + (vizOn ? 0 : Math.min((ah - usedH) * .25, 10));
+      const yStart = ay + (vizOn ? 0 : Math.max(0, Math.min((ah - usedH) * .25, 10)));
       let viz = null;
       const bandY = {}; let cy = yStart;
       bands.forEach(b => { bandY[b.k] = cy; cy += b.h + gy; });
       const endY = cy - (bands.length ? gy : 0);
       if (vizOn) {
         const pockets = [];
-        if (PS.items.length && aw - band1W - gap > 44 && band1H > 28) pockets.push([ax + band1W + gap, bandY.P, aw - band1W - gap, band1H]);
-        if (FS.items.length && aw - FS.w - gap > 44 && FS.h > 28) pockets.push([ax + FS.w + gap, bandY.F, aw - FS.w - gap, FS.h]);
-        if (pkBot.h && aw - pkBot.w - gap > 44 && pkBot.h > 28) pockets.push([ax + pkBot.w + gap, bandY.B, aw - pkBot.w - gap, pkBot.h]);
-        if (ay + ah - endY - gap > 28) pockets.push([ax, endY + gap, aw, ay + ah - endY - gap]);
+        if (PS.items.length && aw - band1W - gap >= vizMinW && band1H >= vizMinH) pockets.push([ax + band1W + gap, bandY.P, aw - band1W - gap, band1H]);
+        if (FS.items.length && aw - FS.w - gap >= vizMinW && FS.h >= vizMinH) pockets.push([ax + FS.w + gap, bandY.F, aw - FS.w - gap, FS.h]);
+        if (pkBot.h && aw - pkBot.w - gap >= vizMinW && pkBot.h >= vizMinH) pockets.push([ax + pkBot.w + gap, bandY.B, aw - pkBot.w - gap, pkBot.h]);
+        if (ay + ah - endY - gap >= vizMinH) pockets.push([ax, endY + gap, aw, ay + ah - endY - gap]);
         pockets.forEach(rc => { const vz = packVizIn(...rc); if (vz && (!viz || vz.w * vz.h > viz.w * viz.h)) viz = vz; });
-        if (!viz) continue;
+        if (!viz && !relaxed) continue;
       }
       const place = [];
       // kopīgā kreisā mala plānam un garajām fasādēm (stāvus lapā tas izskatās īpaši sakārtoti)
-      const baseX = ax + Math.max(0, Math.min(12, (aw - Math.max(band1W, FS.w, pkBot.w)) / 2));
+      const usedW_TB = Math.max(band1W, FS.w, pkBot.w);
+      const baseX = ax + Math.max(0, Math.min(12, (aw - usedW_TB) / 2));
       if (PS.items.length) {
         PS.items.forEach(b => place.push({ id: b.id, x: baseX + b.dx, y: bandY.P + b.dy, w: b.w, h: b.h, pL: b.pL, pT: b.pT }));
         if (exBeside) {
@@ -594,12 +609,13 @@ function mmSmartLayoutAt(v, lf, L, E, area, gap, SC, K, dockInfo) {
       }
       if (FS.items.length) {
         const fx = baseX;
-        FS.items.forEach(b => place.push({ id: b.id, x: fx + b.dx, y: bandY.F + b.dy, w: b.w, h: b.h, fm: b.fm, levels: b.levels }));
+        FS.items.forEach(b => place.push({ id: b.id, x: fx + b.dx, y: bandY.F + b.dy, w: b.w, h: b.h, fm: b.fm, levels: b.levels, gr: b.gr }));
       }
       if (pkBot.h) place.push(...pkBot.emit(baseX, bandY.B));
       const exW = exBeside ? exBeside.w : 0;
       const explBonus = exW ? Math.min(14, Math.max(0, (exW - 40) * .35)) : 0;
-      const pref = (!isLand ? 35 : 0) + (FS.mode === "grid2" ? 18 : 0) + (tLoc === "beside" ? 14 : 0) + explBonus + (PS.mode === "col" ? 8 : 0) + (viz ? viz.w * viz.h * .02 : 0) - totH * .04;
+      const ovPen = relaxed ? (-Math.max(0, usedW_TB - aw) * 20 - Math.max(0, totH - ah) * 20 - (vizOn && !viz ? 500 : 0)) : 0;
+      const pref = (!isLand ? 35 : 0) + (FS.mode === "grid2" ? 18 : 0) + (tLoc === "beside" ? 14 : 0) + explBonus + (PS.mode === "col" ? 8 : 0) + (viz ? viz.w * viz.h * .02 : 0) - totH * .04 + ovPen;
       consider({ place, viz, mode: "TB" }, pref);
     }
   }
@@ -687,10 +703,37 @@ function mmTitleFlow(svg, v, lf, L, R) {
     if (fs >= 3) T_(gg, 0, 0, wm, { fs, fw: 700, ls: fs * .22, fill: "#e9e5dc", tr: `translate(${cx + fs * .35} ${(top + bot) / 2}) rotate(-90)`, a: "middle" }); }
   el("line", { x1: X, y1: Y, x2: X, y2: Y + H, stroke: C.ink, "stroke-width": .35, "data-block": "title-strip" }, g);
 }
+// lietotāja manuālās bloku nobīdes lapas mm (projekts.blkOff[blockName] = [dx, dy])
+function mmBlkOff(key) {
+  const bo = (window.AR && AR.projekts && AR.projekts.blkOff) || {};
+  if (!key) return bo;
+  const off = bo[key];
+  return Array.isArray(off) ? [+off[0] || 0, +off[1] || 0] : [0, 0];
+}
+function mmApplyBlkOff(svg) {
+  if (!svg) return;
+  const bo = mmBlkOff();
+  Object.entries(bo).forEach(([key, off]) => {
+    if (!Array.isArray(off)) return;
+    const dx = +off[0] || 0, dy = +off[1] || 0;
+    if (!dx && !dy) return;
+    svg.querySelectorAll(`:scope > g[data-block="${key}"], :scope > g[data-head-for="${key}"]`).forEach(g => {
+      const tr = (g.getAttribute("transform") || "").trim();
+      const m = /^translate\(\s*([-\d.eE]+)(?:[ ,]+([-\d.eE]+))?\s*\)(.*)$/.exec(tr);
+      if (m) {
+        const nx = (+m[1] || 0) + dx, ny = (+m[2] || 0) + dy;
+        g.setAttribute("transform", `translate(${+nx.toFixed(3)} ${+ny.toFixed(3)})${m[3]}`);
+      } else {
+        g.setAttribute("transform", `translate(${+dx.toFixed(3)} ${+dy.toFixed(3)})` + (tr ? " " + tr : ""));
+      }
+      if (g.dataset) g.dataset.usrOff = "1";
+    });
+  });
+}
 // izkārtoto bloku zīmēšana (kopīga visiem 4 automātiskās kompozīcijas variantiem)
 function mmDrawBlocks(svg, v, lf, L, K, place, SC) {
   const tx = MM_TXT[L], k = 1 / SC;
-  const heading = (b, t) => sheetHeading(svg, b.x + 2, b.y + b.h - 2.5, b.w - 4, t, `M 1:${SC}`);
+  const heading = (b, t) => sheetHeading(el("g", { "data-head-for": b.id }, svg), b.x + 2, b.y + b.h - 2.5, b.w - 4, t, `M 1:${SC}`);
   place.forEach(b => {
     if (b.id === "plan" || b.id === "loft") {
       const vv = b.id === "plan" ? v : lf;
@@ -699,7 +742,7 @@ function mmDrawBlocks(svg, v, lf, L, K, place, SC) {
       heading(b, b.id === "plan" ? tx.plan : tx.loft);
     } else if (/^fas_/.test(b.id)) {
       const sd = b.id.slice(4), RG = roofGeo(v), top = (RG.ridgeTop + 700) * k, lv = b.levels !== false;
-      elevation(el("g", { "data-block": "elev-" + sd, transform: `translate(${b.x + (b.fm || 2750) * k} ${b.y + top}) scale(${k})` }, svg), v, sd, { levels: lv, noScale: !lv, ground: lv ? 1150 : 950, title: `${tx.fas} ${sideAxes(v, sd)}` });
+      elevation(el("g", { "data-block": "elev-" + sd, transform: `translate(${b.x + (b.fm || 2750) * k} ${b.y + top}) scale(${k})` }, svg), v, sd, { levels: lv, noScale: !lv, ground: b.gr != null ? b.gr : (lv ? 1150 : 950), title: `${tx.fas} ${sideAxes(v, sd)}` });
     } else if (b.id === "griez") {
       const q = mmSkSecs(v)[b.si || 0], RG = roofGeo(v);
       const gs = el("g", { "data-block": "sec-" + (q.i + 1), transform: `translate(${b.x + 3100 * k} ${b.y + (RG.ridgeTop + 700) * k}) scale(${k})` }, svg);
@@ -878,7 +921,7 @@ function mmWithSvg(svg, fn) {
   const wasIn = svg.isConnected;
   if (!wasIn) {
     const vb = svg.viewBox.baseVal;
-    svg.style.cssText = "position:absolute;left:-9999px;top:0;width:1000px;height:" + Math.round(1000 * (vb.height || 420) / (vb.width || 297)) + "px";
+    svg.style.cssText = `position:absolute;left:-9999px;top:0;width:1000px!important;height:${Math.round(1000 * (vb.height || 420) / (vb.width || 297))}px!important`;
     document.body.appendChild(svg);
   }
   const hideClip = () => {
@@ -902,7 +945,8 @@ function mmWithSvg(svg, fn) {
 }
 // stingra lapas pārbaude: mēri, būvasis, fasādes un tabulas nedrīkst iziet ārpus rāmja vai pārklāt rakstlaukumu / eksplikāciju
 function mmSheetCheck(svg, bounds, runFit) {
-  if (svg.dataset && svg.dataset.mmOverflow === "1") return { ok: false, reason: "overflow" };
+  const issues = [];
+  if (svg.dataset && svg.dataset.mmOverflow === "1") issues.push({ type: "overflow", block: "schedule", overMm: 0 });
   try {
     return mmWithSvg(svg, (boxOf, hideClip) => {
       if (runFit) {
@@ -922,6 +966,7 @@ function mmSheetCheck(svg, bounds, runFit) {
           b: (titleBox && titleBox[1] > H * .4 && (titleBox[2] - titleBox[0]) > W * .5) ? titleBox[1] - 1.5 : H - 10.5,
         };
         const ov = (a, b, pad = 0) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > -pad && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > -pad;
+        const ovMm = (a, b) => Math.max(0.5, +Math.min(Math.min(a[2], b[2]) - Math.max(a[0], b[0]), Math.min(a[3], b[3]) - Math.max(a[1], b[1])).toFixed(1));
         const draws = [], scheds = [], others = [];
         [...svg.children].forEach(g => {
           const k = g.getAttribute && g.getAttribute("data-block");
@@ -935,21 +980,32 @@ function mmSheetCheck(svg, bounds, runFit) {
         const all = [...draws, ...scheds, ...others];
         for (const it of all) {
           const b = it.b;
-          if (b[0] < B.l - .6 || b[1] < B.t - .6 || b[2] > B.r + .6 || b[3] > B.b + .6) return { ok: false, reason: "frame:" + it.k, draws, scheds, B };
-          if (titleBox && ov(b, titleBox, .6)) return { ok: false, reason: "title:" + it.k, draws, scheds, B };
+          if (b[0] < B.l - .6 || b[1] < B.t - .6 || b[2] > B.r + .6 || b[3] > B.b + .6) {
+            const edges = [["left", B.l - b[0]], ["top", B.t - b[1]], ["right", b[2] - B.r], ["bottom", b[3] - B.b]];
+            edges.sort((x, y) => y[1] - x[1]);
+            issues.push({ type: "frame", block: it.k, overMm: +Math.max(edges[0][1], 0).toFixed(1), edge: edges[0][0], box: b });
+          }
+          if (titleBox && ov(b, titleBox, .6)) {
+            issues.push({ type: "title", block: it.k, overMm: ovMm(b, titleBox), box: b });
+          }
         }
         for (const d of draws) {
-          for (const s of scheds) if (ov(d.b, s.b, .8)) return { ok: false, reason: "schedule:" + d.k, draws, scheds, B };
+          for (const s of scheds) {
+            if (ov(d.b, s.b, .8)) issues.push({ type: "schedule", block: d.k, other: "schedule", overMm: ovMm(d.b, s.b), box: d.b, otherBox: s.b });
+          }
         }
         for (let i = 0; i < draws.length; i++) {
           for (let j = i + 1; j < draws.length; j++) {
-            if (ov(draws[i].b, draws[j].b, -.3)) return { ok: false, reason: "draw:" + draws[i].k + ":" + draws[j].k, draws, scheds, B };
+            if (ov(draws[i].b, draws[j].b, -.3)) issues.push({ type: "draw", block: draws[i].k, other: draws[j].k, overMm: ovMm(draws[i].b, draws[j].b), box: draws[i].b, otherBox: draws[j].b });
           }
         }
-        return { ok: true, draws, scheds, B };
+        if (issues.length === 0) return { ok: true, draws, scheds, B, issues: [] };
+        const first = issues[0];
+        const reason = first.type === "overflow" ? "overflow" : first.type === "draw" ? `draw:${first.block}:${first.other}` : `${first.type}:${first.block}`;
+        return { ok: false, reason, draws, scheds, B, issues };
       } finally { unclip(); }
     });
-  } catch (e) { return { ok: true }; }
+  } catch (e) { return { ok: true, issues: [] }; }
 }
 function mmBuildComposeSvg(v, lf, L, K, E, W, H, TX, TY, TW, TH, bot, lay) {
   MM_TBLN = 0;
@@ -960,17 +1016,79 @@ function mmBuildComposeSvg(v, lf, L, K, E, W, H, TX, TY, TW, TH, bot, lay) {
   window.MM_SCALE = lay.SC;
   mmDrawBlocks(svg, v, lf, L, Object.assign({ elementi: E }, K || {}), lay.place, lay.SC);
   if (lay.viz && K && K.viz && K.viz.src) {
-    const z = lay.viz;
-    el("image", { href: K.viz.src, x: z.x, y: z.y, width: z.w, height: z.h, preserveAspectRatio: "xMidYMid meet", "data-block": "viz-sheet" }, svg);
-    el("rect", { x: z.x, y: z.y, width: z.w, height: z.h, fill: "none", stroke: C.ink, "stroke-width": .25 }, svg);
+    const z = lay.viz, vr = (K.viz.w || 4) / (K.viz.h || 3), hasBw = +K.viz.bw > 0;
+    const zw = hasBw ? +K.viz.bw : z.w, zh = hasBw ? zw / vr : z.h;
+    const zx = !hasBw ? z.x : zw <= z.w + 0.5
+      ? Math.max(21, z.x + (z.w - zw) / 2)
+      : Math.max(21, Math.min(z.x, W - 12 - zw));
+    const zy = !hasBw ? z.y : zh <= z.h + 0.5
+      ? Math.max(11, z.y + (z.h - zh) / 2)
+      : Math.max(11, Math.min(z.y, H - 12 - zh));
+    const vg = el("g", {
+      "data-block": "viz-sheet",
+      "data-vx": +zx.toFixed(2), "data-vy": +zy.toFixed(2),
+      "data-vw": +zw.toFixed(2), "data-vh": +zh.toFixed(2),
+      "data-vr": +vr.toFixed(4)
+    }, svg);
+    el("image", { href: K.viz.src, x: zx, y: zy, width: zw, height: zh, preserveAspectRatio: "xMidYMid meet" }, vg);
+    el("rect", { x: zx, y: zy, width: zw, height: zh, fill: "none", stroke: C.ink, "stroke-width": .25 }, vg);
   }
   MM_TMAX = null;
   if (bot) mmTitleBand(svg, v, lf, L, [TX, TY, TW, TH], lay.dock);
   else mmTitleFlow(svg, v, lf, L, [TX, TY, TW, TH]);
+  mmApplyBlkOff(svg);
   return svg;
+}
+// 4-layout scale recommendation engine: pure-math check across (p|l) x (r|b)
+function mmLayoutAdvice(v, lf, L, K, curSc, curHasWarn) {
+  const LAYS = [{ o: "p", t: "r" }, { o: "p", t: "b" }, { o: "l", t: "r" }, { o: "l", t: "b" }];
+  const E = (K && K.elementi) ? K.elementi : MM_CLS;
+  if (!E.includes("loft")) lf = null;
+  const dockOpt = (K && K.dock) || "auto", all = {};
+  for (const { o, t } of LAYS) {
+    const land = o === "l", bot = t === "b";
+    const W = land ? 420 : 297, H = land ? 297 : 420;
+    const TW = bot ? (W - 30) : (land ? 54 : 40), TH = bot ? (land ? 38 : 40) : (H - 20);
+    const TX = bot ? 20 : (W - 10 - TW), TY = bot ? (H - 10 - TH) : 10;
+    const area0 = bot ? [22, 12, W - 34, TY - 15] : [22, 12, TX - 24, H - 24];
+    const canDock = bot && dockOpt !== "off";
+    const dockModes = !canDock ? ["none"] : dockOpt === "on" ? ["both"] : ["none", "mat", "both"];
+    let bestSc = null;
+    for (const SC of MM_MER_AUTO) {
+      let ok = false;
+      for (const tight of [false, true]) {
+        const gap = tight ? 2.5 : 5;
+        for (const dm of dockModes) {
+          const wantE = dm === "both" && E.includes("expl"), wantM = (dm === "mat" || dm === "both") && E.includes("mat");
+          if (dm !== "none" && !wantE && !wantM) continue;
+          const dock = dm === "none" ? null : mmDockPlan(v, lf, L, TW, wantE, wantM);
+          const area = dock ? [area0[0], area0[1], area0[2], area0[3] - dock.h - 2] : area0;
+          if (area[3] < 40) continue;
+          if (mmSmartLayoutAt(v, lf, L, E, area, gap, SC, K || {}, dock, { tight })) { ok = true; break; }
+        }
+        if (ok) break;
+      }
+      if (ok) { bestSc = SC; break; }
+    }
+    all[o + ":" + t] = bestSc;
+  }
+  const cfg = mmSheetCfg(K, (window.AR && AR.projekts) || {}), curKey = cfg.orient + ":" + cfg.tpos;
+  if (!curHasWarn && curSc > 0) all[curKey] = curSc;
+  const effCurSc = curHasWarn ? (all[curKey] || 9999) : (curSc || all[curKey] || 9999);
+  const userSC = K && K.merogs && K.merogs !== "auto" && +K.merogs > 0 ? +K.merogs : 0;
+  const pickBest = list => list.sort((a, b) => a.sc - b.sc || (b.o === cfg.orient ? 1 : 0) - (a.o === cfg.orient ? 1 : 0) || (b.t === "b" ? 1 : 0) - (a.t === "b" ? 1 : 0))[0] || null;
+  const others = LAYS.filter(q => (q.o + ":" + q.t) !== curKey && all[q.o + ":" + q.t] != null).map(q => ({ o: q.o, t: q.t, sc: all[q.o + ":" + q.t] }));
+  const fitsUser = curHasWarn && userSC > 0 ? pickBest(others.filter(q => q.sc <= userSC)) : null;
+  const better = pickBest(others.filter(q => q.sc < effCurSc));
+  const minSc = Math.min(...Object.values(all).filter(Boolean));
+  return { cur: { o: cfg.orient, t: cfg.tpos, sc: effCurSc < 9000 ? effCurSc : null }, all, minSc: isFinite(minSc) ? minSc : null, better: better || null, fitsUser: fitsUser || null };
 }
 // Vienotā kompozīcijas funkcija visiem 4 lapas izkārtojumiem: (p|l) × (r|b)
 function mmCompose(v, lf, L, K) {
+  const ret = svg => {
+    if (svg && !(K && K._strictOnly)) window.MM_LAY_ADVICE = mmLayoutAdvice(v, lf, L, K, window.MM_SCALE, !!(svg.dataset && svg.dataset.mmWarn));
+    return svg;
+  };
   const P = (window.AR && AR.projekts) || {}, cfg = mmSheetCfg(K, P);
   const E = K && K.elementi ? K.elementi : MM_CLS;
   if (!E.includes("loft")) lf = null;   // mansarda plāns izslēgts: arī eksplikācijā un rakstlaukumā mansarda nav
@@ -986,28 +1104,31 @@ function mmCompose(v, lf, L, K) {
   const canDock = cfg.tpos === "b" && cfg.dock !== "off";
   const dockModes = !canDock ? ["none"] : cfg.dock === "on" ? ["both"] : ["none", "mat", "both"];
   const tryScale = SC => {
-    for (const dm of dockModes) {
-      const wantE = dm === "both" && E.includes("expl"), wantM = (dm === "mat" || dm === "both") && E.includes("mat");
-      if (dm !== "none" && !wantE && !wantM) continue;
-      const dock = dm === "none" ? null : mmDockPlan(v, lf, L, TW, wantE, wantM);
-      const area = dock ? [area0[0], area0[1], area0[2], area0[3] - dock.h - 2] : area0;
-      if (area[3] < 40) continue;
-      const lay = mmSmartLayoutAt(v, lf, L, E, area, 5, SC, K || {}, dock);
-      if (!lay) continue;
-      const bounds = { l: 20.5, t: 10.5, r: bot ? W - 10.5 : TX - 1.5, b: bot ? TY - (dock ? dock.h : 0) - 1.5 : H - 10.5 };
-      const svg = mmBuildComposeSvg(v, lf, L, K, E, W, H, TX, TY, TW, TH, bot, lay);
-      const chk = mmSheetCheck(svg, bounds, true);
-      if (chk.ok) return svg;
-      // ja eksplikācija blakus plānam mazliet pieskaras plāna mēriem/asīm, automātiski sašaurina eksplikāciju (līdz 40 mm) un pārbūvē
-      if (chk.reason && /^schedule:(plan|loft)/.test(chk.reason)) {
-        const exp = lay.place.find(b => b.id === "expl" && b.tabs);
-        const maxPlanR = Math.max(0, ...(chk.draws || []).filter(d => d.k === "plan" || d.k === "loft").map(d => d.b[2]));
-        if (exp && maxPlanR > 0 && maxPlanR < bounds.r - 42.5) {
-          const nx = Math.ceil(maxPlanR + 2.5), nw = Math.min(exp.w, bounds.r - .5 - nx);
-          if (nw >= 40) {
-            const lay2 = Object.assign({}, lay, { place: lay.place.map(b => b !== exp ? b : Object.assign({}, b, { x: nx, w: nw, tabs: (() => { let yy = b.y; return b.tabs.map(t => { const q = Object.assign({}, t, { x: nx, y: yy, w: nw }); yy += mmTableHeight(nw, t.rooms, L, t.foot, t.outs) + 4; return q; }); })() })) });
-            const svg2 = mmBuildComposeSvg(v, lf, L, K, E, W, H, TX, TY, TW, TH, bot, lay2);
-            if (mmSheetCheck(svg2, bounds, true).ok) return svg2;
+    for (const tight of [false, true]) {
+      const gap = tight ? 2.5 : 5;
+      for (const dm of dockModes) {
+        const wantE = dm === "both" && E.includes("expl"), wantM = (dm === "mat" || dm === "both") && E.includes("mat");
+        if (dm !== "none" && !wantE && !wantM) continue;
+        const dock = dm === "none" ? null : mmDockPlan(v, lf, L, TW, wantE, wantM);
+        const area = dock ? [area0[0], area0[1], area0[2], area0[3] - dock.h - 2] : area0;
+        if (area[3] < 40) continue;
+        const lay = mmSmartLayoutAt(v, lf, L, E, area, gap, SC, K || {}, dock, { tight });
+        if (!lay) continue;
+        const bounds = { l: 20.5, t: 10.5, r: bot ? W - 10.5 : TX - 1.5, b: bot ? TY - (dock ? dock.h : 0) - 1.5 : H - 10.5 };
+        const svg = mmBuildComposeSvg(v, lf, L, K, E, W, H, TX, TY, TW, TH, bot, lay);
+        const chk = mmSheetCheck(svg, bounds, true);
+        if (chk.ok) return svg;
+        // ja eksplikācija blakus plānam mazliet pieskaras plāna mēriem/asīm, automātiski sašaurina eksplikāciju (līdz 40 mm) un pārbūvē
+        if (chk.reason && /^schedule:(plan|loft)/.test(chk.reason)) {
+          const exp = lay.place.find(b => b.id === "expl" && b.tabs);
+          const maxPlanR = Math.max(0, ...(chk.draws || []).filter(d => d.k === "plan" || d.k === "loft").map(d => d.b[2]));
+          if (exp && maxPlanR > 0 && maxPlanR < bounds.r - 42.5) {
+            const nx = Math.ceil(maxPlanR + 2.5), nw = Math.min(exp.w, bounds.r - .5 - nx);
+            if (nw >= 40) {
+              const lay2 = Object.assign({}, lay, { place: lay.place.map(b => b !== exp ? b : Object.assign({}, b, { x: nx, w: nw, tabs: (() => { let yy = b.y; return b.tabs.map(t => { const q = Object.assign({}, t, { x: nx, y: yy, w: nw }); yy += mmTableHeight(nw, t.rooms, L, t.foot, t.outs) + 4; return q; }); })() })) });
+              const svg2 = mmBuildComposeSvg(v, lf, L, K, E, W, H, TX, TY, TW, TH, bot, lay2);
+              if (mmSheetCheck(svg2, bounds, true).ok) return svg2;
+            }
           }
         }
       }
@@ -1016,12 +1137,36 @@ function mmCompose(v, lf, L, K) {
   };
   for (const SC of cands) {
     const okSvg = tryScale(SC);
-    if (okSvg) return okSvg;
+    if (okSvg) return ret(okSvg);
   }
-  // izvēlētais mērogs neietilpst bez pārklāšanās: parāda skaidru ziņu un lielāko derīgo mērogu
+  if (K && K._strictOnly) return null;
+  // izvēlētais mērogs neietilpst bez pārklāšanās: rāda īsto rasējumu ar brīdinājuma datiem (nekad tukšu sarkanu lapu)
   let bestFit = null;
   if (userSC) {
     for (const SC of MM_MER_AUTO) { if (SC <= userSC) continue; if (tryScale(SC)) { bestFit = SC; break; } }
+    let bestLay = null, bestBounds = null;
+    for (const dm of dockModes) {
+      const wantE = dm === "both" && E.includes("expl"), wantM = (dm === "mat" || dm === "both") && E.includes("mat");
+      if (dm !== "none" && !wantE && !wantM) continue;
+      const dock = dm === "none" ? null : mmDockPlan(v, lf, L, TW, wantE, wantM);
+      const area = dock ? [area0[0], area0[1], area0[2], area0[3] - dock.h - 2] : area0;
+      if (area[3] < 40) continue;
+      const lay = mmSmartLayoutAt(v, lf, L, E, area, 2.5, userSC, K || {}, dock, { tight: true, relaxed: true });
+      if (lay && (!bestLay || lay.score > bestLay.score)) {
+        bestLay = lay;
+        bestBounds = { l: 20.5, t: 10.5, r: bot ? W - 10.5 : TX - 1.5, b: bot ? TY - (dock ? dock.h : 0) - 1.5 : H - 10.5 };
+      }
+    }
+    if (!bestLay) {
+      bestLay = mmSmartLayoutAt(v, lf, L, E, area0, 2.5, userSC, K || {}, null, { tight: true, relaxed: true });
+      bestBounds = { l: 20.5, t: 10.5, r: bot ? W - 10.5 : TX - 1.5, b: bot ? TY - 1.5 : H - 10.5 };
+    }
+    if (bestLay) {
+      const svg = mmBuildComposeSvg(v, lf, L, K, E, W, H, TX, TY, TW, TH, bot, bestLay);
+      const chk = mmSheetCheck(svg, bestBounds, true);
+      svg.dataset.mmWarn = JSON.stringify({ userSC, bestFit, reason: chk.reason || "overflow", issues: chk.issues || [], bounds: chk.B || bestBounds });
+      return ret(svg);
+    }
   }
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "a3", role: "img", "aria-label": v.short || "Modelis" });
   el("rect", { width: W, height: H, fill: "#fff" }, svg);
@@ -1037,7 +1182,7 @@ function mmCompose(v, lf, L, K) {
   MM_TMAX = null;
   window.MM_SCALE = userSC || 100;
   if (bot) mmTitleBand(svg, v, lf, L, [TX, TY, TW, TH], null); else mmTitleFlow(svg, v, lf, L, [TX, TY, TW, TH]);
-  return svg;
+  return ret(svg);
 }
 
 // klasiskais izkārtojums pārbauda visas lapas robežas, rakstlaukumu un eksplikāciju: nekas nedrīkst pārklāties
@@ -1046,19 +1191,36 @@ function mmSheetFits(svg) {
 }
 function modelSheet(v) {
   const P = (window.AR && AR.projekts) || {}, K = P.kompozicija;
+  const L = window.MM_LANG || "lv", lf = V.find(x => x.id === "A" && x.rev === v.rev + 1);
+  const ret = svg => {
+    if (svg) window.MM_LAY_ADVICE = mmLayoutAdvice(v, lf, L, K, window.MM_SCALE, !!(svg.dataset && svg.dataset.mmWarn));
+    return svg;
+  };
   const isClassic = mmClassicK(K, P) && !((K && K.on !== false) && !mmClassicK(K, P)) && !(P.titul && P.titul.stils === "apaksa");
-  if (!isClassic) { MM_TBLN = 0; return modelSheetAt(v, 0, false); }
+  if (!isClassic) { MM_TBLN = 0; return ret(modelSheetAt(v, 0, false)); }
   const userSC = K && K.merogs && K.merogs !== "auto" && +K.merogs > 0 ? +K.merogs : 0;
   if (userSC) {
     MM_TBLN = 0;
+    const clsB = { l: 20.5, t: 10.5, r: 245.5, b: 409 };
     const svg = modelSheetAt(v, userSC, true);
-    if (mmSheetFits(svg)) return svg;
-    const L = window.MM_LANG || "lv", lf = V.find(x => x.id === "A" && x.rev === v.rev + 1);
-    return mmCompose(v, lf, L, Object.assign({ orient: "p", tpos: "r", elementi: (K && K.elementi) || MM_CLS }, K || {}, { merogs: userSC }));
+    const chk = mmSheetCheck(svg, clsB, true);
+    if (chk.ok) return ret(svg);
+    const comp = mmCompose(v, lf, L, Object.assign({ orient: "p", tpos: "r", elementi: (K && K.elementi) || MM_CLS }, K || {}, { merogs: userSC, _strictOnly: true }));
+    if (comp) return ret(comp);
+    let bestFit = null;
+    for (const sc of [100, 125, 150, 200, 250, 300]) {
+      if (sc <= userSC) continue;
+      MM_TBLN = 0;
+      if (mmSheetFits(modelSheetAt(v, sc, true))) { bestFit = sc; break; }
+      if (mmCompose(v, lf, L, Object.assign({ orient: "p", tpos: "r", elementi: (K && K.elementi) || MM_CLS }, K || {}, { merogs: sc, _strictOnly: true }))) { bestFit = sc; break; }
+    }
+    window.MM_SCALE = userSC;
+    svg.dataset.mmWarn = JSON.stringify({ userSC, bestFit, reason: chk.reason || "overflow", issues: chk.issues || [], bounds: chk.B || clsB });
+    return ret(svg);
   }
   let svg;
   for (const sc of [0, 150, 200, 250, 300]) { MM_TBLN = 0; svg = modelSheetAt(v, sc, false); if (mmSheetFits(svg)) break; }
-  return svg;
+  return ret(svg);
 }
 // [MM] vertikālais izkārtojums ar labās malas rakstlaukumu (standarta elementi) izmanto pārbaudīto klasisko lapu (arī ar izvēlētu mērogu, ja tas tīri ietilpst);
 // izslēgtie elementi pazūd un nākamie bloki pievelkas augšup; ar griezumu / vizualizāciju / citu lapas režīmu vai ja klasiskais neietilpst — pārslēdzas uz mmCompose
@@ -1149,10 +1311,10 @@ function modelSheetAt(v, scMin, exact) {
   }
   MM_TMAX = null;
   const head1W = on("expl") && TW >= 40 && expl1Bot > y - 4 ? Math.max(60, TX - 30) : 215;
-  sheetHeading(svg, 26, y, head1W, tx.plan);
+  sheetHeading(el("g", { "data-head-for": "plan" }, svg), 26, y, head1W, tx.plan);
   if (lf) {
     const head2W = on("expl") && TW >= 40 && expl2Bot > yLoft - 4 ? Math.max(60, TX - 30) : 215;
-    sheetHeading(svg, 26, yLoft, head2W, tx.loft);
+    sheetHeading(el("g", { "data-head-for": "loft" }, svg), 26, yLoft, head2W, tx.loft);
     y = Math.max(yLoft, expl2Bot + 3);
   } else {
     y = Math.max(y, expl1Bot > y ? expl1Bot + 3 : y);
@@ -1162,15 +1324,35 @@ function modelSheetAt(v, scMin, exact) {
   const rTop = (typeof roofGeo === "function" && roofGeo(v).ridgeTop) || 4000;
   const ov = (typeof ROOF !== "undefined" && ROOF.ov) ? ROOF.ov : 500;
   const fL1 = Math.max(2700, ov + 2250), fR1 = 1200, fL0 = Math.max(ov + 250, 950), fR0 = 1200;
-  const fx1 = Math.max(46, Math.ceil(22 + fL1 * k));
+  let fx1 = Math.max(46, Math.ceil(22 + fL1 * k));
+  const gxDef = Math.min(60 + w + 36, 229 - d);
+  let gxMin = Math.ceil(fx1 + w + (fR1 + fL0) * k + 2), gxMax = Math.floor(245 - d - fR0 * k);
+  const tightH = gxMin > gxMax;
+  let gx;
+  if (tightH) {
+    const fL1c = Math.max(2100, ov + 1700), fR1c = Math.max(650, ov + 200), fL0c = Math.max(650, ov + 200), fR0c = Math.max(700, ov + 250);
+    fx1 = Math.max(42, Math.ceil(21.5 + fL1c * k));
+    gxMax = Math.floor(245 - d - fR0c * k);
+    gxMin = Math.ceil(fx1 + w + (fR1c + fL0c) * k + 1.5);
+    gx = gxMin <= gxMax ? Math.min(gxMax, Math.max(gxMin, gxDef)) : Math.max(Math.ceil(fx1 + w + 8), gxMax);
+  } else {
+    gx = (gxDef >= gxMin && gxDef <= gxMax) ? gxDef : Math.max(gxMin, Math.min(gxMax, gxDef));
+  }
   let row1 = Math.max(y + 50, Math.ceil(y + (rTop + 820) * k + 5));
   let row2 = Math.max(row1 + 77, row1 + Math.ceil((2910 + rTop + 550) * k));
-  const gxDef = Math.min(60 + w + 36, 229 - d);
-  const gxMin = Math.ceil(fx1 + w + (fR1 + fL0) * k + 2), gxMax = Math.floor(245 - d - fR0 * k);
-  const gx = (gxDef >= gxMin && gxDef <= gxMax) ? gxDef : Math.max(gxMin, Math.min(gxMax, gxDef));
   const R1 = on("fas_south") || on("fas_west"), R2 = on("fas_north") || on("fas_east");
   if (!R1) row2 = row1;   // pirmā rinda izslēgta: otrā pievelkas augšup
-  const fas = (side, x, yy) => on("fas_" + side) && elevation(el("g", { "data-block": "elev-" + side, transform: `translate(${x} ${yy}) scale(${k})` }, svg), v, side, { levels: x < 100, noScale: x >= 100, ground: x < 100 ? (fx1 + w + 36 > gx ? 600 : 1150) : 950, title: `${tx.fas} ${sideAxes(v, side)}` });
+  let tightV = false;
+  if (exact && scMin) {
+    const lastEst = R2 ? row2 : R1 ? row1 : y;
+    const estMatBot = lastEst + 2910 * k + 8 + (on("mat") ? 44 : 0);
+    if (estMatBot > 407) {
+      tightV = true;
+      row1 = Math.max(y + 42, Math.ceil(y + (rTop + 650) * k + 3));
+      row2 = R1 ? Math.max(row1 + 66, row1 + Math.ceil((2750 + rTop + 400) * k)) : row1;
+    }
+  }
+  const fas = (side, x, yy) => on("fas_" + side) && elevation(el("g", { "data-block": "elev-" + side, transform: `translate(${x} ${yy}) scale(${k})` }, svg), v, side, { levels: x < 100, noScale: x >= 100, ground: tightH ? 600 : (x < 100 ? (fx1 + w + 36 > gx ? 600 : 1150) : 950), title: `${tx.fas} ${sideAxes(v, side)}` });
   fas("south", fx1, row1); fas("west", gx, row1);
   fas("north", fx1, row2); fas("east", gx, row2);
 
@@ -1196,14 +1378,18 @@ function modelSheetAt(v, scMin, exact) {
   const matN = ARC.materials.length;
   const lastR = R2 ? row2 : R1 ? row1 : null, lastS = R2 ? ["north", "east"] : ["south", "west"];
   const fas2Bot = lastR == null ? y : Math.max(lastR + 2910 * k, ...lastS.map(s => { const b = measureBlk(svg.querySelector(`g[data-block="elev-${s}"]`)); return b ? b[3] : 0; }));
-  if (!on("mat")) { ARC.materials = keep; drawTitle(); return svg; }
-  const mg = materials(svg, 26, Math.ceil(fas2Bot) + 8, matN > 6 ? Math.ceil(matN / 2) : true);   // vienmēr skaidra atstarpe zem 2. rindas fasāžu virsrakstiem; vairāk nekā 6 rindas: divas kolonnas
-  mg.setAttribute("data-block", "materials");
-  ARC.materials = keep;
-  mg.querySelector("text").textContent = tx.matT;
-  el("line", { x1: 0, y1: 2.2, x2: 215, y2: 2.2, stroke: C.ink, "stroke-width": .3 }, mg);
-  if (matN > 6) T_(mg, 215, 0, tx.tone, { fs: 2.1, fill: MM_GREY, a: "end" }); else T_(mg, 156, 9, tx.tone, { fs: 2.1, fill: MM_GREY });   // trešā leģendas kolonna aizņem piezīmes vietu: piezīme virsraksta rindā
+  if (on("mat")) {
+    const mg = materials(svg, 26, Math.ceil(fas2Bot) + (tightV ? 5 : 8), matN > 6 ? Math.ceil(matN / 2) : true);   // vienmēr skaidra atstarpe zem 2. rindas fasāžu virsrakstiem; vairāk nekā 6 rindas: divas kolonnas
+    mg.setAttribute("data-block", "materials");
+    ARC.materials = keep;
+    mg.querySelector("text").textContent = tx.matT;
+    el("line", { x1: 0, y1: 2.2, x2: 215, y2: 2.2, stroke: C.ink, "stroke-width": .3 }, mg);
+    if (matN > 6) T_(mg, 215, 0, tx.tone, { fs: 2.1, fill: MM_GREY, a: "end" }); else T_(mg, 156, 9, tx.tone, { fs: 2.1, fill: MM_GREY });   // trešā leģendas kolonna aizņem piezīmes vietu: piezīme virsraksta rindā
+  } else {
+    ARC.materials = keep;
+  }
 
   drawTitle();
+  mmApplyBlkOff(svg);
   return svg;
 }

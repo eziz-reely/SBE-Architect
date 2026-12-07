@@ -2524,6 +2524,80 @@
           document.body.style.cursor = "move"; post({ t: "hint", text: "Bīdi tabulu pa lapu. Alt+klikšķis atiestata sākotnējo vietu." }); return true; }
       }
     }
+    if (!h && !place && window.MODEL_SHEET) {
+      const vh_ = hitVizHandle(e.clientX, e.clientY);
+      if (vh_) {
+        const sv = document.querySelector("svg.a3"), vg = sv && sv.querySelector('g[data-block="viz-sheet"]');
+        if (sv && vg) {
+          if (e.altKey) {
+            const N = clone(M);
+            let chg = false;
+            if (N.projekts && N.projekts.blkOff) {
+              delete N.projekts.blkOff["viz-sheet"];
+              if (!Object.keys(N.projekts.blkOff).length) delete N.projekts.blkOff;
+              chg = true;
+            }
+            if (N.projekts && N.projekts.kompozicija && N.projekts.kompozicija.viz && N.projekts.kompozicija.viz.bw != null) {
+              delete N.projekts.kompozicija.viz.bw;
+              chg = true;
+            }
+            if (chg) post({ t: "edit", model: N, sel });
+            return true;
+          }
+          const vx = +vg.getAttribute("data-vx"), vy = +vg.getAttribute("data-vy"), vw = +vg.getAttribute("data-vw"), vh = +vg.getAttribute("data-vh");
+          const vr = +vg.getAttribute("data-vr") || (vw / Math.max(1, vh));
+          const tm = /translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)/.exec(vg.getAttribute("transform") || "");
+          const tx = tm ? +tm[1] : 0, ty = tm ? +tm[2] : 0;
+          const mm = (sv.viewBox.baseVal.width || 297) / sv.getBoundingClientRect().width;
+          drag = { vizsz: true, vg, sv, hd: vh_.hd, mm, x0: e.clientX, y0: e.clientY, vx0: vx, vy0: vy, vw0: vw, vh0: vh, vr, tx0: tx, ty0: ty, nw: vw, nh: vh, nx: vx, ny: vy, moved: false };
+          document.body.style.cursor = (vh_.hd === "nw" || vh_.hd === "se") ? "nwse-resize" : "nesw-resize";
+          post({ t: "hint", text: "Velc stūri, lai mainītu vizualizācijas izmēru. Alt+klikšķis atiestata." });
+          return true;
+        }
+      }
+    }
+    if (!h && !place && window.MODEL_SHEET) {   // Skices lapas bloku brīva pārbīde (projekts.blkOff); Alt+klikšķis atiestata
+      const sv = sheet();
+      if (sv) {
+        const inR = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
+        let key = null, blk = null, head = null;
+        const hd = [...sv.querySelectorAll("g[data-head-for]")].find(inR);
+        if (hd) {
+          key = hd.getAttribute("data-head-for");
+          blk = sv.querySelector('g[data-block="' + key + '"]');
+          head = hd;
+        } else {
+          const el = [...sv.querySelectorAll('g[data-block="materials"], g[data-block="viz-sheet"], g[data-block^="sec-"]')].find(inR);
+          if (el) {
+            key = el.getAttribute("data-block");
+            blk = el;
+            const q = sv.querySelector('g[data-head-for="' + key + '"]');
+            if (q && !el.contains(q)) head = q;
+          }
+        }
+        if (key && (blk || head)) {
+          if (e.altKey) {
+            const N = clone(M);
+            let chg = false;
+            if (N.projekts && N.projekts.blkOff) {
+              delete N.projekts.blkOff[key];
+              if (!Object.keys(N.projekts.blkOff).length) delete N.projekts.blkOff;
+              chg = true;
+            }
+            if (key === "viz-sheet" && N.projekts && N.projekts.kompozicija && N.projekts.kompozicija.viz && N.projekts.kompozicija.viz.bw != null) {
+              delete N.projekts.kompozicija.viz.bw;
+              chg = true;
+            }
+            if (chg) post({ t: "edit", model: N, sel });
+            return true;
+          }
+          const parseT = el => { const t = el.getAttribute("transform") || "", m = /^\s*translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)/.exec(t); return { tx: m ? +m[1] : 0, ty: m ? +m[2] : 0, rest: m ? t.slice(m[0].length) : (t ? " " + t : "") }; };
+          const els = [blk, head].filter(Boolean);
+          drag = { blk: true, key, els: els.map(g => ({ g, t0: parseT(g) })), mm: (sv.viewBox.baseVal.width || 297) / sv.getBoundingClientRect().width, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, off0: (((M.projekts || {}).blkOff || {})[key]) || [0, 0], moved: false };
+          document.body.style.cursor = "move"; post({ t: "hint", text: "Bīdi bloku pa lapu. Alt+klikšķis atiestata sākotnējo vietu." }); return true;
+        }
+      }
+    }
     if (!h && !place) {   // klikšķis uz izbīdītās sienas fasādē: atlasa to kā sienas plakni (tonis panelī)
       const fwg = [...document.querySelectorAll("svg.a3 g[data-fw][data-side]")].find(g => { const r = g.getBoundingClientRect(); return r.width > 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
       if (fwg) { const sd_ = fwg.getAttribute("data-side"), a0_ = +fwg.getAttribute("data-u0"), a1_ = +fwg.getAttribute("data-u1"), rg = (f, s_) => (s_ === "north" || s_ === "south" ? [f[0], f[0] + f[2]] : [f[1], f[1] + f[3]]).map(v => mapU(s_, v)).sort((x, y) => x - y),
@@ -2563,12 +2637,16 @@
       document.body.style.cursor = "move"; return true;
     }
     if (h.it.k === "fblk" && e.altKey) {   // Alt+klikšķis: bloks atpakaļ sākotnējā vietā
-      const N = clone(M); if (N.projekts && N.projekts.fasOff) { delete N.projekts.fasOff[MP() + h.bl.side]; post({ t: "edit", model: N, sel }); } return true;
+      const N = clone(M); let ch = false;
+      if (N.projekts && N.projekts.fasOff) { delete N.projekts.fasOff[MP() + h.bl.side]; if (!Object.keys(N.projekts.fasOff).length) delete N.projekts.fasOff; ch = true; }
+      if (N.projekts && N.projekts.blkOff) { delete N.projekts.blkOff["elev-" + h.bl.side]; if (!Object.keys(N.projekts.blkOff).length) delete N.projekts.blkOff; ch = true; }
+      if (ch) post({ t: "edit", model: N, sel });
+      return true;
     }
     if (h.it.k === "fblk") {   // fasādes bloka (ar augstuma atzīmēm) bīdīšana pa lapu; zemes līnija paliek viena
       sel = { k: "fblk", side: h.bl.side, i: h.bl.side, lv: "main" }; drawSel(); post({ t: "sel", sel });   // atlasīts: bultas ← → vai pogas panelī bīda bloku
       const t0 = tr(h.bl.g); if (!t0) return true;
-      drag = { fblk: true, h, t0, x0: e.clientX, y0: e.clientY, off0: +(((M.projekts || {}).fasOff || {})[MP() + h.bl.side]) || 0, ds: 0, moved: false };
+      drag = { fblk: true, h, t0, x0: e.clientX, y0: e.clientY, off0: +(((M.projekts || {}).fasOff || {})[MP() + h.bl.side]) || 0, offY0: (+((((M.projekts || {}).blkOff || {})["elev-" + h.bl.side] || [0, 0])[1]) || 0), ds: 0, dy: 0, moved: false };
       document.body.style.cursor = "ew-resize"; post({ t: "hint", text: "Bīdi fasādes bloku pa kreisi/labi. Zemes līnija paliek nepārtraukta. Alt atiestata." }); return true;
     }
     if (h.rot) {   // klikšķis = 90°, vilkšana = brīvi (solis 15°, ar Shift 1°)
@@ -3089,10 +3167,40 @@
       if (drag.moved) drag.g.setAttribute("transform", `translate(${drag.t0.tx + drag.dx} ${drag.t0.ty + drag.dy})` + (drag.t0.k !== 1 ? ` scale(${drag.t0.k})` : ""));
       return;
     }
+    if (drag && drag.vizsz) {
+      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 3) drag.moved = true;
+      if (drag.moved) {
+        const dx = (e.clientX - drag.x0) * drag.mm, dy = (e.clientY - drag.y0) * drag.mm;
+        const sx = /e/.test(drag.hd) ? 1 : -1, sy = /s/.test(drag.hd) ? 1 : -1;
+        const ax = sx > 0 ? drag.vx0 : drag.vx0 + drag.vw0, ay = sy > 0 ? drag.vy0 : drag.vy0 + drag.vh0;
+        const s = Math.max(0.15, 1 + (Math.abs(dx / drag.vw0) >= Math.abs(dy / drag.vh0) ? (dx * sx) / drag.vw0 : (dy * sy) / drag.vh0));
+        const vbW = drag.sv.viewBox.baseVal.width || 297, vbH = drag.sv.viewBox.baseVal.height || 420;
+        const nw = Math.max(24, Math.min(Math.min(vbW - 32, (vbH - 32) * drag.vr), Math.round(drag.vw0 * s * 2) / 2));
+        const nh = +(nw / drag.vr).toFixed(2);
+        const nx = sx > 0 ? ax : ax - nw, ny = sy > 0 ? ay : ay - nh;
+        drag.nw = nw; drag.nh = nh; drag.nx = nx; drag.ny = ny;
+        drag.vg.querySelectorAll("image, rect").forEach(el => {
+          el.setAttribute("x", nx); el.setAttribute("y", ny);
+          el.setAttribute("width", nw); el.setAttribute("height", nh);
+        });
+        drag.vg.setAttribute("data-vx", nx); drag.vg.setAttribute("data-vy", ny);
+        drag.vg.setAttribute("data-vw", nw); drag.vg.setAttribute("data-vh", nh);
+        drawVizHandles();
+      }
+      return;
+    }
+    if (drag && drag.blk) {
+      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 3) drag.moved = true;
+      drag.dx = Math.round((e.clientX - drag.x0) * drag.mm * 2) / 2; drag.dy = Math.round((e.clientY - drag.y0) * drag.mm * 2) / 2;
+      if (drag.moved) drag.els.forEach(({ g, t0 }) => g.setAttribute("transform", `translate(${t0.tx + drag.dx} ${t0.ty + drag.dy})${t0.rest}`));
+      return;
+    }
     if (drag && drag.fblk) {
-      const r = (drag.h.bl.g.ownerSVGElement || sheet()).getBoundingClientRect(); drag.ds = Math.round((e.clientX - drag.x0) / r.width * ((drag.h.bl.g.ownerSVGElement || sheet()).viewBox.baseVal.width || 297) * 2) / 2;
-      if (Math.abs(e.clientX - drag.x0) > 3) drag.moved = true;
-      if (drag.moved) drag.h.bl.g.setAttribute("transform", `translate(${drag.t0.tx + drag.ds} ${drag.t0.ty}) scale(${drag.t0.k})`);
+      const sv = drag.h.bl.g.ownerSVGElement || sheet(), r = sv.getBoundingClientRect(), mm = (sv.viewBox.baseVal.width || 297) / r.width;
+      drag.ds = Math.round((e.clientX - drag.x0) * mm * 2) / 2;
+      drag.dy = window.MODEL_SHEET && (Math.abs(e.clientY - drag.y0) > 6 || e.shiftKey) ? Math.round((e.clientY - drag.y0) * mm * 2) / 2 : 0;
+      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 3) drag.moved = true;
+      if (drag.moved) drag.h.bl.g.setAttribute("transform", `translate(${drag.t0.tx + drag.ds} ${drag.t0.ty + drag.dy}) scale(${drag.t0.k})`);
       return;
     }
     if (drag && drag.sext) {   // izvēlētas sienas gala rokturis: velk uz āru = pagarina (brīva siena), māja nemainās
@@ -3124,6 +3232,10 @@
     if (place && place.t === "bucket") { document.body.style.cursor = e.altKey ? PIC : BKC; const t = bucketTarget(e.clientX, e.clientY); hover(t && !["fas", "ov", "roof"].includes(t.k) ? hit(e.clientX, e.clientY) : null); bktHover(t, e.clientX, e.clientY); return; }
     if (place) { hover(null); return; }
     if (!drag) {
+      if (window.MODEL_SHEET) {
+        const vh_ = hitVizHandle(e.clientX, e.clientY);
+        if (vh_) { document.body.style.cursor = (vh_.hd === "nw" || vh_.hd === "se") ? "nwse-resize" : "nesw-resize"; hover(null); return; }
+      }
       const h = hit(e.clientX, e.clientY);
       document.body.style.cursor = e.altKey ? PIC : pickMode ? INJ : h ? (moveMode ? MVC : h.wall ? SELC : cur(zone(h))) : (moveMode ? MVC : SELC); hover(h);   // Alt = pipete (paņemt), šļirces režīms = uzlikt, citādi atlases bulta
       document.querySelectorAll("g.mm-ov .gph").forEach(x => x.remove());
@@ -3204,12 +3316,39 @@
       N.projekts.tblOff[d.key] = [d.off0[0] + d.dx, d.off0[1] + d.dy];
       post({ t: "edit", model: N, sel }); return;
     }
+    if (drag.vizsz) {
+      const d = drag; drag = null; document.body.style.cursor = "";
+      if (!d.moved) return;
+      const N = clone(M); N.projekts = N.projekts || {};
+      N.projekts.kompozicija = Object.assign({}, N.projekts.kompozicija);
+      N.projekts.kompozicija.viz = Object.assign({}, N.projekts.kompozicija.viz);
+      N.projekts.kompozicija.viz.bw = Math.round(d.nw * 2) / 2;
+      post({ t: "edit", model: N, sel }); return;
+    }
+    if (drag.blk) {
+      const d = drag; drag = null; document.body.style.cursor = "";
+      if (!d.moved) return;
+      let ox = Math.round((d.off0[0] + d.dx) * 2) / 2, oy = Math.round((d.off0[1] + d.dy) * 2) / 2;
+      if (Math.hypot(ox, oy) < 1.5) { ox = 0; oy = 0; }
+      const N = clone(M); N.projekts = N.projekts || {}; N.projekts.blkOff = Object.assign({}, N.projekts.blkOff);
+      if (ox === 0 && oy === 0) delete N.projekts.blkOff[d.key];
+      else N.projekts.blkOff[d.key] = [ox, oy];
+      if (!Object.keys(N.projekts.blkOff).length) delete N.projekts.blkOff;
+      post({ t: "edit", model: N, sel }); return;
+    }
     if (drag.fblk) {
       const d = drag; drag = null; document.body.style.cursor = "";
       if (!d.moved) return;
       let off = Math.round((d.off0 + d.ds) * 2) / 2; if (Math.abs(off) < 1.5) off = 0;   // pie sākuma vietas pielīp
       const N = clone(M); N.projekts = N.projekts || {}; N.projekts.fasOff = Object.assign({}, N.projekts.fasOff);
       if (off) N.projekts.fasOff[MP() + d.h.bl.side] = off; else delete N.projekts.fasOff[MP() + d.h.bl.side];
+      if (!Object.keys(N.projekts.fasOff).length) delete N.projekts.fasOff;
+      if (window.MODEL_SHEET) {
+        let oy = Math.round((d.offY0 + (d.dy || 0)) * 2) / 2; if (Math.abs(oy) < 1.5) oy = 0;
+        N.projekts.blkOff = Object.assign({}, N.projekts.blkOff);
+        if (oy) N.projekts.blkOff["elev-" + d.h.bl.side] = [0, oy]; else delete N.projekts.blkOff["elev-" + d.h.bl.side];
+        if (!Object.keys(N.projekts.blkOff).length) delete N.projekts.blkOff;
+      }
       post({ t: "edit", model: N, sel }); return;
     }
     if (drag.sext) {
@@ -5021,6 +5160,81 @@
   });
   drawV();
 
+  function readMmWarn() {
+    const sv = document.querySelector("svg.a3");
+    if (!sv) return null;
+    const old = sv.querySelector("#mm-warn-ov");
+    if (old) old.remove();
+    let w = null;
+    try { if (sv.dataset && sv.dataset.mmWarn) w = JSON.parse(sv.dataset.mmWarn); } catch (_) { w = null; }
+    if (!w || !Array.isArray(w.issues) || !w.issues.length) return w;
+    if (!document.getElementById("mm-warn-print-css")) {
+      const st = document.createElement("style");
+      st.id = "mm-warn-print-css";
+      st.textContent = "@media print { #mm-warn-ov { display: none !important; } }";
+      document.head.appendChild(st);
+    }
+    const vb = sv.viewBox && sv.viewBox.baseVal && sv.viewBox.baseVal.width ? sv.viewBox.baseVal : { width: 297, height: 210 };
+    const ov = mk(sv, "g", { id: "mm-warn-ov", class: "mm-ov", "data-screen-only": "1", style: "pointer-events:none" });
+    const seen = new Set();
+    w.issues.forEach(it => {
+      const b = it && it.box;
+      if (!Array.isArray(b) || b.length !== 4 || b.some(v => typeof v !== "number" || !isFinite(v))) return;
+      const bk = b.map(v => +v.toFixed(2)).join(",");
+      if (seen.has(bk)) return;
+      seen.add(bk);
+      const rw = Math.max(2, b[2] - b[0]), rh = Math.max(2, b[3] - b[1]);
+      mk(ov, "rect", { x: b[0], y: b[1], width: rw, height: rh, fill: "rgba(211,47,47,0.06)", stroke: "#d32f2f", "stroke-width": 0.45, "stroke-dasharray": "2 1.2" });
+      const txt = it.overMm > 0 ? "+" + it.overMm + " mm" : "pārklājas";
+      const bw = Math.max(12, txt.length * 1.35 + 2.4), bh = 3.6;
+      const bx = Math.max(2, Math.min(vb.width - 24, b[0] + rw - bw));
+      const by = Math.max(2, b[1] - bh - 0.5);
+      mk(ov, "rect", { x: bx, y: by, width: bw, height: bh, rx: 0.7, fill: "#d32f2f" });
+      const tx = mk(ov, "text", { x: bx + bw / 2, y: by + bh / 2, fill: "#fff", "font-size": 2.3, "font-family": "system-ui,sans-serif", "font-weight": 700, "text-anchor": "middle", "dominant-baseline": "central" });
+      tx.textContent = txt;
+    });
+    return w;
+  }
+
+  function drawVizHandles() {
+    if (!window.MODEL_SHEET) return;
+    const sv = document.querySelector("svg.a3");
+    if (!sv) return;
+    const old = sv.querySelector("#mm-viz-hd");
+    if (old) old.remove();
+    const vg = sv.querySelector('g[data-block="viz-sheet"]');
+    if (!vg) return;
+    if (!document.getElementById("mm-viz-hd-print-css")) {
+      const st = document.createElement("style");
+      st.id = "mm-viz-hd-print-css";
+      st.textContent = "@media print { #mm-viz-hd { display: none !important; } }";
+      document.head.appendChild(st);
+    }
+    const vx = +vg.getAttribute("data-vx"), vy = +vg.getAttribute("data-vy"), vw = +vg.getAttribute("data-vw"), vh = +vg.getAttribute("data-vh");
+    if (!isFinite(vw) || vw <= 0 || !isFinite(vh) || vh <= 0) return;
+    const tm = /translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)/.exec(vg.getAttribute("transform") || "");
+    const tx = tm ? +tm[1] : 0, ty = tm ? +tm[2] : 0;
+    const g = mk(sv, "g", { id: "mm-viz-hd", class: "mm-ov", "data-screen-only": "1" });
+    [["nw", tx + vx, ty + vy], ["ne", tx + vx + vw, ty + vy], ["sw", tx + vx, ty + vy + vh], ["se", tx + vx + vw, ty + vy + vh]].forEach(([id, cx, cy]) => {
+      mk(g, "rect", {
+        "data-viz-hd": id, x: cx - 1.7, y: cy - 1.7, width: 3.4, height: 3.4, rx: 0.5,
+        fill: "#fff", stroke: ACC, "stroke-width": 0.45,
+        style: `cursor:${id === "nw" || id === "se" ? "nwse-resize" : "nesw-resize"}`
+      });
+    });
+  }
+
+  function hitVizHandle(clientX, clientY) {
+    const els = document.querySelectorAll("#mm-viz-hd [data-viz-hd]");
+    for (let i = 0; i < els.length; i++) {
+      const el = els[i], r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && clientX >= r.left - 6 && clientX <= r.right + 6 && clientY >= r.top - 6 && clientY <= r.bottom + 6) {
+        return { el, hd: el.getAttribute("data-viz-hd") };
+      }
+    }
+    return null;
+  }
+
   addEventListener("load", () => setTimeout(() => {
     drawSel();
     let out = [];
@@ -5030,7 +5244,9 @@
       const bl = blocks().find(x => x.type === "plan" && x.lv === sel.lv), boxes = bl && furnBoxes(bl), b = boxes && boxes[sel.i];
       if (b) { let [dx, dy, rm] = fit(sel.lv, b, 0, 0); [dx, dy] = collide(sel.lv, b, dx, dy, boxes, [sel.i], rm, true); if (dx || dy) { const N = clone(M); shiftF(lv(sel.lv, N).furniture[sel.i], dx, dy); post({ t: "replace", model: N, sel }); return; } }
     }
+    const mmWarn = readMmWarn();
+    drawVizHandles();
     const bks = [...new Set([...document.querySelectorAll("svg.a3 g[data-block]")].map(g => g.getAttribute("data-block")).filter(Boolean))];
-    post({ t: "ready", check: out, feat: JSON.parse(JSON.stringify(window.__FDF || {})), blocks: bks });
+    post({ t: "ready", check: out, feat: JSON.parse(JSON.stringify(window.__FDF || {})), blocks: bks, warn: mmWarn, layAdvice: window.MM_LAY_ADVICE || null });
   }, 120));
 })();

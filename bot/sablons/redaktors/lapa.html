@@ -1055,6 +1055,21 @@ header .tb > #bTray[aria-pressed="true"]:hover { background: color-mix(in srgb, 
 #gClr svg { width: 15px; height: 15px; }
 :root[data-theme="dark"] #gClr { background: rgba(59,125,221,.22); color: #9cc3ff; border-color: rgba(59,125,221,.55); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #gClr { background: rgba(59,125,221,.22); color: #9cc3ff; border-color: rgba(59,125,221,.55); } }
+#mmWarnBar { position: absolute; top: 52px; left: 50%; transform: translateX(-50%); z-index: 25; max-width: min(760px, calc(100% - 32px)); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 10px; background: var(--card, var(--field, #fff)); border: 1.5px solid #d32f2f; box-shadow: 0 6px 20px rgba(0,0,0,.16); font-size: 12.5px; color: var(--fg, var(--ink, #222)); }
+#mmWarnBar[hidden] { display: none; }
+#mmWarnBar .mw-ic { background: #d32f2f; color: #fff; font-weight: 700; width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; flex: 0 0 18px; }
+#mmWarnBar .mw-txt { flex: 1 1 220px; line-height: 1.35; }
+#mmWarnBar button { padding: 4px 9px; border-radius: 6px; font-size: 12px; cursor: pointer; border: 1px solid var(--bd, var(--line2, #ccc)); background: var(--bg2, var(--paper, #f5f5f5)); color: inherit; }
+#mmWarnBar button.pri { background: #d32f2f; color: #fff; border-color: #d32f2f; }
+#mmWarnBar button.mw-x { border: none; background: transparent; font-size: 15px; padding: 2px 6px; opacity: .7; }
+#kmLay4 button .lay-sc { display: inline-block; margin-top: 3px; padding: 1px 5px; border-radius: 4px; font-size: 10px; font-weight: 700; font-style: normal; background: var(--bg2, rgba(128,128,128,.14)); color: var(--muted, #666); }
+#kmLay4 button .lay-sc.best { background: rgba(34, 139, 80, .18); color: #1b7f48; }
+:root[data-theme="dark"] #kmLay4 button .lay-sc.best { background: rgba(56, 189, 114, .22); color: #6ee7a8; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #kmLay4 button .lay-sc.best { background: rgba(56, 189, 114, .22); color: #6ee7a8; } }
+#kmLayTip { margin: 7px 0 4px; padding: 7px 9px; border-radius: 8px; border: 1px solid rgba(34, 139, 80, .4); background: rgba(34, 139, 80, .09); font-size: 11.5px; line-height: 1.35; display: flex; align-items: center; gap: 8px; }
+#kmLayTip[hidden] { display: none; }
+#kmLayTip span { flex: 1; }
+#kmLayTip button { padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; background: #1b7f48; color: #fff; border: none; flex: 0 0 auto; }
 
 /* 4. Labā īpašību josla: smalkākas kartītes, tumšā režīma virsraksti, vairāk mēbeļu vienā skatā */
 details.tr { margin: 6px 8px 0; border-radius: 9px; border: 1px solid var(--line); box-shadow: none; }
@@ -1182,7 +1197,9 @@ details.tr .trb .group > .cap { margin-bottom: 6px; }
             <button type="button" data-o="l" data-t="r" role="radio" title="A3 horizontāli, rakstlaukums labajā malā"><svg viewBox="0 0 28 22" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="2.5" y="4" width="23" height="14" rx="1"/><rect x="20" y="4" width="5.5" height="14" fill="currentColor" fill-opacity=".35" stroke="none"/><line x1="20" y1="4" x2="20" y2="18"/></svg><span>Horizontāli</span><small>rakstl. labajā</small></button>
             <button type="button" data-o="l" data-t="b" role="radio" title="A3 horizontāli, rakstlaukums lapas apakšā"><svg viewBox="0 0 28 22" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="2.5" y="4" width="23" height="14" rx="1"/><rect x="2.5" y="14" width="23" height="4" fill="currentColor" fill-opacity=".35" stroke="none"/><line x1="2.5" y1="14" x2="25.5" y2="14"/></svg><span>Horizontāli</span><small>rakstl. apakšā</small></button>
           </div>
+          <div id="kmLayTip" hidden></div>
           <p class="pcap">Mērogs</p><select id="kmSc" aria-label="Skices lapas mērogs"></select>
+          <button type="button" id="kmBlkReset" hidden style="margin-top:6px;width:100%" title="Atgriež visus ar peli pabīdītos Skices lapas blokus (plānu, fasādes, eksplikāciju, materiālus) sākotnējās vietās">Atiestatīt bloku pozīcijas</button>
           <div class="chk"><label><input type="checkbox" id="kmOn"><span>Automātiskā kompozīcija (pielāgot elementus)</span></label></div>
           <div id="kmBody" hidden>
             <p class="pcap">Lapā ir</p><div id="kmEl" class="chk"></div>
@@ -1237,7 +1254,7 @@ details.tr .trb .group > .cap { margin-bottom: 6px; }
 <div id="ribbon" role="toolbar" aria-label="Noformējums"></div>
 <main>
   <nav id="rail" aria-label="Rīki"><div id="railT"></div><span class="sp"></span><button id="b3d" type="button" aria-label="3D skats" title="3D skats, references PNG un Gemini prompts"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10"/></svg></button><button type="button" id="bIso" title="Izolēt skatu: plāns vai fasāde pa visu logu (dubultklikšķis tukšā vietā skatā; Esc atgriež)" aria-label="Izolēt skatu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1.5" stroke-dasharray="2.5 2"/><rect x="7.5" y="8" width="9" height="8"/></svg></button><button type="button" id="bKeys" title="Taustiņi" aria-label="Taustiņi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M7.5 14h9"/></svg></button></nav>
-  <div id="stage"><div id="propBar" aria-label="Izvēlētā elementa īpašības"><div id="toolOpt" hidden></div><div class="selcard" aria-live="polite"><div id="panel"><p class="empty">Uzklikšķini uz elementa rasējumā, lai mainītu tā izmērus. Rīkus izvēlies kreisajā joslā.</p></div></div></div><iframe id="f0" title="Rasējums"></iframe><div id="razView" hidden aria-label="Ražošanas lapas"><div class="rzb"><b>Ražošana</b><span id="razInfo" class="rzi">karkasa lapas un materiālu tāme</span><select id="razFont" title="Ražošanas lapu fonts (saglabājas projektā)" style="height:30px"><option>Barlow</option><option>Verdana</option><option>Arial</option><option>Sora</option><option>Georgia</option></select><button type="button" id="razSet" title="Karkasa iestatījumi: ailu uzlaides, gulšņi, logu statņi un pastiprinājums">Iestatījumi</button><button type="button" id="razUpd" title="Pārbūvē lapas pēc pašreizējā modeļa (arī nesaglabātām izmaiņām)">Atjaunot</button><button type="button" id="razPdf" class="pri" title="Visas ražošanas lapas vienā PDF (A3; kvalitāte kā sadaļā Lapa un eksports)">Lejupielādēt PDF</button><button type="button" id="razTab" title="Atvērt lapas jaunā cilnē (drukāšanai no pārlūka)">Jaunā cilnē</button><button type="button" id="razX" title="Atpakaļ uz rasējumu (Esc)">Aizvērt</button></div><iframe id="fRaz" title="Ražošanas lapas"></iframe></div><iframe id="f1" class="wait" title="Rasējums"></iframe><div id="vars" aria-label="Plānojuma varianti"></div><span id="busy" hidden>Pārzīmē…</span><div id="viewTabs" role="tablist" aria-label="Skatu cilnes" hidden></div><button type="button" id="gClr" hidden title="Dzēst visas palīglīnijas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" stroke-dasharray="2 2"/><path d="m9 9 6 6M15 9l-6 6"/></svg><span>Dzēst palīglīnijas</span></button></div>
+  <div id="stage"><div id="propBar" aria-label="Izvēlētā elementa īpašības"><div id="toolOpt" hidden></div><div class="selcard" aria-live="polite"><div id="panel"><p class="empty">Uzklikšķini uz elementa rasējumā, lai mainītu tā izmērus. Rīkus izvēlies kreisajā joslā.</p></div></div></div><div id="mmWarnBar" hidden role="status" aria-live="polite"></div><iframe id="f0" title="Rasējums"></iframe><div id="razView" hidden aria-label="Ražošanas lapas"><div class="rzb"><b>Ražošana</b><span id="razInfo" class="rzi">karkasa lapas un materiālu tāme</span><select id="razFont" title="Ražošanas lapu fonts (saglabājas projektā)" style="height:30px"><option>Barlow</option><option>Verdana</option><option>Arial</option><option>Sora</option><option>Georgia</option></select><button type="button" id="razSet" title="Karkasa iestatījumi: ailu uzlaides, gulšņi, logu statņi un pastiprinājums">Iestatījumi</button><button type="button" id="razUpd" title="Pārbūvē lapas pēc pašreizējā modeļa (arī nesaglabātām izmaiņām)">Atjaunot</button><button type="button" id="razPdf" class="pri" title="Visas ražošanas lapas vienā PDF (A3; kvalitāte kā sadaļā Lapa un eksports)">Lejupielādēt PDF</button><button type="button" id="razTab" title="Atvērt lapas jaunā cilnē (drukāšanai no pārlūka)">Jaunā cilnē</button><button type="button" id="razX" title="Atpakaļ uz rasējumu (Esc)">Aizvērt</button></div><iframe id="fRaz" title="Ražošanas lapas"></iframe></div><iframe id="f1" class="wait" title="Rasējums"></iframe><div id="vars" aria-label="Plānojuma varianti"></div><span id="busy" hidden>Pārzīmē…</span><div id="viewTabs" role="tablist" aria-label="Skatu cilnes" hidden></div><button type="button" id="gClr" hidden title="Dzēst visas palīglīnijas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" stroke-dasharray="2 2"/><path d="m9 9 6 6M15 9l-6 6"/></svg><span>Dzēst palīglīnijas</span></button></div>
   <aside id="tray" aria-label="Īpašības un iestatījumi">
     <details class="tr" data-pane="tool" open hidden><summary><span>Rīka opcijas</span></summary><div class="trb">
       <div id="bktBox" class="group" hidden><p class="cap">Materiāls spainim</p><div class="grid" id="bktGrid"></div></div>
@@ -1440,7 +1457,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const b = gwBase(n);
     (n.gableWins || []).forEach(g => { if (g.z0 < b) { const lw = n.loft && (n.loft.windows || []).find(w => gwMatch(g, w)); if (g.z1) g.z1 = +(g.z1 + b - g.z0).toFixed(1); g.z0 = b; if (lw) { lw.head = +((lw.head || b) + b - (lw.sill || 0)).toFixed(1); lw.sill = b; } } });
   }
-  let model = clone(BASE), undo = [], redo = [], clip = null, pick = null, pickOn = false, sel = null, view = null, dirty = false, placeNext = false, loftGhost = false, karGhost = false, karGhostData = null, karGhostSig = "", karGhostInfo = { boxes: 0, conflicts: 0 }, lvlAll = false;
+  let model = clone(BASE), undo = [], redo = [], clip = null, pick = null, pickOn = false, sel = null, view = null, dirty = false, placeNext = false, loftGhost = false, karGhost = false, karGhostData = null, karGhostSig = "", karGhostInfo = { boxes: 0, conflicts: 0 }, lvlAll = false, mmWarnDismissed = "", layAdvice = null;
   let pst = null, pamInfo = null, pamMode = null;   // pamMode: paliekošs pamatu plāna rīks (kontūra, stabs), ko jaunais rāmis turpina   // pamatu plāns: izvēlētais stabs, izkārtojuma dati no lapas
 
   // ---- the same model block build_model.py writes, plus a map from each furniture entry to its drawn shapes ----
@@ -1578,7 +1595,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     void withRoof;
     { // aplodu tonis un notekas no modeļa (materiāli)
       const P = m.projekts || {}, tk = TONES[P.tonis] ? P.tonis : "peleks", tn = TONES[tk], lg = P.logu_tonis || tn.logi || "RAL 7016";
-      const X = { notekas_u: P.notekas_u || null, palodzes_prof: P.palodzes_prof || null, ievade: m.ievade || P.ievade || {}, pitch: (m.jumts || {}).pitch || P.pitch, sienas_hex: P.sienas_hex || null, wall_style: P.wall_style || null, fdims: P.fdims || null, fasMarks: P.fasMarks === undefined ? null : P.fasMarks, fasOff: P.fasOff || null, stampMode: P.stampMode || null, stampMul: P.stampMul || null, dimMul: P.dimMul || null, fHide: P.fHide || null, fOff: P.fOff || null, lvlHide: P.lvlHide || null, lvlFlip: P.lvlFlip || null, lvlOff: P.lvlOff || null, lvlPos: P.lvlPos || null, win_cas_style: P.win_cas_style || null, win_sprosi: P.win_sprosi || null, win_sprosiV: P.win_sprosiV || null, terDims: P.terDims === false ? false : null, ov_side: P.ov_side || null, chainOff: P.chainOff || null, tblOff: P.tblOff || null, wallPad: m.wallPad || null, apdare_orient: P.apdare_orient || null, notes_off: P.notes_off || null, fasade_side: P.fasade_side || null, fasade_wall: P.fasade_wall || null, kompozicija: P.kompozicija || null, titul: P.titul || null, parkare_hex: P.parkare_hex || null, parkare_side: P.parkare_side || null, parkare_side_ral: P.parkare_side_ral || null, fascia_hex: P.fascia_hex || null, fascia_ral: P.fascia_ral || null, fascia_side: P.fascia_side || null, fascia_side_ral: P.fascia_side_ral || null, roofL: roofLGrid(m), parkare_ral: P.parkare_ral || null, ar_vizl: P.ar_vizl || null, fasade_lum: P.fasade_hex && P.fasade_tex ? [1, 3, 5].reduce((a, i, j) => a + [.299, .587, .114][j] * parseInt(P.fasade_hex.slice(i, i + 2), 16), 0) / 255 : (tn.lum || .25), layer_marks: P.layer_marks || null, fonts: P.fonts || null, ...("modela_nosaukums" in P ? { modela_nosaukums: P.modela_nosaukums } : {}), ...(Array.isArray(P.adrese) ? { adrese: P.adrese } : {}), logo: P.logo || null, arOn: arOn(m), arParts: arOn(m) ? arPartsOf(m) : null, arPlanScale: (P.ar && +P.ar.planScale) || 0, arPlanOff: (P.ar && Array.isArray(P.ar.planOff)) ? P.ar.planOff : null, pamatu_plans: P.pamatu_plans || null, arTb: (P.ar && P.ar.tb) || {}, arData: (P.ar && P.ar.data) || {}, uznemums: P.uznemums || (window.MM_LOCAL || {}).company || "", vejkaste: (m.jumts || {}).vejkaste !== false, palodzes: P.palodzes || null, aplodas: P.aplodas || null, notekas: P.notekas || {}, tonis: tk, tonis_lv: P.fasade_hex && P.fasade_ral ? P.fasade_ral : tn.lv, tonis_en: P.fasade_hex && P.fasade_ral ? P.fasade_ral : tn.en, tonis_sw: P.fasade_hex || tn.sw, sturi: P.sturi_opc ? (P.sturi_opc === "nav" ? 0 : 90) : (tn.sturi || 0), sturi_opc: P.sturi_opc || null, sturi_hex: P.sturi_opc ? ({ balts: "#F2F0EA", melns: "#1d1d1d", tonis: tn.sw }[P.sturi_opc] || "#F2F0EA") : null, fascia: tn.vejmala === "balta", logi: lg, logi_hex: P.logu_hex || (RAL[lg] || [0, "#383E42"])[1],
+      const X = { notekas_u: P.notekas_u || null, palodzes_prof: P.palodzes_prof || null, ievade: m.ievade || P.ievade || {}, pitch: (m.jumts || {}).pitch || P.pitch, sienas_hex: P.sienas_hex || null, wall_style: P.wall_style || null, fdims: P.fdims || null, fasMarks: P.fasMarks === undefined ? null : P.fasMarks, fasOff: P.fasOff || null, stampMode: P.stampMode || null, stampMul: P.stampMul || null, dimMul: P.dimMul || null, fHide: P.fHide || null, fOff: P.fOff || null, lvlHide: P.lvlHide || null, lvlFlip: P.lvlFlip || null, lvlOff: P.lvlOff || null, lvlPos: P.lvlPos || null, win_cas_style: P.win_cas_style || null, win_sprosi: P.win_sprosi || null, win_sprosiV: P.win_sprosiV || null, terDims: P.terDims === false ? false : null, ov_side: P.ov_side || null, chainOff: P.chainOff || null, tblOff: P.tblOff || null, blkOff: P.blkOff || null, wallPad: m.wallPad || null, apdare_orient: P.apdare_orient || null, notes_off: P.notes_off || null, fasade_side: P.fasade_side || null, fasade_wall: P.fasade_wall || null, kompozicija: P.kompozicija || null, titul: P.titul || null, parkare_hex: P.parkare_hex || null, parkare_side: P.parkare_side || null, parkare_side_ral: P.parkare_side_ral || null, fascia_hex: P.fascia_hex || null, fascia_ral: P.fascia_ral || null, fascia_side: P.fascia_side || null, fascia_side_ral: P.fascia_side_ral || null, roofL: roofLGrid(m), parkare_ral: P.parkare_ral || null, ar_vizl: P.ar_vizl || null, fasade_lum: P.fasade_hex && P.fasade_tex ? [1, 3, 5].reduce((a, i, j) => a + [.299, .587, .114][j] * parseInt(P.fasade_hex.slice(i, i + 2), 16), 0) / 255 : (tn.lum || .25), layer_marks: P.layer_marks || null, fonts: P.fonts || null, ...("modela_nosaukums" in P ? { modela_nosaukums: P.modela_nosaukums } : {}), ...(Array.isArray(P.adrese) ? { adrese: P.adrese } : {}), logo: P.logo || null, arOn: arOn(m), arParts: arOn(m) ? arPartsOf(m) : null, arPlanScale: (P.ar && +P.ar.planScale) || 0, arPlanOff: (P.ar && Array.isArray(P.ar.planOff)) ? P.ar.planOff : null, pamatu_plans: P.pamatu_plans || null, arTb: (P.ar && P.ar.tb) || {}, arData: (P.ar && P.ar.data) || {}, uznemums: P.uznemums || (window.MM_LOCAL || {}).company || "", vejkaste: (m.jumts || {}).vejkaste !== false, palodzes: P.palodzes || null, aplodas: P.aplodas || null, notekas: P.notekas || {}, tonis: tk, tonis_lv: P.fasade_hex && P.fasade_ral ? P.fasade_ral : tn.lv, tonis_en: P.fasade_hex && P.fasade_ral ? P.fasade_ral : tn.en, tonis_sw: P.fasade_hex || tn.sw, sturi: P.sturi_opc ? (P.sturi_opc === "nav" ? 0 : 90) : (tn.sturi || 0), sturi_opc: P.sturi_opc || null, sturi_hex: P.sturi_opc ? ({ balts: "#F2F0EA", melns: "#1d1d1d", tonis: tn.sw }[P.sturi_opc] || "#F2F0EA") : null, fascia: tn.vejmala === "balta", logi: lg, logi_hex: P.logu_hex || (RAL[lg] || [0, "#383E42"])[1],
         pamati: P.pamati === "platne" ? "platne" : "stabveida", pamatu_augstums: +P.pamatu_augstums > 0 ? +P.pamatu_augstums : null, cokols: P.cokols || "RAL 9005", cokols_hex: P.cokols === "RAL 7016" ? "#383E42" : "#1d1d1d", cokols_k: P.cokols_k || null, cokols_plate: P.cokols_plate && P.cokols_plate !== "betons" ? P.cokols_plate : null, cokols_plate_hex: ({ "RAL 9005": "#2b2b2d", "RAL 7016": "#575c60" })[P.cokols_plate] || "#9b9c98" };
       const ov = `;window.MM_EDITOR=1;(function(){var P=AR.projekts=AR.projekts||{},X=${JSON.stringify(X)};for(var k in X)P[k]=X[k];var PL=${JSON.stringify(P.piragi_layers||null)};if(PL&&AR.layers)for(var lk in PL){if(AR.layers[lk])AR.layers[lk].layers=PL[lk];}var PN=${JSON.stringify(P.piragi_names||null)};if(PN&&AR.layers)for(var nk in PN){if(AR.layers[nk]&&PN[nk])AR.layers[nk].name=PN[nk];}var WT=${JSON.stringify((P.wall_types||[]).map(function(w){return{id:w.id,name:w.name,layers:w.layers}}))};if(AR.layers)WT.forEach(function(w){if(w.id&&w.layers)AR.layers[w.id]={name:w.name||w.id,layers:w.layers};});var F0=AR.floor||{},pg=X.pamatu_augstums||F0.posts_ground||(F0.foundation==="stabi"?F0.above:0)||600;AR.floor=X.pamati==="platne"?{foundation:"plate",above:180,posts_ground:pg}:{foundation:"stabi",above:pg,posts_ground:pg};var PZ={stabveida:[["Pamati: stabveida pamati.","Cokols: metāla apdare "+X.cokols+"."],["Foundation: post foundation.","Plinth: metal cladding "+X.cokols+"."]],platne:[["Pamati: pamatu plātne.",X.cokols_plate?"Cokols: tonēts betons "+X.cokols_plate+".":"Cokols: betons."],["Foundation: slab foundation.",X.cokols_plate?"Plinth: tinted concrete "+X.cokols_plate+".":"Plinth: concrete."]]}[X.pamati],fx=function(a,re,nw){a=(a||[]).filter(function(t){return !re.test(t)});return nw.concat(a)};P.piezimes=fx(P.piezimes,/^(Pamati|Cokols):/,PZ[0]);P.piezimes_en=fx(P.piezimes_en,/^(Foundation|Plinth):/,PZ[1]);AR.win=AR.win||{};AR.win.colorOut=X.logi;var tc=function(c){return c==="tonis"?X.tonis_sw:c};AR.win.casingColor=tc(X.aplodas)||X.logi;AR.win.sillColor=tc(X.palodzes);if(X.arOn){AR.parts=X.arParts;AR.tb=Object.assign({},AR.tb,X.arTb);AR.data=Object.assign({},AR.data,X.arData);AR.tb.logo=X.arTb&&X.arTb.logo?X.arTb.logo:X.logo==="none"?"":(X.logo||((!X.uznemums||X.uznemums==="MM Homes")&&window.MM_LOGO)||"");}})();`;
       if (P.fasade_hex && P.fasade_tex) h = h.replace(/const CLAD_TEX = "data:image\/jpeg;base64,[^"]*";/, () => `const CLAD_TEX = "data:image/jpeg;base64,${P.fasade_tex}";`);
@@ -1613,6 +1630,73 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     return h;
   }
 
+  const MM_BLK_NAMES = { plan: "1. stāva plāns", loft: "Mansarda plāns", "elev-south": "Dienvidu fasāde", "elev-west": "Rietumu fasāde", "elev-north": "Ziemeļu fasāde", "elev-east": "Austrumu fasāde", schedule: "Eksplikācija", materials: "Materiāli", "viz-sheet": "Vizualizācija" };
+  const MM_LAY_LABELS = { "p:r": "Vertikāli · rakstl. labajā", "p:b": "Vertikāli · rakstl. apakšā", "l:r": "Horizontāli · rakstl. labajā", "l:b": "Horizontāli · rakstl. apakšā" };
+  function switchLayout(o, t, keepScale) {
+    const n = clone(model); n.projekts = n.projekts || {};
+    if (!n.projekts.kompozicija) n.projekts.kompozicija = { on: true, orient: o, tpos: t, elementi: ["plan", "loft", "fas_south", "fas_west", "fas_north", "fas_east", "expl", "mat"], merogs: "auto" };
+    n.projekts.kompozicija.on = true;
+    n.projekts.kompozicija.orient = o;
+    n.projekts.kompozicija.tpos = t;
+    if (keepScale > 0) n.projekts.kompozicija.merogs = keepScale;
+    if (n.projekts.titul && n.projekts.titul.stils === "apaksa") {
+      delete n.projekts.titul.stils;
+      if (!Object.keys(n.projekts.titul).length) delete n.projekts.titul;
+    }
+    delete n.projekts.blkOff;
+    mmWarnDismissed = ""; view = null; commit(n); syncKm();
+    status("Izkārtojums pārslēgts: " + (MM_LAY_LABELS[o + ":" + t] || (o + ":" + t)));
+  }
+  const mmBlkLbl = b => MM_BLK_NAMES[b] || (/^sec-/.test(b || "") ? "Griezums" : (b || "Bloks"));
+  function showMmWarn(w) {
+    const bar = $("mmWarnBar"); if (!bar) return;
+    if (!w || arOn(model)) { bar.hidden = true; bar.innerHTML = ""; return; }
+    const sig = JSON.stringify([w.userSC, w.reason, (w.issues || []).length]);
+    if (mmWarnDismissed === sig) { bar.hidden = true; return; }
+    const it = (w.issues || [])[0], bn = it ? mmBlkLbl(it.block) : "Bloks", on = it && it.other ? mmBlkLbl(it.other) : "";
+    let desc = "Elementi pārklājas";
+    if (it) {
+      if (it.type === "frame") desc = `${bn} pārsniedz lapas rāmi par ${it.overMm} mm`;
+      else if (it.type === "title") desc = `${bn} pārklājas ar rakstlaukumu (${it.overMm} mm)`;
+      else if (it.type === "schedule") desc = `${bn} pārklājas ar eksplikāciju (${it.overMm} mm)`;
+      else if (it.type === "draw") desc = `${bn} un ${on} pārklājas (${it.overMm} mm)`;
+      else if (it.type === "overflow") desc = "Eksplikācijai nepietiek vietas blakus plānam";
+    }
+    bar.innerHTML = "";
+    const ic = document.createElement("span"); ic.className = "mw-ic"; ic.textContent = "!";
+    const txt = document.createElement("span"); txt.className = "mw-txt";
+    const b = document.createElement("b"); b.textContent = `Mērogs 1:${w.userSC} cieši / pārklājas: `;
+    txt.append(b, document.createTextNode(`${desc}. Vari pabīdīt blokus ar peli (Alt+klikšķis atiestata) vai mainīt mērogu.`));
+    bar.append(ic, txt);
+    const fitLay = layAdvice && layAdvice.fitsUser;
+    if (fitLay) {
+      const fl = document.createElement("button"); fl.type = "button"; fl.className = "pri";
+      fl.textContent = `Likt „${MM_LAY_LABELS[fitLay.o + ":" + fitLay.t] || (fitLay.o + ":" + fitLay.t)}” (1:${w.userSC})`;
+      fl.onclick = () => switchLayout(fitLay.o, fitLay.t, w.userSC);
+      bar.appendChild(fl);
+    }
+    if (w.bestFit) {
+      const bf = document.createElement("button"); bf.type = "button"; if (!fitLay) bf.className = "pri"; bf.textContent = `Pāriet uz 1:${w.bestFit}`;
+      bf.onclick = () => {
+        const n = clone(model); n.projekts = n.projekts || {};
+        const T = n.projekts.titul || {}, legAp = T.stils === "apaksa";
+        if (!n.projekts.kompozicija) n.projekts.kompozicija = { on: false, orient: legAp ? "l" : "p", tpos: legAp ? "b" : "r", elementi: ["plan", "loft", "fas_south", "fas_west", "fas_north", "fas_east", "expl", "mat"], merogs: w.bestFit };
+        else n.projekts.kompozicija.merogs = w.bestFit;
+        mmWarnDismissed = ""; view = null; commit(n); syncKm();
+      };
+      bar.appendChild(bf);
+    }
+    if (hasSkiceOffsets(model.projekts || {})) {
+      const rs = document.createElement("button"); rs.type = "button"; rs.textContent = "Atiestatīt pozīcijas";
+      rs.onclick = () => { mmWarnDismissed = ""; resetSkiceBlocks(); };
+      bar.appendChild(rs);
+    }
+    const xb = document.createElement("button"); xb.type = "button"; xb.className = "mw-x"; xb.textContent = "×"; xb.setAttribute("aria-label", "Aizvērt");
+    xb.onclick = () => { mmWarnDismissed = sig; bar.hidden = true; };
+    bar.appendChild(xb);
+    bar.hidden = false;
+  }
+
   // ---- two frames: the new drawing is built behind the visible one, then swapped in ----
   const FR = [$("f0"), $("f1")];
   let live = 0, pending = null;
@@ -1635,6 +1719,9 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       live = FR.indexOf(nf); pending = null; $("busy").hidden = true; try { notesPane(); } catch (e) {}
       try { nf.contentWindow.focus(); } catch (_) {}
       showCheck(d.check || []);
+      layAdvice = d.layAdvice || null;
+      showMmWarn(d.warn || null);
+      try { syncKm(); } catch (_) {}
       if (d.blocks) viewTabsSync(d.blocks);
       if (placing) toFrame({ mmPlace: placing });
       if (isoName) toFrame({ mmIso: isoName, keep: true });   // izolētais skats paliek arī pēc pārzīmēšanas
@@ -5466,13 +5553,56 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   }
   const KM_EL = [["plan", "1. stāva plāns"], ["loft", "Mansarda plāns"], ["fas_south", "Fasāde (dienvidi)"], ["fas_west", "Fasāde (rietumi)"], ["fas_north", "Fasāde (ziemeļi)"], ["fas_east", "Fasāde (austrumi)"], ["griez", "Griezums"], ["expl", "Telpu eksplikācija"], ["mat", "Materiāli un toņi"], ["viz", "Vizualizācija"]];
   const KM_TIT = [["brand", "Logo un zīmols"], ["phase", "Stadija (SKICES PROJEKTS)"], ["model", "Modeļa nosaukums"], ["key", "Galvenie rādītāji"], ["adrese", "Objekta adrese"], ["piezimes", "Piezīmes"], ["watermark", "Vertikālais uzraksts"], ["info", "Informatīvā piezīme"], ["rev", "Revīzijas"], ["cells", "Mērogs, formāts, lapa"], ["footer", "Apakšējā josla"]];
+  function hasSkiceOffsets(P) {
+    if (!P) return false;
+    if (P.blkOff && Object.keys(P.blkOff).length) return true;
+    if (P.tblOff && Object.keys(P.tblOff).some(k => !k.startsWith("ar:"))) return true;
+    if (P.fasOff && Object.keys(P.fasOff).some(k => !k.startsWith("ar:"))) return true;
+    return false;
+  }
+  function resetSkiceBlocks() {
+    const n = clone(model), P = n.projekts || {};
+    delete P.blkOff;
+    ["tblOff", "fasOff"].forEach(ok => {
+      if (!P[ok]) return;
+      Object.keys(P[ok]).forEach(k => { if (!k.startsWith("ar:")) delete P[ok][k]; });
+      if (!Object.keys(P[ok]).length) delete P[ok];
+    });
+    view = null; commit(n); syncKm();
+    status("Skices lapas bloku pozīcijas atiestatītas.");
+  }
   function syncKm() {
     const P = model.projekts || {}, K = P.kompozicija, T = P.titul || {}, legAp = T.stils === "apaksa";
     const on = !!(K && K.on !== false) || legAp;
     const curO = (K && K.orient) ? K.orient : (legAp ? "l" : "p");
     const curT = (K && K.tpos) ? K.tpos : (legAp ? "b" : "r");
     $("kmOn").checked = on; $("kmBody").hidden = !on || !!(P.ar && P.ar.on); $("kmBox").hidden = !!(P.ar && P.ar.on);
-    document.querySelectorAll("#kmLay4 button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.o === curO && b.dataset.t === curT)));
+    document.querySelectorAll("#kmLay4 button").forEach(b => {
+      b.setAttribute("aria-checked", String(b.dataset.o === curO && b.dataset.t === curT));
+      const sc = layAdvice && layAdvice.all ? layAdvice.all[b.dataset.o + ":" + b.dataset.t] : null;
+      let em = b.querySelector(".lay-sc");
+      if (sc) {
+        if (!em) { em = document.createElement("em"); em.className = "lay-sc"; b.appendChild(em); }
+        em.textContent = "1:" + sc;
+        em.classList.toggle("best", !!(layAdvice.minSc && sc <= layAdvice.minSc));
+        em.hidden = false;
+      } else if (em) {
+        em.hidden = true;
+      }
+    });
+    const tip = $("kmLayTip");
+    if (tip) {
+      if (layAdvice && layAdvice.better && !arOn(model)) {
+        const bt = layAdvice.better, lbl = MM_LAY_LABELS[bt.o + ":" + bt.t] || "";
+        const curSc = layAdvice.cur && layAdvice.cur.sc;
+        tip.innerHTML = `<span>Ieteikums: <b>${lbl}</b> ietilpina lielāku mērogu <b>1:${bt.sc}</b>${curSc ? ` (tagad 1:${curSc})` : ""}.</span><button type="button">Pārslēgt</button>`;
+        tip.querySelector("button").onclick = () => switchLayout(bt.o, bt.t);
+        tip.hidden = false;
+      } else {
+        tip.hidden = true;
+        tip.innerHTML = "";
+      }
+    }
     const K0 = K || { elementi: ["plan", "loft", "fas_south", "fas_west", "fas_north", "fas_east", "expl", "mat"], merogs: "auto" };
     { const sc = $("kmSc"), curSc = String(K0.merogs || "auto");
       let liveSc = null; try { liveSc = FR[live] && FR[live].contentWindow && FR[live].contentWindow.MM_SCALE; } catch (_) {}
@@ -5482,6 +5612,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         const o = document.createElement("option"); o.value = v; o.textContent = t; if (curSc === v) o.selected = true; sc.append(o);
       });
       sc.onchange = () => {
+        mmWarnDismissed = "";
         const val = sc.value === "auto" ? "auto" : +sc.value;
         const n = clone(model); n.projekts = n.projekts || {};
         if (!n.projekts.kompozicija) {
@@ -5493,6 +5624,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         view = null; commit(n); syncKm();
       };
     }
+    const kmRst = $("kmBlkReset");
+    if (kmRst) { kmRst.hidden = !hasSkiceOffsets(P); kmRst.onclick = resetSkiceBlocks; }
     if (!on) return;
     const el = $("kmEl"); el.innerHTML = "";
     KM_EL.forEach(([k, t]) => { const lb = document.createElement("label"), cb = document.createElement("input"), sp = document.createElement("span"); cb.type = "checkbox"; cb.checked = (K0.elementi || []).includes(k); sp.textContent = t; if (!cb.checked) lb.className = "off";
