@@ -1440,7 +1440,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const b = gwBase(n);
     (n.gableWins || []).forEach(g => { if (g.z0 < b) { const lw = n.loft && (n.loft.windows || []).find(w => gwMatch(g, w)); if (g.z1) g.z1 = +(g.z1 + b - g.z0).toFixed(1); g.z0 = b; if (lw) { lw.head = +((lw.head || b) + b - (lw.sill || 0)).toFixed(1); lw.sill = b; } } });
   }
-  let model = clone(BASE), undo = [], redo = [], clip = null, pick = null, pickOn = false, sel = null, view = null, dirty = false, placeNext = false, loftGhost = false, karGhost = false, karGhostData = null, karGhostSig = "", karGhostInfo = { boxes: 0, conflicts: 0 };
+  let model = clone(BASE), undo = [], redo = [], clip = null, pick = null, pickOn = false, sel = null, view = null, dirty = false, placeNext = false, loftGhost = false, karGhost = false, karGhostData = null, karGhostSig = "", karGhostInfo = { boxes: 0, conflicts: 0 }, lvlAll = false;
   let pst = null, pamInfo = null, pamMode = null;   // pamMode: paliekošs pamatu plāna rīks (kontūra, stabs), ko jaunais rāmis turpina   // pamatu plāns: izvēlētais stabs, izkārtojuma dati no lapas
 
   // ---- the same model block build_model.py writes, plus a map from each furniture entry to its drawn shapes ----
@@ -1599,7 +1599,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       const i = h.lastIndexOf("</body>"); if (i > 0) h = h.slice(0, i) + st + h.slice(i);
     }
     if (edit) {
-      const ed = JSON.stringify({ model: m, sel, pst, pamMode, place: placeNext, gwBase: gwBase(m), clip, pick, pickOn, loftGhost, karGhost, karData: karGhost ? karGhostData : null }).split("</").join("<\\/");
+      const ed = JSON.stringify({ model: m, sel, pst, pamMode, place: placeNext, gwBase: gwBase(m), clip, pick, pickOn, loftGhost, karGhost, karData: karGhost ? karGhostData : null, lvlAll }).split("</").join("<\\/");
       placeNext = false;
       const inj = `<script>window.MM_ED=${ed};window.MMZ_INIT=${JSON.stringify(view)};<\/script><script>${FRAME_JS.split("</").join("<\\/")}<\/script>`;
       const i = h.lastIndexOf("</body>");
@@ -4670,17 +4670,47 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     }
     if (sel.k === "alvl") {
       const isPlan = String(sel.i).startsWith("p:");
-      h.textContent = "Augstuma atzīme"; sub.textContent = isPlan ? "plāns · Delete dzēš" : (({ north: "ziemeļu", south: "dienvidu", east: "austrumu", west: "rietumu" }[sel.i.split(":")[0]] || "") + " fasāde · velc kolonnu · 2×klikšķis apgriež");
+      h.textContent = "Augstuma atzīme"; sub.textContent = isPlan ? "plāns · Delete dzēš" : (({ north: "ziemeļu", south: "dienvidu", east: "austrumu", west: "rietumu" }[sel.i.split(":")[0]] || "") + " fasāde · pielīp vienā rindā · Shift = visas kopā · 2×klikšķis apgriež");
       const hd = document.createElement("div"); hd.className = "sel-hd"; hd.append(h, sub);
+      const r = document.createElement("div"); r.className = "row";
       if (!isPlan) {
         const curUp = ((model.projekts || {}).lvlFlip || {})[sel.i] || sel.up || (String(sel.i).endsWith(":plinth") ? -1 : 1);
+        const mLab = document.createElement("label"); mLab.className = "shseg";
+        const mCap = document.createElement("span"); mCap.className = "sgc"; mCap.innerHTML = "<b>Vilkt</b>";
+        const mSeg = document.createElement("div"); mSeg.className = "seg"; mSeg.style.gridTemplateColumns = "repeat(2, auto)";
+        [[false, "Viena"], [true, "Visas kopā"]].forEach(([v, txt]) => {
+          const bt = document.createElement("button"); bt.type = "button"; bt.textContent = txt;
+          bt.setAttribute("aria-pressed", String(lvlAll === v));
+          bt.onclick = () => { lvlAll = v; toFrame({ mmLvlAll: lvlAll }); mSeg.querySelectorAll("button").forEach((x, xi) => x.setAttribute("aria-pressed", String((xi === 1) === lvlAll))); status(lvlAll ? "Velkot jebkuru augstuma atzīmi, pārbīdīsies visa kolonna kopā." : "Velkot augstuma atzīmi, pārbīdīsies viena atzīme (pielīp citām; Shift = visas kopā)."); };
+          mSeg.appendChild(bt);
+        });
+        mLab.append(mCap, mSeg);
         g.append(pGrp(iconSeg("Bulta", String(curUp), [["1", null, "▼ No augšas"], ["-1", null, "▲ No apakšas"]], (n, v) => {
           n.projekts = n.projekts || {}; n.projekts.lvlFlip = Object.assign({}, n.projekts.lvlFlip, { [sel.i]: +v });
           sel = Object.assign({}, sel, { up: +v });
-        })));
+        }), mLab));
+        const bAl = document.createElement("button"); bAl.type = "button"; bAl.textContent = "Izlīdzināt vienā rindā";
+        bAl.title = "Visas šīs fasādes augstuma atzīmes izlīdzina vienā vertikālā rindā pēc izvēlētās atzīmes";
+        bAl.onclick = () => {
+          const sd = sel.i.split(":")[0], mp = arOn(model) ? "ar:" : "", pref = mp + sd + ":";
+          const n = clone(model); n.projekts = n.projekts || {};
+          const curPdx = +((n.projekts.lvlPos || {})[mp + sel.i]) || 0;
+          if (curPdx) {
+            n.projekts.lvlOff = Object.assign({}, n.projekts.lvlOff);
+            const off = Math.round((+n.projekts.lvlOff[mp + sd] || 0) - curPdx);
+            if (off) n.projekts.lvlOff[mp + sd] = off; else delete n.projekts.lvlOff[mp + sd];
+            if (!Object.keys(n.projekts.lvlOff).length) delete n.projekts.lvlOff;
+          }
+          if (n.projekts.lvlPos) {
+            Object.keys(n.projekts.lvlPos).forEach(k => { if (k.startsWith(pref)) delete n.projekts.lvlPos[k]; });
+            if (!Object.keys(n.projekts.lvlPos).length) delete n.projekts.lvlPos;
+          }
+          commit(n, "Izlīdzināt augstuma atzīmes"); status("Visas šīs fasādes augstuma atzīmes izlīdzinātas vienā rindā.");
+        };
+        r.appendChild(bAl);
         p.append(hd, g);
       } else p.append(hd);
-      const r = document.createElement("div"); r.className = "row"; const b = document.createElement("button"); b.type = "button"; b.className = "del"; b.textContent = "Dzēst atzīmi"; b.onclick = del; r.appendChild(b); p.append(r);
+      const b = document.createElement("button"); b.type = "button"; b.className = "del"; b.textContent = "Dzēst atzīmi"; b.onclick = del; r.appendChild(b); p.append(r);
       return;
     }
     if (sel.k === "gut" || sel.k === "dim") {

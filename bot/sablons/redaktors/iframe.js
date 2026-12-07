@@ -8,7 +8,7 @@
   const r10 = v => Math.round(v / 10) * 10;
   const T = Math.min(...M.rooms.flatMap(r => r.r.map(q => q[0])));   // ārsienas biezums
   const SNAP = 60, MINR = 600, GWB = ED.gwBase || 0;                                       // mēbele pielīp sienai tuvāk par 150 mm; telpa ne šaurāka par 600 mm
-  let sel = ED.sel || null, drag = null, clip = ED.clip || null, pick = ED.pick || null, pickMode = !!(ED.pick && ED.pickOn), loftGhost = !!ED.loftGhost, karGhost = !!ED.karGhost, karData = ED.karData || null;   // loftGhost: 1. stāva starpsienas mansardā; karGhost: 1. stāva karkass (statņi, kastes, ailu pielipšana)
+  let sel = ED.sel || null, drag = null, clip = ED.clip || null, pick = ED.pick || null, pickMode = !!(ED.pick && ED.pickOn), loftGhost = !!ED.loftGhost, karGhost = !!ED.karGhost, karData = ED.karData || null, lvlAll = !!ED.lvlAll;   // loftGhost: 1. stāva starpsienas mansardā; karGhost: 1. stāva karkass (statņi, kastes, ailu pielipšana)
   { const st = document.createElement("style"); st.textContent = "body{-webkit-user-select:none;user-select:none;touch-action:none}"; document.head.appendChild(st); }
 
   const sheet = () => document.querySelector("svg.a3");
@@ -1347,9 +1347,9 @@
     (L.doors || []).forEach(d => {
       const th = d.th || T;
       if (d.o === "h") { if (d.x + d.w <= r[0] || d.x >= r[2]) return;
-        if (Math.abs(d.y + th - r[1]) < 6) z.push([d.x, r[1], d.x + d.w, r[1] + d.w]); else if (Math.abs(d.y - r[3]) < 6) z.push([d.x, r[3] - d.w, d.x + d.w, r[3]]); }
+        if (Math.abs(d.y + th - r[1]) < 6 && d.side > 0) z.push([d.x, r[1], d.x + d.w, r[1] + d.w]); else if (Math.abs(d.y - r[3]) < 6 && d.side < 0) z.push([d.x, r[3] - d.w, d.x + d.w, r[3]]); }
       else { if (d.y + d.w <= r[1] || d.y >= r[3]) return;
-        if (Math.abs(d.x + th - r[0]) < 6) z.push([r[0], d.y, r[0] + d.w, d.y + d.w]); else if (Math.abs(d.x - r[2]) < 6) z.push([r[2] - d.w, d.y, r[2], d.y + d.w]); }
+        if (Math.abs(d.x + th - r[0]) < 6 && d.side > 0) z.push([r[0], d.y, r[0] + d.w, d.y + d.w]); else if (Math.abs(d.x - r[2]) < 6 && d.side < 0) z.push([r[2] - d.w, d.y, r[2], d.y + d.w]); }
     });
     return z;
   }
@@ -1590,6 +1590,15 @@
     return out.sort();
   }
   function sameBands(A, B) { const a = bandList(A).join(), b = bandList(B).join(); return a === b; }
+  function roomsTooNarrow(A, B) {
+    return [[A, B], [A.loft, B.loft]].some(([X, Y]) => X && Y && (X.rooms || []).some((rm, ri) => rm.r.some((q, qi) => {
+      const o = (((Y.rooms || [])[ri] || {}).r || [])[qi] || q;
+      if (q[2] < 10 || q[3] < 10) return true;
+      const joinX = rm.r.some((t, ti) => ti !== qi && t[1] < q[1] + q[3] - 1 && t[1] + t[3] > q[1] + 1 && (Math.abs(t[0] + t[2] - q[0]) < 1 || Math.abs(q[0] + q[2] - t[0]) < 1));
+      const joinY = rm.r.some((t, ti) => ti !== qi && t[0] < q[0] + q[2] - 1 && t[0] + t[2] > q[0] + 1 && (Math.abs(t[1] + t[3] - q[1]) < 1 || Math.abs(q[1] + q[3] - t[1]) < 1));
+      return (!joinX && q[2] < MINR && o[2] >= MINR) || (!joinY && q[3] < MINR && o[3] >= MINR);
+    })));
+  }
   function moveWall(w, d) {
     d = +(+d).toFixed(1); if (!d) return null;
     if (w.free != null) { const N = clone(M), f = N.freeWalls && N.freeWalls[w.free]; if (!f) return null; f[w.axis === "x" ? 0 : 1] = +(f[w.axis === "x" ? 0 : 1] + d).toFixed(1); return N; }   // brīva siena: pārbīda tikai pati
@@ -1615,9 +1624,8 @@
       (N.gableWins || []).forEach(g => { if (!g.win && g.u0 < old / 2 && g.u1 > old / 2) { const h = (g.u1 - g.u0) / 2; g.u0 = +(N.D / 2 - h).toFixed(1); g.u1 = +(N.D / 2 + h).toFixed(1); const lw = (N.loft && N.loft.windows || []).find(q => q.side === g.side && q.shape === "gable" && q.y < old / 2 && q.y + q.len > old / 2); if (lw) { lw.y = g.u0; } } });
     }
     if (N.ievade) { if (X) N.ievade.garums = N.W; else N.ievade.platums = N.D; }
-    // par šauru kļūst tikai tas, kas pirms pārbīdes nebija šaurs (izgrieztas atveres ir 195 mm joslas, tās neskaita)
-    const bad = [[N, M], [N.loft, M.loft]].some(([A, B]) => A && B && (A.rooms || []).some((rm, ri) => rm.r.some((q, qi) => { const o = (((B.rooms || [])[ri] || {}).r || [])[qi] || q; return (q[2] < MINR && o[2] >= MINR) || (q[3] < MINR && o[3] >= MINR); })));
-    if (bad) return null;
+    // par šauru kļūst tikai īsta telpa (< 600 mm); L-veida telpas apakštaisnstūrim pa savienoto (atklāto) malu neprasa 600 mm
+    if (roomsTooNarrow(N, M)) return null;
     if (!w.ext && !sameBands(M, N)) return null;   // citu sienu biezums nedrīkst mainīties
     stamps(M, N);
     return N;
@@ -2541,10 +2549,12 @@
       sel = { k: "alvl", i: h.it.i, lv: h.it.lv }; drawSel(); post({ t: "sel", sel });
       drag = { alvl: true, plan: true, h, x0: e.clientX, y0: e.clientY, p0: ((M.projekts || {}).lvlPos || {})[h.it.i] || [0, 0], dx: 0, dy: 0, moved: false };
       document.body.style.cursor = "move"; return true; }
-    if (h.it.k === "alvl") {   // atzīme: klikšķis atlasa (apgriež augšu/apakšu vai dzēš); vilkšana pārvieto tikai šo atzīmi gar tās līmeni, Shift+vilkšana visu atzīmju kolonnu
+    if (h.it.k === "alvl") {   // atzīme: klikšķis atlasa (apgriež augšu/apakšu vai dzēš); vilkšana pārvieto šo atzīmi (ar pielipšanu citu atzīmju rindai), Shift vai „Visas kopā” — visu kolonnu
       sel = { k: "alvl", i: h.it.i, lv: "main", up: h.it.up }; drawSel(); post({ t: "sel", sel });
-      const one = !e.shiftKey, pk = MP() + h.it.i;
-      drag = { alvl: true, one, h, x0: e.clientX, y0: e.clientY, off0: one ? +(((M.projekts || {}).lvlPos || {})[pk]) || 0 : +(((M.projekts || {}).lvlOff || {})[MP() + h.bl.side]) || 0, dx: 0, moved: false };
+      const all = !!(e.shiftKey || lvlAll), pk = MP() + h.it.i, fk = MP() + h.bl.side;
+      const lgEl = h.bl.g.querySelector("[data-lvl=l]"), tm = lgEl && /translate\(([-\d.e]+)/.exec(lgEl.getAttribute("transform") || ""), autoD = tm ? +tm[1] : 0;
+      const hasOff = !!((M.projekts || {}).lvlOff && fk in M.projekts.lvlOff);
+      drag = { alvl: true, one: !all, h, x0: e.clientX, y0: e.clientY, offOne: +(((M.projekts || {}).lvlPos || {})[pk]) || 0, offCol: hasOff ? (+M.projekts.lvlOff[fk] || 0) : -autoD, autoD, dx: 0, snapX: null, moved: false };
       document.body.style.cursor = "ew-resize"; return true;
     }
     if (h.it.k === "fmk") {   // fasādes mērs: klikšķis atlasa (Delete dzēš), vilkšana pārbīda
@@ -2928,7 +2938,7 @@
     const N = clone(M), f = v => v <= lo - 1 || v >= hi + 1 ? v : v < lo + 1 ? nl : v > hi - 1 ? nh : nl + (v - lo) / (hi - lo) * (nh - nl);
     mapModel(N, w.axis, f);
     [N, N.loft].forEach(L => L && (L.doors || []).forEach(d => { const k = w.axis === "x" ? "x" : "y"; if (d.o === (w.axis === "x" ? "v" : "h") && Math.abs(d[k] - nl) < 1) d.th = t; }));
-    const bad = [[N, M], [N.loft, M.loft]].some(([A, B]) => A && B && (A.rooms || []).some((rm, ri) => rm.r.some((q, qi) => { const o = (((B.rooms || [])[ri] || {}).r || [])[qi] || q; return (q[2] < MINR && o[2] >= MINR) || (q[3] < MINR && o[3] >= MINR); })));
+    const bad = roomsTooNarrow(N, M);
     if (bad) { post({ t: "hint", text: "Tā nevar: kāda telpa kļūtu šaurāka par 600 mm." }); return; }
     stamps(M, N);
     wallDone(N, Object.assign({}, sel, { w: Object.assign({}, w, { lo: nl, hi: nh }), i: w.axis + ":" + Math.round(nl) }));
@@ -3043,18 +3053,33 @@
         return;
       }
       if (Math.abs(e.clientX - drag.x0) > 3) drag.moved = true;
+      const wantAll = !!(e.shiftKey || lvlAll);
+      if (wantAll !== !drag.one) { drag.one = !wantAll; drag.ghEls = null; drag.snapX = null; }
       if (drag.moved) {
         document.querySelectorAll("g.mm-ov .gh").forEach(x => x.remove());
         const o = overlay(bl.g), k = ek(bl), g = mk(o, "g", { class: "gh" });
-        if (drag.one) {   // tikai šī atzīme
+        const hid = (M.projekts || {}).lvlHide || [], vis = ((window.__FDL || {})[bl.side] || []).filter(q => !hid.includes(bl.side + ":" + q.key));
+        if (drag.one) {   // tikai šī atzīme: pielīp jebkuras citas (arī jau pārbīdītas) atzīmes kolonnai vai bāzes kolonnai
+          const tip0 = drag.h.it.b[2] - 130, rawDx = drag.dx;
+          const tgts = vis.filter(q => (bl.side + ":" + q.key) !== drag.h.it.i).map(q => q.b[2] - 130);
+          tgts.push(tip0 - drag.offOne);   // sākotnējā kolonna (pdx = 0)
+          const ctm = bl.g.getScreenCTM(), rad = ctm && ctm.a ? Math.max(80, Math.min(240, 16 / Math.abs(ctm.a))) : 150;
+          let best = null, bd = rad + 1;
+          if (!e.altKey) tgts.forEach(tx => { const dd = Math.abs((tip0 + rawDx) - tx); if (dd <= rad && dd < bd) { bd = dd; best = tx; } });
+          if (best != null) { drag.dx = Math.round(best - tip0); drag.snapX = best; } else { drag.snapX = null; }
           if (!drag.ghEls) drag.ghEls = ghostIn(bl, drag.h.it.b, bl.g, 30);
-          ghostClone(g, drag.ghEls, drag.dx, 0); label(g, drag.h.it.b[0] + drag.dx, drag.h.it.b[1] - 2.2 / k, `Atzīme  ·  ${drag.dx > 0 ? "→" : "←"} ${Math.abs(drag.dx)} mm  (Shift: visa kolonna)`, k);
+          if (drag.snapX != null) {   // vertikāla izlīdzināšanas vadlīnija caur visu atzīmju kolonnu
+            const ys = vis.flatMap(q => [q.b[1], q.b[3]]).concat([drag.h.it.b[1], drag.h.it.b[3]]);
+            mk(g, "line", { x1: drag.snapX, y1: Math.min(...ys) - 180, x2: drag.snapX, y2: Math.max(...ys) + 180, stroke: "#2266d8", "stroke-width": 0.45 / k, "stroke-dasharray": `${2.4 / k} ${1.8 / k}` });
+          }
+          ghostClone(g, drag.ghEls, drag.dx, 0);
+          label(g, drag.h.it.b[0] + drag.dx, drag.h.it.b[1] - 2.2 / k, `Atzīme  ·  ${drag.dx >= 0 ? "→" : "←"} ${Math.abs(drag.dx)} mm${drag.snapX != null ? "  ·  izlīdzināts" : ""}  (Shift: visas kopā)`, k);
           return;
         }
-        if (!drag.ghEls) drag.ghEls = ((window.__FDL || {})[bl.side] || []).flatMap(q => ghostIn(bl, q.b, bl.g, 30));   // [UI3] spoks: visa atzīmju kolonna
+        if (!drag.ghEls) drag.ghEls = vis.flatMap(q => ghostIn(bl, q.b, bl.g, 30));   // [UI3] spoks: visa atzīmju kolonna
         if (drag.ghEls.length) ghostClone(g, drag.ghEls, drag.dx, 0);
-        else ((window.__FDL || {})[bl.side] || []).forEach(q => rect(g, [q.b[0] + drag.dx, q.b[1], q.b[2] + drag.dx, q.b[3]], true, k));
-        label(g, drag.h.it.b[0] + drag.dx, drag.h.it.b[1] - 2.2 / k, `Δ ${drag.dx} mm no fasādes`, k);
+        else vis.forEach(q => rect(g, [q.b[0] + drag.dx, q.b[1], q.b[2] + drag.dx, q.b[3]], true, k));
+        label(g, drag.h.it.b[0] + drag.dx, drag.h.it.b[1] - 2.2 / k, `Visas atzīmes  ·  ${drag.dx >= 0 ? "→" : "←"} ${Math.abs(drag.dx)} mm`, k);
       }
       return;
     }
@@ -3164,12 +3189,12 @@
       if (d.plan || d.one) {   // [MM] viena atzīme: projekts.lvlPos (plānā [dx, dy], fasādē dx gar līmeni)
         const N = clone(M); N.projekts = N.projekts || {}; const LP = N.projekts.lvlPos = Object.assign({}, N.projekts.lvlPos), key = d.plan ? d.h.it.i : MP() + d.h.it.i;
         if (d.plan) { const v = [d.p0[0] + d.dx, d.p0[1] + d.dy]; if (v[0] || v[1]) LP[key] = v; else delete LP[key]; }
-        else { const v = d.off0 + d.dx; if (v) LP[key] = v; else delete LP[key]; }
+        else { const v = Math.round(d.offOne + d.dx); if (v) LP[key] = v; else delete LP[key]; }
         if (!Object.keys(LP).length) delete N.projekts.lvlPos;
         post({ t: "edit", model: N, sel }); return;
       }
       const N = clone(M); N.projekts = N.projekts || {}; N.projekts.lvlOff = Object.assign({}, N.projekts.lvlOff);
-      const off = d.off0 - d.dx; if (off) N.projekts.lvlOff[MP() + d.h.bl.side] = off; else delete N.projekts.lvlOff[MP() + d.h.bl.side];
+      const off = Math.round(d.offCol - d.dx); if (off || d.autoD) N.projekts.lvlOff[MP() + d.h.bl.side] = off; else delete N.projekts.lvlOff[MP() + d.h.bl.side];
       post({ t: "edit", model: N, sel }); return;
     }
     if (drag.tbl) {
@@ -3480,6 +3505,7 @@
     if (m && "mmKarGhost" in m) { karGhost = !!m.mmKarGhost; if ("karData" in m) karData = m.karData; drawKarGhost(); return; }
     if (m && "mmPickOff" in m) { pickMode = false; document.body.style.cursor = ""; post({ t: "pick", pick, on: false }); return; }
     if (m && "mmAlt" in m) { altCur(!!m.mmAlt); return; }
+    if (m && "mmLvlAll" in m) { lvlAll = !!m.mmLvlAll; return; }
     if (m && m.mmEditLoft && M.loft) {
       const idx = (M.loft.rooms || []).findIndex(rm => !rm.void && rm.r && rm.r.length);
       if (idx >= 0) { sel = { k: "stamp", i: idx, lv: "loft" }; drawSel(); post({ t: "sel", sel }); post({ t: "hint", text: "Mansarda panelis izvēlēts: velc tā atvērtās malas (tās pielīp 1. stāva starpsienām) vai spied „Mainīt kontūru”." }); }

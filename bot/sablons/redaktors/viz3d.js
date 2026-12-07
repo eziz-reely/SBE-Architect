@@ -405,13 +405,15 @@
         if (!spans.length) return;
         const t0 = Math.min(...spans.map(q => q[0])), t1 = Math.max(...spans.map(q => q[1])), ts = t1 - t0 > 1200 ? [t0 + 180, t1 - 180] : [(t0 + t1) / 2];
         ts.forEach(t => {
-          const pe = [e.a[0] + e.d[0] * t, e.a[1] + e.d[1] * t], pw = [pe[0] + e.ni[0] * ov, pe[1] + e.ni[1] * ov], wo = 50, hz = off - ov - wo;
-          const free = ov > 150;   // ar jumta pārkari noteka seko teknei: taisni lejup zem teknes, bez lieces uz sienu
-          const P1 = pt(pe, off, zc - r + 30), P2 = P1.clone().setY(P1.y - 180), jog = free || Math.abs(hz) < 12 ? 0 : Math.max(300, Math.abs(hz) * 1.5), P3 = free ? P2.clone() : pt(pw, wo, P2.y - jog), P4 = free ? pt(pe, off, -150) : pt(pw, wo, -150);
+          const pe = [e.a[0] + e.d[0] * t, e.a[1] + e.d[1] * t], pw = [pe[0] + e.ni[0] * ov, pe[1] + e.ni[1] * ov], wo = 50, hd = ov + off - wo;
+          // [MM] notekcaurule ar 45° ieloku (lauzienu) zem jumta pārkares atgriežas pie fasādes sienas (kā 2D fasādēs)
+          const P1 = pt(pe, off, zc - r + 30), P2 = P1.clone().setY(P1.y - 160);
+          const jog = Math.abs(hd) < 12 ? 0 : (Math.abs(hd) > 150 ? Math.abs(hd) : Math.max(200, Math.abs(hd) * 1.5));
+          const P3 = jog ? pt(pw, wo, Math.max(250, P2.y - jog)) : pt(pw, wo, P2.y), P4 = pt(pw, wo, -150);
           { const fg = new THREE.CylinderGeometry(58, 40, 50, 20, 1, true); const fm = new THREE.Mesh(fg, gutM); fm.position.copy(P1).setY(P1.y + 5); grp.add(fm); }   // notekas piltuve teknes dibenā
           cylB(P1, P2, 40, gutM); ball(P2, 40, gutM); if (jog) { cylB(P2, P3, 40, gutM); ball(P3, 40, gutM); } cylB(P3, P4, 40, gutM);
-          for (let z = free ? 1e9 : 600; z < P3.y - 250; z += 1100) { const cl = new THREE.Mesh(new THREE.CylinderGeometry(46, 46, 30, 16), clampM); cl.position.set(P4.x, z, P4.z); grp.add(cl); }
-          const foot = free ? pt(pe, off + 170, -215) : pt(pw, wo + 170, -215); ball(P4, 40, gutM);   // apakšējais ceļgals uz āru
+          for (let z = 600; z < P3.y - 250; z += 1100) { const cl = new THREE.Mesh(new THREE.CylinderGeometry(46, 46, 30, 16), clampM); cl.position.set(P4.x, z, P4.z); grp.add(cl); }
+          const foot = pt(pw, wo + 170, -215); ball(P4, 40, gutM);   // apakšējais ceļgals uz āru
           { // [MM] izteka kā īsta caurule: dobs gals (sieniņa 1,5 mm, iekšpuse tumša), nevis pilns cilindrs
             const d = new THREE.Vector3().subVectors(foot, P4), L = d.length(), q = new THREE.Quaternion().setFromUnitVectors(up, d.clone().normalize()), ri = 38.5;
             const tube = (rr, mt) => { const me = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, L, 20, 1, true), mt); me.position.copy(P4).addScaledVector(d, .5); me.quaternion.copy(q); grp.add(me); return me; };

@@ -232,9 +232,20 @@ function drawWalls(g, v, cid) {
   R.forEach(([x, y, w, h]) => el("rect", { x, y, width: w, height: h, fill: "none", stroke: C.line, "stroke-width": 2 * (8 + 14 * WL("inner")) }, g));
   // fills overlap by 8 mm: no anti-aliased hairline where two rectangles meet
   R.forEach(([x, y, w, h]) => el("rect", { x: x - 8, y: y - 8, width: w + 16, height: h + 16, fill: "#fff" }, g));
-  // izgrieztie starpsienu posmi (wallCuts): gala noslēga līnijas un tīra atvere starp blakus telpām
-  cutBoxes.forEach(([x, y, w, h]) => el("rect", { x, y, width: w, height: h, fill: "none", stroke: C.line, "stroke-width": 2 * 14 * WL("inner") }, g));
-  cutBoxes.forEach(([x, y, w, h, o]) => { const vv = o === "v"; el("rect", { x: vv ? x - 16 : x, y: vv ? y : y - 16, width: vv ? w + 32 : w, height: vv ? h : h + 32, fill: "#fff" }, g); });
+  // izgrieztie starpsienu posmi (wallCuts): balta atvere (bez sānu kontūrlīnijām) un tīri gala noslēgi pie palikušajām sienām
+  { const sw = 14 * WL("inner");
+    const hasW = (px, py) => !inPoly(px, py) || walls.some(u => px >= u[0] - 2 && px <= u[0] + u[2] + 2 && py >= u[1] - 2 && py <= u[1] + u[3] + 2);
+    cutBoxes.forEach(([x, y, w, h, o]) => {
+      const vv = o === "v";
+      el("rect", { x: vv ? x - 10 : x, y: vv ? y : y - 10, width: vv ? w + 20 : w, height: vv ? h : h + 20, fill: "#fff" }, g);
+      if (vv) {
+        if (hasW(x + w / 2, y - 4)) el("line", { x1: x, y1: y - sw / 2, x2: x + w, y2: y - sw / 2, stroke: C.line, "stroke-width": sw, "stroke-linecap": "butt" }, g);
+        if (hasW(x + w / 2, y + h + 4)) el("line", { x1: x, y1: y + h + sw / 2, x2: x + w, y2: y + h + sw / 2, stroke: C.line, "stroke-width": sw, "stroke-linecap": "butt" }, g);
+      } else {
+        if (hasW(x - 4, y + h / 2)) el("line", { x1: x - sw / 2, y1: y, x2: x - sw / 2, y2: y + h, stroke: C.line, "stroke-width": sw, "stroke-linecap": "butt" }, g);
+        if (hasW(x + w + 4, y + h / 2)) el("line", { x1: x + w + sw / 2, y1: y, x2: x + w + sw / 2, y2: y + h, stroke: C.line, "stroke-width": sw, "stroke-linecap": "butt" }, g);
+      }
+    }); }
   // a partition meeting the outer wall merges with it: no contour line across the joint, the hatching runs on
   { const pf = (typeof SOLID !== "undefined" && SOLID) || "#fff", SK = typeof SOLID !== "undefined" && SOLID;
     walls.forEach(wl => {
@@ -634,6 +645,7 @@ function fitLvlMarks(svg) {
   const re = /translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)\s*scale\(([-\d.e]+)\)/, MARG = 3, MINC = 250;
   const B = [...svg.querySelectorAll("g[data-block^=elev-]")].map(g => { const m = re.exec(g.getAttribute("transform") || ""), side = g.getAttribute("data-block").slice(5); return m && { g, side, tx: +m[1], ty: +m[2], k: +m[3], sp: (side === "east" || side === "west" ? v.D : v.W) }; }).filter(Boolean);
   const ext = (b, c) => Math.max(0, ...[...b.g.querySelectorAll(`[data-lvl=${c}]`)].map(e => +e.getAttribute("data-ext")));
+  const APJ = (window.AR && AR.projekts) || {}, mpk = window.MODEL_SHEET ? "" : "ar:";
   const shift = {};
   B.forEach(a => B.forEach(b => {
     if (a === b || Math.abs(a.ty - b.ty) > 1 || b.tx <= a.tx) return;
@@ -642,7 +654,7 @@ function fitLvlMarks(svg) {
     const ex = er + el_ - gap; if (ex <= 0) return;
     const cut = er && el_ ? ex / 2 : ex;
     if (er) shift[a.side + "r"] = Math.max(shift[a.side + "r"] || 0, cut / a.k);
-    if (el_) shift[b.side + "l"] = Math.max(shift[b.side + "l"] || 0, Math.min(cut / b.k, Math.max(0, ...[...b.g.querySelectorAll("[data-lvl=l]")].map(e => +e.getAttribute("data-lc") - MINC))));
+    if (el_ && ((APJ.lvlOff || {})[mpk + b.side] == null)) shift[b.side + "l"] = Math.max(shift[b.side + "l"] || 0, Math.min(cut / b.k, Math.max(0, ...[...b.g.querySelectorAll("[data-lvl=l]")].map(e => +e.getAttribute("data-lc") - MINC))));
   }));
   B.forEach(b => {
     [["l", 1], ["r", -1]].forEach(([c, sg]) => { const sh = shift[b.side + c]; if (!sh) return; const d = Math.round(sg * sh); b.g.querySelectorAll(`[data-lvl=${c}]`).forEach(e => e.setAttribute("transform", `translate(${d} 0)`)); if (c === "l" && window.__FDL && window.__FDL[b.side]) window.__FDL[b.side].forEach(q => { q.b[0] += d; q.b[2] += d; }); });
@@ -806,7 +818,8 @@ function elevation(parent, v, side, opt = { levels: true }) {
   { const MP = window.MODEL_SHEET ? "" : "ar:", o = +(APJ.fasOff || {})[MP + side] || 0, pt = parent.getAttribute && parent.getAttribute("data-block") ? /translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)\s*scale\(([-\d.e]+)\)/.exec(parent.getAttribute("transform") || "") : null;
     if (o && pt) { parent.setAttribute("transform", `translate(${+pt[1] + o} ${pt[2]}) scale(${pt[3]})`); opt = Object.assign({}, opt, { gl: Math.max(0, o) / +pt[3], gr: Math.max(0, -o) / +pt[3] }); } }
   // automātisko atzīmju kolonna: papildu attālums no fasādes (projekts.lvlOff[side], mm), ko lietotājs iestata ar vilkšanu
-  const LCX = Math.max(250, 1200 + (+(APJ.lvlOff || {})[(window.MODEL_SHEET ? "" : "ar:") + side] || 0));
+  const _lvo = (APJ.lvlOff || {})[(window.MODEL_SHEET ? "" : "ar:") + side];
+  const LCX = _lvo != null ? Math.max(-2000, 1200 + (+_lvo || 0)) : 1200;
   if (parent.getAttribute && parent.getAttribute("data-block")) { (window.__FDL = window.__FDL || {})[side] = []; (window.__FDM = window.__FDM || {})[side] = []; }
   // fasādes mēri (mājas augstums, asis, jumta slīpums): katru var paslēpt (projekts.fHide = ["side:key"]) vai pabīdīt (projekts.fOff["side:key"] = [dx, dy] mm)
   const fmGroup = (key, b) => {
