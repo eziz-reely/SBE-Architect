@@ -4,3 +4,7 @@ node_modules/
 .env
 PROJEKTI/
 miniaturas/
+*_TEST.html
+bot/_gw_*
+bot/_png_preview.py
+labojumi/

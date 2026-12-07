@@ -1774,13 +1774,14 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
           if (gy > 1 && gy <= 400 && oy > 50) { a[3] = +(a[3] + gy).toFixed(1); ch = true; } }));
         if (!ch) break; } });
   }
-  function commit(m) {
+  function commit(m, lbl) {
     try { if ((sg => sg(m.windows) !== sg(model.windows))(ws => JSON.stringify((ws || []).map(w => [w.x, w.y, w.len, w.o]))) && (m.dimOff || []).length) m.dimOff = m.dimOff.filter(k => !/:o$/.test(k)); } catch (_) {}   // logs pievienots/mainīts: atveru mēru ķēdes atkal ģenerējas automātiski
     stepUnfix(m);
     try { loftHeal(m); } catch (e) { console.error("loftHeal", e.message); } pamNorm(m); fdTag(m); try { padTypes(m); } catch (e) { console.error("padTypes", e.message); }
     try { const A0 = (m.projekts || {}).asu_piesaiste; if ((A0 === "c24" || A0 === "fasade") && m.axes && m.poly && !(m.projekts || {}).asisMan) snapAxes(m, A0); } catch (e) { console.error("snapAxes", e.message); }   // asis paliek uz izvēlētās malas pēc katras izmaiņas
     const P = m.projekts; if (P && !P.fasade_hex && (P.fasade_tex || P.fasade_texk)) { delete P.fasade_tex; delete P.fasade_texk; }
-    undo.push(clone(model)); redo = []; model = m; dirty = true; status("Ir nesaglabāti labojumi."); buttons(); panel(); render(); fasTint();
+    if (window.MM_PREFLIGHT) MM_PREFLIGHT.pushLabel(model, m, lbl);
+    undo.push(clone(model)); redo = []; model = m; dirty = true; status("Ir nesaglabāti labojumi."); if (window.MM_PREFLIGHT) MM_PREFLIGHT.saveDraft(m); buttons(); panel(); render(); fasTint();
   }
   // fasādes krāsa: apdares tekstūra tiek pārkrāsota izvēlētajā tonī (saglabā dēļu zīmējumu)
   function fasTint() {
@@ -1798,8 +1799,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     im.src = "data:image/jpeg;base64," + TONES[tk].tex;
   }
   { const fa = document.getElementById("furnAll"); if (fa) fa.onclick = furnAll; }
-  function doUndo() { if (!undo.length) return; redo.push(model); model = undo.pop(); dirty = true; check(); buttons(); panel(); render(); }
-  function doRedo() { if (!redo.length) return; undo.push(model); model = redo.pop(); dirty = true; check(); buttons(); panel(); render(); }
+  function doUndo() { if (!undo.length) return; redo.push(model); model = undo.pop(); dirty = true; if (window.MM_PREFLIGHT) MM_PREFLIGHT.onUndo(); check(); buttons(); panel(); render(); }
+  function doRedo() { if (!redo.length) return; undo.push(model); model = redo.pop(); dirty = true; if (window.MM_PREFLIGHT) MM_PREFLIGHT.onRedo(); check(); buttons(); panel(); render(); }
   function check() { if (sel && !itemOf(model, sel)) sel = null; }
   // ---- noformējuma josla (ribbon): sienu izskats un fonts, saglabājas projektā ----
   var ribOpen = false, ribSnap = null;
@@ -1870,7 +1871,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       } }
     { const ft = document.createElement("div"); ft.className = "rfoot"; const ca = document.createElement("button"); ca.type = "button"; ca.textContent = "Atcelt"; ca.title = "Atcelt izmaiņas, kas veiktas šajā panelī"; ca.onclick = ribCancel; const sv = document.createElement("button"); sv.type = "button"; sv.className = "sv"; sv.textContent = "Saglabāt noformējumu"; sv.onclick = () => ribToggle(false); ft.append(ca, sv); R.appendChild(ft); }
   }
-  function buttons() { try { varHead(); } catch (e) { console.error("varHead", e.message); } ribbon(); try { matsPane(); } catch (e) { console.error("matsPane", e.message); } try { topSync(); } catch (e) {} gClrSync(); $("bUndo").disabled = !undo.length; $("bRedo").disabled = !redo.length; const nm = (() => { const P = model.projekts || {}; return "modela_nosaukums" in P ? P.modela_nosaukums : (model.nosaukums || ""); })(); $("hName").textContent = nm || "Bez nosaukuma"; document.title = (nm || "Bez nosaukuma") + " rasējuma redaktors"; const A = (model.projekts || {}).ar; $("hTag").textContent = A && A.on ? `AR projekts · ${AR_ALL.length - (A.off || []).length} lapas` : "Skices labošana"; }
+  function buttons() { try { varHead(); } catch (e) { console.error("varHead", e.message); } ribbon(); try { matsPane(); } catch (e) { console.error("matsPane", e.message); } try { topSync(); } catch (e) {} gClrSync(); $("bUndo").disabled = !undo.length; $("bRedo").disabled = !redo.length; if (window.MM_PREFLIGHT) MM_PREFLIGHT.syncHistoryTitles(); const nm = (() => { const P = model.projekts || {}; return "modela_nosaukums" in P ? P.modela_nosaukums : (model.nosaukums || ""); })(); $("hName").textContent = nm || "Bez nosaukuma"; document.title = (nm || "Bez nosaukuma") + " rasējuma redaktors"; const A = (model.projekts || {}).ar; $("hTag").textContent = A && A.on ? `AR projekts · ${AR_ALL.length - (A.off || []).length} lapas` : "Skices labošana"; }
   $("bRib").onclick = e => { e.stopPropagation(); ribToggle(!ribOpen); };
   $("bUndo").onclick = doUndo; $("bRedo").onclick = doRedo;
   { // [UI2] krāsu režīms: Auto (kā sistēmā) → Gaišs → Tumšs; izvēli atceras šajā pārlūkā
@@ -1886,7 +1887,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   $("bFit").onclick = () => { view = null; if (isoName) { toFrame({ mmIso: null }); return; } try { FR[live].contentWindow.MMZ.reset(); } catch (_) { render(); } };
   $("bReset").onclick = () => { $("confirm").hidden = false; $("bReset").hidden = true; };
   $("bResetNo").onclick = () => { $("confirm").hidden = true; $("bReset").hidden = false; };
-  $("bResetYes").onclick = () => { $("confirm").hidden = true; $("bReset").hidden = false; sel = null; commit(clone(BASE)); };
+  $("bResetYes").onclick = () => { $("confirm").hidden = true; $("bReset").hidden = false; sel = null; if (window.MM_PREFLIGHT) MM_PREFLIGHT.clearDraft(); commit(clone(BASE), "Atiestatīt"); };
   let terKeys = false;   // terases/pakāpiena zīmēšana vai atlase: Tab, cipari un Enter iet uz rasējumu arī tad, ja fokuss ir panelī
   addEventListener("keydown", e => {
     if (e.target.closest("input,select")) return;
@@ -5083,6 +5084,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const ul = $("check"); ul.textContent = "";
     out = out.slice(); const b = gwBase(model);
     (model.gableWins || []).forEach(g => { if (g.z0 < b - 1) out.push(`${((SIDE[g.side] || "")[0] || "").toUpperCase() + (SIDE[g.side] || "").slice(1)} gala logs sākas ${g.z0} mm, zemāk par mansarda paneli (${b} mm). Pavelc to vai maini apakšu.`); });
+    if (window.MM_PREFLIGHT) { MM_PREFLIGHT.renderPanel(out); return; }
     $("nCheck").hidden = !out.length; $("nCheck").textContent = out.length;
     if (!out.length) { const li = document.createElement("li"); li.className = "ok"; li.textContent = "OK, noteikumi ievēroti"; ul.appendChild(li); return; }
     out.forEach(t => { const li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
@@ -5097,7 +5099,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     $("bSave").disabled = true; status("Saglabā…");
     try {
       await db.doc(DOC).set({ id: model.id, json: JSON.stringify(model), saved: new Date().toISOString() });
-      dirty = false; status("Saglabāts " + new Date().toLocaleString("lv-LV") + (window.MM_LOCAL ? ". model.json ierakstīts projekta mapē, LV/EN lapas pārbūvējas fonā." : ". Pasaki Claude, lai pārbūvē failus."));
+      dirty = false; if (window.MM_PREFLIGHT) MM_PREFLIGHT.clearDraft(); status("Saglabāts " + new Date().toLocaleString("lv-LV") + (window.MM_LOCAL ? ". model.json ierakstīts projekta mapē, LV/EN lapas pārbūvējas fonā." : ". Pasaki Claude, lai pārbūvē failus."));
     } catch (e) { status("Neizdevās saglabāt: " + (e.message || e.code || e)); }
     $("bSave").disabled = false;
   };
@@ -5165,6 +5167,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   }
   async function exportPdf() {
     if (!dl) return;
+    const pf = window.MM_PREFLIGHT ? MM_PREFLIGHT.run(model) : null;
     const q = expQ;
     try {
       // ja pārlūks neatļauj tik lielu attēlu (piem. Safari), mēģina ar mazāku dpi
@@ -5181,7 +5184,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       im = ims.reduce((a, b) => (b.dpi < a.dpi ? b : a));
       const pdf = await pdfOf(ims);
       await dl.save({ filename: expName(model) + ".pdf", data: pdf });
-      status(im.dpi < +q ? `PDF saglabāts ${im.dpi} dpi (pārlūks neatļāva ${q} dpi).` : `PDF saglabāts (${im.dpi} dpi).`);
+      const pfw = pf && pf.errors.length ? ` (brīdinājums: ${pf.errors.length} pārbaudes kļūdas — skat. Pārbaude)` : "";
+      status((im.dpi < +q ? `PDF saglabāts ${im.dpi} dpi (pārlūks neatļāva ${q} dpi).` : `PDF saglabāts (${im.dpi} dpi).`) + pfw);
     } catch (e) { status(e && e.code === "declined" ? "PDF netika saglabāts." : "PDF neizdevās: " + ((e && (e.message || e.code)) || e)); }
   }
   window.MM_PDF = async (d = 300) => { const a = []; for (const sv of sheetsAll()) a.push(await sheetPng(d, sv)); return pdfOf(a); }; window.MM_SVG = () => sheetSvg();
@@ -6262,5 +6266,6 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   window.MMAPI = { addExtension, addRecess, recessOf, polyCut, model: () => model, sel: () => sel, commit: m => commit(m), frame: () => FR[live], select: s => { sel = s; panel(); render(); } };   // pārbaudēm (tests/) un konsolei
 /*@@RAZOSANA@@*/
 /*@@VIZ3D@@*/
+/*@@PREFLIGHT@@*/
 })();
 </script>

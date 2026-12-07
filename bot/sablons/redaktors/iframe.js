@@ -282,8 +282,22 @@
     }
     return out;
   }
+  // vienslīpu jumta profils konkrētajai fasādei (vienota loģika ar cad.js monoFacade)
+  function monoInfo(X, s) {
+    const J = (X && X.jumts) || {};
+    if (J.forma !== "vienslipa" && J.forma !== "parapets") return null;
+    const fall = ["north", "south", "east", "west"].includes(J.krit) ? J.krit : "south";
+    const hiSide = { north: "south", south: "north", east: "west", west: "east" }[fall];
+    const run = (fall === "north" || fall === "south") ? X.D : X.W;
+    const lo = +J.h_zema || +J.eave || 2600, hi = +J.h_augsta || (lo + (J.forma === "parapets" ? 500 : 900));
+    const tn = (hi - lo) / (run || 1), role = s === fall ? "low" : s === hiSide ? "high" : "prof";
+    const sd = role === "prof" ? (({ south: { east: 1, west: -1 }, north: { east: -1, west: 1 }, east: { south: -1, north: 1 }, west: { south: 1, north: -1 } }[fall] || {})[s] || 1) : 1;
+    const zw = u => role === "low" ? lo : role === "high" ? hi : lo + (sd > 0 ? u : run - u) * tn;
+    return { fall, role, sd, run, lo, hi, tn, zw, deg: Math.atan(tn) * 180 / Math.PI };
+  }
   // staba augšmala fasādē: q.h (mm virs ±0,000), bet ne augstāk par jumta pārkares apakšu (gala fasādē pārkare iet pa slīpumu); bez q.h līdz dzegas pārkarei
   function postClip(s, u) {
+    const mi = monoInfo(M, s); if (mi) return mi.zw(u);
     const F = (window.__FDF || {})[s] || {}, e = F.eEdge != null ? F.eEdge : ((M.jumts && M.jumts.eave) || 2400), z = F.pz;
     if (!z || !z[0]) return e;
     const sp = span(s); return e + (Math.min(u, sp - u) + (u < sp / 2 ? z[1] : z[2])) * z[3];
@@ -728,7 +742,7 @@
           });
         }
       }
-      else { const sp = span(bl.side), e = (M.jumts && M.jumts.eave) || 2600; box([0, -e, sp, 0]); const r = T2(sp / 2, -e - sp / 2 * Math.tan(((M.jumts && M.jumts.pitch) || 30) * Math.PI / 180)); pts.push(r); xs.push([r[0], r[1], r[1]]); ys.push([r[1], r[0], r[0]]); }
+      else { const sp = span(bl.side), mi = monoInfo(M, bl.side), e = mi ? mi.lo : ((M.jumts && M.jumts.eave) || 2600); if (mi) { box([0, -Math.max(mi.zw(0), mi.zw(sp)), sp, 0]); [[0, -mi.zw(0)], [sp, -mi.zw(sp)]].forEach(([ux, uy]) => { const r = T2(ux, uy); pts.push(r); xs.push([r[0], r[1], r[1]]); ys.push([r[1], r[0], r[0]]); }); } else { box([0, -e, sp, 0]); const r = T2(sp / 2, -e - sp / 2 * Math.tan(((M.jumts && M.jumts.pitch) || 30) * Math.PI / 180)); pts.push(r); xs.push([r[0], r[1], r[1]]); ys.push([r[1], r[0], r[0]]); } }
     });
     return { xs, ys, pts };
   }
@@ -847,8 +861,9 @@
   let selPt = null;
   // [TRE] slīpā loga augstums: augšmala seko jumtam (jumta augstums pie malas − 200 mm), logs ir trapece; atgriež {hL, hR, hMax, zTop}
   function gwHeights(X, gw) {
-    const s = gw.side, sp = (s === "east" || s === "west") ? X.D : X.W, J = X.jumts || {}, ev = J.eave || 2600, tn = Math.tan((J.pitch || 30) * Math.PI / 180), top = u => ev + Math.min(u, sp - u) * tn - (gw.gap != null ? +gw.gap : 245);
-    const u0 = gw.u0, u1 = gw.u1, mid = sp / 2, hL = Math.max(0, top(u0) - gw.z0), hR = Math.max(0, top(u1) - gw.z0), hM = u0 < mid && u1 > mid ? Math.max(0, top(mid) - gw.z0) : 0, hMax = gw.z1 ? gw.z1 - gw.z0 : Math.max(hL, hR, hM);
+    const s = gw.side, sp = (s === "east" || s === "west") ? X.D : X.W, J = X.jumts || {}, mi = monoInfo(X, s), gap = gw.gap != null ? +gw.gap : 245;
+    const ev = J.eave || 2600, tn = Math.tan((J.pitch || 30) * Math.PI / 180), top = mi && mi.role === "prof" ? (u => mi.zw(mapU(s, u)) - gap) : (u => ev + Math.min(u, sp - u) * tn - gap);
+    const u0 = gw.u0, u1 = gw.u1, mid = sp / 2, hL = Math.max(0, top(u0) - gw.z0), hR = Math.max(0, top(u1) - gw.z0), hM = !mi && u0 < mid && u1 > mid ? Math.max(0, top(mid) - gw.z0) : 0, hMax = gw.z1 ? gw.z1 - gw.z0 : Math.max(hL, hR, hM);
     return { hL: Math.round(hL), hR: Math.round(hR), hMax: Math.round(hMax), zTop: Math.round(gw.z0 + hMax) };
   }
 
@@ -3486,7 +3501,7 @@
   }
   // [TRE] fasādes elementu pielipšanas punkti: logu malas, fasādes malas, ±0, dzega, citu elementu punkti (u: gar fasādi, z: augstums)
   function decSnapPts(s, ex) {
-    const sp = span(s), ev = (M.jumts && M.jumts.eave) || 2600, us = [0, sp], zs = [0, ev];
+    const sp = span(s), mi = monoInfo(M, s), ev = mi ? mi.lo : ((M.jumts && M.jumts.eave) || 2600), us = [0, sp], zs = mi ? [0, mi.lo, mi.hi] : [0, ev];
     (M.windows || []).forEach(w => { if (wSide(M, w) !== s) return; const a = w.o === "h" ? w.x : w.y; us.push(mapU(s, a), mapU(s, a + w.len)); zs.push(w.sill ?? 0, w.head ?? 2100); });
     (M.decor || []).forEach((q, i) => { if (q.side !== s || i === ex || !q.pts) return; q.pts.forEach(t => { us.push(mapU(s, t[0])); zs.push(t[1]); }); });
     if (place && place.t === "decor" && place.side === s) (place.pts || []).forEach(t => { us.push(mapU(s, t[0])); zs.push(t[1]); });

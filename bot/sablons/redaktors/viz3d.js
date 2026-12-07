@@ -318,7 +318,7 @@
       // stabi: līdz jumta apakšai vai līdz savam augstumam (posts[i].h)
       const texOf = (o, k) => { if (!o || !o.tex) return null; const t = new THREE.TextureLoader().load(o.tex, () => draw()); t.wrapS = t.wrapT = THREE.RepeatWrapping; const w = Math.max(100, +o.texW || 1000); t.repeat.set(k / w, k / w); if (o.texRot) t.rotation = o.texRot * Math.PI / 180; return t; };
       const wood = (c, o) => { const t = texOf(o, 300); return t ? new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }) : mat(c || "#b98a5c"); };
-      (m.posts || []).forEach((q, i) => { const w = +q.w || 200, d = +q.d || w, cx = q.x + w / 2, cy = q.y + d / 2, top = q.h && q.h < 99999 ? +q.h : roofZ(cx, cy) - 5, b = new THREE.Mesh(new THREE.BoxGeometry(w, top + 300, d), wood(q.col, q)); b.position.set(cx, (top - 300) / 2, cy); b.userData.bk = { k: "post", i }; grp.add(b); });
+      (m.posts || []).forEach((q, i) => { const w = +q.w || 200, d = +q.d || w, cx = q.x + w / 2, cy = q.y + d / 2, top = q.h && q.h < 99999 ? +q.h : roofZ(cx, cy) - 5, b = new THREE.Mesh(new THREE.BoxGeometry(w, top + 300, d), wood(q.col, q)); b.position.set(cx, (top - 300) / 2, cy); b.userData.bk = { k: "post", i }; b.userData.ref = { k: "post", i }; if (X.picks) X.picks.push(b); grp.add(b); });
       ((m.porch && m.porch.posts) || []).forEach(q => { if (!q || q.x == null) return; const w = +q.w || 200, d = +q.d || w, cx = q.x + w / 2, cy = q.y + d / 2, top = roofZ(cx, cy) - 5, b = new THREE.Mesh(new THREE.BoxGeometry(w, top + 300, d), wood(q.col)); b.position.set(cx, (top - 300) / 2, cy); grp.add(b); });
       // margas: stabiņi (bal × bal, sprauga gap) un lenteris; augšas apgriež jumta plaknes apakša (roofZ)
       (m.railings || []).forEach(r => {
@@ -1185,7 +1185,7 @@
         try { roofDetail(roofs, { grp, poly: poly0.map(p => [+p[0], +p[1]]), P, roofM: mats.M_ROOF, th0: roofs[0].d || 300, wallPlain: sd => wallMat(sd)[1], wallTex: sd => wallMat(sd)[0], wallUV, vk: (m.jumts || {}).vejkaste !== false }); }
         catch (e) { console.error("3D jumts:", e); roofs.forEach(g => { const me = extrude(g, mats.M_ROOF); me.userData.bk = { k: "ov" }; grp.add(me); }); }
       }
-      { const wg = geo.find(g => g.k === "s" && g.mat === "M_WALL"); try { details(m, geo, grp, mat, frameM, wg ? wg.d : 283.5, { casM, sillM, tk, wallHex, wallTex: sd => wallMat(sd)[0] }); } catch (e) { console.error("3D detaļas:", e); } }
+      { const wg = geo.find(g => g.k === "s" && g.mat === "M_WALL"); try { details(m, geo, grp, mat, frameM, wg ? wg.d : 283.5, { casM, sillM, tk, wallHex, wallTex: sd => wallMat(sd)[0], picks }); } catch (e) { console.error("3D detaļas:", e); } }
       try { buildInterior3D(m, grp, mat, roofZ); } catch (e) { console.error("3D iekštelpas:", e); }
       try { buildFurniture3D(m, grp, mat, roofZ); } catch (e) { console.error("3D mēbeles:", e); }
       (m.freeWalls || []).forEach(f => { const hh = (m.jumts && m.jumts.eave) || 2600, b = new THREE.Mesh(new THREE.BoxGeometry(f[2], hh, f[3]), mat(wallHex)); b.position.set(f[0] + f[2] / 2, hh / 2, f[1] + f[3] / 2); grp.add(b); });   // brīvās sienas
@@ -1309,7 +1309,7 @@
               .then(j => { V.kdata = j; V.kAt = now; V.kSnap = false; V.kBusy = false; rebuild(); }).catch(e => { if (!snap()) { V.kBusy = false; V.kar = false; syncKar(); if (ms) ms.textContent = "Karkasu neizdevās uzbūvēt: " + ((e && e.message) || e); rebuild(); } }); }
         }
       } else { const ms = $("v3kMsg"); if (ms) ms.textContent = ""; }
-      V.grp = r.grp; V.walls = r.walls; V.picks = r.picks; V.picked = null; V.facts = r.facts; V.scene.add(V.grp); draw(); promptUpdate();
+      V.grp = r.grp; V.walls = r.walls; V.picks = r.picks; V.picked = null; V.facts = r.facts; if (V.gizmo) { V.scene.remove(V.gizmo); V.gizmo = null; } V.scene.add(V.grp); draw(); promptUpdate();
     }
     // ---------- prompts (viz.py angļu teksti) ----------
     const KEEP = "DO NOT CHANGE (the reference image is exact): camera position and angle, house outline and proportions, roof shape and pitch, position, width, height and number of every window and door. Do not add, remove, merge, enlarge or divide any opening. Window and door frames keep the colour shown.";
@@ -1429,20 +1429,52 @@
       let dr = null;
       const rayOf = e => { const r = V.canvas.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height * 2 - 1)), V.cam); return ray; };
       V.canvas.addEventListener("pointerdown", e => {
-        if (e.button === 1) e.preventDefault(); dr = { x: e.clientX, y: e.clientY, moved: 0 }; V.canvas.setPointerCapture(e.pointerId); V.dragWin = null;
+        if (e.button === 1) e.preventDefault(); dr = { x: e.clientX, y: e.clientY, moved: 0 }; V.canvas.setPointerCapture(e.pointerId); V.dragWin = null; V.dragHandle = null; V.dragPost = null;
+        if (V.gizmo && V.gizmo.children.length) {   // loga izmēra maiņas rokturi 3D skatā (kreisā/labā/augšējā/apakšējā mala)
+          const gh = rayOf(e).intersectObjects(V.gizmo.children, false)[0], hd = gh && gh.object.userData.handle;
+          if (hd && hd.k === "win") {
+            const o = model.windows[hd.i];
+            if (o) {
+              V.dragHandle = { i: hd.i, edge: hd.edge, o: o.o, p0: gh.point.clone(), plane: new THREE.Plane().setFromNormalAndCoplanarPoint(hd.nrm.clone(), gh.point), x0: o.o === "h" ? o.x : o.y, len0: o.len, sill0: o.sill || 0, head0: o.head || 2100, moved: false };
+              return;
+            }
+          }
+        }
         const ph = rayOf(e).intersectObjects(V.picks || [], false)[0], rf = ph && ph.object.userData.ref;
         if (rf && rf.k === "win" && V.picked === ph.object) {   // izvēlēta loga vilkšana pa sienu
           const o = model.windows[rf.i], nrm = ph.face.normal.clone().transformDirection(ph.object.matrixWorld);
           V.dragWin = { i: rf.i, o: o.o, p0: ph.point.clone(), plane: new THREE.Plane().setFromNormalAndCoplanarPoint(nrm, ph.point), x0: o.o === "h" ? o.x : o.y, len: o.len, moved: false };
+        } else if (rf && rf.k === "post" && V.picked === ph.object) {   // izvēlēta staba vilkšana horizontālā plaknē
+          const q = (model.posts || [])[rf.i];
+          if (q) V.dragPost = { i: rf.i, p0: ph.point.clone(), plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -ph.point.y), x0: q.x, y0: q.y, moved: false };
         }
       });
       V.canvas.addEventListener("pointermove", e => {
         if (!dr) return; const dx = e.clientX - dr.x, dy = e.clientY - dr.y; dr.moved += Math.abs(dx) + Math.abs(dy); dr.x = e.clientX; dr.y = e.clientY;
+        if (V.dragHandle) {
+          const h = V.dragHandle, pt = new THREE.Vector3(); if (!rayOf(e).ray.intersectPlane(h.plane, pt)) return;
+          const delA = h.o === "h" ? pt.x - h.p0.x : pt.z - h.p0.z, delY = pt.y - h.p0.y, lim = h.o === "h" ? model.W : model.D;
+          const n = clone(model), o = n.windows[h.i]; if (!o) return;
+          const pos = h.o === "h" ? "x" : "y"; let ch = false;
+          if (h.edge === "r") { const nl = Math.round(Math.max(300, Math.min(lim - h.x0, h.len0 + delA)) / 10) * 10; if (o.len !== nl) { o.len = nl; ch = true; } }
+          else if (h.edge === "l") { const nx = Math.round(Math.max(0, Math.min(h.x0 + h.len0 - 300, h.x0 + delA)) / 10) * 10, nl = h.x0 + h.len0 - nx; if (o[pos] !== nx || o.len !== nl) { o[pos] = nx; o.len = nl; ch = true; } }
+          else if (h.edge === "t") { const nh = Math.round(Math.max((o.sill || 0) + 300, Math.min(4500, h.head0 + delY)) / 10) * 10; if ((o.head || 2100) !== nh) { o.head = nh; ch = true; } }
+          else if (h.edge === "b") { const ns = Math.round(Math.max(0, Math.min((o.head || 2100) - 300, h.sill0 + delY)) / 10) * 10; if ((o.sill || 0) !== ns) { o.sill = ns; ch = true; } }
+          if (ch) { h.moved = true; commit(n); const keep = h.i; rebuild(); const mm = (V.picks || []).find(q => q.userData.ref && q.userData.ref.k === "win" && q.userData.ref.i === keep); if (mm) pickOpening(mm); }
+          return;
+        }
+        if (V.dragPost) {
+          const dp = V.dragPost, pt = new THREE.Vector3(); if (!rayOf(e).ray.intersectPlane(dp.plane, pt)) return;
+          const nx = Math.round((dp.x0 + pt.x - dp.p0.x) / 10) * 10, ny = Math.round((dp.y0 + pt.z - dp.p0.z) / 10) * 10;
+          const n = clone(model), q = (n.posts || [])[dp.i]; if (!q) return;
+          if (q.x !== nx || q.y !== ny) { q.x = nx; q.y = ny; dp.moved = true; commit(n); const keep = dp.i; rebuild(); const mm = (V.picks || []).find(p => p.userData.ref && p.userData.ref.k === "post" && p.userData.ref.i === keep); if (mm) pickOpening(mm); }
+          return;
+        }
         if (V.dragWin) {
           const w = V.dragWin, pt = new THREE.Vector3(); if (!rayOf(e).ray.intersectPlane(w.plane, pt)) return;
           const del = w.o === "h" ? pt.x - w.p0.x : pt.z - w.p0.z, lim = w.o === "h" ? model.W : model.D;
           const nv = Math.round(Math.max(0, Math.min(lim - w.len, w.x0 + del)) / 10) * 10, n = clone(model), o = n.windows[w.i];
-          if ((w.o === "h" ? o.x : o.y) !== nv) { if (w.o === "h") o.x = nv; else o.y = nv; w.moved = true; commit(n); const keep = w.i; rebuild(); const mm = (V.picks || []).find(q => q.userData.ref && q.userData.ref.k === "win" && q.userData.ref.i === keep); if (mm) { V.picked = mm; mm.material.emissive && mm.material.emissive.setHex(0x2266d8); draw(); } }
+          if ((w.o === "h" ? o.x : o.y) !== nv) { if (w.o === "h") o.x = nv; else o.y = nv; w.moved = true; commit(n); const keep = w.i; rebuild(); const mm = (V.picks || []).find(q => q.userData.ref && q.userData.ref.k === "win" && q.userData.ref.i === keep); if (mm) pickOpening(mm); }
           return;
         }
         if ((e.buttons & 4) ? e.shiftKey : (e.shiftKey || (e.buttons & 2))) {   // rullīša poga: orbīta, Shift+rullītis: pārbīde (kā SketchUp); kreisā poga arī orbīta, labā pārbīde: kustina mērķa punktu ekrāna plaknē
@@ -1452,7 +1484,11 @@
         document.querySelectorAll("#v3views button").forEach(b => b.setAttribute("aria-pressed", "false")); draw();
       });
       V.canvas.addEventListener("pointerup", e => {
-        const moved = dr && dr.moved; dr = null; if (V.dragWin) { const mv = V.dragWin.moved; V.dragWin = null; if (mv || moved > 4) return; } if (moved > 4) { snapName(); return; }
+        const moved = dr && dr.moved; dr = null;
+        if (V.dragHandle) { const mv = V.dragHandle.moved; V.dragHandle = null; if (mv || moved > 4) return; }
+        if (V.dragPost) { const mv = V.dragPost.moved; V.dragPost = null; if (mv || moved > 4) return; }
+        if (V.dragWin) { const mv = V.dragWin.moved; V.dragWin = null; if (mv || moved > 4) return; }
+        if (moved > 4) { snapName(); return; }
         const r = V.canvas.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height * 2 - 1)), V.cam);
         const ph = ray.intersectObjects(V.picks || [], false)[0];
         if (V.bucket) { bucket3d(ray, e); return; }
@@ -1509,13 +1545,35 @@
       });
     }
     function bkUI() { $("v3bkBox").hidden = !V.bucket; $("v3bkCol").value = /^#[0-9a-f]{6}$/i.test(BMAT.col || "") ? BMAT.col : "#c68a58"; $("v3bkRal").value = BMAT.ral || ""; $("v3bkNoTex").hidden = !BMAT.tex; $("v3bkTex").textContent = BMAT.tex ? "Mainīt tekstūru" : "Tekstūra no faila"; V.canvas.style.cursor = V.bucket ? "crosshair" : ""; }
-    function pickOpening(mesh) {   // klikšķis uz loga/durvīm: izcelšana un izmēri (ID sakrīt ar plāna izvēli k/i)
-      if (V.picked && V.picked.material.emissive) V.picked.material.emissive.setHex(0);
-      V.picked = mesh; if (!mesh) { draw(); return; }
-      mesh.material.emissive && mesh.material.emissive.setHex(0x2266d8); const r = mesh.userData.ref || {};
-      const o = ({ win: model.windows, door: model.doors, gwin: model.gableWins }[r.k] || [])[r.i];
-      const nm = { win: "Logs", door: "Durvis", gwin: "Gala logs" }[r.k] || "Elements";
-      status(o ? `${nm} ${r.i + 1}: ${Math.round(o.len || o.w || 0) || ""}${o.head != null ? " × " + Math.round(o.head - (o.sill || 0)) : ""} mm` : nm); draw();
+    function updateGizmo(mesh) {
+      if (V.gizmo) { V.scene.remove(V.gizmo); V.gizmo = null; }
+      const r = mesh && mesh.userData.ref;
+      if (!r || r.k !== "win") return;
+      const o = (model.windows || [])[r.i]; if (!o) return;
+      const H = o.o === "h", side = o.side || (H ? (o.y < model.D / 2 ? "north" : "south") : (o.x < model.W / 2 ? "west" : "east"));
+      const nrm = { south: new THREE.Vector3(0, 0, 1), north: new THREE.Vector3(0, 0, -1), east: new THREE.Vector3(1, 0, 0), west: new THREE.Vector3(-1, 0, 0) }[side] || new THREE.Vector3(0, 0, 1);
+      const bx = new THREE.Box3().setFromObject(mesh);
+      const a0 = H ? o.x : o.y, a1 = a0 + o.len, am = (a0 + a1) / 2, z0 = o.sill || 0, z1 = o.head || 2100, zm = (z0 + z1) / 2;
+      const fx = side === "east" ? bx.max.x + 55 : side === "west" ? bx.min.x - 55 : 0;
+      const fz = side === "south" ? bx.max.z + 55 : side === "north" ? bx.min.z - 55 : 0;
+      const posOf = (a, z) => H ? [a, z, fz] : [fx, z, a];
+      const gg = new THREE.Group(), hMat = new THREE.MeshBasicMaterial({ color: 0xc45526, depthTest: false });
+      [["l", a0, zm], ["r", a1, zm], ["t", am, z1], ["b", am, z0]].forEach(([edge, a, z]) => {
+        const c = new THREE.Mesh(new THREE.BoxGeometry(120, 120, 120), hMat);
+        const p = posOf(a, z); c.position.set(p[0], p[1], p[2]); c.renderOrder = 999;
+        c.userData.handle = { k: "win", i: r.i, edge, nrm };
+        gg.add(c);
+      });
+      V.gizmo = gg; V.scene.add(gg);
+    }
+    function pickOpening(mesh) {   // klikšķis uz loga/durvīm/staba: izcelšana, 3D rokturi un izmēri (ID sakrīt ar plāna izvēli k/i)
+      if (V.picked && V.picked.material && V.picked.material.emissive) V.picked.material.emissive.setHex(0);
+      V.picked = mesh; updateGizmo(mesh); if (!mesh) { draw(); return; }
+      mesh.material && mesh.material.emissive && mesh.material.emissive.setHex(0x2266d8); const r = mesh.userData.ref || {};
+      const o = ({ win: model.windows, door: model.doors, gwin: model.gableWins, post: model.posts }[r.k] || [])[r.i];
+      const nm = { win: "Logs", door: "Durvis", gwin: "Gala logs", post: "Stabs" }[r.k] || "Elements";
+      if (r.k === "post" && o) status(`Stabs ${r.i + 1}: ${Math.round(+o.w || 200)} × ${Math.round(+o.d || +o.w || 200)} mm (x ${Math.round(o.x)}, y ${Math.round(o.y)}) — velc vai bultiņas`);
+      else status(o ? `${nm} ${r.i + 1}: ${Math.round(o.len || o.w || 0) || ""}${o.head != null ? " × " + Math.round(o.head - (o.sill || 0)) : ""} mm` : nm); draw();
     }
     function snapName() {   // tuvākais iepriekšiestatītais skats prompta tekstam
       let best = VIEWS[0], bd = 999; VIEWS.forEach(v => { const va = viewAz(v[0]), d = Math.min(Math.abs(va - V.az), 360 - Math.abs(va - V.az)); if (d < bd) { bd = d; best = v; } });
@@ -1527,10 +1585,25 @@
     }
     function close() { V.open = false; $("v3").hidden = true; }
     $("b3d").onclick = openV;
-    // izvēlēta loga labošana ar taustiņiem: ←→ pārbīda (Shift = 100 mm, citādi 10), +/- platums, PgUp/PgDn augstums (loga augša)
+    // izvēlēta loga vai staba labošana ar taustiņiem: ←→ pārbīda (Shift = 100 mm, citādi 10), +/- platums, PgUp/PgDn augstums
     function winKey(e) {
-      const r = V.picked && V.picked.userData.ref; if (!V.open || !r || r.k !== "win") return false;
-      const st = e.shiftKey ? 100 : 10, n = clone(model), o = n.windows[r.i], H = o.o === "h", lim = H ? model.W : model.D; if (!o) return false;
+      const r = V.picked && V.picked.userData.ref; if (!V.open || !r || (r.k !== "win" && r.k !== "post")) return false;
+      const st = e.shiftKey ? 100 : 10, n = clone(model);
+      if (r.k === "post") {
+        const q = (n.posts || [])[r.i]; if (!q) return false;
+        let ok = true;
+        if (e.key === "ArrowLeft") q.x -= st;
+        else if (e.key === "ArrowRight") q.x += st;
+        else if (e.key === "ArrowUp") q.y -= st;
+        else if (e.key === "ArrowDown") q.y += st;
+        else if (e.key === "PageUp") q.h = (+q.h || 2400) + 100;
+        else if (e.key === "PageDown") q.h = Math.max(500, (+q.h || 2400) - 100);
+        else ok = false;
+        if (!ok) return false;
+        e.preventDefault(); e.stopPropagation(); commit(n); const keep = r.i; rebuild();
+        const mm = (V.picks || []).find(p => p.userData.ref && p.userData.ref.k === "post" && p.userData.ref.i === keep); if (mm) pickOpening(mm); return true;
+      }
+      const o = n.windows[r.i], H = o.o === "h", lim = H ? model.W : model.D; if (!o) return false;
       const pos = H ? "x" : "y"; let ok = true;
       if (e.key === "ArrowLeft") o[pos] = Math.max(0, o[pos] - st);
       else if (e.key === "ArrowRight") o[pos] = Math.min(lim - o.len, o[pos] + st);

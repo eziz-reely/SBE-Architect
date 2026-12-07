@@ -99,45 +99,71 @@
       ["Uzstādītā jauda kopā", (tot / 1000).toFixed(1).replace(".", ",") + " kW"], ["Moduļi skapī (ar ievada slēdzi)", mods], ["Ieteicamais skapis (20 % rezerve)", size + " moduļi"]]);
     return tableHtml("Grupu saraksts", ["Grupa", "Nosaukums", "Punkti", "Slodze, W", "Strāva, A", "Aizsardzība", "Kabelis, mm²", "Garums, m", "Kritums, %", "Piezīme"], rows) + tableHtml("Kabeļi un sadales skapis", ["Pozīcija", "Daudzums"], sum);
   }
-  function elecPlan(m) {
-    const T = 195, rooms = (m.rooms || []).filter(r => !r.void && r.r && r.r[0]), pts = [], doors = m.doors || [];
-    const poly = (m.poly && m.poly.length > 2 ? m.poly : [[0, 0], [m.W, 0], [m.W, m.D], [0, m.D]]);
+  function roomAt(m, x, y) {
+    const rooms = (m.rooms || []).filter(r => !r.void && r.r && r.r[0]);
+    for (const rm of rooms) {
+      if (rm.r.some(([rx, ry, rw, rh]) => x >= rx - 150 && x <= rx + rw + 150 && y >= ry - 150 && y <= ry + rh + 150)) return rm.n || "";
+    }
+    return rooms[0] ? (rooms[0].n || "") : "";
+  }
+  function elecAutoPts(m) {
+    const rooms = (m.rooms || []).filter(r => !r.void && r.r && r.r[0]), pts = [], doors = m.doors || [];
     rooms.forEach(rm => {
       const q = rm.r[0], [x, y, w, h] = q, area = rm.r.reduce((s2, a) => s2 + a[2] * a[3], 0), sp = roomSpec(rm.n || "", area);
       // gaismekļi: telpas centrs vai režģis
       const nl = sp.lights, cols = Math.ceil(Math.sqrt(nl * w / h)), rows = Math.ceil(nl / cols);
-      for (let i = 0; i < nl; i++) { const cx = i % cols, cy = Math.floor(i / cols); pts.push({ k: "light", x: x + w * (cx + .5) / cols, y: y + h * (cy + .5) / rows, room: rm.n }); }
+      for (let i = 0; i < nl; i++) { const cx = i % cols, cy = Math.floor(i / cols); pts.push({ k: "light", x: Math.round(x + w * (cx + .5) / cols), y: Math.round(y + h * (cy + .5) / rows), room: rm.n }); }
       // ligzdas gar sienām, vienmērīgi pa perimetru (no 400 mm no stūriem)
       const per = [[x + 400, y + 120, 1, 0, w - 800], [x + w - 120, y + 400, 0, 1, h - 800], [x + w - 400, y + h - 120, -1, 0, w - 800], [x + 120, y + h - 400, 0, -1, h - 800]];
-      const tot = per.reduce((s2, e) => s2 + Math.max(0, e[4]), 0); let d = tot / (sp.sockets * 2), placed = 0;
+      const tot = per.reduce((s2, e) => s2 + Math.max(0, e[4]), 0); let d = tot / (sp.sockets * 2);
       for (let i = 0; i < sp.sockets; i++) {
-        let t = d * (2 * i + 1); for (const e of per) { const L = Math.max(0, e[4]); if (t <= L) { pts.push({ k: sp.wet ? "wet" : "socket", x: e[0] + e[2] * t, y: e[1] + e[3] * t, room: rm.n }); placed++; break; } t -= L; }
+        let t = d * (2 * i + 1); for (const e of per) { const L = Math.max(0, e[4]); if (t <= L) { pts.push({ k: sp.wet ? "wet" : "socket", x: Math.round(e[0] + e[2] * t), y: Math.round(e[1] + e[3] * t), room: rm.n }); break; } t -= L; }
       }
-      if (KITCH.test(rm.n || "")) pts.push({ k: "power", x: x + w / 2, y: y + 120, room: rm.n });   // plīts pieslēgums
+      if (KITCH.test(rm.n || "")) pts.push({ k: "power", x: Math.round(x + w / 2), y: Math.round(y + 120), room: rm.n });   // plīts pieslēgums
       // slēdzis pie telpas durvīm (iekšpusē, 150 mm no ailas)
       const dr = doors.find(dd => { const c = dd.o === "h" ? [dd.x + dd.w / 2, dd.y] : [dd.x, dd.y + dd.w / 2]; return c[0] >= x - 350 && c[0] <= x + w + 350 && c[1] >= y - 350 && c[1] <= y + h + 350; });
-      if (dr) { const H = dr.o === "h"; const cx = H ? dr.x + dr.w + 200 : (dr.x < x + w / 2 ? x + 120 : x + w - 120), cy = H ? (dr.y < y + h / 2 ? y + 120 : y + h - 120) : dr.y + dr.w + 200; pts.push({ k: "switch", x: Math.min(x + w - 120, Math.max(x + 120, cx)), y: Math.min(y + h - 120, Math.max(y + 120, cy)), room: rm.n }); }
+      if (dr) { const H = dr.o === "h"; const cx = H ? dr.x + dr.w + 200 : (dr.x < x + w / 2 ? x + 120 : x + w - 120), cy = H ? (dr.y < y + h / 2 ? y + 120 : y + h - 120) : dr.y + dr.w + 200; pts.push({ k: "switch", x: Math.round(Math.min(x + w - 120, Math.max(x + 120, cx))), y: Math.round(Math.min(y + h - 120, Math.max(y + 120, cy))), room: rm.n }); }
     });
-    const ent = doors.find(d => d.entry) || doors[0], panel = ent ? { k: "panel", x: ent.x + (ent.o === "h" ? ent.w + 500 : 400), y: ent.y + (ent.o === "h" ? -300 : ent.w + 500) } : null;
+    const ent = doors.find(d => d.entry) || doors[0], panel = ent ? { k: "panel", x: Math.round(ent.x + (ent.o === "h" ? ent.w + 500 : 400)), y: Math.round(ent.y + (ent.o === "h" ? -300 : ent.w + 500)) } : null;
     if (panel) pts.push(panel);
-    const pad = 1200, cnt = k => pts.filter(p => p.k === k).length;
+    return pts;
+  }
+  function elecPtsOf(m) {
+    const saved = m && m.projekts && Array.isArray(m.projekts.elektriba) ? m.projekts.elektriba : null;
+    if (saved) return saved.map(p => ({ k: p.k, x: Math.round(+p.x || 0), y: Math.round(+p.y || 0), room: p.room || roomAt(m, +p.x || 0, +p.y || 0) }));
+    return elecAutoPts(m);
+  }
+  function elecSvg(m, pts, cs, interactive, selIdx) {
+    const rooms = (m.rooms || []).filter(r => !r.void && r.r && r.r[0]);
+    const poly = (m.poly && m.poly.length > 2 ? m.poly : [[0, 0], [m.W, 0], [m.W, m.D], [0, m.D]]);
+    const pad = 1200;
     let svg = `<svg viewBox="${-pad} ${-pad} ${m.W + 2 * pad} ${m.D + 2 * pad}" xmlns="http://www.w3.org/2000/svg"><polygon points="${poly.map(p => p.join(",")).join(" ")}" fill="#fafafa" stroke="#222" stroke-width="40"/>`;
     rooms.forEach(rm => rm.r.forEach(([x, y, w, h]) => { svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#bbb" stroke-width="15"/>`; }));
-    rooms.forEach(rm => { const [x, y, w, h] = rm.r[0]; svg += `<text x="${x + w / 2}" y="${y + h / 2 + 330}" font-size="170" text-anchor="middle" fill="#999">${esc(rm.n || "")}</text>`; });
-    pts.forEach(p => {
+    (m.windows || []).forEach(w => { const h = w.o === "h"; svg += `<rect x="${h ? w.x : w.x - 40}" y="${h ? w.y - 40 : w.y}" width="${h ? w.len : 80}" height="${h ? 80 : w.len}" fill="#cce6f4" stroke="#487" stroke-width="10"/>`; });
+    (m.doors || []).forEach(d => { const h = d.o === "h"; svg += `<rect x="${h ? d.x : d.x - 45}" y="${h ? d.y - 45 : d.y}" width="${h ? d.w : 90}" height="${h ? 90 : d.w}" fill="#e6cfa8" stroke="#753" stroke-width="10"/>`; });
+    rooms.forEach(rm => { const [x, y, w, h] = rm.r[0]; svg += `<text x="${x + w / 2}" y="${y + h / 2 + 330}" font-size="170" text-anchor="middle" fill="#999" pointer-events="none">${esc(rm.n || "")}</text>`; });
+    pts.forEach((p, idx) => {
       const c = { x: Math.round(p.x), y: Math.round(p.y) };
-      if (p.k === "light") svg += `<g stroke="#b8860b" stroke-width="22" fill="#fff8dc"><circle cx="${c.x}" cy="${c.y}" r="150"/><path d="M${c.x - 106} ${c.y - 106}L${c.x + 106} ${c.y + 106}M${c.x + 106} ${c.y - 106}L${c.x - 106} ${c.y + 106}"/></g>`;
-      else if (p.k === "switch") svg += `<g stroke="#145" stroke-width="22" fill="#fff"><circle cx="${c.x}" cy="${c.y}" r="80"/><path d="M${c.x} ${c.y}L${c.x + 170} ${c.y - 170}"/></g>`;
-      else if (p.k === "socket" || p.k === "wet") svg += `<g stroke="${p.k === "wet" ? "#0a6" : "#b00"}" stroke-width="22" fill="#fff"><circle cx="${c.x}" cy="${c.y}" r="95"/><path d="M${c.x - 95} ${c.y}L${c.x + 95} ${c.y}"/>${p.k === "wet" ? `<text x="${c.x + 140}" y="${c.y - 100}" font-size="110" fill="#0a6" stroke="none">IP44</text>` : ""}</g>`;
-      else if (p.k === "power") svg += `<g stroke="#b00" stroke-width="22" fill="#fff"><rect x="${c.x - 110}" y="${c.y - 110}" width="220" height="220"/><path d="M${c.x - 110} ${c.y}L${c.x + 110} ${c.y}M${c.x} ${c.y - 110}L${c.x} ${c.y + 110}"/></g>`;
-      else if (p.k === "panel") svg += `<g><rect x="${c.x - 160}" y="${c.y - 100}" width="320" height="200" fill="#d6a36a" stroke="#531" stroke-width="22"/><text x="${c.x}" y="${c.y + 45}" font-size="120" text-anchor="middle" fill="#531">SP</text></g>`;
+      const attr = interactive ? ` data-ei="${idx}" style="cursor:grab"` : "";
+      const ring = interactive && selIdx === idx ? `<circle cx="${c.x}" cy="${c.y}" r="220" fill="rgba(196,85,38,.16)" stroke="#c45526" stroke-width="26" stroke-dasharray="60 40"/>` : "";
+      if (p.k === "light") svg += `<g${attr} stroke="#b8860b" stroke-width="22" fill="#fff8dc">${ring}<circle cx="${c.x}" cy="${c.y}" r="150"/><path d="M${c.x - 106} ${c.y - 106}L${c.x + 106} ${c.y + 106}M${c.x + 106} ${c.y - 106}L${c.x - 106} ${c.y + 106}"/></g>`;
+      else if (p.k === "switch") svg += `<g${attr} stroke="#145" stroke-width="22" fill="#fff">${ring}<circle cx="${c.x}" cy="${c.y}" r="80"/><path d="M${c.x} ${c.y}L${c.x + 170} ${c.y - 170}"/></g>`;
+      else if (p.k === "socket" || p.k === "wet") svg += `<g${attr} stroke="${p.k === "wet" ? "#0a6" : "#b00"}" stroke-width="22" fill="#fff">${ring}<circle cx="${c.x}" cy="${c.y}" r="95"/><path d="M${c.x - 95} ${c.y}L${c.x + 95} ${c.y}"/>${p.k === "wet" ? `<text x="${c.x + 140}" y="${c.y - 100}" font-size="110" fill="#0a6" stroke="none">IP44</text>` : ""}</g>`;
+      else if (p.k === "power") svg += `<g${attr} stroke="#b00" stroke-width="22" fill="#fff">${ring}<rect x="${c.x - 110}" y="${c.y - 110}" width="220" height="220"/><path d="M${c.x - 110} ${c.y}L${c.x + 110} ${c.y}M${c.x} ${c.y - 110}L${c.x} ${c.y + 110}"/></g>`;
+      else if (p.k === "panel") svg += `<g${attr}>${ring}<rect x="${c.x - 160}" y="${c.y - 100}" width="320" height="200" fill="#d6a36a" stroke="#531" stroke-width="22"/><text x="${c.x}" y="${c.y + 45}" font-size="120" text-anchor="middle" fill="#531">SP</text></g>`;
     });
     let svg2 = "";
+    pts.forEach(p => { const c = cs.find(q => q.ps.includes(p)); if (c && (p.k === "socket" || p.k === "wet" || p.k === "power")) svg2 += `<text x="${Math.round(p.x) - 130}" y="${Math.round(p.y) + 250}" font-size="100" fill="#555" pointer-events="none">${c.id}</text>`; });
+    return svg + svg2 + "</svg>";
+  }
+  function elecPlan(m) {
+    const pts = elecPtsOf(m), panel = pts.find(p => p.k === "panel") || null;
     const cs = panel ? circuits(m, pts.filter(p => p.k !== "panel"), panel) : [];
-    pts.forEach(p => { const c = cs.find(q => q.ps.includes(p)); if (c && (p.k === "socket" || p.k === "wet" || p.k === "power")) svg2 += `<text x="${Math.round(p.x) - 130}" y="${Math.round(p.y) + 250}" font-size="100" fill="#555">${c.id}</text>`; });
+    const cnt = k => pts.filter(p => p.k === k).length;
+    const custom = !!(m.projekts && Array.isArray(m.projekts.elektriba));
+    const svg = elecSvg(m, pts, cs, false, -1);
     const rows = [["Sadales skapis (SP)", cnt("panel")], ["Gaismekļi griestos", cnt("light")], ["Kontaktligzdas", cnt("socket")], ["Kontaktligzdas IP44 (slapjās telpas)", cnt("wet")], ["Plīts pieslēgums (3,5 kW)", cnt("power")], ["Slēdži", cnt("switch")]];
-    svg += svg2 + "</svg>";
-    return `<section><h2>Elektrības plāns (automātisks priekšlikums)</h2>${svg}<p class="s">Izvietojums ir aptuvens priekšlikums pēc telpu platības un durvīm; precizē pēc elektriķa projekta un spēkā esošajām normām.</p></section>` + tableHtml("Elektroiekārtu saraksts", ["Elements", "Skaits"], rows) + (cs.length ? circuitTables(cs) : "");
+    return `<section><h2>Elektrības plāns (${custom ? "pielāgots izkārtojums" : "automātisks priekšlikums"})</h2>${svg}<p class="s">Izvietojums ${custom ? "saglabāts projektā" : "ir aptuvens priekšlikums pēc telpu platības un durvīm"}; precizē pēc elektriķa projekta un spēkā esošajām normām.</p></section>` + tableHtml("Elektroiekārtu saraksts", ["Elements", "Skaits"], rows) + (cs.length ? circuitTables(cs) : "");
   }
   function build(sel) {
     const m = MM_VIZ3D.model(), out = [];
@@ -146,14 +172,114 @@
     if (body) out.push([m.id + "_logi_durvis.html", page(m, "Ražošanas dokumentācija", body)]);
     return out;
   }
+  // ---- interaktīvs elektrības plāna redaktors (vilkt, pievienot, dzēst punktus; saglabā projekts.elektriba) ----
+  const EK = [["move", "Atlasīt / vilkt"], ["light", "+ Gaismeklis"], ["socket", "+ Ligzda"], ["wet", "+ IP44"], ["switch", "+ Slēdzis"], ["power", "+ Plīts"], ["panel", "+ SP"]];
+  const EKN = { light: "Gaismeklis", socket: "Kontaktligzda", wet: "Kontaktligzda IP44", switch: "Slēdzis", power: "Plīts pieslēgums", panel: "Sadales skapis (SP)" };
+  const edlg = document.createElement("div"); edlg.id = "elecEd"; edlg.hidden = true; edlg.setAttribute("role", "dialog"); edlg.setAttribute("aria-label", "Elektrības plāna redaktors");
+  edlg.style.cssText = "position:fixed;inset:0;z-index:75;display:grid;place-items:center;background:rgba(20,24,28,.62)";
+  edlg.innerHTML = `<div style="background:#fff;color:#1d1d1d;border-radius:10px;width:min(1180px,96vw);height:min(840px,92vh);display:grid;grid-template-rows:auto 1fr auto;overflow:hidden;box-shadow:0 14px 48px rgba(0,0,0,.35)">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid #ddd;background:#f7f7f5">
+      <b style="font-size:15px;margin-right:6px">Elektrības plāns</b>
+      <div id="elTools" style="display:flex;flex-wrap:wrap;gap:4px"></div>
+      <span style="flex:1"></span>
+      <button type="button" id="elDel" disabled>Dzēst izvēlēto</button>
+      <button type="button" id="elAuto" title="Pārrēķināt sākotnējo automātisko izkārtojumu">Atiestatīt auto</button>
+      <button type="button" id="elX">Aizvērt</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 340px;min-height:0">
+      <div id="elWrap" style="position:relative;overflow:hidden;background:#f0f0ed;display:grid;place-items:center;padding:10px"></div>
+      <div id="elSide" style="border-left:1px solid #ddd;overflow:auto;padding:12px;font-size:12px"></div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 14px;border-top:1px solid #ddd;background:#f7f7f5">
+      <span id="elHint" style="color:#555;font-size:12px">Velc jebkuru simbolu, lai pārvietotu (solis 50 mm). Delete dzēš izvēlēto.</span>
+      <div style="display:flex;gap:8px"><button type="button" id="elCancel">Atcelt</button><button type="button" id="elSave" class="pri">Saglabāt modelī</button></div>
+    </div>
+  </div>`;
+  document.body.appendChild(edlg);
+  let ePts = [], eSel = -1, eTool = "move", eDrag = null;
+  const eWrap = edlg.querySelector("#elWrap"), eSide = edlg.querySelector("#elSide"), eDel = edlg.querySelector("#elDel"), eTools = edlg.querySelector("#elTools");
+  EK.forEach(([k, lb]) => {
+    const bt = document.createElement("button"); bt.type = "button"; bt.dataset.et = k; bt.textContent = lb;
+    bt.style.cssText = "padding:4px 8px;font-size:12px";
+    bt.onclick = () => { eTool = k; eSyncTools(); };
+    eTools.appendChild(bt);
+  });
+  const eSyncTools = () => {
+    eTools.querySelectorAll("button").forEach(bt => { bt.className = bt.dataset.et === eTool ? "pri" : ""; });
+    eDel.disabled = eSel < 0 || eSel >= ePts.length;
+  };
+  const eSvgPt = ev => {
+    const sv = eWrap.querySelector("svg"); if (!sv) return null;
+    const p = sv.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY;
+    const q = p.matrixTransform(sv.getScreenCTM().inverse());
+    return [Math.round(q.x / 50) * 50, Math.round(q.y / 50) * 50];
+  };
+  function eRender() {
+    const m = MM_VIZ3D.model(), panel = ePts.find(p => p.k === "panel") || null;
+    const cs = panel ? circuits(m, ePts.filter(p => p.k !== "panel"), panel) : [];
+    eWrap.innerHTML = elecSvg(m, ePts, cs, true, eSel);
+    const sv = eWrap.querySelector("svg");
+    if (sv) { sv.style.cssText = "width:100%;height:100%;max-height:100%;background:#fff;border:1px solid #ccc;border-radius:6px;user-select:none"; }
+    const cnt = k => ePts.filter(p => p.k === k).length;
+    const selInfo = eSel >= 0 && ePts[eSel] ? `<div style="margin-bottom:10px;padding:7px 9px;background:#fff4ee;border:1px solid #e6a88a;border-radius:6px"><b>${esc(EKN[ePts[eSel].k] || ePts[eSel].k)}</b><br>Telpa: ${esc(ePts[eSel].room || "—")}<br>Koordinātas: x ${ePts[eSel].x} mm, y ${ePts[eSel].y} mm</div>` : "";
+    const cRows = cs.map(c => `<tr><td style="padding:3px 4px;border-bottom:1px solid #eee;color:#1d1d1d"><b>${c.id}</b></td><td style="padding:3px 4px;border-bottom:1px solid #eee;color:#1d1d1d">${esc(c.n)}</td><td style="padding:3px 4px;border-bottom:1px solid #eee;color:#1d1d1d">${c.ps.length}</td><td style="padding:3px 4px;border-bottom:1px solid #eee;color:#1d1d1d">${c.load} W</td><td style="padding:3px 4px;border-bottom:1px solid #eee;color:#1d1d1d">${c.len.toFixed(1)} m</td></tr>`).join("");
+    const mods = cs.reduce((s2, c) => s2 + (c.dev === "RCBO" ? 2 : 1), 0) + 4, need = Math.ceil(mods * 1.2), size = EL.SIZES.find(z => z >= need) || need;
+    eSide.innerHTML = `${selInfo}<p style="margin:0 0 6px;color:#1d1d1d"><b>Elementi (${ePts.length})</b></p>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:3px 8px;margin-bottom:12px;color:#1d1d1d">
+        <span>Gaismekļi</span><b>${cnt("light")}</b><span>Ligzdas</span><b>${cnt("socket")}</b><span>IP44 ligzdas</span><b>${cnt("wet")}</b>
+        <span>Slēdži</span><b>${cnt("switch")}</b><span>Plīts</span><b>${cnt("power")}</b><span>Sadales skapis</span><b>${cnt("panel")}</b>
+      </div>
+      <p style="margin:0 0 6px;color:#1d1d1d"><b>Grupas (${cs.length}) · Skapis ${size} mod.</b></p>
+      <table style="width:100%;border-collapse:collapse;font-size:11px;color:#1d1d1d"><thead><tr><th style="text-align:left;padding:3px 4px;border-bottom:1px solid #bbb;color:#333">Nr</th><th style="text-align:left;padding:3px 4px;border-bottom:1px solid #bbb;color:#333">Grupa</th><th style="text-align:left;padding:3px 4px;border-bottom:1px solid #bbb;color:#333">Pk</th><th style="text-align:left;padding:3px 4px;border-bottom:1px solid #bbb;color:#333">W</th><th style="text-align:left;padding:3px 4px;border-bottom:1px solid #bbb;color:#333">m</th></tr></thead><tbody>${cRows}</tbody></table>`;
+    eSyncTools();
+  }
+  eWrap.addEventListener("pointerdown", ev => {
+    const g = ev.target.closest && ev.target.closest("[data-ei]");
+    const m = MM_VIZ3D.model();
+    if (eTool !== "move") {
+      const pt = eSvgPt(ev); if (!pt) return;
+      const x = Math.max(0, Math.min(m.W, pt[0])), y = Math.max(0, Math.min(m.D, pt[1]));
+      if (eTool === "panel") ePts = ePts.filter(p => p.k !== "panel");
+      ePts.push({ k: eTool, x, y, room: eTool === "panel" ? "" : roomAt(m, x, y) });
+      eSel = ePts.length - 1; eTool = "move"; eRender(); return;
+    }
+    if (!g) { eSel = -1; eRender(); return; }
+    eSel = +g.getAttribute("data-ei"); eDrag = { idx: eSel }; eRender();
+  });
+  window.addEventListener("pointermove", ev => {
+    if (!eDrag || edlg.hidden) return;
+    const pt = eSvgPt(ev), m = MM_VIZ3D.model(); if (!pt) return;
+    const p = ePts[eDrag.idx]; if (!p) return;
+    p.x = Math.max(0, Math.min(m.W, pt[0])); p.y = Math.max(0, Math.min(m.D, pt[1]));
+    if (p.k !== "panel") p.room = roomAt(m, p.x, p.y);
+    eRender();
+  });
+  window.addEventListener("pointerup", () => { eDrag = null; });
+  eDel.onclick = () => { if (eSel < 0 || eSel >= ePts.length) return; ePts.splice(eSel, 1); eSel = -1; eRender(); };
+  edlg.querySelector("#elAuto").onclick = () => { ePts = elecAutoPts(MM_VIZ3D.model()); eSel = -1; eRender(); };
+  const closeElec = () => { edlg.hidden = true; eDrag = null; };
+  edlg.querySelector("#elX").onclick = closeElec;
+  edlg.querySelector("#elCancel").onclick = closeElec;
+  edlg.querySelector("#elSave").onclick = () => {
+    const n = clone(MM_VIZ3D.model()); n.projekts = n.projekts || {};
+    n.projekts.elektriba = ePts.map(p => ({ k: p.k, x: p.x, y: p.y, room: p.room || "" }));
+    commit(n, "Elektrība"); closeElec();
+    status(`Elektrības plāns saglabāts (${ePts.length} elementi).`);
+  };
+  function openElec() {
+    ePts = elecPtsOf(MM_VIZ3D.model()).map(p => Object.assign({}, p));
+    eSel = -1; eTool = "move"; edlg.hidden = false; eRender();
+  }
+
   const dlg = document.createElement("div"); dlg.id = "prod"; dlg.hidden = true; dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-label", "Ražošanas pakete");
   dlg.style.cssText = "position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:rgba(20,24,28,.55)";
-  dlg.innerHTML = `<div style="background:#fff;color:#1d1d1d;border-radius:10px;padding:20px 22px;width:min(440px,92vw);box-shadow:0 10px 40px rgba(0,0,0,.3)"><b style="font-size:16px">Ražošanas pakete</b><p style="color:#666;margin:6px 0 12px">Izvēlies lapas, kuras iekļaut komplektā.</p><div id="prodList" style="display:grid;gap:8px"></div><div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end"><button type="button" id="prodX">Atcelt</button><button type="button" id="prodGo" class="pri">Izveidot komplektu</button></div></div>`;
+  dlg.innerHTML = `<div style="background:#fff;color:#1d1d1d;border-radius:10px;padding:20px 22px;width:min(440px,92vw);box-shadow:0 10px 40px rgba(0,0,0,.3)"><b style="font-size:16px">Ražošanas pakete</b><p style="color:#666;margin:6px 0 12px">Izvēlies lapas, kuras iekļaut komplektā.</p><div id="prodList" style="display:grid;gap:8px"></div><div style="display:flex;gap:8px;margin-top:16px;justify-content:space-between;flex-wrap:wrap"><button type="button" id="prodElec">Rediģēt elektrības plānu…</button><div style="display:flex;gap:8px"><button type="button" id="prodX">Atcelt</button><button type="button" id="prodGo" class="pri">Izveidot komplektu</button></div></div></div>`;
   document.body.appendChild(dlg);
   const list = dlg.querySelector("#prodList");
   ITEMS.forEach(([k, t, on]) => { const l = document.createElement("label"), c = document.createElement("input"); c.type = "checkbox"; c.checked = on; c.dataset.k = k; l.style.cssText = "display:flex;flex-direction:row;gap:10px;align-items:center;justify-content:flex-start;text-align:left;margin:0"; c.style.cssText = "width:auto;margin:0;flex:0 0 auto"; l.append(c, document.createTextNode(t)); list.appendChild(l); });
   const close = () => { dlg.hidden = true; };
   dlg.querySelector("#prodX").onclick = close; dlg.addEventListener("click", e => { if (e.target === dlg) close(); });
+  dlg.querySelector("#prodElec").onclick = () => { close(); openElec(); };
   dlg.querySelector("#prodGo").onclick = async () => {
     const sel = {}; list.querySelectorAll("input").forEach(c => { sel[c.dataset.k] = c.checked; });
     const files = build(sel); close();
@@ -166,9 +292,16 @@
     status("Ražošanas pakete: " + files.map(f => f[0]).join(", "));
   };
   if ($("bRazos")) $("bRazos").onclick = () => { dlg.hidden = false; };
-  window.MM_PROD = { build, open: () => { dlg.hidden = false; } };
+  window.MM_PROD = { build, open: () => { dlg.hidden = false; }, openElec, elecAutoPts, elecPtsOf, circuits };
   const b = document.createElement("button"); b.type = "button"; b.className = "it"; b.id = "bProd"; b.innerHTML = "<b>Ražošanas pakete</b><small>Izvēlies lapas: skice, pamati, logu plāns un specifikācijas</small>";
   b.onclick = () => { dlg.hidden = false; };
   $("bJson").parentNode.insertBefore(b, $("bJson"));
-  addEventListener("keydown", e => { if (!dlg.hidden && e.key === "Escape") close(); });
+  const bEl = document.createElement("button"); bEl.type = "button"; bEl.className = "it"; bEl.id = "bElec"; bEl.innerHTML = "<b>Elektrības plāns (rediģēt)</b><small>Pārvieto, pievieno vai dzēs ligzdas, slēdžus, gaismekļus un SP</small>";
+  bEl.onclick = openElec;
+  $("bJson").parentNode.insertBefore(bEl, $("bJson"));
+  addEventListener("keydown", e => {
+    if (!edlg.hidden && e.key === "Escape") { closeElec(); return; }
+    if (!edlg.hidden && (e.key === "Delete" || e.key === "Backspace") && eSel >= 0) { e.preventDefault(); ePts.splice(eSel, 1); eSel = -1; eRender(); return; }
+    if (!dlg.hidden && e.key === "Escape") close();
+  });
 })();

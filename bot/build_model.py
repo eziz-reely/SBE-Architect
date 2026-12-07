@@ -634,7 +634,7 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
     sc = 'T_(g, -ROOF.ov + ttl.length * 262 + 350, 2450, "M 1:100"'
     assert sc in cad, 'SBE cad.js: nav atrasts fasādes mērogs'
     cad = cad.replace(sc, 'if (!opt.noScale) ' + sc.replace('"M 1:100"', '"M 1:" + (window.MM_SCALE || 100)'), 1)
-    cad = cad.replace('T_(svg, 26 + hd.length * 2.75 + 6, 197, "M 1:100"', 'T_(svg, 26 + hd.length * 2.75 + 6, 197, "M 1:" + (window.MM_SCALE || 100)', 1)
+    cad = cad.replace('T_(svg, 26 + hd.length * 2.75 + 6, 197, "M 1:100"', 'T_(svg, 26 + hd.length * 2.75 + 6, 197, "M 1:" + (window.MODEL_SHEET ? (window.MM_SCALE || 100) : (window.AR_PD || 100))', 1)
     for a, b in [
         # [MM] daudzdaļu logs: imposts bez savas kontūras (tikai rāmja tonis), neveramajai daļai tāda pati rūts mala kā veramajai, lai stikli un sadalījums izskatās vienādi
         ('      const p = PN[k], sash = p.turn || p.tilt || p.slide, i = sash ? sw : 25;\n      if (k) R(gx - fw, gx, b0, b1, { fill: fc, ...thin });   // mullion\n      if (sash) R(gx, gx + pw, b0, b1, { fill: fc, ...ln });',
@@ -1089,7 +1089,6 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
         ('  const ex = el("g", { "data-block": "schedule", transform: "translate(252 22)" }, svg);\n  const WX = 152;',
          '  const sx_ = (o.planGeo && o.planGeo.schedX) || 252, WX = (o.planGeo && o.planGeo.wx) || 152;\n  const ex = el("g", { "data-block": "schedule", transform: `translate(${sx_} 22)` }, svg);'),
         ('    const RH = 5.6, c1 = 14, c2 = 118,', '    const RH = 5.6, c1 = 14, c2 = WX - 34,'),
-        ('  T_(svg, 26 + hd.length * 2.75 + 6, 197, "M 1:100", { fs: 3.4, fill: "#444" });\n  el("line", { x1: 26, y1: 199,', '  T_(svg, 26 + hd.length * 2.75 + 6, 197, "M 1:" + (window.AR_PD || 100), { fs: 3.4, fill: "#444" });\n  el("line", { x1: 26, y1: 199,'),
         ('ttl.length * 262 + 350', '(ttl.length * 262 + 350) * (window.AR_K || 1)'),
     ]:
         if a_ in cad: cad = cad.replace(a_, b_, 1)
