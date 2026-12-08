@@ -723,6 +723,11 @@
       const th = +d.th || 195, H = d.o === "h";
       mk(g, "rect", { x: d.x, y: d.y, width: H ? d.w : th, height: H ? th : d.w, fill: "#fff", "fill-opacity": 0.55, stroke: C, "stroke-width": 0.4 / k, "stroke-opacity": 0.45, "stroke-dasharray": `${1.5 / k} ${1 / k}` });
     });
+    // 1. stāva logi (ailu atzīmes ārsienās)
+    (M.windows || []).forEach(w => {
+      const H = w.o === "h";
+      mk(g, "rect", { x: w.x, y: w.y, width: H ? w.len : T, height: H ? T : w.len, fill: C, "fill-opacity": 0.18, stroke: C, "stroke-width": 0.6 / k, "stroke-opacity": 0.75, "stroke-dasharray": `${2 / k} ${1.2 / k}` });
+    });
     // mansarda paneļa velkamās malas (Ghost režīmā redzamas uzreiz, var satvert ar peli)
     const idx = (M.loft.rooms || []).findIndex(rm => !rm.void && rm.r && rm.r.length);
     if (idx >= 0 && !(sel && sel.k === "stamp" && sel.lv === "loft" && sel.i === idx)) {

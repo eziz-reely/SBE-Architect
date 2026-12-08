@@ -1482,6 +1482,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const rv = { id: "A", rev, short: m.nosaukums, marks: true, openRooms: [], fixtures: [], openings: [], poly: m.poly || [[0, 0], [m.W, 0], [m.W, m.D], [0, m.D]], recess: m.recess || {} };
     KEYS.forEach(k => { if (k in m) rv[k] = m[k]; });
     if (m.loft && m.loft.level) rv.loftLevel = m.loft.level;   // margām fasādē un griezumā: mansarda paneļa augša
+    if (m.loft && m.loft.windows) rv.loft = { windows: m.loft.windows };
     const fc = f => call(cut && isSt(f) ? stCut(f) : f);
     const calls = (m.furniture || []).map(f => `    { const n = F.length; ${fc(f)} __fm.push([n, F.length]); }`).concat(extra.map(f => `    ${fc(f)}`)).join("\n");
     return `  // ---------- MM modelis: ${m.id} ----------\n  {\n    const rv = ${JSON.stringify(rv)};\n    const __fm = [];\n${calls}\n    rv.furn = F.splice(0);\n    (window.__FM = window.__FM || {})[${rev}] = __fm;\n    V.push(rv);\n  }\n`;
