@@ -654,7 +654,11 @@ function fitLvlMarks(svg) {
     const ex = er + el_ - gap; if (ex <= 0) return;
     const cut = er && el_ ? ex / 2 : ex;
     if (er) shift[a.side + "r"] = Math.max(shift[a.side + "r"] || 0, cut / a.k);
-    if (el_ && ((APJ.lvlOff || {})[mpk + b.side] == null)) shift[b.side + "l"] = Math.max(shift[b.side + "l"] || 0, Math.min(cut / b.k, Math.max(0, ...[...b.g.querySelectorAll("[data-lvl=l]")].map(e => +e.getAttribute("data-lc") - MINC))));
+    if (el_) {
+      const autoSh = Math.min(cut / b.k, Math.max(0, ...[...b.g.querySelectorAll("[data-lvl=l]")].map(e => +e.getAttribute("data-lc") - MINC)));
+      b.g.dataset.autoL = String(Math.round(autoSh));
+      if ((APJ.lvlOff || {})[mpk + b.side] == null) shift[b.side + "l"] = Math.max(shift[b.side + "l"] || 0, autoSh);
+    }
   }));
   B.forEach(b => {
     [["l", 1], ["r", -1]].forEach(([c, sg]) => { const sh = shift[b.side + c]; if (!sh) return; const d = Math.round(sg * sh); b.g.querySelectorAll(`[data-lvl=${c}]`).forEach(e => e.setAttribute("transform", `translate(${d} 0)`)); if (c === "l" && window.__FDL && window.__FDL[b.side]) window.__FDL[b.side].forEach(q => { q.b[0] += d; q.b[2] += d; }); });
@@ -681,6 +685,7 @@ function fitInFrame(svg) {
   try {
   svg.querySelectorAll(":scope > g[data-block]").forEach(g => {
     if (!/^(elev-|sec-|det-|plan|loft)/.test(g.getAttribute("data-block"))) return;   // tabulām un specifikācijām ir neredzamas daļas ārpus rāmja (apgriešanas taisnstūri), tās neaiztiek
+    if (g.dataset && (g.dataset.usrOff === "1" || g.dataset.lvoOn === "1")) return;   // lietotāja pabīdīts bloks vai atzīmju kolonna: automātika bloku vairs negrūž atpakaļ
     const bx = boxOf(g); if (!bx) return; const a = { x: bx[0], y: bx[1] }, b = { x: bx[2], y: bx[3] };
     if (b.x - a.x > F[2] - F[0] || b.y - a.y > F[3] - F[1]) return;   // lielāks par rāmi: neko nedara
     let dx = a.x < F[0] ? F[0] - a.x : b.x > F[2] ? F[2] - b.x : 0, dy = a.y < F[1] ? F[1] - a.y : b.y > F[3] ? F[3] - b.y : 0;
@@ -716,7 +721,15 @@ function fitFasBlocks(svg) {
   try {
     const vb = svg.viewBox && svg.viewBox.baseVal, ts = svg.querySelector('[data-block="title-strip"]'), tsX = ts && +ts.getAttribute("x1");
     const LFT = 22, RGT = tsX > 100 ? tsX - 2 : (vb && vb.width ? vb.width : 420) - 12, GAP = 4;
-    const extOf = b => { const bb = b.g.getBBox(); return [b.tx + b.k * bb.x, b.tx + b.k * (bb.x + bb.width)]; };
+    const extOf = b => {
+      const lvo = b.g.dataset && b.g.dataset.lvoOn === "1" ? ((+b.g.dataset.lvoDx || 0) + (+b.g.dataset.autoL || 0)) : 0;
+      const lgs = lvo ? [...b.g.querySelectorAll("[data-lvl=l]")] : [];
+      const prev = lgs.map(e => [e, e.getAttribute("transform") || ""]);
+      if (lvo) lgs.forEach(e => { const t = e.getAttribute("transform") || ""; e.setAttribute("transform", `translate(${lvo} 0)` + (t ? " " + t : "")); });
+      const bb = b.g.getBBox();
+      if (lvo) prev.forEach(([e, t]) => t ? e.setAttribute("transform", t) : e.removeAttribute("transform"));
+      return [b.tx + b.k * bb.x, b.tx + b.k * (bb.x + bb.width)];
+    };
     const rows = {}; B.forEach(b => { const r = Math.round(b.ty); (rows[r] = rows[r] || []).push(b); });
     Object.values(rows).forEach(row => {
       row.sort((p, q) => p.tx - q.tx);
@@ -820,6 +833,7 @@ function elevation(parent, v, side, opt = { levels: true }) {
   // automātisko atzīmju kolonna: papildu attālums no fasādes (projekts.lvlOff[side], mm), ko lietotājs iestata ar vilkšanu
   const _lvo = (APJ.lvlOff || {})[(window.MODEL_SHEET ? "" : "ar:") + side];
   const LCX = _lvo != null ? Math.max(-2000, 1200 + (+_lvo || 0)) : 1200;
+  if (parent.dataset && _lvo != null) { parent.dataset.lvoOn = "1"; parent.dataset.lvoDx = String(LCX - 1200); }
   if (parent.getAttribute && parent.getAttribute("data-block")) { (window.__FDL = window.__FDL || {})[side] = []; (window.__FDM = window.__FDM || {})[side] = []; }
   // fasādes mēri (mājas augstums, asis, jumta slīpums): katru var paslēpt (projekts.fHide = ["side:key"]) vai pabīdīt (projekts.fOff["side:key"] = [dx, dy] mm)
   const fmGroup = (key, b) => {

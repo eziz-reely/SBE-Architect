@@ -1064,6 +1064,7 @@ header .tb > #bTray[aria-pressed="true"]:hover { background: color-mix(in srgb, 
 #mmWarnBar button.mw-x { border: none; background: transparent; font-size: 15px; padding: 2px 6px; opacity: .7; }
 #kmLay4 button .lay-sc { display: inline-block; margin-top: 3px; padding: 1px 5px; border-radius: 4px; font-size: 10px; font-weight: 700; font-style: normal; background: var(--bg2, rgba(128,128,128,.14)); color: var(--muted, #666); }
 #kmLay4 button .lay-sc.best { background: rgba(34, 139, 80, .18); color: #1b7f48; }
+#kmLay4 button[aria-checked="true"] .lay-sc, #kmLay4 button[aria-checked="true"] .lay-sc.best { background: rgba(255, 255, 255, .22); color: #fff; }
 :root[data-theme="dark"] #kmLay4 button .lay-sc.best { background: rgba(56, 189, 114, .22); color: #6ee7a8; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #kmLay4 button .lay-sc.best { background: rgba(56, 189, 114, .22); color: #6ee7a8; } }
 #kmLayTip { margin: 7px 0 4px; padding: 7px 9px; border-radius: 8px; border: 1px solid rgba(34, 139, 80, .4); background: rgba(34, 139, 80, .09); font-size: 11.5px; line-height: 1.35; display: flex; align-items: center; gap: 8px; }
@@ -1728,6 +1729,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       if (loftGhost) toFrame({ mmGhost: true });
       if (karGhost) toFrame({ mmKarGhost: true, karData: karGhostData });
       if (moveOn) toFrame({ mmMove: true });
+      if (lvlAll) toFrame({ mmLvlAll: true });
       return;
     }
     if (!fromLive) return;
@@ -2584,6 +2586,25 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       else if (k === "guide") title = "Palīglīnija";
 
       if ((k === "alvl" && !String(sel.i).startsWith("p:")) || (k === "fdim" && (((model.projekts || {}).fdims || [])[sel.i] || {}).k === "lvl")) {
+        if (k === "alvl") {
+          items.push({ label: lvlAll ? "Pavilkt tikai vienu atzīmi" : "Pavilkt visus kopā", ic: "move", run: () => {
+            lvlAll = !lvlAll;
+            toFrame({ mmLvlAll: lvlAll });
+            panel();
+            status(lvlAll ? "Režīms: velk visas augstuma atzīmes kopā — velc jebkuru atzīmi." : "Režīms: velk vienu augstuma atzīmi.");
+          } });
+          items.push({ label: "Izlīdzināt vienā rindā", ic: "fit", run: () => {
+            const side = String(sel.i).split(":")[0], pre = (arOn(model) ? "ar:" : "") + side + ":";
+            const n = clone(model), LP = (n.projekts || {}).lvlPos;
+            if (LP) {
+              Object.keys(LP).forEach(kk => { if (kk.startsWith(pre)) delete LP[kk]; });
+              if (!Object.keys(LP).length) delete n.projekts.lvlPos;
+              commit(n);
+            }
+            status("Augstuma atzīmes izlīdzinātas vienā rindā.");
+          } });
+          items.push("-");
+        }
         items.push({ label: "Apgriezt bultu (augša / apakša)", ic: "flip", run: () => {
           const n = clone(model);
           if (k === "alvl") {

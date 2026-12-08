@@ -538,24 +538,34 @@ function mmSmartLayoutAt(v, lf, L, E, area, gap, SC, K, dockInfo, opts) {
       const slackX = aw - usedW, midG = LW && RW ? Math.min(Math.max(0, slackX) * .55, 22) : 0;
       const xL = ax + (Math.max(0, slackX) - midG) / 2, xR = xL + LW + (LW && RW ? gap + midG : 0);
       const slackY = Math.max(0, ah - totH), y0 = ay + (vizOn ? 0 : Math.min(slackY * .25, 10));
-      let viz = null;
+      let viz = null, vizHeroL = false, yL0 = y0;
       if (vizOn) {
-        const pockets = [];
-        if (LW && ah - (y0 - ay) - hL - (pkB.h ? pkB.h + gap : 0) - gap >= vizMinH) pockets.push([xL, y0 + hL + gap, LW, (ay + ah - (pkB.h ? pkB.h + gap : 0)) - (y0 + hL + gap)]);
-        if (RW && ah - (y0 - ay) - hR - (pkB.h ? pkB.h + gap : 0) - gap >= vizMinH) pockets.push([xR, y0 + hR + gap, RW, (ay + ah - (pkB.h ? pkB.h + gap : 0)) - (y0 + hR + gap)]);
-        if (ay + ah - (y0 + totH + gap) >= vizMinH) pockets.push([ax, y0 + totH + gap, aw, ay + ah - (y0 + totH + gap)]);
-        pockets.forEach(rc => { const vz = packVizIn(...rc); if (vz && (!viz || vz.w * vz.h > viz.w * viz.h)) viz = vz; });
+        const botRes = pkB.h ? pkB.h + gap : 0;
+        const leftFreeH = (ay + ah - botRes) - (y0 + hL + gap);
+        const rightFreeH = (ay + ah - botRes) - (y0 + hR + gap);
+        const botFreeH = ay + ah - (y0 + totH + gap);
+        // horizontālajā lapā vizualizācija vislabāk izskatās kreisajā kolonnā augšā (virs plāna) kā titula skats
+        const vzHero = (isLand && LW >= vizMinW && leftFreeH >= vizMinH) ? packVizIn(xL, y0, LW, leftFreeH) : null;
+        if (vzHero) {
+          viz = vzHero; vizHeroL = true; yL0 = y0 + vzHero.h + gap;
+        } else {
+          const pockets = [];
+          if (LW && leftFreeH >= vizMinH) pockets.push([xL, y0 + hL + gap, LW, leftFreeH]);
+          if (RW && rightFreeH >= vizMinH) pockets.push([xR, y0 + hR + gap, RW, rightFreeH]);
+          if (botFreeH >= vizMinH) pockets.push([ax, y0 + totH + gap, aw, botFreeH]);
+          pockets.forEach(rc => { const vz = packVizIn(...rc); if (vz && (!viz || vz.w * vz.h > viz.w * viz.h)) viz = vz; });
+        }
         if (!viz && !relaxed) continue;
       }
       const place = [];
-      PS.items.forEach(b => place.push({ id: b.id, x: xL + b.dx, y: y0 + b.dy, w: b.w, h: b.h, pL: b.pL, pT: b.pT }));
+      PS.items.forEach(b => place.push({ id: b.id, x: xL + b.dx, y: yL0 + b.dy, w: b.w, h: b.h, pL: b.pL, pT: b.pT }));
       FS.items.forEach(b => place.push({ id: b.id, x: xR + b.dx, y: y0 + b.dy, w: b.w, h: b.h, fm: b.fm, levels: b.levels, gr: b.gr }));
-      if (pkL.h) place.push(...pkL.emit(xL, y0 + PS.h + (PS.h ? gap + 2 : 0)));
+      if (pkL.h) place.push(...pkL.emit(xL, yL0 + PS.h + (PS.h ? gap + 2 : 0)));
       if (pkR.h) place.push(...pkR.emit(xR, y0 + FS.h + (FS.h ? gap + 2 : 0)));
-      if (pkB.h) place.push(...pkB.emit(ax + Math.max(0, aw - pkB.w) / 2, y0 + topH + (topH ? gap + 2 : 0)));
-      const bal = 1 - Math.abs(hL - hR) / Math.max(1, ah);
+      if (pkB.h) place.push(...pkB.emit(ax + Math.max(0, aw - pkB.w) / 2, y0 + Math.max(vizHeroL ? (yL0 - y0) + hL : hL, hR) + (topH ? gap + 2 : 0)));
+      const bal = 1 - Math.abs((vizHeroL ? (yL0 - y0) + hL : hL) - hR) / Math.max(1, ah);
       const ovPen = relaxed ? (-Math.max(0, usedW - aw) * 20 - Math.max(0, totH - ah) * 20 - (vizOn && !viz ? 500 : 0)) : 0;
-      const pref = (isLand ? 35 : 0) + (FS.mode === "grid2" ? 18 : 0) + (PS.mode === "col" ? 10 : 0) + (!lf && pT === "L" && pM === "L" ? 32 : 0) + (lf && pT === "R" ? 16 : 0) + bal * 20 + (viz ? viz.w * viz.h * .02 : 0) - totH * .04 + ovPen;
+      const pref = (isLand ? 35 : 0) + (vizHeroL ? 45 : 0) + (FS.mode === "grid2" ? 18 : 0) + (PS.mode === "col" ? 10 : 0) + (!lf && pT === "L" && pM === "L" ? 32 : 0) + (lf && pT === "R" ? 16 : 0) + bal * 20 + (viz ? viz.w * viz.h * .02 : 0) - totH * .04 + ovPen;
       consider({ place, viz, mode: "LR" }, pref);
     }
   }
@@ -580,43 +590,61 @@ function mmSmartLayoutAt(v, lf, L, E, area, gap, SC, K, dockInfo, opts) {
       if (pkBot.h) bands.push({ k: "B", w: pkBot.w, h: pkBot.h });
       const totH = bands.reduce((a, b) => a + b.h, 0) + gap * Math.max(0, bands.length - 1);
       if (!relaxed && totH > ah + .01) continue;
-      const gy = bands.length > 1 ? gap + Math.max(0, Math.min(12, (ah - totH) / (bands.length - 1) * (vizOn ? .15 : .65))) : gap;
-      const usedH = bands.reduce((a, b) => a + b.h, 0) + gy * Math.max(0, bands.length - 1);
-      const yStart = ay + (vizOn ? 0 : Math.max(0, Math.min((ah - usedH) * .25, 10)));
-      let viz = null;
-      const bandY = {}; let cy = yStart;
-      bands.forEach(b => { bandY[b.k] = cy; cy += b.h + gy; });
-      const endY = cy - (bands.length ? gy : 0);
+      // vertikālajā lapā vizualizācija kā pati pirmā josla pašā augšā (pirms plāna un fasādēm); ja augšā nepietiek vietas, mēģina brīvajās kabatās
+      const tbVariants = [];
       if (vizOn) {
-        const pockets = [];
-        if (PS.items.length && aw - band1W - gap >= vizMinW && band1H >= vizMinH) pockets.push([ax + band1W + gap, bandY.P, aw - band1W - gap, band1H]);
-        if (FS.items.length && aw - FS.w - gap >= vizMinW && FS.h >= vizMinH) pockets.push([ax + FS.w + gap, bandY.F, aw - FS.w - gap, FS.h]);
-        if (pkBot.h && aw - pkBot.w - gap >= vizMinW && pkBot.h >= vizMinH) pockets.push([ax + pkBot.w + gap, bandY.B, aw - pkBot.w - gap, pkBot.h]);
-        if (ay + ah - endY - gap >= vizMinH) pockets.push([ax, endY + gap, aw, ay + ah - endY - gap]);
-        pockets.forEach(rc => { const vz = packVizIn(...rc); if (vz && (!viz || vz.w * vz.h > viz.w * viz.h)) viz = vz; });
-        if (!viz && !relaxed) continue;
-      }
-      const place = [];
-      // kopīgā kreisā mala plānam un garajām fasādēm (stāvus lapā tas izskatās īpaši sakārtoti)
-      const usedW_TB = Math.max(band1W, FS.w, pkBot.w);
-      const baseX = ax + Math.max(0, Math.min(12, (aw - usedW_TB) / 2));
-      if (PS.items.length) {
-        PS.items.forEach(b => place.push({ id: b.id, x: baseX + b.dx, y: bandY.P + b.dy, w: b.w, h: b.h, pL: b.pL, pT: b.pT }));
-        if (exBeside) {
-          const exX = Math.min(ax + aw - exBeside.w, baseX + PS.w + gap + Math.min(10, Math.max(0, (aw - band1W) * .4)));
-          place.push({ id: "expl", x: exX, y: bandY.P, w: exBeside.w, h: exBeside.h, tabs: exBeside.set.map(q => ({ x: exX + q.dx, y: bandY.P + q.dy, w: q.w, sub: q.t.sub, rooms: q.t.rooms, foot: q.t.foot, outs: q.t.outs })) });
+        const topFreeH = ah - totH - gap;
+        if (!isLand && topFreeH >= vizMinH) {
+          const vzTop = packVizIn(ax, ay, aw, topFreeH);
+          if (vzTop) {
+            const remY = Math.max(0, ah - (vzTop.h + gap + totH));
+            const gyT = bands.length > 1 ? gap + Math.min(10, remY / bands.length * .5) : gap;
+            tbVariants.push({ viz: vzTop, yStart: ay + vzTop.h + gap, gy: gyT, heroTop: true });
+          }
         }
       }
-      if (FS.items.length) {
-        const fx = baseX;
-        FS.items.forEach(b => place.push({ id: b.id, x: fx + b.dx, y: bandY.F + b.dy, w: b.w, h: b.h, fm: b.fm, levels: b.levels, gr: b.gr }));
+      {
+        const gy = bands.length > 1 ? gap + Math.max(0, Math.min(12, (ah - totH) / (bands.length - 1) * (vizOn ? .15 : .65))) : gap;
+        const usedH = bands.reduce((a, b) => a + b.h, 0) + gy * Math.max(0, bands.length - 1);
+        const yStart = ay + (vizOn ? 0 : Math.max(0, Math.min((ah - usedH) * .25, 10)));
+        tbVariants.push({ viz: null, yStart, gy, heroTop: false });
       }
-      if (pkBot.h) place.push(...pkBot.emit(baseX, bandY.B));
-      const exW = exBeside ? exBeside.w : 0;
-      const explBonus = exW ? Math.min(14, Math.max(0, (exW - 40) * .35)) : 0;
-      const ovPen = relaxed ? (-Math.max(0, usedW_TB - aw) * 20 - Math.max(0, totH - ah) * 20 - (vizOn && !viz ? 500 : 0)) : 0;
-      const pref = (!isLand ? 35 : 0) + (FS.mode === "grid2" ? 18 : 0) + (tLoc === "beside" ? 14 : 0) + explBonus + (PS.mode === "col" ? 8 : 0) + (viz ? viz.w * viz.h * .02 : 0) - totH * .04 + ovPen;
-      consider({ place, viz, mode: "TB" }, pref);
+      for (const tv of tbVariants) {
+        let viz = tv.viz;
+        const bandY = {}; let cy = tv.yStart;
+        bands.forEach(b => { bandY[b.k] = cy; cy += b.h + tv.gy; });
+        const endY = cy - (bands.length ? tv.gy : 0);
+        if (vizOn && !viz) {
+          const pockets = [];
+          if (PS.items.length && aw - band1W - gap >= vizMinW && band1H >= vizMinH) pockets.push([ax + band1W + gap, bandY.P, aw - band1W - gap, band1H]);
+          if (FS.items.length && aw - FS.w - gap >= vizMinW && FS.h >= vizMinH) pockets.push([ax + FS.w + gap, bandY.F, aw - FS.w - gap, FS.h]);
+          if (pkBot.h && aw - pkBot.w - gap >= vizMinW && pkBot.h >= vizMinH) pockets.push([ax + pkBot.w + gap, bandY.B, aw - pkBot.w - gap, pkBot.h]);
+          if (ay + ah - endY - gap >= vizMinH) pockets.push([ax, endY + gap, aw, ay + ah - endY - gap]);
+          pockets.forEach(rc => { const vz = packVizIn(...rc); if (vz && (!viz || vz.w * vz.h > viz.w * viz.h)) viz = vz; });
+          if (!viz && !relaxed) continue;
+        }
+        const place = [];
+        // kopīgā kreisā mala plānam un garajām fasādēm (stāvus lapā tas izskatās īpaši sakārtoti)
+        const usedW_TB = Math.max(band1W, FS.w, pkBot.w);
+        const baseX = ax + Math.max(0, Math.min(12, (aw - usedW_TB) / 2));
+        if (PS.items.length) {
+          PS.items.forEach(b => place.push({ id: b.id, x: baseX + b.dx, y: bandY.P + b.dy, w: b.w, h: b.h, pL: b.pL, pT: b.pT }));
+          if (exBeside) {
+            const exX = Math.min(ax + aw - exBeside.w, baseX + PS.w + gap + Math.min(10, Math.max(0, (aw - band1W) * .4)));
+            place.push({ id: "expl", x: exX, y: bandY.P, w: exBeside.w, h: exBeside.h, tabs: exBeside.set.map(q => ({ x: exX + q.dx, y: bandY.P + q.dy, w: q.w, sub: q.t.sub, rooms: q.t.rooms, foot: q.t.foot, outs: q.t.outs })) });
+          }
+        }
+        if (FS.items.length) {
+          const fx = baseX;
+          FS.items.forEach(b => place.push({ id: b.id, x: fx + b.dx, y: bandY.F + b.dy, w: b.w, h: b.h, fm: b.fm, levels: b.levels, gr: b.gr }));
+        }
+        if (pkBot.h) place.push(...pkBot.emit(baseX, bandY.B));
+        const exW = exBeside ? exBeside.w : 0;
+        const explBonus = exW ? Math.min(14, Math.max(0, (exW - 40) * .35)) : 0;
+        const ovPen = relaxed ? (-Math.max(0, usedW_TB - aw) * 20 - Math.max(0, totH - ah) * 20 - (vizOn && !viz ? 500 : 0)) : 0;
+        const pref = (!isLand ? 35 : 0) + (tv.heroTop ? 95 : 0) + (FS.mode === "grid2" ? 18 : 0) + (tLoc === "beside" ? 14 : 0) + explBonus + (PS.mode === "col" ? 8 : 0) + (viz ? viz.w * viz.h * .02 : 0) - totH * .04 + ovPen;
+        consider({ place, viz, mode: "TB" }, pref);
+      }
     }
   }
   return best;

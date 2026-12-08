@@ -242,9 +242,9 @@
         else b = [d.at - 120, -d.b, d.at + 120, -d.a];
         out.push({ k: "fdim", i, lv: "main", b, pad: 40, side: s, up });
       });
-      ((window.__FDL || {})[s] || []).forEach(q => { if (((X.projekts || {}).lvlHide || []).includes(s + ":" + q.key)) return; out.push({ k: "alvl", i: s + ":" + q.key, lv: "main", b: q.b, pad: 30, side: s, up: q.up }); });   // automātiskās augstuma atzīmes: atlasāmas, apgriežamas, dzēšamas, vilkšana bīda visu kolonnu
+      ((window.__FDL || {})[s] || []).forEach(q => { if (((X.projekts || {}).lvlHide || []).includes(s + ":" + q.key)) return; out.push({ k: "alvl", i: s + ":" + q.key, lv: "main", b: q.b, pad: 80, side: s, up: q.up }); });   // automātiskās augstuma atzīmes: atlasāmas, apgriežamas, dzēšamas, vilkšana bīda atzīmi vai visu kolonnu
       ((window.__FDM || {})[s] || []).forEach(q => { if (((X.projekts || {}).fHide || []).includes(s + ":" + q.key)) return; out.push({ k: "fmk", i: s + ":" + q.key, lv: "main", b: q.b, pad: 30, side: s }); });   // fasādes mēri (mājas augstums, asis, slīpums): atlasāmi, dzēšami, bīdāmi
-      out.push({ k: "fblk", i: s, lv: "main", b: [-((X.jumts && X.jumts.ov) || 0) - 100, 2100, -((X.jumts && X.jumts.ov) || 0) + 4600, 2560], pad: 0, side: s });   // fasādes virsraksts: vilkšana bīda visu bloku (ar augstuma atzīmēm)
+      out.push({ k: "fblk", i: s, lv: "main", b: [-((X.jumts && X.jumts.ov) || 0) - 100, 2200, span(s) + ((X.jumts && X.jumts.ov) || 0) + 100, 2980], pad: 0, side: s });   // fasādes virsraksts: vilkšana bīda visu bloku (ar augstuma atzīmēm)
       (X.gableWins || []).forEach((gw, i) => {
         if (gw.side !== s) return;
         const u0 = Math.min(mapU(s, gw.u0), mapU(s, gw.u1)), u1 = Math.max(mapU(s, gw.u0), mapU(s, gw.u1));
@@ -361,7 +361,7 @@
         if (it.k === "fblk" && place) return;
         if (it.k === "porch" && !inPoly(p, X0.porch.poly)) return;
         if (it.k === "ter" && X0.terraces && X0.terraces[it.i] && !inPoly(p, X0.terraces[it.i].poly)) return;   // terase atlasāma tikai savā kontūrā (L formas terase neaizsedz sienu, kas ir tās ierobežojošā taisnstūrī)
-        const a = area(it.b) + (it.k === "ter" || it.k === "porch" ? 2e9 : 0) - (it.k === "tvert" ? 1e10 : 0) - (it.k === "decor" && sel && sel.k === "decor" && sel.i === it.i ? 1e10 : 0) + (it.k === "furn" ? 1e8 : it.k === "stamp" ? 5e7 : it.k === "gut" ? 1e9 : it.k === "idim" ? 2e8 : it.k === "fblk" ? 4e8 : 0);   // logi un durvis pirms mēbelēm
+        const a = area(it.b) + (it.k === "ter" || it.k === "porch" ? 2e9 : 0) - (it.k === "tvert" ? 1e10 : 0) - (it.k === "alvl" ? 1e7 : 0) - (it.k === "decor" && sel && sel.k === "decor" && sel.i === it.i ? 1e10 : 0) + (it.k === "furn" ? 1e8 : it.k === "stamp" ? 5e7 : it.k === "gut" ? 1e9 : it.k === "idim" ? 2e8 : it.k === "fblk" ? 4e8 : 0);   // logi, durvis un augstuma atzīmes pirms mēbelēm un fasādes bloka
         if (!best || a < best.a) best = { a, it, bl, p };
       });
     });
@@ -1135,10 +1135,39 @@
   // a drawn edge of a turned piece is another edge of the piece itself (rotate about cx cy is rigid)
   const EDGE = { 0: { r: ["x", "hi"], l: ["x", "lo"], b: ["y", "hi"], t: ["y", "lo"] }, 90: { b: ["x", "hi"], t: ["x", "lo"], l: ["y", "hi"], r: ["y", "lo"] },
     180: { l: ["x", "hi"], r: ["x", "lo"], t: ["y", "hi"], b: ["y", "lo"] }, 270: { t: ["x", "hi"], b: ["x", "lo"], r: ["y", "hi"], l: ["y", "lo"] } };
-  // telpas mēbelēm: katras īstās (ne void) telpas taisnstūru apvienojums [x0, y0, x1, y1], lai L formas un mansarda telpas redz īstās ārsienas bez iekšējās šuves
+  // telpas mēbelēm: katras īstās (ne void) telpas taisnstūru apvienojums [x0, y0, x1, y1], lai L formas, mansarda telpas un ar wallCuts apvienotas telpas redz īstās sienas bez nodzēstās starpsienas šuves
   function furnRooms(l, X = M) {
     const all = (lv(l, X).rooms || []).filter(rm => rm.r && rm.r.length), solid = all.filter(rm => !rm.void);
-    return (solid.length ? solid : all).map(rm => mergeBoxes(rm.r.map(q => [q[0], q[1], q[0] + q[2], q[1] + q[3]])));
+    const list = solid.length ? solid : all;
+    const groups = list.map(rm => rm.r.map(q => [q[0], q[1], q[0] + q[2], q[1] + q[3]]));
+    const cuts = l === "main" ? (X.wallCuts || []) : [];
+    if (!cuts.length || groups.length < 2) return groups.map(mergeBoxes);
+    const par = groups.map((_, i) => i);
+    const find = i => (par[i] === i ? i : (par[i] = find(par[i])));
+    const uni = (i, j) => { i = find(i); j = find(j); if (i !== j) par[j] = i; };
+    const bridges = [];
+    for (const cut of cuts) {
+      const [o, c, a, b] = cut;
+      if ((o !== "h" && o !== "v") || b - a < 10) continue;
+      const hz = o === "h", s1 = [], s2 = [];
+      groups.forEach((B, ri) => B.forEach(q => {
+        const qLo = hz ? q[0] : q[1], qHi = hz ? q[2] : q[3];
+        if (Math.min(qHi, b) - Math.max(qLo, a) <= 10) return;
+        const hiE = hz ? q[3] : q[2], loE = hz ? q[1] : q[0];
+        if (hiE <= c + 5 && c - hiE <= 180) s1.push({ ri, q, qLo, qHi, edge: hiE });
+        if (loE >= c - 5 && loE - c <= 180) s2.push({ ri, q, qLo, qHi, edge: loE });
+      }));
+      for (const p1 of s1) for (const p2 of s2) {
+        const lo = Math.max(a, p1.qLo, p2.qLo), hi = Math.min(b, p1.qHi, p2.qHi);
+        if (hi - lo <= 10 || p2.edge < p1.edge - 1) continue;
+        uni(p1.ri, p2.ri);
+        if (p2.edge > p1.edge + 0.5) bridges.push({ ri: p1.ri, box: hz ? [lo, p1.edge, hi, p2.edge] : [p1.edge, lo, p2.edge, hi] });
+      }
+    }
+    const comp = new Map();
+    groups.forEach((B, i) => { const r = find(i); if (!comp.has(r)) comp.set(r, []); comp.get(r).push(...B); });
+    bridges.forEach(br => { const r = find(br.ri); if (comp.has(r)) comp.get(r).push(br.box); });
+    return [...comp.values()].map(mergeBoxes);
   }
   const ptInR = (p, q, tol = 0.5) => p[0] >= q[0] - tol && p[0] <= q[2] + tol && p[1] >= q[1] - tol && p[1] <= q[3] + tol;
   const distToR = (p, q) => Math.hypot(Math.max(q[0] - p[0], 0, p[0] - q[2]), Math.max(q[1] - p[1], 0, p[1] - q[3]));
@@ -3191,16 +3220,32 @@
     }
     if (drag && drag.blk) {
       if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 3) drag.moved = true;
-      drag.dx = Math.round((e.clientX - drag.x0) * drag.mm * 2) / 2; drag.dy = Math.round((e.clientY - drag.y0) * drag.mm * 2) / 2;
-      if (drag.moved) drag.els.forEach(({ g, t0 }) => g.setAttribute("transform", `translate(${t0.tx + drag.dx} ${t0.ty + drag.dy})${t0.rest}`));
+      let dx = Math.round((e.clientX - drag.x0) * drag.mm * 2) / 2, dy = Math.round((e.clientY - drag.y0) * drag.mm * 2) / 2;
+      if (drag.moved) {
+        const sv = drag.els[0] && (drag.els[0].g.ownerSVGElement || sheet());
+        const b0 = drag.els[0], mK = b0 && /scale\(([-\d.e]+)/.exec(b0.t0.rest || ""), k0 = mK ? +mK[1] : 0;
+        if (sv && (drag.key === "plan" || drag.key === "loft") && k0 > 0) {
+          const al = vpAlign(sv, drag.key, b0.t0.tx, b0.t0.ty, k0, dx, dy, e.shiftKey, e.altKey);
+          dx = al.dx; dy = al.dy;
+        } else if (e.shiftKey) {
+          if (Math.abs(dx) >= Math.abs(dy)) dy = 0; else dx = 0;
+        }
+        drag.dx = dx; drag.dy = dy;
+        drag.els.forEach(({ g, t0 }) => g.setAttribute("transform", `translate(${t0.tx + dx} ${t0.ty + dy})${t0.rest}`));
+      }
       return;
     }
     if (drag && drag.fblk) {
       const sv = drag.h.bl.g.ownerSVGElement || sheet(), r = sv.getBoundingClientRect(), mm = (sv.viewBox.baseVal.width || 297) / r.width;
-      drag.ds = Math.round((e.clientX - drag.x0) * mm * 2) / 2;
-      drag.dy = window.MODEL_SHEET && (Math.abs(e.clientY - drag.y0) > 6 || e.shiftKey) ? Math.round((e.clientY - drag.y0) * mm * 2) / 2 : 0;
+      let ds = Math.round((e.clientX - drag.x0) * mm * 2) / 2;
+      let dy = window.MODEL_SHEET ? Math.round((e.clientY - drag.y0) * mm * 2) / 2 : 0;
       if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 3) drag.moved = true;
-      if (drag.moved) drag.h.bl.g.setAttribute("transform", `translate(${drag.t0.tx + drag.ds} ${drag.t0.ty + drag.dy}) scale(${drag.t0.k})`);
+      if (drag.moved) {
+        const al = vpAlign(sv, "elev-" + drag.h.bl.side, drag.t0.tx, drag.t0.ty, drag.t0.k, ds, dy, e.shiftKey, e.altKey);
+        ds = al.dx; dy = window.MODEL_SHEET ? al.dy : 0;
+        drag.ds = ds; drag.dy = dy;
+        drag.h.bl.g.setAttribute("transform", `translate(${drag.t0.tx + ds} ${drag.t0.ty + dy}) scale(${drag.t0.k})`);
+      }
       return;
     }
     if (drag && drag.sext) {   // izvēlētas sienas gala rokturis: velk uz āru = pagarina (brīva siena), māja nemainās
@@ -3326,10 +3371,10 @@
       post({ t: "edit", model: N, sel }); return;
     }
     if (drag.blk) {
-      const d = drag; drag = null; document.body.style.cursor = "";
+      const d = drag; drag = null; document.body.style.cursor = ""; clearVpAlign();
       if (!d.moved) return;
-      let ox = Math.round((d.off0[0] + d.dx) * 2) / 2, oy = Math.round((d.off0[1] + d.dy) * 2) / 2;
-      if (Math.hypot(ox, oy) < 1.5) { ox = 0; oy = 0; }
+      let ox = Math.round((d.off0[0] + d.dx) * 10) / 10, oy = Math.round((d.off0[1] + d.dy) * 10) / 10;
+      if (Math.hypot(ox, oy) < 1.2) { ox = 0; oy = 0; }
       const N = clone(M); N.projekts = N.projekts || {}; N.projekts.blkOff = Object.assign({}, N.projekts.blkOff);
       if (ox === 0 && oy === 0) delete N.projekts.blkOff[d.key];
       else N.projekts.blkOff[d.key] = [ox, oy];
@@ -3337,14 +3382,14 @@
       post({ t: "edit", model: N, sel }); return;
     }
     if (drag.fblk) {
-      const d = drag; drag = null; document.body.style.cursor = "";
+      const d = drag; drag = null; document.body.style.cursor = ""; clearVpAlign();
       if (!d.moved) return;
-      let off = Math.round((d.off0 + d.ds) * 2) / 2; if (Math.abs(off) < 1.5) off = 0;   // pie sākuma vietas pielīp
+      let off = Math.round((d.off0 + d.ds) * 10) / 10; if (Math.abs(off) < 1.2) off = 0;   // pie sākuma vietas pielīp
       const N = clone(M); N.projekts = N.projekts || {}; N.projekts.fasOff = Object.assign({}, N.projekts.fasOff);
       if (off) N.projekts.fasOff[MP() + d.h.bl.side] = off; else delete N.projekts.fasOff[MP() + d.h.bl.side];
       if (!Object.keys(N.projekts.fasOff).length) delete N.projekts.fasOff;
       if (window.MODEL_SHEET) {
-        let oy = Math.round((d.offY0 + (d.dy || 0)) * 2) / 2; if (Math.abs(oy) < 1.5) oy = 0;
+        let oy = Math.round((d.offY0 + (d.dy || 0)) * 10) / 10; if (Math.abs(oy) < 1.2) oy = 0;
         N.projekts.blkOff = Object.assign({}, N.projekts.blkOff);
         if (oy) N.projekts.blkOff["elev-" + d.h.bl.side] = [0, oy]; else delete N.projekts.blkOff["elev-" + d.h.bl.side];
         if (!Object.keys(N.projekts.blkOff).length) delete N.projekts.blkOff;
@@ -5194,6 +5239,81 @@
       tx.textContent = txt;
     });
     return w;
+  }
+
+  function clearVpAlign() {
+    document.querySelectorAll("#mm-vp-align").forEach(e => e.remove());
+  }
+
+  function vpAlign(sv, myKey, tx0, ty0, myK, rawDx, rawDy, shiftKey, altKey) {
+    clearVpAlign();
+    let dx = rawDx, dy = rawDy, lock = null;
+    if (shiftKey) {
+      if (Math.abs(rawDx) >= Math.abs(rawDy)) { dy = 0; lock = "x"; }
+      else { dx = 0; lock = "y"; }
+    }
+    const spanOf = k => (k === "elev-west" || k === "elev-east") ? M.D : M.W;
+    const rowPartner = { "elev-south": "elev-west", "elev-west": "elev-south", "elev-north": "elev-east", "elev-east": "elev-north" };
+    const mySpan = spanOf(myKey);
+    const peers = [];
+    sv.querySelectorAll(':scope > g[data-block]').forEach(g => {
+      const k = g.getAttribute("data-block");
+      if (!k || k === myKey || !/^(plan|loft|elev-)/.test(k)) return;
+      const t = tr(g);
+      if (!t || !t.k) return;
+      peers.push({ key: k, g, tx: t.tx, ty: t.ty, k: t.k, span: spanOf(k) });
+    });
+    const SNAP_MM = 2.8;
+    let snappedAx = false, snappedRow = false;
+    if (!altKey && lock !== "y") {
+      let best = null, bd = SNAP_MM + 0.01;
+      peers.forEach(p => {
+        if (p.span !== mySpan || Math.abs(p.k - myK) > 1e-5) return;
+        const dd = Math.abs((tx0 + dx) - p.tx);
+        if (dd <= SNAP_MM && dd < bd) { bd = dd; best = p; }
+      });
+      if (best) { dx = +(best.tx - tx0).toFixed(2); snappedAx = true; }
+    }
+    if (!altKey && lock !== "x" && /^elev-/.test(myKey)) {
+      const rp = peers.find(p => p.key === rowPartner[myKey]);
+      if (rp && Math.abs((ty0 + dy) - rp.ty) <= SNAP_MM) { dy = +(rp.ty - ty0).toFixed(2); snappedRow = true; }
+      else if (!shiftKey && Math.abs(dy) <= 1.5) dy = 0;
+    }
+    const curTx = tx0 + dx, curTy = ty0 + dy;
+    const axMatches = peers.filter(p => p.span === mySpan && Math.abs(p.k - myK) <= 1e-5 && Math.abs(curTx - p.tx) <= 0.4);
+    const rowMatch = /^elev-/.test(myKey) ? peers.find(p => p.key === rowPartner[myKey] && Math.abs(curTy - p.ty) <= 0.4) : null;
+    if (axMatches.length || rowMatch || lock) {
+      const vb = sv.viewBox && sv.viewBox.baseVal && sv.viewBox.baseVal.width ? sv.viewBox.baseVal : { width: 297, height: 420 };
+      const ov = mk(sv, "g", { id: "mm-vp-align", class: "mm-ov", "data-screen-only": "1", style: "pointer-events:none" });
+      if (axMatches.length) {
+        const x1 = curTx, x2 = curTx + mySpan * myK;
+        const ys = [curTy, ...axMatches.map(p => p.ty)];
+        const yMin = Math.max(11, Math.min(...ys) - 36), yMax = Math.min(vb.height - 11, Math.max(...ys) + (myKey === "plan" || myKey === "loft" ? M.D * myK + 22 : 28));
+        [x1, x2].forEach(x => {
+          mk(ov, "line", { x1: x, y1: yMin, x2: x, y2: yMax, stroke: "#2266d8", "stroke-width": 0.38, "stroke-dasharray": "2.4 1.6" });
+          mk(ov, "circle", { cx: x, cy: curTy, r: 1.05, fill: "#2266d8" });
+        });
+      }
+      if (rowMatch) {
+        const xMin = Math.max(21, Math.min(curTx, rowMatch.tx) - 18), xMax = Math.min(vb.width - 11, Math.max(curTx + mySpan * myK, rowMatch.tx + rowMatch.span * rowMatch.k) + 14);
+        mk(ov, "line", { x1: xMin, y1: curTy, x2: xMax, y2: curTy, stroke: "#2266d8", "stroke-width": 0.35, "stroke-dasharray": "2.4 1.6" });
+      }
+      const parts = [];
+      if (axMatches.length) parts.push("Būvasis vienā līnijā");
+      if (rowMatch && snappedRow) parts.push("Līmenis izlīdzināts");
+      if (lock === "x") parts.push("Pa X asi (Shift)");
+      if (lock === "y") parts.push("Pa Y asi (Shift)");
+      if (parts.length) {
+        const txt = parts.join(" · ");
+        const bw = Math.max(22, txt.length * 1.32 + 4), bh = 4.4;
+        const bx = Math.max(22, Math.min(vb.width - bw - 12, curTx + (mySpan * myK - bw) / 2));
+        const by = Math.max(12, curTy - (/^elev-/.test(myKey) ? 46 : 12));
+        mk(ov, "rect", { x: bx, y: by, width: bw, height: bh, rx: 1, fill: "#2266d8" });
+        const te = mk(ov, "text", { x: bx + bw / 2, y: by + bh / 2, fill: "#fff", "font-size": 2.3, "font-family": "system-ui,sans-serif", "font-weight": 700, "text-anchor": "middle", "dominant-baseline": "central" });
+        te.textContent = txt;
+      }
+    }
+    return { dx, dy, snappedAx, snappedRow, lock };
   }
 
   function drawVizHandles() {
