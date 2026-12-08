@@ -156,7 +156,8 @@
         if (a <= w.v0 + 1 && b > w.v0) w = Object.assign({}, w, { v0: b }); if (b >= w.v1 - 1 && a < w.v1) w = Object.assign({}, w, { v1: a }); }
       if (w.v1 - w.v0 < 1 || (u < w.v0 - 20 || u > w.v1 + 20)) return null;
       const vs = wallSegs(w); if (!vs.some(q => u > q[0] - 20 && u < q[1] + 20)) return null;   // dzēsts posms (spraugu aizpilda telpa): tur sienas nav
-      return w; };
+      const ch = wallChains(linePairs(w.axis, w.lo, w.hi)).find(s => u >= s[0] - 20 && u <= s[1] + 20);
+      return ch ? Object.assign({}, w, { v0: ch[0], v1: ch[1] }) : w; };
     for (const a of R) for (const b of R) {
       if (b[0] - a[2] > 0 && b[0] - a[2] <= 300 && x >= a[2] - 20 && x <= b[0] + 20 && y >= Math.max(a[1], b[1]) && y <= Math.min(a[3], b[3])) { const r = cl({ axis: "x", lo: a[2], hi: b[0], v0: Math.max(a[1], b[1]), v1: Math.min(a[3], b[3]) }); if (r) return r; }
       if (b[1] - a[3] > 0 && b[1] - a[3] <= 300 && y >= a[3] - 20 && y <= b[1] + 20 && x >= Math.max(a[0], b[0]) && x <= Math.min(a[2], b[2])) { const r = cl({ axis: "y", lo: a[3], hi: b[1], v0: Math.max(a[0], b[0]), v1: Math.min(a[2], b[2]) }); if (r) return r; }
@@ -3961,6 +3962,11 @@
     if (beyond) {
       const lim = w.endIdx === 1 ? w.v1 : w.v0;
       if (Math.abs(lim - e0) >= 10) { const r1 = moveWallEnd(N, Object.assign({}, w), e0, lim, mid, wth); if (r1.err && r1.err !== "Šeit nav ko aizpildīt ar sienu.") return r1; }
+      if (N.wallCuts && N.wallCuts.length) {
+        const oc = X ? "v" : "h", ea = Math.min(lim, uRaw), eb = Math.max(lim, uRaw);
+        N.wallCuts = N.wallCuts.filter(c => c[0] !== oc || Math.abs(c[1] - cc) > 3 || c[3] <= ea + 1 || c[2] >= eb - 1);
+        if (!N.wallCuts.length) delete N.wallCuts;
+      }
       PMIN = 50; try { return addPartitionAcross(N, X, cc, lim, uRaw, wth); } finally { PMIN = 600; }   // pagarinot siena var būt īsa
     }
     if (Math.abs(u - e0) < 10) return { err: "Nav ko mainīt." };
