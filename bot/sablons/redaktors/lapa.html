@@ -3683,7 +3683,20 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         if ((model.dimOff || []).length) { const b3 = document.createElement("button"); b3.type = "button"; b3.textContent = "Atjaunot mēru ķēdes (" + model.dimOff.length + ")"; b3.title = "Dzēšgumija nodzēš plāna mēru ķēdi ar klikšķi uz tās; šeit tās var atjaunot"; b3.onclick = () => { const N = clone(model); delete N.dimOff; commit(N); }; row.appendChild(b3); }
         gs.appendChild(row);
       }
-      gs.appendChild(field("Jumta slīpums, °", J.pitch || 30, (n, v) => { n.jumts = n.jumts || {}; n.jumts.pitch = Math.max(10, Math.min(55, Math.round(v))); roofFix(n); }));
+      gs.appendChild(field("Jumta slīpums, °", J.pitch || 30, (n, v) => {
+        n.jumts = n.jumts || {};
+        const mo = monoNums(n);
+        if (mo) {
+          const deg = Math.max(1, Math.min(55, Math.round(v * 10) / 10));
+          const lo = mo.lo, dz = mo.par ? mo.dz : 0;
+          n.jumts.h_zema = lo;
+          n.jumts.h_augsta = Math.max(lo + dz + 100, lo + dz + Math.round(mo.run * Math.tan(deg * Math.PI / 180)));
+          n.jumts.pitch = deg;
+        } else {
+          n.jumts.pitch = Math.max(10, Math.min(55, Math.round(v)));
+        }
+        roofFix(n);
+      }));
       if (roofPolyOf(model).length === 6) {   // L jumts: auto, ja kontūra no diviem blokiem; spārna kore kopīga vai ar savu slīpumu
         const LO = roofLOn(model), R = LO ? roofL(model) : null;
         gs.appendChild(field("Jumts L formas mājai", J.L === true ? "1" : J.L === false ? "0" : "", (n, v) => { n.jumts = n.jumts || {}; if (v === "1") n.jumts.L = true; else if (v === "0") n.jumts.L = false; else delete n.jumts.L; }, { "": "Automātiski (" + (LO ? "L jumts" : "viens jumts") + ")", "1": "L jumts ar ieleju", "0": "Viens jumts pār visu gabarītu" }));
