@@ -7,7 +7,7 @@
   const clone = o => JSON.parse(JSON.stringify(o));
   const r10 = v => Math.round(v / 10) * 10;
   const T = Math.min(...M.rooms.flatMap(r => r.r.map(q => q[0])));   // ārsienas biezums
-  const SNAP = 60, MINR = 600, GWB = ED.gwBase || 0;                                       // mēbele pielīp sienai tuvāk par 150 mm; telpa ne šaurāka par 600 mm
+  const SNAP = 60, MIN_ROOM_WIDTH_MM = 600, MINR = MIN_ROOM_WIDTH_MM, GWB = ED.gwBase || 0;      // mēbele pielīp sienai tuvāk par 150 mm; telpa ne šaurāka par MIN_ROOM_WIDTH_MM
   let sel = ED.sel || null, drag = null, clip = ED.clip || null, pick = ED.pick || null, pickMode = !!(ED.pick && ED.pickOn), loftGhost = !!ED.loftGhost, karGhost = !!ED.karGhost, karData = ED.karData || null, lvlAll = !!ED.lvlAll;   // loftGhost: 1. stāva starpsienas mansardā; karGhost: 1. stāva karkass (statņi, kastes, ailu pielipšana)
   { const st = document.createElement("style"); st.textContent = "body{-webkit-user-select:none;user-select:none;touch-action:none}"; document.head.appendChild(st); }
 
@@ -1798,7 +1798,22 @@
       if (al && (!sn || Math.abs(al.e) <= Math.abs(sn.df))) { q = +(q + al.e).toFixed(1); d.wd = q; d.snapLine = [ax === "x" ? "y" : "x", al.at]; return moveWall(w, q); }
       if (sn) q = +(q + sn.df).toFixed(1);
       d.wd = q; d.snapLine = sn ? [ax === "x" ? "y" : "x", sn.at] : null;
-      return moveWall(w.ext ? Object.assign({}, w, { world: true }) : w, q);
+      const wArg = w.ext ? Object.assign({}, w, { world: true }) : w;
+      d.clamped = false;
+      let res = moveWall(wArg, q);
+      if (!res && q) {
+        let lo = 0, hi = Math.abs(q), best = null, bestD = 0;
+        const sg = Math.sign(q);
+        for (let i = 0; i < 16; i++) {
+          const mid = +((lo + hi) / 2).toFixed(1);
+          if (!mid) { lo = mid; continue; }
+          const cand = moveWall(wArg, sg * mid);
+          if (cand) { best = cand; bestD = sg * mid; lo = mid; }
+          else hi = mid;
+        }
+        if (best) { d.wd = bestD; d.clamped = true; res = best; }
+      }
+      return res;
     }
     const N = clone(M);
     if (d.h.bl.type === "plan") {
@@ -2189,7 +2204,7 @@
       const w = it.w, dd = d.wd != null ? d.wd : r10(d.zone === "wx" ? d.dx : d.dy), X = w.axis === "x";
       const b = X ? [w.lo + dd, 0, w.hi + dd, M.D] : [0, w.lo + dd, M.W, w.hi + dd];
       rect(g, b, true, k);
-      label(g, X ? b[2] + 1.5 / k : b[0] + 1.5 / k, X ? M.D / 2 : b[1] - 1.5 / k, (dd > 0 ? "+" : "") + dd + " mm" + (N ? "" : "  · par šauru"), k);
+      label(g, X ? b[2] + 1.5 / k : b[0] + 1.5 / k, X ? M.D / 2 : b[1] - 1.5 / k, (dd > 0 ? "+" : "") + dd + " mm" + (N ? (d.clamped ? "  · par šauru (min " + MIN_ROOM_WIDTH_MM + " mm)" : "") : "  · par šauru"), k);
       return;
     }
     if (!N) return;
