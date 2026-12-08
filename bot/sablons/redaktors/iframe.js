@@ -2205,7 +2205,7 @@
       const w = it.w, dd = d.wd != null ? d.wd : r10(d.zone === "wx" ? d.dx : d.dy), X = w.axis === "x";
       const b = X ? [w.lo + dd, 0, w.hi + dd, M.D] : [0, w.lo + dd, M.W, w.hi + dd];
       rect(g, b, true, k);
-      label(g, X ? b[2] + 1.5 / k : b[0] + 1.5 / k, X ? M.D / 2 : b[1] - 1.5 / k, (dd > 0 ? "+" : "") + dd + " mm" + (N ? (d.clamped ? "  · par šauru (min " + MIN_ROOM_WIDTH_MM + " mm)" : "") : "  · par šauru"), k);
+      label(g, X ? b[2] + 1.5 / k : b[0] + 1.5 / k, X ? M.D / 2 : b[1] - 1.5 / k, (dd > 0 ? "+" : "") + dd + " mm" + (N ? (d.clamped ? "  · par šauru (min " + MIN_ROOM_WIDTH_MM + " mm)" : "") : "  · nevar pārbīdīt"), k);
       return;
     }
     if (!N) return;
@@ -3963,9 +3963,16 @@
       const lim = w.endIdx === 1 ? w.v1 : w.v0;
       if (Math.abs(lim - e0) >= 10) { const r1 = moveWallEnd(N, Object.assign({}, w), e0, lim, mid, wth); if (r1.err && r1.err !== "Šeit nav ko aizpildīt ar sienu.") return r1; }
       if (N.wallCuts && N.wallCuts.length) {
-        const oc = X ? "v" : "h", ea = Math.min(lim, uRaw), eb = Math.max(lim, uRaw);
-        N.wallCuts = N.wallCuts.filter(c => c[0] !== oc || Math.abs(c[1] - cc) > 3 || c[3] <= ea + 1 || c[2] >= eb - 1);
-        if (!N.wallCuts.length) delete N.wallCuts;
+        const oc = X ? "v" : "h", ea = Math.min(lim, uRaw), eb = Math.max(lim, uRaw), next = [];
+        let ch = 0;
+        N.wallCuts.forEach(c => {
+          if (c[0] !== oc || Math.abs(c[1] - cc) > 3 || c[3] <= ea + 1 || c[2] >= eb - 1) { next.push(c); return; }
+          ch++;
+          if (ea - c[2] > 1) next.push([c[0], c[1], c[2], +ea.toFixed(1)]);
+          if (c[3] - eb > 1) next.push([c[0], c[1], +eb.toFixed(1), c[3]]);
+        });
+        if (next.length) N.wallCuts = next; else delete N.wallCuts;
+        if (ch) return { N };
       }
       PMIN = 50; try { return addPartitionAcross(N, X, cc, lim, uRaw, wth); } finally { PMIN = 600; }   // pagarinot siena var būt īsa
     }
