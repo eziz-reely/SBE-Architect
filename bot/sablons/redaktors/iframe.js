@@ -1576,27 +1576,32 @@
   }
 
   // ---- walls: move every coordinate that lies in the wall, and the rooms on both sides stretch with it ----
-  function mapModel(N, axis, f) {
+  function mapModel(N, axis, f, span) {
     const X = axis === "x", one = (o, k) => { if (o && typeof o[k] === "number") o[k] = +f(o[k]).toFixed(1); };
-    const rr = q => { const a = X ? 0 : 1, s = X ? 2 : 3, v0 = f(q[a]), v1 = f(q[a] + q[s]); q[a] = +v0.toFixed(1); q[s] = +(v1 - v0).toFixed(1); };
+    const inS = (u0, u1) => !span || (u1 > span.v0 + 1 && u0 < span.v1 - 1);
+    const rr = q => {
+      if (!inS(X ? q[1] : q[0], X ? q[1] + q[3] : q[0] + q[2])) return;
+      const a = X ? 0 : 1, s = X ? 2 : 3, v0 = f(q[a]), v1 = f(q[a] + q[s]); q[a] = +v0.toFixed(1); q[s] = +(v1 - v0).toFixed(1);
+    };
     const furn = fl => (fl || []).forEach(F => {
-      if (F[0] === "_rot") { F[X ? 2 : 3] = +f(F[X ? 2 : 3]).toFixed(1); furn([F[4]]); return; }
+      if (F[0] === "_rot") { if (!span || (F[X ? 3 : 2] >= span.v0 - 1 && F[X ? 3 : 2] <= span.v1 + 1)) F[X ? 2 : 3] = +f(F[X ? 2 : 3]).toFixed(1); furn([F[4]]); return; }
+      if (span && (F[X ? 2 : 1] < span.v0 - 1 || F[X ? 2 : 1] > span.v1 + 1)) return;
       F[X ? 1 : 2] = +f(F[X ? 1 : 2]).toFixed(1);
       if (F[0] === "Ln") F[X ? 3 : 4] = +f(F[X ? 3 : 4]).toFixed(1);
     });
     const level = L => {
       if (!L) return;
       (L.rooms || []).forEach(rm => rm.r.forEach(rr));
-      (L.doors || []).forEach(d => one(d, X ? "x" : "y"));
-      (L.windows || []).forEach(w => one(w, X ? "x" : "y"));
+      (L.doors || []).forEach(d => { const u = d[X ? "y" : "x"]; if (inS(u, u + (d.o === (X ? "v" : "h") ? (d.w || 0) : 0))) one(d, X ? "x" : "y"); });
+      (L.windows || []).forEach(w => { const u = w[X ? "y" : "x"]; if (inS(u, u + (w.o === (X ? "v" : "h") ? (w.len || 0) : 0))) one(w, X ? "x" : "y"); });
       furn(L.furniture);
-      if (L.levelAt) L.levelAt[X ? 0 : 1] = +f(L.levelAt[X ? 0 : 1]).toFixed(1);
+      if (L.levelAt && !span) L.levelAt[X ? 0 : 1] = +f(L.levelAt[X ? 0 : 1]).toFixed(1);
     };
     level(N); level(N.loft);
-    if (N.axes && N.axes[axis]) N.axes[axis].forEach(a => { a[0] = +f(a[0]).toFixed(1); });
-    (N.innerDims || []).forEach(d => { if (d[0] !== axis) d[1] = +f(d[1]).toFixed(1); });
-    (N.wallCuts || []).forEach(c => { if ((c[0] === "v") === X) c[1] = +f(c[1]).toFixed(1); else { c[2] = +f(c[2]).toFixed(1); c[3] = +f(c[3]).toFixed(1); } });
-    if (!X) (N.gableWins || []).forEach(g => { g.u0 = +f(g.u0).toFixed(1); g.u1 = +f(g.u1).toFixed(1); });
+    if (!span && N.axes && N.axes[axis]) N.axes[axis].forEach(a => { a[0] = +f(a[0]).toFixed(1); });
+    if (!span) (N.innerDims || []).forEach(d => { if (d[0] !== axis) d[1] = +f(d[1]).toFixed(1); });
+    (N.wallCuts || []).forEach(c => { if ((c[0] === "v") === X) { if (inS(c[2], c[3])) c[1] = +f(c[1]).toFixed(1); } else if (!span) { c[2] = +f(c[2]).toFixed(1); c[3] = +f(c[3]).toFixed(1); } });
+    if (!X && !span) (N.gableWins || []).forEach(g => { g.u0 = +f(g.u0).toFixed(1); g.u1 = +f(g.u1).toFixed(1); });
   }
   function stamps(N0, N) {   // room names follow their room's centre
     [[N0, N], [N0.loft, N.loft]].forEach(([A, B]) => {
@@ -1634,7 +1639,8 @@
     // izsaucēji jau noapaļo; pielipinot citai sienai jāpaliek precīzi
     const N = clone(M), X = w.axis === "x", inW = v => v >= w.lo - 1 && v <= w.hi + 1, origin = w.lo <= 0;
     const f = origin ? (v => (inW(v) ? v : v - d)) : (v => (inW(v) ? v + d : v));
-    mapModel(N, w.axis, f);
+    const span = !w.ext && w.v0 != null && w.v1 != null ? { v0: w.v0, v1: w.v1 } : null;
+    mapModel(N, w.axis, f, span);
     const key = X ? "W" : "D", old = N[key];
     N[key] = +(origin ? old - d : (w.hi >= old - 1 ? old + d : old)).toFixed(1);
     if (w.ext) {   // ārsiena: mājas kontūra (poly), lievenis, terases un brīvie stabi seko sienai (agrāk kontūra tika atmesta un ārtelpas palika vietā)
@@ -3043,7 +3049,8 @@
     const w = sel.w; if (!w || w.ext || w.free != null || !(t >= 50 && t <= 600)) return;
     const lo = w.lo, hi = w.hi, c = (lo + hi) / 2, nl = +(c - t / 2).toFixed(1), nh = +(c + t / 2).toFixed(1); if (Math.abs((hi - lo) - t) < 1) return;
     const N = clone(M), f = v => v <= lo - 1 || v >= hi + 1 ? v : v < lo + 1 ? nl : v > hi - 1 ? nh : nl + (v - lo) / (hi - lo) * (nh - nl);
-    mapModel(N, w.axis, f);
+    const span = !w.ext && w.v0 != null && w.v1 != null ? { v0: w.v0, v1: w.v1 } : null;
+    mapModel(N, w.axis, f, span);
     [N, N.loft].forEach(L => L && (L.doors || []).forEach(d => { const k = w.axis === "x" ? "x" : "y"; if (d.o === (w.axis === "x" ? "v" : "h") && Math.abs(d[k] - nl) < 1) d.th = t; }));
     const bad = roomsTooNarrow(N, M);
     if (bad) { post({ t: "hint", text: "Tā nevar: kāda telpa kļūtu šaurāka par 600 mm." }); return; }
