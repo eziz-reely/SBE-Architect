@@ -991,14 +991,15 @@ function elevation(parent, v, side, opt = { levels: true }) {
     const r = el("rect", { x: x - w / 2, y: -z - H / 2, width: w, height: H, rx: 14, fill: "#fff", stroke: C.ink, "stroke-width": 5 }, g);
     g.insertBefore(r, tx);
   };
-  v.windows.forEach((w, i) => {
+  const gwMark = MKS ? `L-${MKS.types.filter(r => r.mark[0] === "L").length + 1}` : "";   // frontona logi specifikācijā ir viens kopīgs tips aiz parastajiem
+  v.windows.concat((v.loft && v.loft.windows || []).filter(w => w.o === "h")).forEach((w, i) => {
     const onSide = winSide(v, w) === side;
     if (!onSide) return;
     const a = w.o === "h" ? w.x : w.y, u0 = Math.min(map(a), map(a + w.len)), u1 = Math.max(map(a), map(a + w.len));
     win(u0, u1, w.sill ?? 0, w.head ?? 2100, panesOut(v, w), w.casing ?? (window.AR && window.AR.win && window.AR.win.casing) ?? 0);
-    if (MKS && MKS.win[i]) mkQ.push([MKS.win[i], (u0 + u1) / 2, ((w.sill ?? 0) + (w.head ?? 2100)) / 2]);
+    if (i < v.windows.length && MKS && MKS.win[i]) mkQ.push([MKS.win[i], (u0 + u1) / 2, ((w.sill ?? 0) + (w.head ?? 2100)) / 2]);
+    else if (i >= v.windows.length && gwMark) mkQ.push([gwMark, (u0 + u1) / 2, ((w.sill ?? 0) + (w.head ?? 2100)) / 2]);
   });
-  const gwMark = MKS ? `L-${MKS.types.filter(r => r.mark[0] === "L").length + 1}` : "";   // frontona logi specifikācijā ir viens kopīgs tips aiz parastajiem
   // fixed clerestory windows in the gable, top edge parallel to the roof
   (v.gableWins || []).filter(gw => gw.side === side).forEach(gw => {
     const u0w = map(gw.u0), u1w = map(gw.u1), b0 = Math.min(u0w, u1w), b1 = Math.max(u0w, u1w);
