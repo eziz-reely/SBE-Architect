@@ -4941,6 +4941,13 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
           return b; })()
       );
       g.append(gDim, gSash, gTrim, gStyle);
+      if (sel.lv === "loft") {
+        const s0 = it.sill ?? 0, base = gwBase(model), u0 = it[key], u1 = u0 + it.len;
+        const w1 = (model.windows || []).find(w => w.side === it.side && (w.o === "h" ? w.x : w.y) < u1 && (w.o === "h" ? w.x : w.y) + w.len > u0);
+        const nt = document.createElement("p"); nt.className = "note full";
+        nt.textContent = `No zemes (±0,000): ${Math.round(s0)} mm · Virs mansarda paneļa: ${Math.round(s0 - base)} mm` + (w1 ? ` · Starpība līdz 1. stāva logam: ${Math.round(s0 - (w1.head ?? 2100))} mm` : "");
+        g.append(nt);
+      }
     } else if (sel.k === "gw") {
       h.textContent = it.win ? "Mansarda logs" : "Slīpais logs"; sub.textContent = `${SIDE[it.side]} gala fasāde` + (it.win ? "" : " · seko jumtam");
       const oldG = it;
@@ -4967,6 +4974,13 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
           (n, v) => { const w = S(n); delete w.casing; delete w.casingAll; if (v === "0") w.casing = 0; if (v === "all") w.casingAll = true; })
       ];
       g.append(pGrp(...dimNodes), pGrp(...trimNodes));
+      {
+        const s0 = it.z0 ?? 0, base = gwBase(model);
+        const w1 = (model.windows || []).find(w => w.side === it.side && (w.o === "h" ? w.x : w.y) < it.u1 && (w.o === "h" ? w.x : w.y) + w.len > it.u0);
+        const nt = document.createElement("p"); nt.className = "note full";
+        nt.textContent = `No zemes (±0,000): ${Math.round(s0)} mm · Virs mansarda paneļa: ${Math.round(s0 - base)} mm` + (w1 ? ` · Starpība līdz 1. stāva logam: ${Math.round(s0 - (w1.head ?? 2100))} mm` : "");
+        g.append(nt);
+      }
       if (it.z0 < gwBase(model)) { const wn = document.createElement("p"); wn.className = "note full"; wn.style.color = "#c92a2a"; wn.textContent = `⚠ Logs iet zem mansarda paneļa augšas (${gwBase(model)} mm). Pārbaudi konstrukciju.`; g.append(wn); }
     } else if (sel.k === "door") {
       h.textContent = doorOuter(model, it) ? "Ārdurvis" : "Durvis"; sub.textContent = where;

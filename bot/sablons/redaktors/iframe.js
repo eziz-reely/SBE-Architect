@@ -659,6 +659,17 @@
     const line = (gd, col, w, dash, op) => { const [a, b] = guideEnds(gd); mk(g, "line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: col, "stroke-width": w * u, "stroke-opacity": op || 1, "clip-path": "url(#mmGdClip)", ...(dash ? { "stroke-dasharray": dash.map(v => v * u).join(" ") } : {}) }); };
     GUIDES().forEach((gd, i) => { const on = sel && sel.k === "guide" && sel.i === i; if (drag && drag.gi === i) return; line(gd, on ? ACC : GC, on ? 1.5 : 1, null, on ? 1 : .75); });
     if (extra) { line(extra, GC, 1, [5, 4]); if (extra.hit) mk(g, "circle", { cx: extra.hp[0], cy: extra.hp[1], r: 3.5 * u, fill: "#fff", stroke: GC, "stroke-width": 1.5 * u }); }
+    document.querySelectorAll("g.mm-ov .gd-win").forEach(x => x.remove());
+    if (place && (place.t === "win" || place.t === "gwin") && M.windows && M.windows.length) {
+      for (const bl of blocks()) {
+        if (bl.lv !== "loft" || !bl.plan) continue;
+        const o = overlay(bl.g), k = ek(bl), gg = mk(o, "g", { class: "gd-win", "pointer-events": "none" });
+        M.windows.forEach(w => {
+          const hz = w.o === "h";
+          mk(gg, "rect", { x: w.x, y: w.y, width: hz ? w.len : T, height: hz ? T : w.len, fill: "rgba(34,102,216,0.14)", stroke: ACC, "stroke-width": 1.2 / k, "stroke-dasharray": `${4 / k} ${3 / k}` });
+        });
+      }
+    }
   }
   // 1. stāva starpsienas (sprauga 80..260 mm starp telpām + brīvās sienas): Ghost režīmam, mansarda paneļa pielipšanai un palīglīnijām
   function mainPartWalls(X = M) {
@@ -5100,7 +5111,14 @@
         }
         if (!w.ext) return { miss: "Logu var ielikt tikai ārsienā." };
         const side = sideOfWall(w), a = w.axis === "x" ? p[1] : p[0];
-        if (bl.lv === "loft") { if (side === "east" || side === "west") return { N, sel: newGableWin(N, side, a, null, P.t === "gwin") }; return { miss: "Mansardā logu var ielikt gala sienā." }; }
+        if (bl.lv === "loft") {
+          if (side === "east" || side === "west") return { N, sel: newGableWin(N, side, a, null, P.t === "gwin") };
+          if (P.t === "gwin") return { miss: "Slīpo logu var ielikt tikai gala sienā." };
+          const len = 1000, at = Math.max(T, Math.min(N.W - T - len, r10(a - len / 2))), z0 = GWB || 2500;
+          N.loft = N.loft || {}; N.loft.windows = N.loft.windows || [];
+          N.loft.windows.push({ len, sill: z0, head: z0 + 550, kind: "hopper", o: "h", side, x: at, y: side === "north" ? 0 : N.D - T });
+          return { N, sel: { k: "win", i: N.loft.windows.length - 1, lv: "loft" } };
+        }
         if (P.t === "gwin") return { miss: "Slīpo logu ieliec gala fasādē virs dzegas." };
         return { N, sel: newWin(N, side, a, null) };
       } else {
