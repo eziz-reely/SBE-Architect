@@ -226,6 +226,12 @@
         const a = w.o === "h" ? w.x : w.y, u0 = Math.min(mapU(s, a), mapU(s, a + w.len)), u1 = Math.max(mapU(s, a), mapU(s, a + w.len));
         out.push({ k: "win", i, lv: "main", b: [u0, -(w.head ?? 2100), u1, -(w.sill ?? 0)], pad: 60, side: s });
       });
+      (X.loft && X.loft.windows || []).forEach((w, i) => {
+        if ((X.gableWins || []).some(gw => gwMatch(gw, w))) return;
+        if (wSide(X, w) !== s) return;
+        const a = w.o === "h" ? w.x : w.y, u0 = Math.min(mapU(s, a), mapU(s, a + w.len)), u1 = Math.max(mapU(s, a), mapU(s, a + w.len));
+        out.push({ k: "win", i, lv: "loft", b: [u0, -(w.head ?? 2100), u1, -(w.sill ?? 0)], pad: 60, side: s });
+      });
       (X.decor || []).forEach((d, i) => {   // [TRE] fasādes elementi
         if (d.side !== s || !d.pts) return;
         const us = d.pts.map(q => mapU(s, q[0])), zs = d.pts.map(q => q[1]);
@@ -1496,7 +1502,7 @@
   // mēra gals pielīp: sienu virsmām, ārsienu ārmalai, logu un durvju malām, asīm; citur solis 10 mm
   function snapPts(l, axis) {
     const X = axis === "x", L = lv(l), c = rects(l).flatMap(q => (X ? [q[0], q[2]] : [q[1], q[3]]));
-    if (l === "loft") { rects("main").forEach(q => c.push(...(X ? [q[0], q[2]] : [q[1], q[3]]))); mainPartWalls().forEach(w => { if (w.axis === axis) c.push(w.lo, w.mid, w.hi); }); }   // mansards pielīp 1. stāva starpsienu malām un asīm
+    if (l === "loft") { rects("main").forEach(q => c.push(...(X ? [q[0], q[2]] : [q[1], q[3]]))); mainPartWalls().forEach(w => { if (w.axis === axis) c.push(w.lo, w.mid, w.hi); }); (M.windows || []).forEach(w => { if ((w.o === "h") === X) c.push(X ? w.x : w.y, (X ? w.x : w.y) + w.len); }); }   // mansards pielīp 1. stāva starpsienu malām, asīm un logiem
     c.push(0, X ? M.W : M.D);
     (M.poly || []).forEach(q => c.push(X ? q[0] : q[1]));   // mājas kontūras (L, T formas) ārsienu malas
     (M.posts || []).forEach(q => c.push(X ? q.x : q.y, X ? q.x + q.w : q.y + q.d));   // stabu malas
@@ -1922,9 +1928,26 @@
       }
       const o = it.k === "win" ? L.windows[it.i] : L.doors[it.i], lk = it.k === "win" ? "len" : "w", len = o[lk];
       const key = o.o === "h" ? "x" : "y", lim = o.o === "h" ? M.W : M.D, dd = o.o === "h" ? dx : dy, q = r10(dd), mn = it.k === "win" ? 300 : 600;
-      if (z === "l" || z === "t") { const a = Math.max(T, Math.min(o[key] + len - mn, o[key] + q)); o[lk] = +(o[key] + len - a).toFixed(1); o[key] = a; }
-      else if (z === "r" || z === "b") o[lk] = Math.max(mn, Math.min(lim - T - o[key], len + q));
-      else {
+      const loftWinSnap = (vals, rad) => {   // mansarda logu pielipšana 1. stāva logu malām un vidum (Ghost režīmā vai mansardā)
+        if (it.k !== "win" || it.lv !== "loft" || d.alt || d.nudge) return null;
+        const sd = wSide(M, o), tg = [];
+        (M.windows || []).forEach(w => { if (w.o !== o.o || wSide(M, w) !== sd) return; const a0 = o.o === "h" ? w.x : w.y; tg.push(a0, a0 + w.len, a0 + w.len / 2); });
+        let best = null;
+        vals.forEach(v => tg.forEach(t => { const df = t - v; if (Math.abs(df) <= rad && (!best || Math.abs(df) < Math.abs(best.df))) best = { df, t }; }));
+        return best;
+      };
+      d.snapLine = null; d.karSnap = null;
+      if (z === "l" || z === "t") {
+        let a = Math.max(T, Math.min(o[key] + len - mn, o[key] + q));
+        const ls = loftWinSnap([a], Math.min(100, pxmm(it.lv, 8, 100)));
+        if (ls) { a = Math.max(T, Math.min(o[key] + len - mn, +(a + ls.df).toFixed(1))); d.snapLine = [o.o === "h" ? "y" : "x", ls.t]; }
+        o[lk] = +(o[key] + len - a).toFixed(1); o[key] = a;
+      } else if (z === "r" || z === "b") {
+        let nl = Math.max(mn, Math.min(lim - T - o[key], len + q));
+        const ls = loftWinSnap([o[key] + nl], Math.min(100, pxmm(it.lv, 8, 100)));
+        if (ls) { nl = Math.max(mn, Math.min(lim - T - o[key], +(nl + ls.df).toFixed(1))); d.snapLine = [o.o === "h" ? "y" : "x", ls.t]; }
+        o[lk] = nl;
+      } else {
         const DR = it.k === "door", th0 = DR ? (+o.th || T) : T, H0 = o.o === "h", cw = H0 ? [o.x + len / 2, o.y + th0 / 2] : [o.x + th0 / 2, o.y + len / 2], wOn = DR ? wallAt(it.lv, cw) : null;
         if (it.lv !== "loft" && (DR ? !!(wOn && wOn.ext && wOn.free == null) : !(o.parts && o.parts.length))) {   // [WM] logs / ārdurvis pāriet uz citu ārsienu (vertikāla ↔ horizontāla), ja pele aiziet līdz tai (kā ArchiCAD)
           const H = H0, c0 = cw, pp = [c0[0] + dx, c0[1] + dy];
@@ -1944,12 +1967,13 @@
           }
         }
         let v = o[key] + q; v = Math.max(T, Math.min(lim - T - len, v));
-        d.snapLine = null; d.karSnap = null;
         if (karGhost && it.lv === "main" && !d.alt && !d.nudge) {   // Karkasa Ghost: durvju / loga aila pielīp pie kastes vai statņa
           const ks = karSnapOpening(o, v, len, lim, it.k === "win" ? T : o.th);
           if (ks) { v = ks.v; d.snapLine = [o.o === "h" ? "y" : "x", ks.lineAt]; d.karSnap = ks.lbl; }
         }
-        if (!d.karSnap && !d.alt && !d.shift && !d.nudge) {   // logs / durvis pielīp telpas sienas vidum (ar Alt vai Shift neliek)
+        const ls = loftWinSnap([v, v + len, v + len / 2], Math.min(100, pxmm(it.lv, 8, 100)));
+        if (ls) { v = Math.max(T, Math.min(lim - T - len, +(v + ls.df).toFixed(1))); d.snapLine = [o.o === "h" ? "y" : "x", ls.t]; }
+        if (!d.karSnap && !d.snapLine && !d.alt && !d.shift && !d.nudge) {   // logs / durvis pielīp telpas sienas vidum (ar Alt vai Shift neliek)
           const c = v + len / 2, cs = wallCenters(it.lv, o, it.k === "win" ? T : o.th), best = cs.sort((a, b2) => Math.abs(a - c) - Math.abs(b2 - c))[0];
           if (best != null && Math.abs(best - c) < Math.min(60, pxmm(it.lv, 7, 60))) { v = Math.max(T, Math.min(lim - T - len, +(best - len / 2).toFixed(1))); d.snapLine = [o.o === "h" ? "y" : "x", best]; }   // pielipšana tikai tuvu (≈7 px, max 60 mm), nevis 220 mm
         }
@@ -2001,7 +2025,7 @@
       const a0 = Math.min(mapU(s, u0), mapU(s, u1)), a1 = Math.max(mapU(s, u0), mapU(s, u1));
       q[ak] = +a0.toFixed(1); q[lk] = +(a1 - a0).toFixed(1); return N;
     }
-    const isG = it.k === "gw", o = isG ? N.gableWins[it.i] : N.windows[it.i];
+    const isG = it.k === "gw", o = isG ? N.gableWins[it.i] : lv(it.lv, N).windows[it.i];
     let [u0, u1] = [it.b[0], it.b[2]];
     const q = r10(du);   // solis 10 mm; nekustinātā mala paliek, kur bija
     if (z === "move") { u0 += q; u1 += q; } else if (z === "l") u0 = Math.min(u0 + q, u1 - 300); else if (z === "r") u1 = Math.max(u1 + q, u0 + 300);
@@ -2047,6 +2071,15 @@
       o.u0 = a0; o.u1 = a1;
       syncGw(N, it.i);
     } else {
+      if (it.lv === "loft" && !d.alt && !d.nudge) {   // mansarda logs fasādē pielīp 1. stāva logu malām un vidum
+        const tg = [];
+        (M.windows || []).forEach(w => { if (wSide(M, w) !== s) return; const a = w.o === "h" ? w.x : w.y, q0 = Math.min(mapU(s, a), mapU(s, a + w.len)), q1 = Math.max(mapU(s, a), mapU(s, a + w.len)); tg.push(q0, q1, (q0 + q1) / 2); });
+        const m0 = d.h.bl.g.getScreenCTM(), rr = m0 && m0.a ? Math.min(150, 7 / Math.abs(m0.a)) : 60;
+        const pick = vals => { let bd = null; vals.forEach(v => tg.forEach(t => { const e2 = t - v; if (Math.abs(e2) <= rr && (bd == null || Math.abs(e2) < Math.abs(bd))) bd = e2; })); return bd; };
+        if (z === "l") { const e2 = pick([u0]); if (e2 != null) u0 += e2; }
+        else if (z === "r") { const e2 = pick([u1]); if (e2 != null) u1 += e2; }
+        else if (z === "move") { const e2 = pick([u0, u1, (u0 + u1) / 2]); if (e2 != null) { u0 += e2; u1 += e2; } }
+      }
       const a0 = Math.min(mapU(s, u0), mapU(s, u1)), a1 = Math.max(mapU(s, u0), mapU(s, u1));
       if (o.o === "h") o.x = a0; else o.y = a0; o.len = a1 - a0;
       if (o.parts && o.parts.length === 2) o.parts[1].len = Math.max(200, o.len - o.parts[0].len);
@@ -2054,6 +2087,7 @@
       if (z === "move" && sill > 0) { o.sill = Math.max(0, sill + r10(dz)); o.head = o.sill + (head - sill); }
       if (z === "t") o.head = Math.max(sill + 300, head + r10(dz));
       if (z === "b") o.sill = Math.max(0, Math.min(head - 300, sill + r10(dz)));
+      if (it.lv === "loft") syncLoftWin(N, it.i);
     }
     return N;
   }
@@ -3265,7 +3299,7 @@
         const b0 = drag.els[0], mK = b0 && /scale\(([-\d.e]+)/.exec(b0.t0.rest || ""), k0 = mK ? +mK[1] : 0;
         if (sv && (drag.key === "plan" || drag.key === "loft") && k0 > 0) {
           const al = vpAlign(sv, drag.key, b0.t0.tx, b0.t0.ty, k0, dx, dy, e.shiftKey, e.altKey);
-          dx = al.dx; dy = al.dy;
+          dx = al.dx; dy = al.dy; drag.snappedAx = al.snappedAx; drag.snappedRow = al.snappedRow;
         } else if (e.shiftKey) {
           if (Math.abs(dx) >= Math.abs(dy)) dy = 0; else dx = 0;
         }
@@ -3282,6 +3316,7 @@
       if (drag.moved) {
         const al = vpAlign(sv, "elev-" + drag.h.bl.side, drag.t0.tx, drag.t0.ty, drag.t0.k, ds, dy, e.shiftKey, e.altKey);
         ds = al.dx; dy = window.MODEL_SHEET ? al.dy : 0;
+        drag.snappedAx = al.snappedAx; drag.snappedRow = al.snappedRow;
         drag.ds = ds; drag.dy = dy;
         drag.h.bl.g.setAttribute("transform", `translate(${drag.t0.tx + ds} ${drag.t0.ty + dy}) scale(${drag.t0.k})`);
       }
@@ -3412,8 +3447,8 @@
     if (drag.blk) {
       const d = drag; drag = null; document.body.style.cursor = ""; clearVpAlign();
       if (!d.moved) return;
-      let ox = Math.round((d.off0[0] + d.dx) * 10) / 10, oy = Math.round((d.off0[1] + d.dy) * 10) / 10;
-      if (Math.hypot(ox, oy) < 1.2) { ox = 0; oy = 0; }
+      let ox = Math.round((d.off0[0] + d.dx) * 100) / 100, oy = Math.round((d.off0[1] + d.dy) * 100) / 100;
+      if (!d.snappedAx && !d.snappedRow && Math.hypot(ox, oy) < 0.3) { ox = 0; oy = 0; }
       const N = clone(M); N.projekts = N.projekts || {}; N.projekts.blkOff = Object.assign({}, N.projekts.blkOff);
       if (ox === 0 && oy === 0) delete N.projekts.blkOff[d.key];
       else N.projekts.blkOff[d.key] = [ox, oy];
@@ -3423,12 +3458,12 @@
     if (drag.fblk) {
       const d = drag; drag = null; document.body.style.cursor = ""; clearVpAlign();
       if (!d.moved) return;
-      let off = Math.round((d.off0 + d.ds) * 10) / 10; if (Math.abs(off) < 1.2) off = 0;   // pie sākuma vietas pielīp
+      let off = Math.round((d.off0 + d.ds) * 100) / 100; if (!d.snappedAx && Math.abs(off) < 0.3) off = 0;   // pie sākuma vietas pielīp (bet būvašu izlīdzināšanu saglabā)
       const N = clone(M); N.projekts = N.projekts || {}; N.projekts.fasOff = Object.assign({}, N.projekts.fasOff);
       if (off) N.projekts.fasOff[MP() + d.h.bl.side] = off; else delete N.projekts.fasOff[MP() + d.h.bl.side];
       if (!Object.keys(N.projekts.fasOff).length) delete N.projekts.fasOff;
       if (window.MODEL_SHEET) {
-        let oy = Math.round((d.offY0 + (d.dy || 0)) * 10) / 10; if (Math.abs(oy) < 1.2) oy = 0;
+        let oy = Math.round((d.offY0 + (d.dy || 0)) * 100) / 100; if (!d.snappedRow && Math.abs(oy) < 0.3) oy = 0;
         N.projekts.blkOff = Object.assign({}, N.projekts.blkOff);
         if (oy) N.projekts.blkOff["elev-" + d.h.bl.side] = [0, oy]; else delete N.projekts.blkOff["elev-" + d.h.bl.side];
         if (!Object.keys(N.projekts.blkOff).length) delete N.projekts.blkOff;
@@ -4665,8 +4700,17 @@
       const w = wallAt(bl.lv, p);
       if (!w) return no(P.t === "door" ? "Durvis: novieto uz sienas" : "Logs: novieto uz ārsienas");
       if (P.t !== "door" && !w.ext) return no("Logu var ielikt tikai ārsienā");
-      const X = w.axis === "x", len = P.t === "door" ? (w.ext ? 1000 : 800) : 1000, a0 = (X ? p[1] : p[0]) - len / 2, th = w.hi - w.lo;
+      const X = w.axis === "x", len = P.t === "door" ? (w.ext ? 1000 : 800) : 1000, th = w.hi - w.lo;
+      let a0 = (X ? p[1] : p[0]) - len / 2, snapAt = null;
+      if (bl.lv === "loft" && P.t !== "door") {   // mansarda loga priekšskatījums pielīp 1. stāva logu malām un vidum
+        const sd = sideOfWall(w), oAx = X ? "v" : "h", rad = Math.min(120, pxmm(bl.lv, 10, 120)), tg = [];
+        (M.windows || []).forEach(wn => { if (wn.o !== oAx || wSide(M, wn) !== sd) return; const w0 = oAx === "h" ? wn.x : wn.y; tg.push(w0, w0 + wn.len, w0 + wn.len / 2); });
+        let best = null;
+        [a0, a0 + len, a0 + len / 2].forEach(v => tg.forEach(t => { const df = t - v; if (Math.abs(df) <= rad && (!best || Math.abs(df) < Math.abs(best.df))) best = { df, t }; }));
+        if (best) { a0 += best.df; snapAt = best.t; }
+      }
       document.body.style.cursor = "copy";
+      if (snapAt != null) mk(g, "line", Object.assign(X ? { x1: w.lo - 250, y1: snapAt, x2: w.hi + 250, y2: snapAt } : { x1: snapAt, y1: w.lo - 250, x2: snapAt, y2: w.hi + 250 }, { stroke: "#2266d8", "stroke-width": 0.65 / k, "stroke-dasharray": `${2 / k} ${1.2 / k}` }));
       if (X) mk(g, "rect", Object.assign({ x: w.lo, y: a0, width: th, height: len }, GF)); else mk(g, "rect", Object.assign({ x: a0, y: w.lo, width: len, height: th }, GF));
       if (P.t === "door") {   // vērtnes līnija un vēršanās loks mājas iekšpusē
         const inPos = X ? (w.lo < M.W / 2) : (w.lo < M.D / 2), f = inPos ? w.hi : w.lo, d = inPos ? 1 : -1;
@@ -4910,7 +4954,7 @@
     const h = hit(cx, cy);
     if (h && !h.wall && h.bl.type === "elev" && (h.it.k === "win" || h.it.k === "gw" || h.it.k === "door")) {   // loga rāmis vai aplodas (josla ap ailu)
       const bx = h.it.b, pl = toLocal(h.bl.g, cx, cy), inBox = pl && pl[0] >= bx[0] && pl[0] <= bx[2] && -pl[1] >= -bx[3] && -pl[1] <= -bx[1];
-      return { k: "frame", wk: h.it.k, wi: h.it.i, cas: !inBox };
+      return { k: "frame", wk: h.it.k, wi: h.it.i, lv: h.it.lv, cas: !inBox };
     }
     if (h && !h.wall && h.it.k === "post") return { k: "post", i: h.it.i };
     if (h && (h.it.k === "ter" || h.it.k === "tedge" || h.it.k === "tvert")) return { k: "ter", i: h.it.k === "ter" ? h.it.i : Math.floor(h.it.i / 100) };
@@ -4956,7 +5000,7 @@
     const WS = wSeg && ((P.fasade_wall || {})[t.side] || []).find(q => Math.abs(q.u0 - wSeg.u0) < 2 && Math.abs(q.u1 - wSeg.u1) < 2);
     const FS = WS || (P.fasade_side || {})[t.side], SN = { north: "ziemeļu", south: "dienvidu", east: "austrumu", west: "rietumu" };
     if (e.altKey) {   // paņem materiālu
-      const o = t.k === "post" ? M.posts[t.i] : t.k === "ter" ? M.terraces[t.i] : t.k === "porch" ? M.porch : t.k === "frame" ? (t.wk === "win" && M.windows[t.wi] && M.windows[t.wi][t.cas ? "cascol" : "col"] ? { col: M.windows[t.wi][t.cas ? "cascol" : "col"], ral: M.windows[t.wi][t.cas ? "casral" : "colral"] } : { col: P.logu_hex, ral: /^RAL/.test(P.logu_tonis || "") ? P.logu_tonis : null })
+      const o = t.k === "post" ? M.posts[t.i] : t.k === "ter" ? M.terraces[t.i] : t.k === "porch" ? M.porch : t.k === "frame" ? (t.wk === "win" && lv(t.lv, M).windows && lv(t.lv, M).windows[t.wi] && lv(t.lv, M).windows[t.wi][t.cas ? "cascol" : "col"] ? { col: lv(t.lv, M).windows[t.wi][t.cas ? "cascol" : "col"], ral: lv(t.lv, M).windows[t.wi][t.cas ? "casral" : "colral"] } : { col: P.logu_hex, ral: /^RAL/.test(P.logu_tonis || "") ? P.logu_tonis : null })
         : t.k === "fb" ? (((P.fascia_side || {})[t.side]) ? { col: P.fascia_side[t.side], ral: (P.fascia_side_ral || {})[t.side] } : P.fascia_hex ? { col: P.fascia_hex, ral: P.fascia_ral } : (((P.parkare_side || {})[t.side]) ? { col: P.parkare_side[t.side], ral: (P.parkare_side_ral || {})[t.side] } : { col: P.parkare_hex, ral: P.parkare_ral })) : t.k === "ov" ? (((P.parkare_side || {})[t.side]) ? { col: P.parkare_side[t.side], ral: (P.parkare_side_ral || {})[t.side] } : { col: P.parkare_hex, ral: P.parkare_ral }) : FS ? { col: FS.hex, ral: FS.ral } : { col: P.fasade_hex, ral: P.fasade_ral };
       if ((t.k === "fas" || t.k === "ov" || t.k === "fb") && !o.col) { post({ t: "hint", text: (t.k === "fb" ? "Fascijas dēlim" : t.k === "ov" ? "Pārkarei" : "Fasādei") + " nav izvēlēta krāsa, nav ko paņemt." }); return true; }
       place.mat = { col: o.col || null, ral: o.ral || null, tex: o.tex || null, texW: o.texW || 1000, texRot: o.texRot || 0 };
@@ -4966,8 +5010,8 @@
     if (t.k === "frame") {
       if (!m.col) { post({ t: "hint", text: "Logu un durvju rāmjiem der tikai krāsa (RAL vai brīva)." }); return true; }
       N.projekts = N.projekts || {};
-      if (t.wk === "win" && !e.shiftKey && N.windows && N.windows[t.wi]) {   // viens logs: rāmis vai aplodas; Shift = visi logi
-        const w = N.windows[t.wi], kc = t.cas ? "cascol" : "col", kr = t.cas ? "casral" : "colral"; w[kc] = m.col; if (m.ral) w[kr] = m.ral; else delete w[kr];
+      if (t.wk === "win" && !e.shiftKey && lv(t.lv, N).windows && lv(t.lv, N).windows[t.wi]) {   // viens logs: rāmis vai aplodas; Shift = visi logi
+        const w = lv(t.lv, N).windows[t.wi], kc = t.cas ? "cascol" : "col", kr = t.cas ? "casral" : "colral"; w[kc] = m.col; if (m.ral) w[kr] = m.ral; else delete w[kr];
         post({ t: "hint", text: (t.cas ? "Nokrāsotas tikai šī loga aplodas." : "Nokrāsots tikai šis loga rāmis.") + " Shift+klikšķis krāso visus logus un durvis." });
       } else { N.projekts.logu_hex = m.col; N.projekts.logu_tonis = m.ral || "Cita krāsa"; if (e.shiftKey) (N.windows || []).forEach(w => { ["col", "colral", "cascol", "casral"].forEach(k => delete w[k]); }); }
     } else if (t.k === "fas" && e.shiftKey) {   // Shift+klikšķis: visa māja vienā tonī (atsevišķo sienu toņi tiek noņemti)
@@ -5117,9 +5161,14 @@
         if (!w.ext) return { miss: "Logu var ielikt tikai ārsienā." };
         const side = sideOfWall(w), a = w.axis === "x" ? p[1] : p[0];
         if (bl.lv === "loft") {
-          if (side === "east" || side === "west") return { N, sel: newGableWin(N, side, a, null, P.t === "gwin") };
+          const len = 1000, oAx = w.axis === "x" ? "v" : "h", rad = Math.min(120, pxmm(bl.lv, 10, 120)), tg = [];
+          (M.windows || []).forEach(wn => { if (wn.o !== oAx || wSide(M, wn) !== side) return; const w0 = oAx === "h" ? wn.x : wn.y; tg.push(w0, w0 + wn.len, w0 + wn.len / 2); });
+          let a0 = a - len / 2, best = null;
+          [a0, a0 + len, a0 + len / 2].forEach(v => tg.forEach(t => { const df = t - v; if (Math.abs(df) <= rad && (!best || Math.abs(df) < Math.abs(best.df))) best = { df, t }; }));
+          if (best) a0 += best.df;
+          if (side === "east" || side === "west") return { N, sel: newGableWin(N, side, a0 + len / 2, null, P.t === "gwin") };
           if (P.t === "gwin") return { miss: "Slīpo logu var ielikt tikai gala sienā." };
-          const len = 1000, at = Math.max(T, Math.min(N.W - T - len, r10(a - len / 2))), z0 = GWB || 2500;
+          const at = Math.max(T, Math.min(N.W - T - len, r10(a0))), z0 = GWB || 2500;
           N.loft = N.loft || {}; N.loft.windows = N.loft.windows || [];
           N.loft.windows.push({ len, sill: z0, head: z0 + 550, kind: "hopper", o: "h", side, x: at, y: side === "north" ? 0 : N.D - T });
           return { N, sel: { k: "win", i: N.loft.windows.length - 1, lv: "loft" } };

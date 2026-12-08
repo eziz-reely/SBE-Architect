@@ -308,6 +308,22 @@ function mmBlockSizes(v, lf, L, K, SC, aw, vizBlk, tight = false) {
     else if (id === "mat") { const n = mmMatList(L).length, cols = Math.max(1, Math.min(Math.ceil(n / 3), Math.floor((aw || 220) / 72))), R = Math.max(3, Math.ceil(n / cols)); out.push({ id, w: Math.max(74, cols * 72), h: 12 + Math.min(n, R) * 11 + 5, R }); }
   });
   if (vizBlk) out.push({ id: "viz", w: vizBlk.w, h: vizBlk.h });
+  // būvašu izlīdzināšana vienā kolonnā: 1. stāva un mansarda plāniem vienāda kreisā atkāpe pL,
+  // un fasāžu pāriem (S/N, W/E) vienāda kreisā atkāpe fm, lai asis automātiski būtu vienā līnijā
+  const plB = out.find(b => b.id === "plan"), lfB = out.find(b => b.id === "loft");
+  if (plB && lfB) {
+    const pL = Math.max(plB.pL, lfB.pL);
+    [plB, lfB].forEach(b => { if (b.pL < pL) { b.w += (pL - b.pL) * k; b.pL = pL; } });
+  }
+  [["fas_south", "fas_north"], ["fas_west", "fas_east"]].forEach(([a, c]) => {
+    const b1 = out.find(b => b.id === a), b2 = out.find(b => b.id === c);
+    if (!b1 || !b2) return;
+    const fm1 = Math.max(b1.fm1, b2.fm1), fm0 = Math.max(b1.fm0, b2.fm0);
+    [b1, b2].forEach(b => {
+      if (b.fm1 < fm1) { const d = (fm1 - b.fm1) * k; b.w1 += d; b.w += d; b.fm1 = fm1; b.fm = fm1; }
+      if (b.fm0 < fm0) { b.w0 += (fm0 - b.fm0) * k; b.fm0 = fm0; }
+    });
+  });
   return out;
 }
 // ---- Sistemātiska grupētā kompozīcija: plāni savā blokā, fasādes savā blokā, griezumi savā blokā; eksplikācija, materiāli un vizualizācija brīvajās kabatās (vai apakšējā rakstlaukumā) ----
@@ -761,6 +777,22 @@ function mmApplyBlkOff(svg) {
 // izkārtoto bloku zīmēšana (kopīga visiem 4 automātiskās kompozīcijas variantiem)
 function mmDrawBlocks(svg, v, lf, L, K, place, SC) {
   const tx = MM_TXT[L], k = 1 / SC;
+  // automātiska būvašu izlīdzināšana vienā kolonnā (plāns, mansards, D/Z fasādes), ja tās novietotas viena zem otras
+  const colBlocks = place.filter(b => b.id === "plan" || b.id === "loft" || b.id === "fas_south" || b.id === "fas_north");
+  const cols = [];
+  colBlocks.forEach(b => {
+    const grp = cols.find(g => Math.abs(g[0].x - b.x) <= 2.5);
+    if (grp) grp.push(b); else cols.push([b]);
+  });
+  cols.forEach(grp => {
+    if (grp.length < 2) return;
+    const padOf = b => (b.id === "plan" || b.id === "loft" ? (b.pL || 2950) : (b.fm || 2750));
+    const maxAx = Math.max(...grp.map(b => b.x + padOf(b) * k));
+    grp.forEach(b => {
+      const dx = maxAx - (b.x + padOf(b) * k);
+      if (dx > 0.05 && dx <= 12) b.x = +(b.x + dx).toFixed(2);
+    });
+  });
   const heading = (b, t) => sheetHeading(el("g", { "data-head-for": b.id }, svg), b.x + 2, b.y + b.h - 2.5, b.w - 4, t, `M 1:${SC}`);
   place.forEach(b => {
     if (b.id === "plan" || b.id === "loft") {

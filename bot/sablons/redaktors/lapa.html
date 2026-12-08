@@ -4874,7 +4874,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       const gDim = pGrp(
         field("Platums", it.len, (n, v) => { const w = S(n), c = w[key] + w.len / 2, old = w.len; w.len = Math.max(300, v); w[key] = Math.round(c - w.len / 2); if (w.parts && w.parts.length === 2) { w.parts[1].len = Math.max(200, w.parts[1].len + (w.len - old)); } fix(n); }),
         field("Augstums", (it.head ?? 2100) - (it.sill ?? 0), (n, v) => { const w = S(n), hd = w.head ?? 2100; w.sill = Math.max(sel.lv === "loft" ? gwBase(n) : 0, hd - Math.max(200, v)); fix(n); }),
-        field("Palodze", it.sill ?? 0, (n, v) => { S(n).sill = Math.max(sel.lv === "loft" ? gwBase(n) : 0, v); fix(n); }),
+        field("Palodze", it.sill ?? 0, (n, v) => { const w = S(n), h = (w.head ?? 2100) - (w.sill ?? 0), s = Math.max(sel.lv === "loft" ? gwBase(n) : 0, v); w.sill = s; w.head = s + h; fix(n); }),
         headField(it, sel, (n, v) => { S(n).head = v; fix(n); }),
         field("No stūra", it[key], (n, v) => { S(n)[key] = v; fix(n); })
       );
@@ -4955,7 +4955,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       const fix = n => { const gw = S(n), lw = n.loft && (n.loft.windows || []).find(w => gwMatch(oldG, w)); if (lw) { lw.y = gw.u0; lw.len = gw.u1 - gw.u0; lw.sill = gw.z0; if (gw.z1) lw.head = gw.z1; if (gw.gap != null) lw.gap = gw.gap; else delete lw.gap; } };
       const dimNodes = [
         field("Platums", it.u1 - it.u0, (n, v) => { const w = S(n), c = (w.u0 + w.u1) / 2; v = Math.max(300, v); w.u0 = Math.round(c - v / 2); w.u1 = w.u0 + v; fix(n); }),
-        field("Apakša", it.z0, (n, v) => { S(n).z0 = Math.max(0, v); fix(n); }),
+        field("Apakša", it.z0, (n, v) => { const w = S(n), s = Math.max(0, v); if (w.z1) w.z1 = s + (w.z1 - w.z0); w.z0 = s; fix(n); }),
         field("No stūra", it.u0, (n, v) => { const w = S(n), L = w.u1 - w.u0; w.u0 = v; w.u1 = v + L; fix(n); })
       ];
       if (!it.win) {   // slīpā loga augstums: augšmala seko jumtam
