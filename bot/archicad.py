@@ -291,6 +291,39 @@ def project_json(m, nr="001"):
         ids = [w["id"] for w in d["walls"] if w["outer"] and inb(w["a"]) and inb(w["b"])]
         if ids:
             p["fasades_virsmas"] = [{"virsma": iv, "stavs": 0, "sienas": ids}]
+    # ---- terases un lievenis (2D/3D terraces, 3D terase, porch) -> ArchiCAD plātnes (mm, y uz augšu) ----
+    terases = []
+    for i, t in enumerate(m.get("terraces") or []):
+        pl = t.get("poly") or []
+        if len(pl) >= 3:
+            top = round(-25.0 + float(t.get("up") or 0), 1)
+            th = round(max(60.0, float(t.get("th") or 300) - 25.0), 1)
+            terases.append({"nosaukums": str(t.get("name") or (f"Terase {i + 1}" if len(m.get("terraces") or []) > 1 else "Terase")),
+                            "limenis_mm": top, "biezums_mm": th, "kontura": [flip(float(q[0]), float(q[1])) for q in pl]})
+    te = m.get("terase")
+    if isinstance(te, dict) and te.get("side"):
+        W_ = d["W"]
+        dp, a_, b_ = float(te.get("depth") or 1100), float(te.get("a") or 0), float(te.get("b") or 0)
+        rc = {"south": (-a_, D, W_ + b_, D + dp), "north": (-a_, -dp, W_ + b_, 0),
+              "west": (-dp, -a_, 0, D + b_), "east": (W_, -a_, W_ + dp, D + b_)}.get(te["side"])
+        if rc:
+            pts = [(rc[0], rc[1]), (rc[2], rc[1]), (rc[2], rc[3]), (rc[0], rc[3])]
+            terases.append({"nosaukums": "Terase", "limenis_mm": -25.0, "biezums_mm": 275.0,
+                            "kontura": [flip(q[0], q[1]) for q in pts]})
+    po = m.get("porch")
+    if isinstance(po, dict):
+        if len(po.get("poly") or []) >= 3:
+            terases.append({"nosaukums": "Lievenis", "limenis_mm": -25.0, "biezums_mm": 275.0,
+                            "kontura": [flip(float(q[0]), float(q[1])) for q in po["poly"]]})
+        sp = po.get("stepPoly")
+        if not sp and po.get("step") and len(po["step"]) >= 4:
+            s_ = po["step"]
+            sp = [(s_[0], s_[1]), (s_[2], s_[1]), (s_[2], s_[3]), (s_[0], s_[3])]
+        if sp and len(sp) >= 3:
+            terases.append({"nosaukums": "Lieveņa pakāpiens", "limenis_mm": -165.0, "biezums_mm": 135.0,
+                            "kontura": [flip(float(q[0]), float(q[1])) for q in sp]})
+    if terases:
+        p["terases"] = terases
     p["_piezimes_no_model_json"] = d["piezimes"]
     return p
 
@@ -331,6 +364,7 @@ from sbe.__main__ import main
 from sbe import tapir
 
 _post0 = tapir._post
+_saw_slabs = [False]
 
 
 def _post(body):
@@ -338,6 +372,8 @@ def _post(body):
     r = _post0(body)
     try:
         c = ((body.get("parameters") or {}).get("addOnCommandId") or {}).get("commandName")
+        if c == "CreateSlabs":
+            _saw_slabs[0] = True
         resp = (r.get("result") or {}).get("addOnCommandResponse")
         bad = c and (not r.get("succeeded") or (isinstance(resp, dict) and (resp.get("success") is False or any(
             isinstance(e, dict) and "error" in e for k in resp.values() if isinstance(k, list) for e in k))))
@@ -356,6 +392,18 @@ sys.stdout = buf
 try:
     args = ["archicad", pdir, "--jauns", "--force"] + (["--dry"] if DRY else [])
     print("rezultāts:", main(args))
+    ter = PROJECT.get("terases") or []
+    slabs = [{"level": round(t["limenis_mm"] * 0.001, 4),
+              "polygonCoordinates": [{"x": round(q[0] * 0.001, 4), "y": round(q[1] * 0.001, 4)} for q in t["kontura"]]}
+             for t in ter if len(t.get("kontura") or []) >= 3]
+    if slabs:
+        if DRY:
+            print("DRY: terases (CreateSlabs):", len(slabs), "gab.")
+        elif not _saw_slabs[0]:
+            _post({"command": "API.ExecuteAddOnCommand",
+                   "parameters": {"addOnCommandId": {"commandNamespace": "TapirCommand", "commandName": "CreateSlabs"},
+                                  "addOnCommandParameters": {"slabsData": slabs}}})
+            print("Terases (CreateSlabs):", len(slabs), "gab.")
 except BaseException:
     traceback.print_exc(file=buf)
     print("KĻŪDA:", sys.exc_info()[1])

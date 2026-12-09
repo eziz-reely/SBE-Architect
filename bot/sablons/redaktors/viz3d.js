@@ -111,7 +111,7 @@
       return null;
     };
     function terraceRect(m) {
-      const t = terr(); if (!t) return null;
+      const t = (m && "terase" in m) ? m.terase : terr(); if (!t) return null;
       const W = m.W, D = m.D, dp = +t.depth || 1100, a = +t.a || 0, b = +t.b || 0;
       return { south: [-a, D, W + b, D + dp], north: [-a, -dp, W + b, 0], west: [-dp, -a, 0, D + b], east: [W, -a, W + dp, D + b] }[t.side] || null;
     }
@@ -1195,23 +1195,23 @@
       try { buildFurniture3D(m, grp, mat, roofZ); } catch (e) { console.error("3D mēbeles:", e); }
       (m.freeWalls || []).forEach(f => { const hh = (m.jumts && m.jumts.eave) || 2600, b = new THREE.Mesh(new THREE.BoxGeometry(f[2], hh, f[3]), mat(wallHex)); b.position.set(f[0] + f[2] / 2, hh / 2, f[1] + f[3] / 2); grp.add(b); });   // brīvās sienas
       // terase
-      const tr = terraceRect(m);
-      if (tr) {
+      const te = (m && "terase" in m) ? m.terase : terr(), tr = terraceRect(m);
+      if (tr && te) {
         const [x0, y0, x1, y1] = tr, h = 275, topZ = -25, bt = boardsTex();
-        bt.repeat.set((x1 - x0) / 1000, (y1 - y0) / 1000); if (terr().side === "east" || terr().side === "west") bt.rotation = Math.PI / 2;
+        bt.repeat.set((x1 - x0) / 1000, (y1 - y0) / 1000); if (te.side === "east" || te.side === "west") bt.rotation = Math.PI / 2;
         const top = new THREE.MeshLambertMaterial({ map: bt }), side = new THREE.MeshLambertMaterial({ color: "#383e42" });
         const box = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, h, y1 - y0), [side, side, top, side, side, side]);
-        box.position.set((x0 + x1) / 2, topZ - h / 2, (y0 + y1) / 2); grp.add(box);
+        box.position.set((x0 + x1) / 2, topZ - h / 2, (y0 + y1) / 2); box.userData.terExport = true; grp.add(box);
       }
       // terases jumts (viena slīpuma; pilns vai tikai spāres) + stabi
-      const R = tr && terr().roof;
+      const R = tr && te && te.roof;
       if (R && R.mode) {
-        const t = terr(), dp = +t.depth || 1100, ov = 250, L = (tr[2] - tr[0]) + 2 * ov, hw = +R.h || 2500, sl = Math.max(2, Math.min(35, +R.sl || 10)) * Math.PI / 180, th = +R.th || 200;
+        const t = te, dp = +t.depth || 1100, ov = 250, L = (tr[2] - tr[0]) + 2 * ov, hw = +R.h || 2500, sl = Math.max(2, Math.min(35, +R.sl || 10)) * Math.PI / 180, th = +R.th || 200;
         const run = dp + ov, dh = run * Math.tan(sl), len = Math.hypot(run, dh), ho = hw - dh;
         const side = t.side, lateral = (side === "south" || side === "north") ? [(tr[0] + tr[2]) / 2, side === "south" ? D0(m) : 0] : [side === "east" ? m.W : 0, (tr[1] + tr[3]) / 2];
         const yaw = { south: 0, north: Math.PI, east: Math.PI / 2, west: -Math.PI / 2 }[side];
         const lat = (side === "south" || side === "north") ? (tr[2] - tr[0]) : (tr[3] - tr[1]), Lm = lat + 2 * ov;
-        const rg = new THREE.Group(); rg.position.set(lateral[0], 0, lateral[1]); rg.rotation.y = yaw;
+        const rg = new THREE.Group(); rg.position.set(lateral[0], 0, lateral[1]); rg.rotation.y = yaw; rg.userData.terExport = true;
         const rm = mats.M_ROOF, wood = mat("#b89868");
         if (R.mode === "pilns") {
           const sb = new THREE.Mesh(new THREE.BoxGeometry(Lm, 40, len), rm); sb.position.set(0, hw - dh / 2, run / 2); sb.rotation.x = Math.atan2(dh, run); rg.add(sb);
@@ -1809,17 +1809,19 @@
       e.preventDefault(); e.stopPropagation(); commit(n); const keep = r.i; rebuild();
       const mm = (V.picks || []).find(q => q.userData.ref && q.userData.ref.k === "win" && q.userData.ref.i === keep); if (mm) pickOpening(mm); return true;
     }
-    addEventListener("keydown", e => { if (V.open && e.key === "Escape") close(); else if (winKey(e)) return; }, true);
-    // ---------- eksports uz SketchUp: tā pati detalizētā 3D aina (apvalks ar visām detaļām + karkass) kā Ruby skripts ----------
+    addEventListener("keydown", e => { if (V.open && e.key === "Escape") { if (document.querySelector("dialog[open]")) return; close(); } else if (winKey(e)) return; }, true);
+    // ---------- eksports uz SketchUp: tā pati detalizētā 3D aina (apvalks ar visām detaļām + terases + karkass) kā Ruby skripts ----------
     // katrs materiāls = viena PolygonMesh; koordinātas SketchUp asīs (X uz austrumiem, Y uz ziemeļiem = D - plāna y, Z uz augšu), mm
     function exportRb(m, kd, o) {
       o = o || {};   // o.shell (apvalks, noklusēti jā), o.kmesh (karkass no 3D skata), o.tags (katra daļa uz sava taga), o.quiet (bez ziņojuma loga, kopīgam eksportam)
       const D = +m.D || 0, rd = v => Math.round(v * 10) / 10;
-      const mkGroup = (grp, skip) => {
+      const isTerMesh = obj => { for (let p = obj; p; p = p.parent) if (p.userData && (p.userData.terExport || (p.userData.bk && (p.userData.bk.k === "ter" || p.userData.bk.k === "porch")))) return true; return false; };
+      const mkGroup = (grp, skip, pred) => {
         grp.updateMatrixWorld(true);
         const mats = {};
         grp.traverse(o => {
           if (!o.isMesh || o === skip || !o.geometry || !o.geometry.attributes.position) return;
+          if (pred && !pred(o)) return;
           const ms = Array.isArray(o.material) ? o.material : [o.material], g = o.geometry, pos = g.attributes.position, idx = g.index, v = new THREE.Vector3();
           const groups = g.groups && g.groups.length ? g.groups : [{ start: 0, count: idx ? idx.count : pos.count, materialIndex: 0 }];
           groups.forEach(gr => {
@@ -1833,21 +1835,22 @@
         });
         return Object.values(mats).map(M => ({ hex: M.hex, op: M.op, V: M.V, T: M.T })).filter(M => M.T.length);
       };
-      const r = buildScene(m), shell = mkGroup(r.grp, r.gr);
+      const r = buildScene(m), shell = mkGroup(r.grp, r.gr, x => !isTerMesh(x)), ter = mkGroup(r.grp, r.gr, isTerMesh);
       const parts = o.shell === false ? [] : [{ name: "MM " + m.id, tag: o.tags ? "Apvalks" : "", mats: shell }];
+      if (o.shell !== false && ter.length) parts.push({ name: "Terase", tag: "Terase", mats: ter });
       const kdat = o.kmesh === false ? null : kd || V.kdata || KAR_SNAP;
       if (kdat) { try { parts.push({ name: "KARKASS", tag: o.tags ? "Karkass" : "", mats: mkGroup(buildFrame(kdat, "")) }); } catch (e) { console.error("karkass eksportam:", e.message); } }
       if (!parts.length) return "";
       const tag = String(m.id).replace(/[^A-Za-z0-9]/g, "_").replace(/^[^A-Za-z]/, "X$&"), js = JSON.stringify(parts.map(p => [p.name, p.tag, p.mats.map(q => [q.hex, q.op, q.V, q.T])]));
       const n = parts.reduce((s, p) => s + p.mats.reduce((t, q) => t + q.T.length / 3, 0), 0);
-      return ["# encoding: UTF-8", `# MM Homes 3D modelis ar visām detaļām: ${m.id} (SBE Architect). Apvalks (sienas, jumts, logi, durvis, aplodas, teknes, lāseņi) un ražošanas karkass.`,
+      return ["# encoding: UTF-8", `# MM Homes 3D modelis ar visām detaļām: ${m.id} (SBE Architect). Apvalks (sienas, jumts, logi, durvis, aplodas, teknes, lāseņi), terases un ražošanas karkass.`,
         `module MM3D${tag}`, `  PARTS = ${js}`, "  def self.run", "    model = Sketchup.active_model", `    model.start_operation('MM 3D: ${String(m.id).replace(/'/g, "")}', true)`, "    begin",
         "      PARTS.each do |nm, tg, mats|", "        grp = model.entities.add_group", "        grp.name = nm", "        grp.layer = (model.layers[tg] || model.layers.add(tg)) unless tg.empty?",
         "        mats.each do |hex, op, vs, ts|", "          mat = model.materials.add(\"MM_#{hex}_#{(op * 100).round}\")", "          mat.color = Sketchup::Color.new(hex[0, 2].to_i(16), hex[2, 2].to_i(16), hex[4, 2].to_i(16))", "          mat.alpha = op if op < 1",
         "          mesh = Geom::PolygonMesh.new", "          pts = (0...vs.size / 3).map { |i| mesh.add_point(Geom::Point3d.new(vs[3 * i].mm, vs[3 * i + 1].mm, vs[3 * i + 2].mm)) }",
         "          ts.each_slice(3) { |a, b, c| mesh.add_polygon(pts[a], pts[b], pts[c]) }", "          grp.entities.add_faces_from_mesh(mesh, 0, mat, mat)", "        end",
         "        grp.entities.grep(Sketchup::Edge).each { |e| f = e.faces; e.soft = e.smooth = true if f.size == 2 && f[0].normal.parallel?(f[1].normal) }   # trijstūru šuves koplanārās virsmās paslēptas",
-        "      end", "      model.commit_operation", `      ${o.quiet ? "puts" : "UI.messagebox"}("MM 3D ${String(m.id).replace(/"/g, "")}: ${n} trijstūri, #{PARTS.size} grupas (${parts.map(p => p.name === "KARKASS" ? "karkass" : "apvalks").join(" un ")}).")`,
+        "      end", "      model.commit_operation", `      ${o.quiet ? "puts" : "UI.messagebox"}("MM 3D ${String(m.id).replace(/"/g, "")}: ${n} trijstūri, #{PARTS.size} grupas (${parts.map(p => p.name === "KARKASS" ? "karkass" : p.name === "Terase" ? "terase" : "apvalks").join(", ")}).")`,
         "    rescue StandardError => e", "      model.abort_operation", "      UI.messagebox(\"MM 3D eksports neizdevās:\\n#{e.message}\")", "    end", "  end", "end", `MM3D${tag}.run if Sketchup.active_model`, ""].join("\n");
     }
     // ---------- konstrukcijas slāņi SketchUp (pīrāgi S1 ārsienas, S2 starpsienas, G1 grīda, J1 jumts) ----------
@@ -1925,8 +1928,20 @@
         const sh = s => g.outer.map(p => p[2] > zmin + 1 ? [p[0], p[1], p[2] + s / cz] : add3(p, nv, s)); let s = 0;
         const e1 = norm([-nv[1], nv[0], 0]), e2a = [nv[1] * e1[2] - nv[2] * e1[1], nv[2] * e1[0] - nv[0] * e1[2], nv[0] * e1[1] - nv[1] * e1[0]], e2 = e2a[2] < 0 ? e2a.map(v => -v) : e2a;
         J1.forEach(([nm, t, kd]) => { if (kd === "a" && t > 0) battens(el, nm, kd, sh(s), [], e1, e2, g.dir, t, true); else push(el, nm, kd, t > 0 ? "m" : "p", sh(s), t > 0 ? sh(s + t) : [], g.dir, t); s += t; }); });
-      // pārējais: mansarda pārsegums, kāpnes, stikli, durvis
+      // pārējais: mansarda pārsegums, kāpnes, terases, lievenis, stikli, durvis
       geo.filter(g => g.k === "s" && (g.name === "Mansarda pārsegums" || g.mat === "M_STAIR")).forEach(g => push(elem(g.name), g.name, "", "p", g.outer, g.holes || [], g.dir, g.d));
+      { const deckL = (el, tg, pl, top, th) => { if (!pl || pl.length < 3) return; push(el, tg, "door", "p", pl.map(([x, y]) => [x, y, top - th]), [], [0, 0, 1], th); };
+        const elT = elem("Terase");
+        (m.terraces || []).forEach(t => deckL(elT, "Terase", t.poly, -25 + (+t.up || 0), Math.max(60, (+t.th || 300) - 25)));
+        const trL = terraceRect(m);
+        if (trL) deckL(elT, "Terase", [[trL[0], trL[1]], [trL[2], trL[1]], [trL[2], trL[3]], [trL[0], trL[3]]], -25, 275);
+        if (m.porch) {
+          const elP = elem("Lievenis");
+          deckL(elP, "Lievenis", m.porch.poly, -25, 275);
+          const s = m.porch.step, sp = m.porch.stepPoly || (s && [[s[0], s[1]], [s[2], s[1]], [s[2], s[3]], [s[0], s[3]]]);
+          if (sp) deckL(elP, "Lievenis", sp, -165, 135);
+        }
+      }
       { const el = elem("Logi"); geo.filter(g => g.k === "g").forEach(g => push(el, "Logi (stikli)", "glass", "p", g.pts, [], [g.n[0], g.n[1], 0], 0)); }
       { const el = elem("Durvis"); geo.filter(g => g.k === "d").forEach(g => push(el, "Durvis", "door", "p", g.pts, [], [g.n[0], g.n[1], 0], 0)); }
       const E1 = E.filter(e => e[1].length);

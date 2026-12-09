@@ -59,6 +59,53 @@ class Mesh:
             a, b = pr[i], pr[(i + 1) % len(pr)]
             self.tris[mat] += [((x0, *a), (x1, *a), (x1, *b)), ((x0, *a), (x1, *b), (x0, *b))]
 
+    def prism_z(self, mat, poly, z0, z1):
+        """Vertikāla prizma no plāna daudzstūra [(x, y), ...] augstumā z0..z1 (atbalsta arī L formas)."""
+        if not poly or len(poly) < 3 or z1 - z0 < 0.01:
+            return
+        pr = [(float(p[0]), self.D - float(p[1])) for p in poly]
+        area = sum(pr[i][0] * pr[(i + 1) % len(pr)][1] - pr[(i + 1) % len(pr)][0] * pr[i][1] for i in range(len(pr)))
+        if abs(area) < 1e-3:
+            return
+        if area < 0:
+            pr = pr[::-1]
+        # vienkārša ausu nogriešana (ear clipping) izliektiem un ieliektiem daudzstūriem
+        idx = list(range(len(pr)))
+        tris2 = []
+        guard = len(idx) * len(idx) + 10
+        while len(idx) > 3 and guard > 0:
+            guard -= 1
+            cut = False
+            for k in range(len(idx)):
+                ia, ib, ic = idx[k - 1], idx[k], idx[(k + 1) % len(idx)]
+                a, b, c = pr[ia], pr[ib], pr[ic]
+                if (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) <= 1e-6:
+                    continue
+                if any(
+                    ((b[0] - a[0]) * (pr[j][1] - a[1]) - (b[1] - a[1]) * (pr[j][0] - a[0]) >= -1e-6 and
+                     (c[0] - b[0]) * (pr[j][1] - b[1]) - (c[1] - b[1]) * (pr[j][0] - b[0]) >= -1e-6 and
+                     (a[0] - c[0]) * (pr[j][1] - c[1]) - (a[1] - c[1]) * (pr[j][0] - c[0]) >= -1e-6)
+                    for j in idx if j not in (ia, ib, ic)
+                ):
+                    continue
+                tris2.append((a, b, c))
+                idx.pop(k)
+                cut = True
+                break
+            if not cut:
+                break
+        if len(idx) == 3:
+            tris2.append((pr[idx[0]], pr[idx[1]], pr[idx[2]]))
+        for a, b, c in tris2:
+            self.tris[mat].append(((a[0], a[1], z1), (b[0], b[1], z1), (c[0], c[1], z1)))
+            self.tris[mat].append(((a[0], a[1], z0), (c[0], c[1], z0), (b[0], b[1], z0)))
+        for i in range(len(pr)):
+            a, b = pr[i], pr[(i + 1) % len(pr)]
+            self.tris[mat] += [
+                ((a[0], a[1], z0), (b[0], b[1], z0), (b[0], b[1], z1)),
+                ((a[0], a[1], z0), (b[0], b[1], z1), (a[0], a[1], z1)),
+            ]
+
 
 def sub(b, c):
     """Kaste b mīnus kaste c (abas (x0,y0,z0,x1,y1,z1)); atgriež kastu sarakstu."""
@@ -96,7 +143,7 @@ def build(m):
     ridgeU = eave + (D / 2) * tan
     ceil = float(m.get('ceiling', 2200))
     mats = {'kladums': tone['sw'], 'jumts': RAL['RAL 7016'], 'cokols': cok, 'logi': logi, 'stikls': '#8FA3AD',
-            'grida': '#CDBFA8', 'starpsienas': '#ECEAE4', 'zeme': '#9A9A96', 'sturi': '#F2F0EA'}
+            'grida': '#CDBFA8', 'starpsienas': '#ECEAE4', 'zeme': '#9A9A96', 'sturi': '#F2F0EA', 'terase': '#5B554D'}
     M = Mesh(D)
     # zeme, cokols, grīdas panelis
     M.box('zeme', -1500, -1500, GROUND - 40, W + 1500, D + 1500, GROUND)
@@ -217,6 +264,30 @@ def build(m):
             xa, xb = (xo - 25, xo) if west else (xo, xo + 25)
             M.prism_x('logi', xa, xb, _grow(prof, 70))
             M.prism_x('stikls', xa - sgn * 0 + (-5 if west else 5), xb + (-5 if west else 5), prof)
+    # terases un lievenis
+    for t in m.get('terraces') or []:
+        pl = t.get('poly')
+        if pl and len(pl) >= 3:
+            top = -25.0 + float(t.get('up') or 0)
+            th = max(60.0, float(t.get('th') or 300) - 25.0)
+            M.prism_z('terase', pl, top - th, top)
+    te = m.get('terase')
+    if isinstance(te, dict) and te.get('side'):
+        dp, a_, b_ = float(te.get('depth') or 1100), float(te.get('a') or 0), float(te.get('b') or 0)
+        rc = {'south': (-a_, D, W + b_, D + dp), 'north': (-a_, -dp, W + b_, 0),
+              'west': (-dp, -a_, 0, D + b_), 'east': (W, -a_, W + dp, D + b_)}.get(te['side'])
+        if rc:
+            M.box('terase', rc[0], rc[1], -300.0, rc[2], rc[3], -25.0)
+    po = m.get('porch')
+    if isinstance(po, dict):
+        if po.get('poly') and len(po['poly']) >= 3:
+            M.prism_z('terase', po['poly'], -300.0, -25.0)
+        sp = po.get('stepPoly')
+        if not sp and po.get('step') and len(po['step']) >= 4:
+            s = po['step']
+            sp = [(s[0], s[1]), (s[2], s[1]), (s[2], s[3]), (s[0], s[3])]
+        if sp and len(sp) >= 3:
+            M.prism_z('terase', sp, -300.0, -165.0)
     return M, mats
 
 
