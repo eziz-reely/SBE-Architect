@@ -1388,7 +1388,7 @@ details.tr .trb .group > .cap { margin-bottom: 6px; }
     <label class="v3chk"><input type="checkbox" id="v3add"> Pievienot terasi ar klikšķi uz fasādes</label>
     <label>Jaunās terases dziļums, mm<input id="v3addDep" type="number" step="100" min="300" value="2000"></label>
     <div id="v3tList"></div>
-    <p class="pnote">Katrs klikšķis uz sienas pieliek terasi visā šīs sienas garumā. Terases var būt pie vairākām fasādēm; izmērus precizē šeit vai plānā.</p>
+    <p class="pnote">Klikšķis uz sienas pieliek terasi. Klikšķini uz jebkuras terases 3D skatā un velc zilos malu rokturus, lai reāllaikā brīvi mainītu dziļumu un garumu uz vienu vai otru pusi (Alt atslēdz pielipšanu).</p>
     <p class="pcap">Krāsas spainis</p>
     <label class="v3chk"><input type="checkbox" id="v3bk"> Krāsot ar klikšķi</label>
     <div id="v3bkBox" hidden>
@@ -4197,7 +4197,11 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       btn("+ Pakāpiens", "Pakāpiens ir jauna terase virs šīs, +150 mm: zīmē kontūru (Tab maina asi, ieraksti mm un Enter)", () => { terKeys = true; toFrame({ mmPlace: { t: "terrace", step: sel.i } }); status("Pakāpiens: Tab maina asi, ieraksti attālumu mm no ārsienas un Enter; vai klikšķi stūros, dubultklikšķis noslēdz."); }),
       btn("Apvienot ar blakus", "Tuvākā terase (līdz 1 m, tajā pašā augstumā) kļūst par vienu ar šo: viena kontūra, šīs terases pīrāgs un tonis", terMerge));
     p.append(h, sub, g);
-    const r = document.createElement("div"); r.className = "row"; r.appendChild(btn("Dzēst terasi", "Dzēst terasi", del, "del")); p.appendChild(r);
+    const r = document.createElement("div"); r.className = "row";
+    r.append(
+      btn("Noņemt no plāna (atstāt 3D)", "Paslēpt terasi 2D plānā un fasādēs, bet atstāt 3D skatā (3D sarakstā var atkal ieslēgt)", () => { const n = clone(model); n.terraces[sel.i].hidePlan = true; sel = null; commit(n, "Terase"); status("Terase noņemta no plāna — tā paliek 3D skatā."); }),
+      btn("Dzēst terasi", "Dzēst terasi gan no plāna, gan no 3D", del, "del"));
+    p.appendChild(r);
     const nt = document.createElement("p"); nt.className = "note"; nt.textContent = "Velc terases malu, lai to pagarinātu vai saīsinātu; dubultklikšķis uz malas pievieno stūri; velc laukumu, lai pārbīdītu visu terasi. Precīza pārbīde: atlasītai terasei spied Tab, ieraksti mm (Tab maina asi, − maina virzienu) un Enter. Dziļuma mērs plānā parādās automātiski."; p.appendChild(nt);
   }
   function axoPanel(p, h, sub, g) {

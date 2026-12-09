@@ -195,6 +195,7 @@
       if (bl.lv === "main") {
         const m0 = bl.g.getScreenCTM(), ep0 = m0 && m0.a ? Math.max(40, 7 / Math.abs(m0.a)) : 90;   // malas uztveršanas josla ≈ 7 px
         (X.terraces || []).forEach((t, i) => {   // terase: visa platība (zemākā prioritāte) un katra mala atsevišķi (velkama pa asi)
+          if (t.hidePlan) return;
           const xs = t.poly.map(q => q[0]), ys = t.poly.map(q => q[1]);
           const tb = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], ep = Math.min(ep0, Math.max(30, 0.22 * Math.min(tb[2] - tb[0], tb[3] - tb[1])));   // josla nedrīkst aprīt visu platību
           out.push({ k: "ter", i, lv: "main", b: tb, pad: 0 });
@@ -1506,7 +1507,7 @@
     c.push(0, X ? M.W : M.D);
     (M.poly || []).forEach(q => c.push(X ? q[0] : q[1]));   // mājas kontūras (L, T formas) ārsienu malas
     (M.posts || []).forEach(q => c.push(X ? q.x : q.y, X ? q.x + q.w : q.y + q.d));   // stabu malas
-    (M.terraces || []).forEach(t => t.poly.forEach(q => c.push(X ? q[0] : q[1])));   // terases stūri
+    (M.terraces || []).forEach(t => { if (!t.hidePlan) t.poly.forEach(q => c.push(X ? q[0] : q[1])); });   // terases stūri
     (L.windows || []).forEach(w => { if ((w.o === "h") === X) c.push(X ? w.x : w.y, (X ? w.x : w.y) + w.len); });
     (L.doors || []).forEach(d => { if ((d.o === "h") === X) c.push(X ? d.x : d.y, (X ? d.x : d.y) + d.w); });
     ((M.axes || {})[axis] || []).forEach(a => c.push(a[0]));
@@ -1744,7 +1745,7 @@
     (M.poly || []).forEach(q => out.push([q[0], q[1]]));
     rects("main").forEach(q => out.push([q[0], q[1]], [q[2], q[1]], [q[2], q[3]], [q[0], q[3]]));
     const ax = (M.axes || {}); (ax.x || []).forEach(a => (ax.y || []).forEach(c => out.push([a[0], c[0]])));
-    (M.terraces || []).forEach(t => t.poly.forEach(q => out.push([q[0], q[1]])));
+    (M.terraces || []).forEach(t => { if (!t.hidePlan) t.poly.forEach(q => out.push([q[0], q[1]])); });
     ((M.porch && M.porch.poly) || []).forEach(q => out.push([q[0], q[1]]));
     (M.posts || []).forEach((q, i) => { if (i !== skip) gpts([q.x, q.y, q.x + q.w, q.y + q.d]).forEach(g => out.push(g)); });
     return out;
@@ -3814,7 +3815,7 @@
   function outPlan(p) {
     let x0 = 0, y0 = 0, x1 = M.W, y1 = M.D;
     const add = q => { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); };
-    (M.terraces || []).forEach(t => t.poly.forEach(add)); ((M.porch && M.porch.poly) || []).forEach(add); (M.posts || []).forEach(q => { add([q.x, q.y]); add([q.x + q.w, q.y + q.d]); });
+    (M.terraces || []).forEach(t => { if (!t.hidePlan) t.poly.forEach(add); }); ((M.porch && M.porch.poly) || []).forEach(add); (M.posts || []).forEach(q => { add([q.x, q.y]); add([q.x + q.w, q.y + q.d]); });
     return p[0] < x0 - 300 || p[1] < y0 - 300 || p[0] > x1 + 300 || p[1] > y1 + 300;
   }
   function dimHover(cx, cy) {
@@ -4365,7 +4366,7 @@
   function axisPos(v, o, off, free) {
     const X = o === "x", ix = X ? 0 : 1, P = M.poly && M.poly.length > 2 ? M.poly : [[0, 0], [M.W, 0], [M.W, M.D], [0, M.D]], c = [];
     P.forEach((p, i) => { const q = P[(i + 1) % P.length]; if (Math.abs(p[ix] - q[ix]) > 1) return; const e = p[ix], m = (p[1 - ix] + q[1 - ix]) / 2, pt = X ? [e + 5, m] : [m, e + 5]; c.push(free ? e : inPolyPt(P, pt[0], pt[1]) ? e + off : e - off); });
-    (M.terraces || []).forEach(t => (t.poly || []).forEach(q => c.push(q[ix])));
+    (M.terraces || []).forEach(t => { if (!t.hidePlan) (t.poly || []).forEach(q => c.push(q[ix])); });
     ((M.axes || {})[o] || []).forEach(a => c.push(a[0]));
     let best = null; c.forEach(t => { if (Math.abs(t - v) < (free ? 120 : 300) && (best == null || Math.abs(t - v) < Math.abs(best - v))) best = t; });
     return best != null ? Math.round(best * 10) / 10 : r10(v);

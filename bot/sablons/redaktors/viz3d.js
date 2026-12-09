@@ -337,8 +337,10 @@
         let sideTx; if (own) { sideTx = tx.clone(); sideTx.center.set(.5, .5); sideTx.rotation = (tx.rotation || 0) + Math.PI / 2; sideTx.needsUpdate = true; } else sideTx = stripeTexH(600, 4, .45, .12);   // [MM] terases malā dēļi horizontāli (gar malu), nevis vertikāli
         const topM = new THREE.MeshLambertMaterial({ color: col || "#4a4f55", map: tx, side: THREE.DoubleSide }), sideM = new THREE.MeshLambertMaterial({ color: col || "#4a4f55", map: sideTx, side: THREE.DoubleSide });
         me = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(pl.map(p => new THREE.Vector2(p[0], p[1]))), { depth: th, bevelEnabled: false }), [topM, sideM]);
-        me.rotation.x = Math.PI / 2; me.position.y = top; me.userData.bk = bk; grp.add(me); };
-      (m.terraces || []).forEach((t, i) => deck(t.poly, -25, Math.max(60, (+t.th || 300) - 25), t.col, { k: "ter", i }, t));
+        me.rotation.x = Math.PI / 2; me.position.y = top; me.userData.bk = bk;
+        if (bk && bk.k === "ter") { me.userData.ref = { k: "ter", i: bk.i }; me.userData.ter = { i: bk.i, pl: pl.map(p => [+p[0], +p[1]]), top, th }; if (X.picks) X.picks.push(me); }
+        grp.add(me); };
+      (m.terraces || []).forEach((t, i) => deck(t.poly, -25 + (+t.up || 0), Math.max(60, (+t.th || 300) - 25), t.col, { k: "ter", i }, t));
       if (m.porch) { deck(m.porch.poly, -25, 275, m.porch.col, { k: "porch" }, m.porch); const s = m.porch.step, sp = m.porch.stepPoly || (s && [[s[0], s[1]], [s[2], s[1]], [s[2], s[3]], [s[0], s[3]]]); if (sp) deck(sp, -165, 135, m.porch.col, { k: "porch" }); }
     }
     // ---------- jumta mezgls: spāres ar vertikālu galu griezumu, pārkares apakša, fascija, kores/dzegu metāla nosegi ----------
@@ -1231,9 +1233,98 @@
       // SketchUp stila malas: smalka melna līnija visai ģeometrijai (leņķis > 25°); virsmas nobīdītas, lai līnijas nemirgo
       { const edgeM = new THREE.LineBasicMaterial({ color: "#0b0d0e" }), ms = [];
         grp.traverse(o => { if (o.isMesh && o !== gr && o.geometry && !(o.material && !Array.isArray(o.material) && o.material.transparent)) ms.push(o); });
+        // terašu kontūru malas un ārējās normāles: ja 2 terases satiekas ar ārējo malu, sānu detaļu atdalīšanas līniju un kopējo šuvi nerāda
+        const terIn = (pt, pl) => { let c = false; for (let i = 0, j = pl.length - 1; i < pl.length; j = i++) { const a = pl[i], b = pl[j]; if ((a[1] > pt[1]) !== (b[1] > pt[1]) && pt[0] < (b[0] - a[0]) * (pt[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+        const terDist = (pt, pl) => { let d = 1e9; for (let i = 0; i < pl.length; i++) { const a = pl[i], b = pl[(i + 1) % pl.length], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((pt[0] - a[0]) * dx + (pt[1] - a[1]) * dy) / l2)); d = Math.min(d, Math.hypot(pt[0] - a[0] - dx * t, pt[1] - a[1] - dy * t)); } return d; };
+        const ters = ms.filter(o => o.userData.ter).map(o => {
+          const td = o.userData.ter, pl = td.pl; let ar = 0;
+          for (let i = 0; i < pl.length; i++) { const a = pl[i], b = pl[(i + 1) % pl.length]; ar += a[0] * b[1] - b[0] * a[1]; }
+          const sg = ar >= 0 ? 1 : -1, edges = [];
+          for (let i = 0; i < pl.length; i++) { const a = pl[i], b = pl[(i + 1) % pl.length], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < 1) continue; edges.push({ a, b, dx: dx / L, dy: dy / L, L, nx: sg * dy / L, ny: -sg * dx / L }); }
+          return { td, pl, top: td.top, th: td.th, edges };
+        });
         ms.forEach(o => { (Array.isArray(o.material) ? o.material : [o.material]).forEach(q => { q.polygonOffset = true; q.polygonOffsetFactor = 1; q.polygonOffsetUnits = 1; });
           if (o.userData.noEdge) return;
           let eg = new THREE.EdgesGeometry(o.geometry, 25);
+          if (o.userData.ter && ters.length > 1) {
+            const cur = ters.find(t => t.td === o.userData.ter), oth = ters.filter(t => t !== cur && Math.abs(t.top - cur.top) < 5 && Math.abs(t.th - cur.th) < 5);
+            if (cur && oth.length) {
+              o.updateMatrix(); const invM = o.matrix.clone().invert(), ep = eg.attributes.position, keep = [], a = new THREE.Vector3(), b = new THREE.Vector3(), w0 = new THREE.Vector3(), w1 = new THREE.Vector3();
+              const ptOnEdge = (p, e) => { const t = (p[0] - e.a[0]) * e.dx + (p[1] - e.a[1]) * e.dy, d = Math.abs((p[0] - e.a[0]) * e.nx + (p[1] - e.a[1]) * e.ny); return d < 5 && t >= -5 && t <= e.L + 5 ? t : null; };
+              for (let i = 0; i < ep.count; i += 2) {
+                a.fromBufferAttribute(ep, i).applyMatrix4(o.matrix); b.fromBufferAttribute(ep, i + 1).applyMatrix4(o.matrix);
+                const dHor = Math.hypot(a.x - b.x, a.z - b.z), dVer = Math.abs(a.y - b.y);
+                if (dHor < 2 && dVer > 5) {   // vertikāla sānu šķautne: ja blakus terase turpina to pašu ārējo plakni (vai punkts iekšā), līniju nerāda
+                  const p = [a.x, a.z], inc = cur.edges.filter(e => Math.hypot(p[0] - e.a[0], p[1] - e.a[1]) < 5 || Math.hypot(p[0] - e.b[0], p[1] - e.b[1]) < 5);
+                  let drop = false;
+                  for (const B of oth) {
+                    if (terIn(p, B.pl) && terDist(p, B.pl) > 2) { drop = true; break; }
+                    for (const ea of inc) {
+                      const da = Math.hypot(p[0] - ea.a[0], p[1] - ea.a[1]) < 5 ? [ea.dx, ea.dy] : [-ea.dx, -ea.dy];
+                      for (const eb of B.edges) {
+                        if (ea.nx * eb.nx + ea.ny * eb.ny < .99) continue;
+                        const t = ptOnEdge(p, eb); if (t == null) continue;
+                        if (t > 5 && t < eb.L - 5) { drop = true; break; }
+                        const db = t <= 5 ? [eb.dx, eb.dy] : [-eb.dx, -eb.dy];
+                        if (da[0] * db[0] + da[1] * db[1] < -.99) { drop = true; break; }
+                      }
+                      if (drop) break;
+                    }
+                    if (drop) break;
+                  }
+                  if (!drop) keep.push(ep.getX(i), ep.getY(i), ep.getZ(i), ep.getX(i + 1), ep.getY(i + 1), ep.getZ(i + 1));
+                } else if (dVer < 2 && dHor > 2) {   // horizontāla mala (augša/apakša): izgriež posmus, kas sakrīt ar blakus terases kopējo šuvi vai atrodas tās iekšpusē
+                  const p0 = [a.x, a.z], ux = (b.x - a.x) / dHor, uz = (b.z - a.z) / dHor, nx = -uz, nz = ux, cuts = [];
+                  const splitT = [0, dHor];
+                  for (const B of oth) {
+                    for (const eb of B.edges) {
+                      const d0 = Math.abs((eb.a[0] - p0[0]) * nx + (eb.a[1] - p0[1]) * nz), d1 = Math.abs((eb.b[0] - p0[0]) * nx + (eb.b[1] - p0[1]) * nz);
+                      if (d0 < 5 && d1 < 5) {
+                        const tA = (eb.a[0] - p0[0]) * ux + (eb.a[1] - p0[1]) * uz, tB = (eb.b[0] - p0[0]) * ux + (eb.b[1] - p0[1]) * uz;
+                        const s0 = Math.max(0, Math.min(tA, tB)), s1 = Math.min(dHor, Math.max(tA, tB));
+                        if (s1 - s0 > 2) {
+                          const tm = (s0 + s1) / 2, mx = p0[0] + ux * tm, mz = p0[1] + uz * tm;
+                          const q1 = [mx + nx * 8, mz + nz * 8], q2 = [mx - nx * 8, mz - nz * 8];
+                          if ((terIn(q1, cur.pl) && terIn(q2, B.pl)) || (terIn(q2, cur.pl) && terIn(q1, B.pl))) cuts.push([s0, s1]);
+                          else { splitT.push(s0, s1); }
+                        }
+                      } else {
+                        const den = ux * eb.dy - uz * eb.dx;
+                        if (Math.abs(den) > 1e-6) {
+                          const t = ((eb.a[0] - p0[0]) * eb.dy - (eb.a[1] - p0[1]) * eb.dx) / den;
+                          const u = ((eb.a[0] - p0[0]) * uz - (eb.a[1] - p0[1]) * ux) / den;
+                          if (t > 2 && t < dHor - 2 && u >= -2 && u <= eb.L + 2) splitT.push(t);
+                        }
+                      }
+                    }
+                  }
+                  splitT.sort((x, y) => x - y);
+                  for (let k = 0; k + 1 < splitT.length; k++) {
+                    const s0 = splitT[k], s1 = splitT[k + 1]; if (s1 - s0 <= 2) continue;
+                    const tm = (s0 + s1) / 2, mp = [p0[0] + ux * tm, p0[1] + uz * tm];
+                    if (oth.some(B => terIn(mp, B.pl) && terDist(mp, B.pl) > 2)) cuts.push([s0, s1]);
+                  }
+                  let segs = [[0, dHor]];
+                  for (const [c0, c1] of cuts) {
+                    const next = [];
+                    for (const [r0, r1] of segs) {
+                      if (c1 <= r0 + 1 || c0 >= r1 - 1) next.push([r0, r1]);
+                      else { if (c0 > r0 + 2) next.push([r0, c0]); if (c1 < r1 - 2) next.push([c1, r1]); }
+                    }
+                    segs = next;
+                  }
+                  for (const [r0, r1] of segs) {
+                    if (r1 - r0 <= 2) continue;
+                    w0.lerpVectors(a, b, r0 / dHor).applyMatrix4(invM); w1.lerpVectors(a, b, r1 / dHor).applyMatrix4(invM);
+                    keep.push(w0.x, w0.y, w0.z, w1.x, w1.y, w1.z);
+                  }
+                } else {
+                  keep.push(ep.getX(i), ep.getY(i), ep.getZ(i), ep.getX(i + 1), ep.getY(i + 1), ep.getZ(i + 1));
+                }
+              }
+              eg = new THREE.BufferGeometry(); eg.setAttribute("position", new THREE.Float32BufferAttribute(keep, 3));
+            }
+          }
           if (o.userData.wallTop && grp.userData.noSeam) {   // sienas augšmala sakrīt ar vagondēļa joslu tajā pašā plaknē: šuves līniju nerāda
             o.updateMatrix(); const ep = eg.attributes.position, WT2 = o.userData.wallTop, keep = [], a = new THREE.Vector3(), b = new THREE.Vector3();
             const dseg = (p, q, r) => { const d = q.clone().sub(p), t = Math.max(0, Math.min(1, r.clone().sub(p).dot(d) / (d.lengthSq() || 1))); return r.distanceTo(p.clone().addScaledVector(d, t)); };
@@ -1432,13 +1523,22 @@
       let dr = null;
       const rayOf = e => { const r = V.canvas.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height * 2 - 1)), V.cam); return ray; };
       V.canvas.addEventListener("pointerdown", e => {
-        if (e.button === 1) e.preventDefault(); dr = { x: e.clientX, y: e.clientY, moved: 0 }; V.canvas.setPointerCapture(e.pointerId); V.dragWin = null; V.dragHandle = null; V.dragPost = null;
-        if (V.gizmo && V.gizmo.children.length) {   // loga izmēra maiņas rokturi 3D skatā (kreisā/labā/augšējā/apakšējā mala)
+        if (e.button === 1) e.preventDefault(); dr = { x: e.clientX, y: e.clientY, moved: 0 }; V.canvas.setPointerCapture(e.pointerId); V.dragWin = null; V.dragHandle = null; V.dragPost = null; V.dragTerEdge = null; V.dragTer = null;
+        if (V.gizmo && V.gizmo.children.length) {   // loga un terases malu izmēra maiņas rokturi 3D skatā
           const gh = rayOf(e).intersectObjects(V.gizmo.children, false)[0], hd = gh && gh.object.userData.handle;
           if (hd && hd.k === "win") {
             const o = model.windows[hd.i];
             if (o) {
               V.dragHandle = { i: hd.i, edge: hd.edge, o: o.o, p0: gh.point.clone(), plane: new THREE.Plane().setFromNormalAndCoplanarPoint(hd.nrm.clone(), gh.point), x0: o.o === "h" ? o.x : o.y, len0: o.len, sill0: o.sill || 0, head0: o.head || 2100, moved: false };
+              return;
+            }
+          } else if (hd && hd.k === "ter") {
+            const t = (model.terraces || [])[hd.i];
+            if (t && t.poly && t.poly.length >= 3) {
+              const hp = model.poly && model.poly.length > 2 ? model.poly : [[0, 0], [model.W, 0], [model.W, model.D], [0, model.D]];
+              const snapX = hp.map(p => +p[0]), snapY = hp.map(p => +p[1]);
+              (model.terraces || []).forEach((q, j) => { if (j !== hd.i && q.poly) q.poly.forEach(p => { snapX.push(+p[0]); snapY.push(+p[1]); }); });
+              V.dragTerEdge = { i: hd.i, ei: hd.ei, nx: hd.nx, ny: hd.ny, p0: gh.point.clone(), plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -gh.point.y), poly0: clone(t.poly), model0: clone(model), snapX, snapY, moved: false };
               return;
             }
           }
@@ -1450,10 +1550,46 @@
         } else if (rf && rf.k === "post" && V.picked === ph.object) {   // izvēlēta staba vilkšana horizontālā plaknē
           const q = (model.posts || [])[rf.i];
           if (q) V.dragPost = { i: rf.i, p0: ph.point.clone(), plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -ph.point.y), x0: q.x, y0: q.y, moved: false };
+        } else if (rf && rf.k === "ter" && V.picked === ph.object) {   // izvēlētas terases pārbīde horizontālā plaknē
+          const t = (model.terraces || [])[rf.i];
+          if (t && t.poly) V.dragTer = { i: rf.i, p0: ph.point.clone(), plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -ph.point.y), poly0: clone(t.poly), model0: clone(model), moved: false };
         }
       });
       V.canvas.addEventListener("pointermove", e => {
         if (!dr) return; const dx = e.clientX - dr.x, dy = e.clientY - dr.y; dr.moved += Math.abs(dx) + Math.abs(dy); dr.x = e.clientX; dr.y = e.clientY;
+        if (V.dragTerEdge) {   // terases malas vilkšana reāllaikā (dziļums un garums uz vienu vai otru pusi)
+          const h = V.dragTerEdge, pt = new THREE.Vector3(); if (!rayOf(e).ray.intersectPlane(h.plane, pt)) return;
+          const raw = (pt.x - h.p0.x) * h.nx + (pt.z - h.p0.z) * h.ny, n = h.poly0.length, i0 = h.ei, i1 = (i0 + 1) % n;
+          const snapNear = (val, arr) => { if (e.altKey) return Math.round(val / 10) * 10; let best = null, bd = 100; for (const s of arr) { const d = Math.abs(s - val); if (d <= bd) { bd = d; best = s; } } return best != null ? best : Math.round(val / 10) * 10; };
+          let del;
+          if (Math.abs(h.nx) > .99) { const sg = Math.sign(h.nx), orig = h.poly0[i0][0]; del = (snapNear(orig + raw * sg, h.snapX) - orig) * sg; }
+          else if (Math.abs(h.ny) > .99) { const sg = Math.sign(h.ny), orig = h.poly0[i0][1]; del = (snapNear(orig + raw * sg, h.snapY) - orig) * sg; }
+          else del = Math.round(raw / 10) * 10;
+          const np = h.poly0.map(p => [p[0], p[1]]);
+          np[i0] = [np[i0][0] + h.nx * del, np[i0][1] + h.ny * del];
+          np[i1] = [np[i1][0] + h.nx * del, np[i1][1] + h.ny * del];
+          const area2 = pl => pl.reduce((s, p, k) => { const q = pl[(k + 1) % pl.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0);
+          const a0 = area2(h.poly0), a1 = area2(np);
+          const adjOk = (u, v) => { const ox = h.poly0[v][0] - h.poly0[u][0], oy = h.poly0[v][1] - h.poly0[u][1], nx2 = np[v][0] - np[u][0], ny2 = np[v][1] - np[u][1]; return Math.hypot(nx2, ny2) >= 200 && (ox * nx2 + oy * ny2) > 0; };
+          const ip = (i0 + n - 1) % n, in2 = (i1 + 1) % n;
+          if (a0 * a1 <= 0 || Math.abs(a1) < 80000 || !adjOk(ip, i0) || !adjOk(i1, in2)) return;
+          const cur = (model.terraces || [])[h.i]; if (!cur) return;
+          if (JSON.stringify(cur.poly) !== JSON.stringify(np)) {
+            cur.poly = np; h.moved = true; rebuild(); pickTer(h.i);
+            const xs = np.map(p => p[0]), ys = np.map(p => p[1]);
+            status(`${cur.name || "Terase"}: ${Math.round(Math.max(...xs) - Math.min(...xs))} × ${Math.round(Math.max(...ys) - Math.min(...ys))} mm (Alt — bez pielipšanas)`);
+          }
+          return;
+        }
+        if (V.dragTer) {   // visas terases pārbīde reāllaikā
+          const dt = V.dragTer, pt = new THREE.Vector3(); if (!rayOf(e).ray.intersectPlane(dt.plane, pt)) return;
+          const mx = Math.round((pt.x - dt.p0.x) / 10) * 10, my = Math.round((pt.z - dt.p0.z) / 10) * 10;
+          const np = dt.poly0.map(p => [p[0] + mx, p[1] + my]), cur = (model.terraces || [])[dt.i]; if (!cur) return;
+          if (JSON.stringify(cur.poly) !== JSON.stringify(np)) {
+            cur.poly = np; dt.moved = true; rebuild(); pickTer(dt.i);
+          }
+          return;
+        }
         if (V.dragHandle) {
           const h = V.dragHandle, pt = new THREE.Vector3(); if (!rayOf(e).ray.intersectPlane(h.plane, pt)) return;
           const delA = h.o === "h" ? pt.x - h.p0.x : pt.z - h.p0.z, delY = pt.y - h.p0.y, lim = h.o === "h" ? model.W : model.D;
@@ -1488,6 +1624,8 @@
       });
       V.canvas.addEventListener("pointerup", e => {
         const moved = dr && dr.moved; dr = null;
+        if (V.dragTerEdge) { const h = V.dragTerEdge; V.dragTerEdge = null; if (h.moved) { const fin = clone(model); model = h.model0; commit(fin, "Terase"); rebuild(); pickTer(h.i); terList(); return; } if (moved > 4) return; }
+        if (V.dragTer) { const dt = V.dragTer; V.dragTer = null; if (dt.moved) { const fin = clone(model); model = dt.model0; commit(fin, "Terase"); rebuild(); pickTer(dt.i); terList(); return; } if (moved > 4) return; }
         if (V.dragHandle) { const mv = V.dragHandle.moved; V.dragHandle = null; if (mv || moved > 4) return; }
         if (V.dragPost) { const mv = V.dragPost.moved; V.dragPost = null; if (mv || moved > 4) return; }
         if (V.dragWin) { const mv = V.dragWin.moved; V.dragWin = null; if (mv || moved > 4) return; }
@@ -1495,7 +1633,7 @@
         const r = V.canvas.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height * 2 - 1)), V.cam);
         const ph = ray.intersectObjects(V.picks || [], false)[0];
         if (V.bucket) { bucket3d(ray, e); return; }
-        if (V.addTer) { addTer3d(ray); return; }
+        if (V.addTer) { if (ph && ph.object.userData.ref && ph.object.userData.ref.k === "ter") { pickOpening(ph.object); return; } addTer3d(ray); return; }
         if (ph) { pickOpening(ph.object); return; }
         pickOpening(null);
         const hit = ray.intersectObjects(V.walls, false)[0]; if (!hit || !hit.face) return;
@@ -1535,23 +1673,54 @@
       const dp = Math.max(300, +$("v3addDep").value || 2000), c = best.c, c2 = c + (best.vert ? o[0] : o[1]) * dp, n = clone(m);
       const pl = best.vert ? [[Math.min(c, c2), best.lo], [Math.max(c, c2), best.lo], [Math.max(c, c2), best.hi], [Math.min(c, c2), best.hi]] : [[best.lo, Math.min(c, c2)], [best.hi, Math.min(c, c2)], [best.hi, Math.max(c, c2)], [best.lo, Math.max(c, c2)]];
       n.terraces = (n.terraces || []).concat([{ name: "Terase " + ((n.terraces || []).length + 1), poly: pl, th: 300, corners: false, texRot: 0 }]);
-      commit(n); rebuild(); terList(); status("Terase pievienota. Vari klikšķināt uz nākamās fasādes.");
+      const ni = n.terraces.length - 1;
+      commit(n, "Terase"); rebuild(); pickTer(ni); terList(); status("Terase pievienota. Velc zilos malu rokturus, lai brīvi mainītu dziļumu un garumu, vai klikšķini uz nākamās fasādes.");
     }
-    function terList() {   // terašu saraksts: izmērs, dziļuma maiņa (taisnstūrim), dzēšana
+    function pickTer(i) {
+      const mm = (V.picks || []).find(q => q.userData.ref && q.userData.ref.k === "ter" && q.userData.ref.i === i);
+      pickOpening(mm || null);
+    }
+    function terList() {   // terašu saraksts: klikšķis atlasa 3D (parāda malu rokturus), slēdzis Plānā/Tikai 3D, izmērs reāllaikā, dzēšana
       const h = $("v3tList"); if (!h) return; h.textContent = "";
+      const selR = V.picked && V.picked.userData.ref, selI = selR && selR.k === "ter" ? selR.i : -1;
       (model.terraces || []).forEach((t, i) => {
         const xs = t.poly.map(q => q[0]), ys = t.poly.map(q => q[1]), w = Math.max(...xs) - Math.min(...xs), d = Math.max(...ys) - Math.min(...ys);
-        const r = document.createElement("div"); r.className = "v3row"; r.style.cssText = "grid-template-columns:1fr auto;align-items:center;margin:2px 0";
+        const r = document.createElement("div"); r.className = "v3row";
+        r.style.cssText = "grid-template-columns:1fr auto auto;align-items:center;gap:4px;margin:2px 0;padding:3px 6px;border-radius:5px;cursor:pointer;" + (selI === i ? "background:rgba(34,102,216,.12);border-left:3px solid #2266d8;" : "border-left:3px solid transparent;");
+        r.onclick = () => pickTer(i);
         const s = document.createElement("span"); s.textContent = `${t.name || "Terase"} · ${Math.round(w)} × ${Math.round(d)} mm`;
-        const b = document.createElement("button"); b.type = "button"; b.className = "v3b"; b.textContent = "Dzēst"; b.onclick = () => { const n = clone(model); n.terraces.splice(i, 1); commit(n); rebuild(); terList(); };
-        r.append(s, b); h.appendChild(r);
+        const pl = document.createElement("button"); pl.type = "button"; pl.className = "v3b";
+        pl.textContent = t.hidePlan ? "Tikai 3D" : "Plānā";
+        pl.title = t.hidePlan ? "Pašlaik paslēpta 2D plānā — klikšķis atkal parāda arī plānā" : "Redzama gan plānā, gan 3D — klikšķis noņem no plāna, bet atstāj 3D";
+        if (!t.hidePlan) pl.style.cssText = "border-color:#2266d8;color:#2266d8;";
+        pl.onclick = ev => { ev.stopPropagation(); const n = clone(model); if (n.terraces[i].hidePlan) delete n.terraces[i].hidePlan; else n.terraces[i].hidePlan = true; commit(n, "Terase"); rebuild(); pickTer(i); terList(); status(n.terraces[i].hidePlan ? "Terase noņemta no plāna — paliek 3D skatā." : "Terase atkal redzama arī 2D plānā."); };
+        const b = document.createElement("button"); b.type = "button"; b.className = "v3b"; b.textContent = "Dzēst"; b.onclick = ev => { ev.stopPropagation(); const n = clone(model); n.terraces.splice(i, 1); commit(n, "Terase"); rebuild(); terList(); };
+        r.append(s, pl, b); h.appendChild(r);
       });
     }
     function bkUI() { $("v3bkBox").hidden = !V.bucket; $("v3bkCol").value = /^#[0-9a-f]{6}$/i.test(BMAT.col || "") ? BMAT.col : "#c68a58"; $("v3bkRal").value = BMAT.ral || ""; $("v3bkNoTex").hidden = !BMAT.tex; $("v3bkTex").textContent = BMAT.tex ? "Mainīt tekstūru" : "Tekstūra no faila"; V.canvas.style.cursor = V.bucket ? "crosshair" : ""; }
     function updateGizmo(mesh) {
       if (V.gizmo) { V.scene.remove(V.gizmo); V.gizmo = null; }
       const r = mesh && mesh.userData.ref;
-      if (!r || r.k !== "win") return;
+      if (!r || (r.k !== "win" && r.k !== "ter")) return;
+      if (r.k === "ter") {
+        const t = (model.terraces || [])[r.i]; if (!t || !t.poly || t.poly.length < 3) return;
+        const pl = t.poly; let ar = 0;
+        for (let i = 0; i < pl.length; i++) { const a = pl[i], b = pl[(i + 1) % pl.length]; ar += a[0] * b[1] - b[0] * a[1]; }
+        const sg = ar >= 0 ? 1 : -1, gg = new THREE.Group();
+        const hMat = new THREE.MeshBasicMaterial({ color: 0x2266d8, depthTest: false }), eMat = new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false });
+        for (let ei = 0; ei < pl.length; ei++) {
+          const a = pl[ei], b = pl[(ei + 1) % pl.length], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
+          if (L < 50) continue;
+          const nx = sg * dy / L, ny = -sg * dx / L, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+          const bw = Math.min(Math.max(260, L * .25), 650), c = new THREE.Mesh(new THREE.BoxGeometry(bw, 110, 150), hMat);
+          c.position.set(mx, 45, my); c.rotation.y = Math.atan2(-dy, dx); c.renderOrder = 999;
+          const ol = new THREE.LineSegments(new THREE.EdgesGeometry(c.geometry), eMat); ol.renderOrder = 1000; ol.raycast = () => {}; c.add(ol);
+          c.userData.handle = { k: "ter", i: r.i, ei, nx, ny };
+          gg.add(c);
+        }
+        V.gizmo = gg; V.scene.add(gg); return;
+      }
       const o = (model.windows || [])[r.i]; if (!o) return;
       const H = o.o === "h", side = o.side || (H ? (o.y < model.D / 2 ? "north" : "south") : (o.x < model.W / 2 ? "west" : "east"));
       const nrm = { south: new THREE.Vector3(0, 0, 1), north: new THREE.Vector3(0, 0, -1), east: new THREE.Vector3(1, 0, 0), west: new THREE.Vector3(-1, 0, 0) }[side] || new THREE.Vector3(0, 0, 1);
@@ -1569,13 +1738,21 @@
       });
       V.gizmo = gg; V.scene.add(gg);
     }
-    function pickOpening(mesh) {   // klikšķis uz loga/durvīm/staba: izcelšana, 3D rokturi un izmēri (ID sakrīt ar plāna izvēli k/i)
-      if (V.picked && V.picked.material && V.picked.material.emissive) V.picked.material.emissive.setHex(0);
-      V.picked = mesh; updateGizmo(mesh); if (!mesh) { draw(); return; }
-      mesh.material && mesh.material.emissive && mesh.material.emissive.setHex(0x2266d8); const r = mesh.userData.ref || {};
-      const o = ({ win: model.windows, door: model.doors, gwin: model.gableWins, post: model.posts }[r.k] || [])[r.i];
-      const nm = { win: "Logs", door: "Durvis", gwin: "Gala logs", post: "Stabs" }[r.k] || "Elements";
-      if (r.k === "post" && o) status(`Stabs ${r.i + 1}: ${Math.round(+o.w || 200)} × ${Math.round(+o.d || +o.w || 200)} mm (x ${Math.round(o.x)}, y ${Math.round(o.y)}) — velc vai bultiņas`);
+    function setEmissive(mesh, hex) {
+      if (!mesh || !mesh.material) return;
+      (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach(m => { if (m && m.emissive) m.emissive.setHex(hex); });
+    }
+    function pickOpening(mesh) {   // klikšķis uz loga/durvīm/staba/terases: izcelšana, 3D rokturi un izmēri (ID sakrīt ar plāna izvēli k/i)
+      setEmissive(V.picked, 0);
+      V.picked = mesh; updateGizmo(mesh); terList(); if (!mesh) { draw(); return; }
+      const r = mesh.userData.ref || {};
+      setEmissive(mesh, r.k === "ter" ? 0x163c7a : 0x2266d8);
+      const o = ({ win: model.windows, door: model.doors, gwin: model.gableWins, post: model.posts, ter: model.terraces }[r.k] || [])[r.i];
+      const nm = { win: "Logs", door: "Durvis", gwin: "Gala logs", post: "Stabs", ter: "Terase" }[r.k] || "Elements";
+      if (r.k === "ter" && o && o.poly) {
+        const xs = o.poly.map(q => q[0]), ys = o.poly.map(q => q[1]);
+        status(`${o.name || "Terase"}: ${Math.round(Math.max(...xs) - Math.min(...xs))} × ${Math.round(Math.max(...ys) - Math.min(...ys))} mm — velc zilos malu rokturus (dziļums/garums) vai pašu terasi`);
+      } else if (r.k === "post" && o) status(`Stabs ${r.i + 1}: ${Math.round(+o.w || 200)} × ${Math.round(+o.d || +o.w || 200)} mm (x ${Math.round(o.x)}, y ${Math.round(o.y)}) — velc vai bultiņas`);
       else status(o ? `${nm} ${r.i + 1}: ${Math.round(o.len || o.w || 0) || ""}${o.head != null ? " × " + Math.round(o.head - (o.sill || 0)) : ""} mm` : nm); draw();
     }
     function snapName() {   // tuvākais iepriekšiestatītais skats prompta tekstam
@@ -1588,10 +1765,23 @@
     }
     function close() { V.open = false; $("v3").hidden = true; }
     $("b3d").onclick = openV;
-    // izvēlēta loga vai staba labošana ar taustiņiem: ←→ pārbīda (Shift = 100 mm, citādi 10), +/- platums, PgUp/PgDn augstums
+    // izvēlēta loga, staba vai terases labošana ar taustiņiem: ←→↑↓ pārbīda (Shift = 100 mm, citādi 10), +/- platums, PgUp/PgDn augstums, Delete dzēš terasi
     function winKey(e) {
-      const r = V.picked && V.picked.userData.ref; if (!V.open || !r || (r.k !== "win" && r.k !== "post")) return false;
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "")) return false;
+      const r = V.picked && V.picked.userData.ref; if (!V.open || !r || (r.k !== "win" && r.k !== "post" && r.k !== "ter")) return false;
       const st = e.shiftKey ? 100 : 10, n = clone(model);
+      if (r.k === "ter") {
+        const t = (n.terraces || [])[r.i]; if (!t || !t.poly) return false;
+        if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); e.stopPropagation(); n.terraces.splice(r.i, 1); commit(n, "Terase"); rebuild(); terList(); return true; }
+        let dx = 0, dy = 0;
+        if (e.key === "ArrowLeft") dx = -st;
+        else if (e.key === "ArrowRight") dx = st;
+        else if (e.key === "ArrowUp") dy = -st;
+        else if (e.key === "ArrowDown") dy = st;
+        else return false;
+        t.poly = t.poly.map(p => [p[0] + dx, p[1] + dy]);
+        e.preventDefault(); e.stopPropagation(); commit(n, "Terase"); const keep = r.i; rebuild(); pickTer(keep); return true;
+      }
       if (r.k === "post") {
         const q = (n.posts || [])[r.i]; if (!q) return false;
         let ok = true;
