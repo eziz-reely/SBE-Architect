@@ -1477,6 +1477,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const b = gwBase(n);
     (n.gableWins || []).forEach(g => { if (g.z0 < b) { const lw = n.loft && (n.loft.windows || []).find(w => gwMatch(g, w)); if (g.z1) g.z1 = +(g.z1 + b - g.z0).toFixed(1); g.z0 = b; if (lw) { lw.head = +((lw.head || b) + b - (lw.sill || 0)).toFixed(1); lw.sill = b; } } });
   }
+  let roomDir = "e";   // telpas platības maiņa: uz kuru pusi pabīda sienu
   let model = clone(BASE), undo = [], redo = [], clip = null, pick = null, pickOn = false, sel = null, view = null, dirty = false, placeNext = false, loftGhost = false, karGhost = false, karGhostData = null, karGhostSig = "", karGhostInfo = { boxes: 0, conflicts: 0 }, lvlAll = false, mmWarnDismissed = "", layAdvice = null;
   let pst = null, pamInfo = null, pamMode = null;   // pamMode: paliekošs pamatu plāna rīks (kontūra, stabs), ko jaunais rāmis turpina   // pamatu plāns: izvēlētais stabs, izkārtojuma dati no lapas
 
@@ -4731,6 +4732,15 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       h.textContent = "Telpa"; sub.textContent = where + " · nosaukums plānā un eksplikācijā";
       if (sel.lv === "loft" && !rm.void) { const bad = loftEdgeCheck(model, rm); sub.textContent += bad.length ? " · ⚠ mala nav uz 1. stāva starpsienas malas: " + bad.join(", ") : " · malas sakrīt ar 1. stāva starpsienu malām"; }
       g.append(field("Nosaukums", rm.n || "", (n, v) => { lvOf(n, sel).rooms[sel.i].n = v; }, "text", "full"));
+      if (sel.lv !== "loft" && rm.r && rm.r.length) {   // platība: ieraksti m², siena pabīdās izvēlētajā virzienā (vai proporcionāli)
+        const a0 = rm.r.reduce((s_, q) => s_ + (q ? q[2] * q[3] : 0), 0) / 1e6;
+        const fA = field("Platība, m²", +a0.toFixed(2), (n, v) => { toFrame({ mmRoomArea: { m2: v, dir: roomDir } }); throw "async"; });
+        fA.title = "Ieraksti vajadzīgo platību un Enter: siena pabīdās virzienā, kas izvēlēts blakus";
+        { const i0 = fA.querySelector("input"); if (i0) { i0.value = a0.toFixed(2); i0.dataset.val = a0.toFixed(2); i0.step = "0.5"; } }
+        const fD = field("Aug uz", roomDir, (n, v) => { roomDir = v; throw "async"; }, { e: "→ austrumiem (labā siena)", w: "← rietumiem (kreisā siena)", s: "↓ dienvidiem (apakšējā siena)", n: "↑ ziemeļiem (augšējā siena)", scale: "Proporcionāli (→ un ↓)" });
+        g.append(fA, fD);
+        if (sel.focusArea) setTimeout(() => { const i = fA.querySelector("input"); if (i) { i.focus(); i.select(); } }, 30);
+      }
       p.append(h, sub, g);
       { const r = document.createElement("div"); r.className = "row", cb = document.createElement("button"); cb.type = "button"; cb.textContent = "Mainīt kontūru"; cb.title = "Uzzīmē telpas jauno kontūru: taisnstūris (2 klikšķi) vai taisnleņķa polilīnija (veidu maina augšējā joslā)";
         cb.onclick = () => { endPlace(); if (moveOn) setMove(false); placing = { t: "zone", poly: zonePoly, redo: sel.i, lv: sel.lv === "loft" ? "loft" : "main" }; $("hint").textContent = zonePoly ? "Telpas kontūrs: klikšķi jaunajos stūros, klikšķis pirmajā punktā noslēdz. Esc atceļ." : "Telpas kontūrs: divi klikšķi pretējos stūros. Polilīniju izvēlies augšējā joslā. Esc atceļ."; toolOpt(); toFrame({ mmPlace: placing }); railSync(); };

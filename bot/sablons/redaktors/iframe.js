@@ -1647,6 +1647,7 @@
     }
     return out.sort();
   }
+  function sameBandSet(A, B) { return [...new Set(bandList(A))].join() === [...new Set(bandList(B))].join(); }
   function sameBands(A, B) { const a = bandList(A).join(), b = bandList(B).join(); return a === b; }
   function roomsTooNarrow(A, B) {
     return [[A, B], [A.loft, B.loft]].some(([X, Y]) => X && Y && (X.rooms || []).some((rm, ri) => rm.r.some((q, qi) => {
@@ -1683,11 +1684,11 @@
           if (Math.abs(a[0] - b[0]) < .5 && Math.abs(a[2] - b[2]) < .5 && Math.abs(a[1] + a[3] - b[1]) < .5) { a[3] = +(a[3] + b[3]).toFixed(1); rm.r.splice(j, 1); ch = true; }
           else if (Math.abs(a[1] - b[1]) < .5 && Math.abs(a[3] - b[3]) < .5 && Math.abs(a[0] + a[2] - b[0]) < .5) { a[2] = +(a[2] + b[2]).toFixed(1); rm.r.splice(j, 1); ch = true; } } } });
   }
-  function moveWall(w, d) {
+  function moveWall(w, d, B = M, loose = false) {   // loose: sienu biezumus salīdzina kā kopu (telpas platības maiņā siena var iegūt lūzumu)   // B: modelis, no kura sāk (vairākas pārbīdes pēc kārtas)
     d = +(+d).toFixed(1); if (!d) return null;
-    if (w.free != null) { const N = clone(M), f = N.freeWalls && N.freeWalls[w.free]; if (!f) return null; f[w.axis === "x" ? 0 : 1] = +(f[w.axis === "x" ? 0 : 1] + d).toFixed(1); return N; }   // brīva siena: pārbīda tikai pati
+    if (w.free != null) { const N = clone(B), f = N.freeWalls && N.freeWalls[w.free]; if (!f) return null; f[w.axis === "x" ? 0 : 1] = +(f[w.axis === "x" ? 0 : 1] + d).toFixed(1); return N; }   // brīva siena: pārbīda tikai pati
     // izsaucēji jau noapaļo; pielipinot citai sienai jāpaliek precīzi
-    const N = clone(M), X = w.axis === "x", inW = v => v >= w.lo - 1 && v <= w.hi + 1, origin = w.lo <= 0;
+    const N = clone(B), X = w.axis === "x", inW = v => v >= w.lo - 1 && v <= w.hi + 1, origin = w.lo <= 0;
     const f = origin ? (v => (inW(v) ? v : v - d)) : (v => (inW(v) ? v + d : v));
     const span = !w.ext && w.v0 != null && w.v1 != null ? { v0: w.v0, v1: w.v1 } : null;
     const cut = span ? splitAtSpan(N, w, span) : [];   // sienas posms: kaimiņtelpa, kas iet garām posmam, kļūst L formas (tikai posma daļa seko sienai)
@@ -1712,9 +1713,9 @@
     }
     if (N.ievade) { if (X) N.ievade.garums = N.W; else N.ievade.platums = N.D; }
     // par šauru kļūst tikai īsta telpa (< 600 mm); L-veida telpas apakštaisnstūrim pa savienoto (atklāto) malu neprasa 600 mm
-    if (roomsTooNarrow(N, M)) return null;
-    if (!w.ext && !sameBands(M, N)) return null;   // citu sienu biezums nedrīkst mainīties
-    stamps(M, N);
+    if (roomsTooNarrow(N, B)) return null;
+    if (!w.ext && !(loose ? sameBandSet(B, N) : sameBands(B, N))) return null;   // citu sienu biezums nedrīkst mainīties
+    stamps(B, N);
     return N;
   }
 
@@ -3058,9 +3059,9 @@
     const s = hit.find(h2 => al >= h2[0] && al <= h2[1]);
     return s ? { a: +s[0].toFixed(1), b: +s[1].toFixed(1) } : null;
   }
-  function idimWall(axis, edge, side, at) {
-    const X = axis === "x", S = X ? M.W : M.D;
-    const R = rects("main"); let fb = null;
+  function idimWall(axis, edge, side, at, Mm = M) {
+    const M = Mm, X = axis === "x", S = X ? M.W : M.D;
+    const R = rects("main", M); let fb = null;
     for (const r1 of R) for (const r2 of R) {
       const g0 = X ? r1[2] : r1[3], g1 = X ? r2[0] : r2[1];
       if (g1 - g0 < 50 || g1 - g0 > 320) continue;
@@ -3118,6 +3119,46 @@
     inp.addEventListener("blur", close); inp.addEventListener("mousedown", e => e.stopPropagation()); inp.addEventListener("pointerdown", e => e.stopPropagation());
     document.documentElement.appendChild(inp); inp.focus(); inp.select();
   }
+  // telpas platība: ieraksta m², izvēlas, uz kuru pusi aug (siena pabīdās) vai proporcionāli (→ un ↓)
+  const roomA = (X, i) => ((X.rooms || [])[i] || { r: [] }).r.reduce((s_, q) => s_ + (q ? q[2] * q[3] : 0), 0);
+  function roomGrow(B, i, dir, dA, noExt) {
+    const rm = B.rooms[i], R = rm.r.filter(Boolean).map(q => [q[0], q[1], q[0] + q[2], q[1] + q[3]]);
+    const X = dir === "e" || dir === "w", hi = dir === "e" || dir === "s", axis = X ? "x" : "y";
+    const edge = hi ? Math.max(...R.map(q => X ? q[2] : q[3])) : Math.min(...R.map(q => X ? q[0] : q[1]));
+    const ER = R.filter(q => Math.abs((X ? (hi ? q[2] : q[0]) : (hi ? q[3] : q[1])) - edge) < 1).map(q => X ? [q[1], q[3]] : [q[0], q[2]]);
+    const ws = [];
+    ER.forEach(([a, b]) => { for (let at = a + 25; at < b; at += 50) {
+      const w = idimWall(axis, edge, hi ? "hi" : "lo", at, B); if (!w) continue;
+      if (!w.ext && (at < w.v0 - 1 || at > w.v1 + 1)) continue;
+      if (!ws.some(q => Math.abs(q.lo - w.lo) < 1 && q.v0 === w.v0)) ws.push(w); } });
+    if (!ws.length) return null;
+    {   // vienas līnijas posmi (piem. pret divām telpām) = viens posms, apgriezts līdz šīs telpas malai: aug tikai šī telpa, kaimiņš kļūst L formas
+      const e0 = Math.min(...ER.map(q => q[0])), e1 = Math.max(...ER.map(q => q[1])), by = {};
+      ws.forEach(w => { const k = w.ext ? "ext" + w.lo : String(Math.round(w.lo)); if (!by[k]) by[k] = Object.assign({}, w); else if (!w.ext) { by[k].v0 = Math.min(by[k].v0, w.v0); by[k].v1 = Math.max(by[k].v1, w.v1); } });
+      ws.length = 0; Object.values(by).forEach(w => { if (!w.ext) { w.v0 = Math.max(w.v0, e0); w.v1 = Math.min(w.v1, e1); } ws.push(w); });
+    }
+    const ov = w => ER.reduce((s_, [a, b]) => s_ + Math.max(0, Math.min(b, w.ext || w.v1 == null ? b : w.v1) - Math.max(a, w.ext || w.v0 == null ? a : w.v0)), 0);
+    if (noExt && ws.some(w => w.ext)) return null;
+    const L = ws.reduce((s_, w) => s_ + ov(w), 0); if (L < 100) return null;
+    const d = +(dA / L).toFixed(1); if (Math.abs(d) < 1) return B;
+    let N = B;
+    for (const w of ws) { N = moveWall(w, hi ? d : -d, N, true); if (!N) return null; }
+    return N;
+  }
+  function roomArea(i, m2, dir) {
+    if (!(m2 > 0)) return;
+    const cur = roomA(M, i), tgt = m2 * 1e6; if (Math.abs(tgt - cur) < 5000) return;
+    let N;
+    if (dir === "scale") {   // proporcionāli: pa vienai sienai katrā virzienā, starpsienas priekšroka (māja nemainās)
+      const k = Math.sqrt(tgt / cur), g1 = (B, d1, d2, dA) => roomGrow(B, i, d1, dA, true) || roomGrow(B, i, d2, dA, true) || roomGrow(B, i, d1, dA);
+      const N1 = g1(M, "e", "w", cur * k - cur); N = N1 && g1(N1, "s", "n", tgt - roomA(N1, i));
+    }
+    else N = roomGrow(M, i, dir, tgt - cur);
+    if (!N) { post({ t: "hint", text: "Platību neizdevās mainīt: šajā pusē siena nav atrasta vai blakus telpa kļūtu par šauru (min " + MIN_ROOM_WIDTH_MM + " mm)." }); post({ t: "sel", sel }); return; }
+    wallDone(N, sel);
+    post({ t: "hint", text: "Telpas platība: " + (roomA(N, i) / 1e6).toFixed(2).replace(".", ",") + " m²." + (N.W !== M.W || N.D !== M.D ? " Pabīdīta ārsiena: mājas izmērs tagad " + Math.round(N.W) + " × " + Math.round(N.D) + " mm." : "") });
+  }
+  addEventListener("message", e => { const m = e.data && e.data.mmRoomArea; if (!m || !sel || sel.k !== "stamp" || sel.lv === "loft") return; roomArea(sel.i, +m.m2, m.dir); });
   function idimSet(len, side) {
     if (!sel || sel.k !== "idim" || !sel.seg) { post({ t: "hint", text: "Uzklikšķini uz telpas mēra skaitļa (piem. 2419), lai to mainītu." }); return; }
     const d = idims(sel.lv)[sel.i], at = d[1], { a, b } = sel.seg, delta = +(Math.round(len) - (b - a)).toFixed(1);
@@ -3744,6 +3785,7 @@
       const N = clone(M), ti = Math.floor(h.it.i / 100); N.terraces[ti].poly.splice(j + 1, 0, [Math.round(a[0] + dx * u), Math.round(a[1] + dy * u)]);
       sel = { k: "ter", i: ti, lv: "main" }; post({ t: "edit", model: N, sel }); post({ t: "hint", text: "Pievienots stūris. Terasei jābūt atlasītai: velc stūri, lai mainītu kontūru." }); return;
     }
+    if (h && h.it.k === "stamp" && h.it.lv !== "loft" && !h.del) { sel = { k: "stamp", i: h.it.i, lv: h.it.lv, focusArea: true }; drawSel(); post({ t: "sel", sel }); return; }   // dubultklikšķis uz telpas zīmes: platības lauks augšā
     if (h && h.it.k === "door" && !h.del) { sel = { k: "door", i: h.it.i, lv: h.it.lv }; post({ t: "edit", model: flipDoor(clone(M), sel, e.shiftKey ? "hinge" : "side"), sel }); return; }
     if (h && h.it.k === "alvl" && !h.del && !String(h.it.i).startsWith("p:")) {   // dubultklikšķis uz fasādes augstuma atzīmes: apgriež bultu (no augšas / no apakšas)
       const N = clone(M), nxt = (h.it.up || 1) > 0 ? -1 : 1;
