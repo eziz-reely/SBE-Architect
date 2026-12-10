@@ -2582,6 +2582,12 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const it = s && s.k === "furn" ? itemOf(model, s) : null; if (!it) return null;
     const base = baseF2(it), nm = String(base[0] || "").replace(/[13]$/, "");
     if (nm === "sofaL" || nm === "kapnesL" || nm === "kitchenL") return { label: "Spoguļot (kreisā / labā puse)", run: () => { const n = clone(model), f = baseF2(lvOf(n, s).furniture[s.i]); f[6] = f[6] === "l" ? "r" : "l"; commit(n); } };
+    if (nm === "kitchen") return { label: "Spoguļot (moduļu secība)", run: () => { const n = clone(model), f = baseF2(lvOf(n, s).furniture[s.i]);   // tā pati secība kā zīmējumā (bez "cab" = noklusētā), apgriezta
+      const mods = Array.isArray(f[5]) ? f[5] : ["sink", "dish", "hob4", "fridge"], sk = mods.find(m => /^sink/.test(m)), hb = mods.find(m => /^hob/.test(m));
+      const ord = mods.includes("cab") ? mods.slice() : ["fridge", "cab", "sink", "dish", "cab", "hob", "cab"].map(k => k === "hob" ? hb : k === "sink" ? sk : k).filter(k => k === "cab" || (k && mods.includes(k)));
+      f[5] = ord.reverse(); commit(n); } };
+    if (nm === "shower" && ((base[4] || []).some(q => q === "e" || q === "w") || (base[6] && ((base[6].siena === "e" || base[6].siena === "w") || +base[6].pos)))) return { label: "Spoguļot (galva / stikli)", run: () => { const n = clone(model), f = baseF2(lvOf(n, s).furniture[s.i]), sw = { e: "w", w: "e" };   // kreisā ↔ labā puse objekta paša virzienā
+      f[4] = (f[4] || []).map(q => sw[q] || q); if (f[6] && typeof f[6] === "object") { const o = f[6]; if (sw[o.siena]) o.siena = sw[o.siena]; else if (o.pos) o.pos = -o.pos; } commit(n); } };
     if (nm === "kapnes" || nm === "trepes") return { label: "Apgriezt kāpšanas virzienu", run: () => { const n = clone(model), f = baseF2(lvOf(n, s).furniture[s.i]); f[5] = f[5] === "w" ? "e" : "w"; commit(n); } };
     if (nm === "ksink" && ["sink", "sink15d", "sink2d"].includes(base[5] || "sink")) return { label: "Spoguļot žāvētāja pusi", run: () => { const n = clone(model), f = baseF2(lvOf(n, s).furniture[s.i]); if (!f[6] || typeof f[6] !== "object") f[6] = {}; f[6].dr = f[6].dr === "l" ? "r" : "l"; commit(n); } };
     return null;
@@ -5414,6 +5420,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const r = document.createElement("div"); r.className = "row";
     if (sel.k === "door") [["side", "Apgriezt (F)"], ["hinge", "Eņģes (H)"]].forEach(([w, t]) => { const rb = document.createElement("button"); rb.type = "button"; rb.textContent = t; rb.onclick = () => FR[live].contentWindow.postMessage({ mmFlip: w }, "*"); r.appendChild(rb); });
     if (sel.k === "furn") { const rb = document.createElement("button"); rb.type = "button"; rb.textContent = "Pagriezt 90°"; rb.onclick = () => FR[live].contentWindow.postMessage({ mmRotate: 1 }, "*"); r.appendChild(rb); }
+    if (sel.k === "furn") { const mi = furnMirrorInfo(sel); if (mi) { const mb = document.createElement("button"); mb.type = "button"; mb.textContent = "Spoguļot"; mb.title = mi.label; mb.onclick = mi.run; r.appendChild(mb); } }
     const b = document.createElement("button"); b.type = "button"; b.className = "del"; b.textContent = "Dzēst"; b.onclick = del;
     r.appendChild(b); p.appendChild(r);
   }
