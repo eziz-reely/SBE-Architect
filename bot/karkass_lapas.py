@@ -750,9 +750,63 @@ def _txt(x, y, s_, fs=3.4, a='middle', rot=0, fill=None):
     return f'<text x="{x:.2f}" y="{y:.2f}"{r} font-size="{fs}" text-anchor="{a}" dominant-baseline="central" fill="{fill or INK}">{s_}</text>'
 
 
+def _section_mono(D, res, m):
+    """Vienslīpa jumta šķērsgriezums pa kritumu: zemā siena kreisajā pusē, augstā labajā, spāre ar iezāģiem (tā pati, kas jumta paneļos)."""
+    R, MO = res['jumts'], res['jumts']['mono']
+    DK, DJ, off = res['D'], res['DJ'], res['off']
+    tan, run, lo, hi = MO['tn'], MO['run'], MO['lo'], MO['hi']
+    th = math.atan(tan)
+    rr = [r for r in (R.get('rafs3d') or (0, []))[1] if not r.get('loma')]
+    r0 = max(rr, key=lambda r: max(p[0] for p in r['poly']) - min(p[0] for p in r['poly'])) if rr else None
+    if r0:   # spāres profils (s pa kritumu, z) -> x no zemās fasādes
+        dx, dy = r0['d']
+        s_lo = min(p[0] * dx + p[1] * dy for p in R['poly'])
+        pl = [(a_ - s_lo, b_) for a_, b_ in r0['poly']]
+    else:
+        pl = [(0, lo), (run, hi), (run, hi + DJ / math.cos(th)), (0, lo + DJ / math.cos(th))]
+    xs0, xs1 = min(p[0] for p in pl), max(p[0] for p in pl)
+    ztop = max(p[1] for p in pl)
+    zp, zph = res.get('zp') or lo, R.get('zph') or hi
+    W_ = xs1 - xs0
+    mt, mb, mr, ml = 12.0, 30.0, 30.0, 8.0
+    k = min((390 - ml - mr) / W_, (PH - 26 - 26 - mt - mb) / (ztop + 400))
+    ox = 15 + ml + (390 - ml - mr - W_ * k) / 2 - xs0 * k
+    gy = 26 + mt + (ztop + 400) * k + 4
+    X = lambda u: ox + u * k
+    Y = lambda z: gy - (z + 400) * k
+    g = [f'<g font-family="{FONT}">']
+    g.append(f'<line x1="{X(xs0 - 600):.2f}" y1="{Y(0):.2f}" x2="{X(xs1 + 600):.2f}" y2="{Y(0):.2f}" stroke="{LINE_C}" stroke-width=".5"/>')
+    for x_in, zt in ((off, zp), (run - off - DK, zph)):   # zemā un augstā siena: gulšņi, augšgulsnis
+        g.append(_poly_s([(x_in, 0), (x_in + DK, 0), (x_in + DK, zt), (x_in, zt)], X, Y, WOOD, .3))
+        for z0, z1 in ((0, KK.NB * KK.B), (zt - KK.NT * KK.B, zt)):
+            g.append(_poly_s([(x_in, z0), (x_in + DK, z0), (x_in + DK, z1), (x_in, z1)], X, Y, WOOD, .3))
+    g.append(_poly_s(pl, X, Y, WOOD, .3))
+    yb = Y(0) + 7
+    pts_ = [(xs0, Y(0)), (off, Y(0)), (run - off, Y(0)), (xs1, Y(0))]
+    g.append(_dash(X(xs0), yb, X(xs1), yb))
+    for u, y0_ in pts_:
+        g.append(_dash(X(u), y0_ + .8, X(u), yb + 1) + _tick(X(u), yb))
+    for (ua, _), (ub, _) in zip(pts_, pts_[1:]):
+        if ub - ua > 1:
+            g.append(_txt((X(ua) + X(ub)) / 2, yb + 3, f0(ub - ua), 3.8 if ub - ua > 1000 else 3.4))
+    yb2 = yb + 8
+    g.append(_dash(X(xs0), yb2, X(xs1), yb2) + _tick(X(xs0), yb2) + _tick(X(xs1), yb2) + _dash(X(xs0), yb, X(xs0), yb2 + 1) + _dash(X(xs1), yb, X(xs1), yb2 + 1))
+    g.append(_txt((X(xs0) + X(xs1)) / 2, yb2 + 3, f0(W_), 3.8))
+    for xx_, zz, lab, sg in ((X(xs0) - 8, lo, f0(lo), -1), (X(xs1) + 8, hi, f0(hi), 1)):   # sienu augstumi (jumta apakša fasādes līnijā)
+        xf = X(0) if sg < 0 else X(run)
+        g.append(_dash(xf, Y(zz), xx_, Y(zz)) + _dash(xx_, Y(0), xx_, Y(zz)) + _tick(xx_, Y(0), False) + _tick(xx_, Y(zz), False))
+        g.append(_txt(xx_ + 3.6 * (1 if sg > 0 else -.4), (Y(0) + Y(zz)) / 2, lab, 3.6, rot=-90))
+    g.append(_txt(X(run / 2), Y(lo + tan * run / 2) + 12, f'{math.degrees(th):.1f}°', 3.8, 'start'))
+    g.append(f'<text x="{PW - 14:.2f}" y="30" font-size="2.6" text-anchor="end" fill="{MUT}">M ≈ 1:{round(1 / k)}</text></g>')
+    side_lv = {'north': 'ziemeļiem', 'south': 'dienvidiem', 'east': 'austrumiem', 'west': 'rietumiem'}
+    D.frame('ŠĶĒRSGRIEZUMS', ''.join(g), f'ārsienu karkass C24 45×{DK:.0f}, spāres C24 45×{DJ:.0f}, vienslīpu jumts {math.degrees(th):.1f}°, krīt uz {side_lv.get(MO["fall"], MO["fall"])}')
+
+
 def section_page(D, res, m):
     """Šķērsgriezums (Čarnikavas noformējums): ārsienu karkass, spāres pārī, kore, izmēri."""
     R = res['jumts']
+    if R.get('mono'):
+        return _section_mono(D, res, m)
     J = m.get('jumts') or {}
     DK, DJ, off = res['D'], res['DJ'], res['off']
     tan = R['planes'][0][2]

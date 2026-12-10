@@ -119,8 +119,8 @@ def roof_geom(m):
     notes = []
     if float(J.get('hip') or 0) or str(J.get('forma', '')).startswith(('cetr', 'četr')):
         notes.append('Četrslīpju jumts: spāres rēķinātas kā divslīpju jumtam (pārbaudīt)')
-    if str(J.get('forma', '')) in ('vienslipa', 'parapets'):
-        notes.append('Vienslīpu vai plakans jumts: spāres rēķinātas aptuveni kā divslīpju jumtam (pārbaudīt)')
+    if str(J.get('forma', '')) == 'parapets':
+        notes.append('Plakans jumts ar parapetu: spāres rēķinātas aptuveni kā divslīpju jumtam (pārbaudīt)')
     K = m.get('kontura') or {}
     poly = KT.P_full(K) if (K.get('bloki') and len(K['bloki']) > 1) else (m.get('poly') or [[0, 0], [W, 0], [W, D], [0, D]])
     Lon = J.get('L') is not False and (J.get('L') or len(K.get('bloki') or []) == 2) and len(poly) == 6 and not float(J.get('hip') or 0)
@@ -129,8 +129,12 @@ def roof_geom(m):
         if g:
             g['notes'] = notes
             return g
-    # divslīpju: kore gar x vidū
     oN, oS, oW, oE = od('north'), od('south'), od('west'), od('east')
+    if str(J.get('forma', '')) == 'vienslipa':   # vienslīpu jumts: viena plakne (tā pati loģika kā cad.js monoFacade)
+        g = _roof_mono(m, W, D, J, od)
+        g['notes'] = notes
+        return g
+    # divslīpju: kore gar x vidū
     z = lambda x, y: eave + tan * min(y, D - y)
     hr = eave + tan * D / 2
     planes = [('Ziemeļu slīpne', [(-oW, -oN, eave - oN * tan), (W + oE, -oN, eave - oN * tan), (W + oE, D / 2, hr), (-oW, D / 2, hr)], tan),
@@ -140,6 +144,40 @@ def roof_geom(m):
     off = frame_of(layers_of(m)['S1']['layers'])[1]   # bez pārkares spāre sākas karkasa ārmalā
     sp = [(planes[0][0], (D / 2 + (oN if oN > 0 else -off)) / cos)] * n + [(planes[1][0], (D / 2 + (oS if oS > 0 else -off)) / cos)] * n
     return {'z': z, 'planes': planes, 'spares': sp, 'ielejas': [], 'kore': [W + oW + oE], 'poly': poly, 'notes': notes, 'ridge': hr}
+
+
+MONO_HI = {'north': 'south', 'south': 'north', 'east': 'west', 'west': 'east'}
+
+
+def mono_of(m):
+    """Vienslīpu jumta dati no model.json jumts (forma vienslipa) vai None: fall = krituma (zemā) puse, lo/hi = sienu augšas, tn = slīpums."""
+    J = m.get('jumts') or {}
+    if str(J.get('forma', '')) != 'vienslipa':
+        return None
+    fall = J.get('krit') if J.get('krit') in MONO_HI else 'south'
+    W, D = float(m['W']), float(m['D'])
+    run = D if fall in ('north', 'south') else W
+    lo = float(J.get('h_zema') or J.get('eave') or 2600)
+    hi = float(J.get('h_augsta') or lo + 900)
+    prof = ('west', 'east') if fall in ('north', 'south') else ('north', 'south')
+    return {'fall': fall, 'high': MONO_HI[fall], 'prof': prof, 'run': run, 'lo': lo, 'hi': hi, 'tn': (hi - lo) / run}
+
+
+def _roof_mono(m, W, D, J, od):
+    M = mono_of(m)
+    f, tn, lo = M['fall'], M['tn'], M['lo']
+    q = {'south': lambda x, y: D - y, 'north': lambda x, y: y, 'east': lambda x, y: W - x, 'west': lambda x, y: x}[f]   # attālums no zemās sienas ārmalas
+    z = lambda x, y: lo + q(x, y) * tn
+    oN, oS, oW, oE = od('north'), od('south'), od('west'), od('east')
+    pts = [(-oW, -oN), (W + oE, -oN), (W + oE, D + oS), (-oW, D + oS)]
+    planes = [('Jumta slīpne', [(x, y, z(x, y)) for x, y in pts], tn)]
+    cos = math.cos(math.atan(tn))
+    off = frame_of(layers_of(m)['S1']['layers'])[1]
+    oL, oH = od(f), od(M['high'])
+    span = (W + oW + oE) if f in ('north', 'south') else (D + oN + oS)
+    n = math.ceil((span - B) / SPARE_CC) + 1
+    sp = [(planes[0][0], (M['run'] + (oL if oL > 0 else -off) + (oH if oH > 0 else -off)) / cos)] * n
+    return {'z': z, 'planes': planes, 'spares': sp, 'ielejas': [], 'kore': [], 'poly': [[0, 0], [W, 0], [W, D], [0, D]], 'ridge': z(*{'south': (0, 0), 'north': (0, D), 'east': (0, 0), 'west': (W, 0)}[f]), 'mono': M}
 
 
 def _roofL(poly, W, D, tan, eave, od, J):
@@ -317,6 +355,10 @@ def gwin_frame(P, o, i, ops, fixed, stud, sl):
     share_l = o.get('snap_l') or (i > 0 and 0 <= a0 - ops[i - 1]['u1'] <= 4 * B + 20)     # ailas tuvāk par 4×45+20: starp tām tikai 2 statņi
     share_r = o.get('snap_r') or (i + 1 < len(ops) and 0 <= ops[i + 1]['u0'] - a1 <= 4 * B + 20)
     tp = lambda u: P.top_at(u) - gap + 20 * sl(u)       # ailas augšmala (jumta apakša - sprauga + 20 perpendikulāri)
+    if o.get('line'):   # trapece ar roku: loga augšmala pa ievadīto līniju (augstums + leņķis), aila +20 perpendikulāri
+        la_, za_, lb_, zb_ = o['line']
+        kl_ = (zb_ - za_) / ((lb_ - la_) or 1)
+        tp = lambda u: za_ + kl_ * (u - la_) + 20 * math.sqrt(1 + kl_ * kl_)
     under = lambda u: P.top_at(u) - NT * B * sl(u)      # zem augšgulšņa
     for side, edge, shared in (('l', a0, share_l), ('r', a1, share_r)):
         kx = edge - B if side == 'l' else edge
@@ -331,7 +373,7 @@ def gwin_frame(P, o, i, ops, fixed, stud, sl):
         _fill(a0, a1, lambda u, z=z0: stud(u, 'cripple', z0=zb, z1=z - B))
     else:
         o['sill'] = zb   # aila uz apakšgulšņa
-    pk = [u for (u, _) in P.top[1:-1]]
+    pk = [] if o.get('line') else [u for (u, _) in P.top[1:-1]]
     cuts = [a0] + [u for u in pk if a0 < u < a1] + [a1]
     o['head'] = max(tp(u) for u in cuts)   # ailas augstākais punkts (mēriem)
     zs = min(tp(a0), tp(a1))               # pleca augstums: te malas pāriet slīpumā
@@ -803,6 +845,9 @@ def generate(m):
     d = archicad.data_of(m)
     roof = roof_geom(m)
     z = roof['z']
+    MONO = roof.get('mono')   # vienslīpu jumts: frontoni (profila sienas) ir M['prof'], augstā siena M['high']
+    if MONO:
+        GOV = any(_ovs(q) > 0 for q in MONO['prof'])
     W, Dd = float(m['W']), float(m['D'])
     poly = [tuple(map(float, p)) for p in (m.get('poly') or [[0, 0], [W, 0], [W, Dd], [0, Dd]])]
     n = len(poly)
@@ -891,9 +936,15 @@ def generate(m):
         fx = lambda u: (pL[0] + dirx * min(max(ext_l + u, 0), el_), pL[1] + diry * min(max(ext_l + u, 0), el_))   # pagarinājums aiz stūra: augstums kā stūrī
         N = max(2, int(Lp / 10))
         side_ = 'north' if ny < -.5 else 'south' if ny > .5 else 'west' if nx < -.5 else 'east'
-        gov_ = not through and _ovs(side_) > 0     # pārkare pār frontonu: frontons ieiet jumta paneļa biezumā (augša = spāres augša)
+        gable_ = (side_ in MONO['prof']) if MONO else not through   # frontons (vienslīpam profila siena ar slīpu augšu)
+        gov_ = gable_ and _ovs(side_) > 0     # pārkare pār frontonu: frontons ieiet jumta paneļa biezumā (augša = spāres augša)
         dzr = DJ * math.sqrt(1 + roof['planes'][0][2] ** 2) if gov_ else 0.0
         top = _simplify([(Lp * j / N, max(z(*fx(Lp * j / N)) + dzr, ZP)) for j in range(N + 1)])   # augša = spāres apakša, bet ne zemāk par augšgulsni ZP (iezāģa horizontālā daļa frontona galā)
+        if MONO and side_ == MONO['high']:   # vienslīpa augstā siena: augšgulsnis = spāres apakša karkasa iekšmalā + iezāģis (bez pārkares spāre guļ uz visa karkasa platuma)
+            tn_m = MONO['tn']
+            ZPH = z(*fx(Lp / 2)) - (off + D) * tn_m + (SEAT if _ovs(side_) > 0 else D * tn_m)
+            top = [(0.0, ZPH), (Lp, ZPH)]
+            roof['zph'] = ZPH
         P = Panel(letters[k] if k < len(letters) else f'E{k + 1}', 'arsiena', Lp, top, D, '(caurejošā)' if through else '(šķērssiena)')
         P.gov = gov_
         w = wall_of(e)
@@ -912,9 +963,10 @@ def generate(m):
                 ops.append({'u0': cu - o['platums'] / 2, 'u1': cu + o['platums'] / 2, 'sill': 0 if o['tips'] == 'durvis' else o['palodze'], 'head': head,
                             'tips': o['tips'], 'fix': head == HDR_BOT, 'wh': float(o.get('augstums') or 2070), 'sp': SP})
         sd_ = 'north' if ny < -.5 else 'south' if ny > .5 else 'west' if nx < -.5 else 'east'
-        if not through:   # frontona slīpie un fiksētie logi (model.json gableWins): aila ar kores slīpumu augšā
+        if gable_:   # frontona slīpie un fiksētie logi (model.json gableWins): aila ar kores slīpumu augšā
             eave_, tn_ = float((m.get('jumts') or {}).get('eave') or 2600), roof['planes'][0][2]
-            mp_ = (lambda a: Dd - a) if sd_ == 'east' else (lambda a: a)
+            mp_ = (lambda a: Dd - a) if sd_ == 'east' else (lambda a: W - a) if sd_ == 'north' else (lambda a: a)   # plāna koordināte -> fasādes u (no kreisās, skatoties no ārpuses)
+            zfac = lambda uf: z(pL[0] + dirx * uf, pL[1] + diry * uf)   # jumta apakša fasādes līnijā
             for gw in m.get('gableWins') or []:
                 if gw.get('side') != sd_:
                     continue
@@ -923,13 +975,25 @@ def generate(m):
                     ops.append({'u0': fa - ext_l, 'u1': fb - ext_l, 'sill': float(gw['z0']), 'head': float(gw.get('z1') or gw['z0'] + 550), 'tips': 'logs', 'fix': False, 'wh': float(gw.get('z1') or 0) - float(gw['z0']), 'sp': 0})
                     continue
                 z0_, gap_ = float(gw.get('z0') or 2450), (float(gw['gap']) if gw.get('gap') is not None else 245.0)
-                uMin = max(0.0, (z0_ + gap_ - eave_) / tn_)
-                a0_, a1_ = max(fa, uMin), min(fb, el_ - uMin)
+                if gw.get('h') is not None:   # trapece ar roku: augstums h pie u0 malas, leņķis ang uz u1 pusi (augšmala nav pēc jumta)
+                    hl_ = max(0.0, float(gw['h']))
+                    hr_ = max(0.0, hl_ + (float(gw['u1']) - float(gw['u0'])) * math.tan(math.radians(float(gw.get('ang') or 0))))
+                    ua_, ub_ = mp_(float(gw['u0'])), mp_(float(gw['u1']))
+                    line_ = (ua_ - ext_l, z0_ + hl_, ub_ - ext_l, z0_ + hr_) if ua_ <= ub_ else (ub_ - ext_l, z0_ + hr_, ua_ - ext_l, z0_ + hl_)
+                    ops.append({'u0': fa - 20 - ext_l, 'u1': fb + 20 - ext_l, 'sill': z0_ - 40, 'head': max(line_[1], line_[3]) + 20, 'tips': 'gwin', 'gw': True, 'gap': gap_, 'line': line_, 'fix': False, 'wh': 0, 'sp': 0})
+                    continue
+                if MONO:   # vienslīpa profila siena: augšmala pa vienu slīpumu, aila apgriezta tur, kur jumta līnija nokāpj zem loga apakšas
+                    c0_, k_ = zfac(0) - gap_, (zfac(el_) - zfac(0)) / (el_ or 1)
+                    uz_ = (z0_ - c0_) / k_ if abs(k_) > 1e-9 else (-1e9 if c0_ >= z0_ else 1e9)
+                    a0_, a1_ = (max(fa, uz_), fb) if k_ > 0 else (fa, min(fb, uz_))
+                else:
+                    uMin = max(0.0, (z0_ + gap_ - eave_) / tn_)
+                    a0_, a1_ = max(fa, uMin), min(fb, el_ - uMin)
                 if a1_ - a0_ < 50:
                     continue
                 ops.append({'u0': a0_ - 20 - ext_l, 'u1': a1_ + 20 - ext_l, 'sill': z0_ - 40, 'head': P.top_at(0) + 0, 'tips': 'gwin', 'gw': True, 'gap': gap_, 'fix': False, 'wh': 0, 'sp': 0})
-            # divi blakus slīpie logi (/ \) tuvāk par 700: viena aila kā piecstūris ar kopīgu horizontālo
-            gws_ = sorted((o for o in ops if o.get('gw')), key=lambda o: o['u0'])
+            # divi blakus slīpie logi (/ \) tuvāk par 700: viena aila kā piecstūris ar kopīgu horizontālo (ne trapecēm ar roku)
+            gws_ = sorted((o for o in ops if o.get('gw') and not o.get('line')), key=lambda o: o['u0'])
             for o1, o2 in zip(gws_, gws_[1:]):
                 if o1 in ops and (o2['u0'] + 20) - (o1['u1'] - 20) < 700:
                     o2.update(u0=o1['u0'], sill=min(o1['sill'], o2['sill']), gap=min(o1['gap'], o2['gap']))
@@ -1113,6 +1177,8 @@ def _roof_parts(res):
     ZPf, off = res['zp'], res['off']
     zr_ = res['jumts']['z']
     ZE0 = min(zr_(p[0], p[1]) for p in res['jumts']['poly'])   # jumta apakša fasādes līnijā (pie teknes)
+    MO = res['jumts'].get('mono')   # vienslīpu jumts: augšgalā nav kores dēļa, spāre ar iezāģi guļ uz augstās sienas augšgulšņa (ZPH)
+    ZPH = res['jumts'].get('zph')
     for name, pts, tn in res['jumts']['planes']:
         P3 = [tuple(p) for p in pts]
         P3 = [p for i, p in enumerate(P3) if math.dist(p, P3[i - 1]) > 1e-6]   # bez dubultiem punktiem (L jumta ielejas slīpnei ir divreiz tas pats stūris)
@@ -1155,8 +1221,9 @@ def _roof_parts(res):
         eave_w = max((P_ for P_ in res['paneli'] if P_.kind == 'arsiena' and hasattr(P_, 'nin') and P_.nin[0] * dx + P_.nin[1] * dy > .9), key=lambda P_: P_.L, default=None)
         pref = 'J' + (eave_w.id if eave_w else str(len(rafs)))
         s_r = max(p[0] * dx + p[1] * dy for p in poly2)          # kores līnija (spāres augšgals)
+        f_hi = max(p[0] * dx + p[1] * dy for p in res['jumts']['poly'])   # vienslīpam: augstās fasādes līnija pa kritumu
         rl = [p[0] * lx + p[1] * ly for p in poly2 if abs(p[0] * dx + p[1] * dy - s_r) < 1]
-        for k_ in range(npan):   # kores dēlis 45×145 katra paneļa augšmalā (abu slīpju dēļi kopā 90, guļ frontona kores mezglā)
+        for k_ in ([] if MO else range(npan)):   # kores dēlis 45×145 katra paneļa augšmalā (abu slīpju dēļi kopā 90, guļ frontona kores mezglā)
             r0, r1 = max(bnd[k_], min(rl)), min(bnd[k_ + 1], max(rl))
             if r1 - r0 > 50:
                 if GOV:   # ar pārkari: dēlis 45×145 zem kores frontona ligzdā
@@ -1198,7 +1265,7 @@ def _roof_parts(res):
             xs.sort()
             for i in range(0, len(xs) - 1, 2):
                 s0, s1 = xs[i], xs[i + 1]
-                if abs(s1 - s_r) < 1:
+                if abs(s1 - s_r) < 1 and not MO:
                     s1 -= B                    # korē spāre beidzas pie kores dēļa
                 if s1 - s0 < 50:
                     continue
@@ -1218,6 +1285,15 @@ def _roof_parts(res):
                         eaves.append((t, sw, zb, pan))
                 else:
                     pl = [(s0, zb(s0)), (s1, zb(s1)), (s1, zb(s1) + dz), (s0, zb(s0) + dz)]
+                if MO and ZPH is not None:   # augstā siena: iezāģis karkasa iekšmalā (vertikāls), horizontāls pa augšgulsni; bez pārkares gals vertikāls karkasa ārmalā
+                    s_hi = f_hi - off                                  # augstās sienas karkasa ārmala (pa kritumu)
+                    s_in = s_hi - res['D']                             # karkasa iekšmala
+                    if s0 < s_in < s1 and zb(s_in) < ZPH:
+                        s_x = s_in + (ZPH - zb(s_in)) / gl             # kur spāres apakša sasniedz augšgulšņa augšu
+                        end_ = min(s1, s_hi) if s1 <= f_hi + 1 else s1   # bez pārkares spāre beidzas karkasa ārmalā
+                        top_ = [(e_, zb(e_) + dz) for e_ in (end_, pl[-1][0])]
+                        low_ = [q_ for q_ in pl[:-2] if q_[0] < s_in - .5]   # apakšmala līdz iezāģim (zemās sienas iezāģis paliek)
+                        pl = low_ + [(s_in, zb(s_in)), (s_in, ZPH)] + ([(s_x, ZPH), (end_, zb(end_))] if s_x < end_ - .5 else [(end_, ZPH)]) + top_
                 rafs.append({'pan': pan, 'o': [_r(t * lx), _r(t * ly)], 'd': [round(dx, 5), round(dy, 5)], 'n': [round(lx, 5), round(ly, 5)], 'poly': [[_r(a_), _r(b_)] for a_, b_ in pl]})
         # bez pārkares: noslēdzošie šķērši starp spārēm teknes galā (45 biezi, stāvus uz augšgulšņa, ārmala pa spāru galiem)
         eaves.sort(key=lambda e: e[0])
