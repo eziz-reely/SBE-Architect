@@ -905,6 +905,7 @@ p.grp { font: 600 12px/1.3 var(--f-ui); color: var(--muted); text-transform: non
 
 /* plānojuma varianti: lapas pa labi no esošās skices */
 header .tb > #bRepl { margin-left: 6px; padding-left: 11px; border-left: 1px solid var(--line2); border-radius: 0; }
+@media (min-width: 761px) { header .tb { flex-wrap: wrap; row-gap: 4px; justify-content: flex-end; } }   /* tuvinot lapu poga „Saglabāt” un eksports nedrīkst iziet ārpus ekrāna */
 #varTabs { display: flex; align-items: center; gap: 2px; margin-left: 6px; padding-left: 8px; border-left: 1px solid var(--line2); }
 #varTabs[hidden] { display: none; }
 #varTabs .vt-lbl { font: 600 10px/1 var(--f-ui); color: var(--muted); padding: 0 4px 0 0; white-space: nowrap; user-select: none; }
@@ -5557,7 +5558,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   dExp.innerHTML = `<div class="ehd"><h3>Eksports</h3><button type="button" class="it" id="dExpX" style="padding:4px 12px">Aizvērt</button></div><div class="ebd"></div>`;
   document.body.appendChild(dExp);
   { const bd = dExp.querySelector(".ebd"), mv = $("expMove"); bd.appendChild(pop); bd.appendChild($("expNo")); while (mv.firstChild) bd.appendChild(mv.firstChild); mv.remove(); }
-  const expOpen = () => { if (!dExp.open) dExp.showModal(); };
+  { const xv = document.createElement("div"); xv.id = "expVars"; dExp.querySelector(".ebd").prepend(xv); }
+  const expOpen = () => { try { varExpRender(); } catch (_) {} if (!dExp.open) dExp.showModal(); };
   $("bTopExp").onclick = expOpen; $("bExpSide").onclick = expOpen; $("v3exp").onclick = expOpen; $("dExpX").onclick = () => dExp.close();
   dExp.addEventListener("click", e => { if (e.target === dExp) { dExp.close(); return; } const b = e.target.closest("#bPdf, .it"); if (b && b.id !== "dExpX") setTimeout(() => dExp.close(), 0); });
   const razPdfOf = async md => {   // atver ražošanas lapas (md "" = viss, "tame" = tikai tāme un izmaksas), sagaida, kamēr gatavas, un saglabā PDF
@@ -6616,7 +6618,6 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const H = $("varTabs"); if (!H) return; H.textContent = "";
     if (!VK()) { H.hidden = true; return; }
     H.hidden = false;
-    const lb = document.createElement("span"); lb.className = "vt-lbl"; lb.textContent = "Varianti"; H.appendChild(lb);
     const all = [{ main: true, no: mainNo(), model }, ...VARS.map(v => ({ main: false, no: varNo(v), v, model: v.model }))].sort((a, b) => a.no - b.no);
     all.forEach(x => {
       const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", x.main);
@@ -6627,7 +6628,6 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     });
     const mk = (t, ttl, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "vt-act"; b.textContent = t; b.title = ttl; b.onclick = fn; H.appendChild(b); };
     mk("+ Dublēt", "Izveidot pašreizējā projekta pilnu kopiju kā jaunu variantu un pārslēgties uz to", varDup);
-    mk("Eksportēt visus", "Visu variantu LV un EN lapas un model.json uz projekta mapes eksports/<variants>/", varExportAll);
   }
   async function varRename(x) {
     const cur = planLbl(x.model), nm = (window.prompt("Varianta nosaukums", cur) || "").trim().slice(0, 40);
@@ -6648,11 +6648,31 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     } catch (e) { varNote("Dublēt neizdevās: " + (e.message || e) + " (pārstartē programmu, ja tā nav atjaunināta).", true); }
     varBusy = false;
   }
-  async function varExportAll() {
+  const varExpSel = new Set();   // izvēlētie varianti eksportam pēc varianta numura (V1 = 1), jo atvērtais variants mainās pārslēdzot
+  let varExpInit = false;
+  function varExpRender() {   // bloks eksporta logā: izvēlies, kurus variantus eksportēt
+    const H = $("expVars"); if (!H) return; H.textContent = "";
+    if (!VK() || !VARS.length) return;
+    const all = [{ id: "main", no: mainNo(), model }, ...VARS.map(v => ({ id: v.id, no: varNo(v), model: v.model }))].sort((a, b) => a.no - b.no);
+    if (!varExpInit) { varExpSel.add(all[0].no); varExpInit = true; }   // pēc noklusējuma tikai V1
+    const cap = document.createElement("p"); cap.className = "pcap"; cap.textContent = "Plānojuma varianti"; H.appendChild(cap);
+    const box = document.createElement("div"); box.style.cssText = "display:flex;flex-wrap:wrap;gap:4px 12px;margin:2px 0 8px";
+    all.forEach(x => {
+      const l = document.createElement("label"); l.style.cssText = "display:inline-flex;align-items:center;gap:5px;font-size:13px;cursor:pointer";
+      const c = document.createElement("input"); c.type = "checkbox"; c.style.cssText = "width:auto;margin:0"; c.checked = varExpSel.has(x.no);
+      c.onchange = () => { if (c.checked) varExpSel.add(x.no); else varExpSel.delete(x.no); bt.disabled = !varExpSel.size; };
+      l.append(c, document.createTextNode(planLbl(x.model) + (x.id === "main" ? " (atvērts)" : ""))); box.appendChild(l);
+    });
+    H.appendChild(box);
+    const bt = document.createElement("button"); bt.type = "button"; bt.className = "it"; bt.disabled = !varExpSel.size;
+    bt.innerHTML = "<b>Eksportēt izvēlētos variantus</b><small>LV un EN lapas un model.json katram uz projekta mapes eksports/&lt;variants&gt;/</small>";
+    bt.onclick = () => varExportSel(all.filter(x => varExpSel.has(x.no)).map(x => x.id)); H.appendChild(bt);
+  }
+  async function varExportSel(ids) {
     try {
       if (dirty && !confirm("Ir nesaglabātas izmaiņas. Eksports izmanto saglabātos variantus. Vispirms saglabā (Saglabāt), tad eksportē. Eksportēt tāpat?")) return;
-      varNote("Eksportē visus variantus…");
-      const j = await varPost("/api/variants-export/" + VK(), {});
+      varNote("Eksportē variantus…");
+      const j = await varPost("/api/variants-export/" + VK(), { ids });
       varNote("Eksportēti varianti: " + j.labels.join(", ") + ". Mape: " + j.dir);
     } catch (e) { varNote("Eksports neizdevās: " + (e.message || e), true); }
   }

@@ -273,11 +273,13 @@ def var_page(d, vid, lang='LV'):
     return f
 
 
-def vars_export(d):
+def vars_export(d, only=None):
     """Visi plānojuma varianti (galvenais + varianti/) uz eksports/<Vn>/: LV un EN lapas un model.json."""
     items = [('main', os.path.join(d, 'model.json'))] + [(v['id'], os.path.join(var_dir(d), v['id'] + '.json')) for v in var_list(d)]
     out = []
     for vid, src in items:
+        if only is not None and vid not in only:
+            continue
         m = json.load(open(src, encoding='utf-8'))
         lab = safe_name(m.get('planLabel')) or ('V1' if vid == 'main' else vid)
         od = os.path.join(d, 'eksports', lab); os.makedirs(od, exist_ok=True)
@@ -996,7 +998,7 @@ class H(BaseHTTPRequestHandler):
                 if not d:
                     return self.send(404, 'Nav projekta', 'text/plain; charset=utf-8')
                 with LOCK:
-                    labs = vars_export(d)
+                    labs = vars_export(d, set(b['ids']) if isinstance(b.get('ids'), list) and b['ids'] else None)
                 return self.send(200, {'ok': True, 'labels': labs, 'dir': os.path.join(d, 'eksports')})
             if p.startswith('/api/variant-del/'):
                 d = path_for(p[17:]); vid = re.sub(r'[^A-Za-z0-9_-]', '', str(b.get('id') or ''))
