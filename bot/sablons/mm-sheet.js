@@ -22,7 +22,7 @@ const mmRooms = v => v ? v.rooms.filter(rm => !rm.void) : [];
 const mmNum = (x, d = 2) => x.toFixed(d).replace(".", ",");
 
 // room table: dark header, numbered rows, total; automātiski pielāgojas šaurākam platumam (līdz ~38 mm), lai nekad nepārklātos teksts
-let MM_TBLN = 0, MM_TMAX = null;   // MM_TMAX: tabulas labā robeža (rakstlaukuma kreisā mala, lapas mm)
+let MM_TBLN = 0, MM_TBOX = null;   // MM_TBOX: tabulas atļautais laukums {l,t,r,b} iekš rāmja un ārpus rakstlaukuma (lapas mm)
 function mmTableSpec(w, title, sub, rooms, L, foot, outs) {
   const pad = w < 50 ? 1.3 : w < 64 ? 1.7 : 2;
   const hdH = w < 48 ? 5.8 : 6.5;
@@ -71,9 +71,13 @@ function mmTableHeight(w, rooms, L, foot, outs) {
 }
 function mmTable(svg, x, y, w, title, sub, rooms, L, foot, outs) {
   const ti = MM_TBLN++, TO = ((((window.AR && AR.projekts) || {}).tblOff) || {})[(window.MODEL_SHEET ? "" : "ar:") + ti] || [0, 0];   // eksplikācijas tabulu var pabīdīt (projekts.tblOff, lapas mm); atslēga = tabulas kārtas nr.
-  const XX = MM_TMAX != null ? Math.max(22, Math.min(x + TO[0], MM_TMAX - w)) : x + TO[0];   // [MM] tabula nekad neiet rakstlaukumā (arī pēc pabīdīšanas)
   const sp = mmTableSpec(w, title, sub, rooms, L, foot, outs);
-  const g = el("g", { "data-block": "schedule", "data-tbl": ti, transform: `translate(${XX} ${y + TO[1]})` }, svg);
+  const hasOff = !!(TO[0] || TO[1]);
+  const maxX = MM_TBOX ? Math.max(MM_TBOX.l, MM_TBOX.r - w) : null;
+  const maxY = MM_TBOX ? Math.max(MM_TBOX.t, MM_TBOX.b - sp.h) : null;
+  const XX = MM_TBOX ? Math.max(MM_TBOX.l, Math.min(x + TO[0], maxX)) : x + TO[0];   // [MM] tabula nekad neiet ārpus rāmja vai rakstlaukumā (arī pēc pabīdīšanas)
+  const YY = (MM_TBOX && hasOff) ? Math.max(MM_TBOX.t, Math.min(y + TO[1], maxY)) : y + TO[1];
+  const g = el("g", { "data-block": "schedule", "data-tbl": ti, "data-bx": +x.toFixed(2), "data-by": +y.toFixed(2), "data-tw": +w.toFixed(2), "data-th": +sp.h.toFixed(2), transform: `translate(${+XX.toFixed(2)} ${+YY.toFixed(2)})` }, svg);
   el("rect", { width: w, height: sp.hdH, fill: MM_DARK }, g);
   T_(g, sp.pad, sp.hdH * .68, sp.hdTitle, { fs: sp.fsH, fw: 700, ls: sp.lsH, fill: "#fff" });
   T_(g, w - sp.pad, sp.hdH * .68, sub, { fs: sp.fsS, a: "end", fill: "#d9d4ca" });
@@ -213,6 +217,10 @@ function mmTitleBlock(svg, v, lf, L) {
 // projekts.titul = { stils: "mm" | "neitrals", brand, phase, model, key, adrese, piezimes, watermark, info, rev, cells, footer }
 const MM_MER = [50, 75, 100, 125, 150, 200, 250, 300, 400, 500];
 const MM_MER_AUTO = MM_MER;   // tikai standarta arhitektūras mērogi (ISO 5455 / LBN)
+function mmIsCustomScale(K) {
+  if (!K || !K.merogs || K.merogs === "auto") return false;
+  return !!K.merogsCustom || (+K.merogs > 0 && !MM_MER.includes(+K.merogs));
+}
 function mmSheetCfg(K, P) {
   const T = (P && P.titul) || {}, legAp = T.stils === "apaksa";
   const orient = K && K.orient ? K.orient : (legAp ? "l" : "p");
@@ -805,7 +813,7 @@ function mmDrawBlocks(svg, v, lf, L, K, place, SC) {
       if (dx > 0.05 && dx <= 12) b.x = +(b.x + dx).toFixed(2);
     });
   });
-  const heading = (b, t) => sheetHeading(el("g", { "data-head-for": b.id }, svg), b.x + 2, b.y + b.h - 2.5, b.w - 4, t, `M 1:${SC}`);
+  const heading = (b, t) => sheetHeading(el("g", { "data-head-for": b.id }, svg), b.x + 2, b.y + b.h - 2.5, b.w - 4, t, window.MM_SCALE_CUSTOM ? "" : `M 1:${SC}`);
   place.forEach(b => {
     if (b.id === "plan" || b.id === "loft") {
       const vv = b.id === "plan" ? v : lf;
@@ -1084,8 +1092,11 @@ function mmBuildComposeSvg(v, lf, L, K, E, W, H, TX, TY, TW, TH, bot, lay) {
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "a3", role: "img", "aria-label": v.short || "Modelis" });
   el("rect", { width: W, height: H, fill: "#fff" }, svg);
   el("rect", { x: 20, y: 10, width: W - 30, height: H - 20, fill: "none", stroke: C.ink, "stroke-width": .5 }, svg);
-  MM_TMAX = bot ? (W - 12) : (TX - 2);
+  const dockH = (lay.dock && lay.dock.h > 0) ? lay.dock.h : 0;
+  MM_TBOX = { l: 21, t: 11, r: bot ? (W - 11) : (TX - 1.5), b: bot ? (TY - dockH - 1.5) : (H - 11) };
+  svg.setAttribute("data-tbounds", `${MM_TBOX.l},${MM_TBOX.t},${MM_TBOX.r},${MM_TBOX.b}`);
   window.MM_SCALE = lay.SC;
+  window.MM_SCALE_CUSTOM = mmIsCustomScale(K);
   mmDrawBlocks(svg, v, lf, L, Object.assign({ elementi: E }, K || {}), lay.place, lay.SC);
   if (lay.viz && K && K.viz && K.viz.src) {
     const z = lay.viz, vr = (K.viz.w || 4) / (K.viz.h || 3), hasBw = +K.viz.bw > 0;
@@ -1105,7 +1116,7 @@ function mmBuildComposeSvg(v, lf, L, K, E, W, H, TX, TY, TW, TH, bot, lay) {
     el("image", { href: K.viz.src, x: zx, y: zy, width: zw, height: zh, preserveAspectRatio: "xMidYMid meet" }, vg);
     el("rect", { x: zx, y: zy, width: zw, height: zh, fill: "none", stroke: C.ink, "stroke-width": .25 }, vg);
   }
-  MM_TMAX = null;
+  MM_TBOX = null;
   if (bot) mmTitleBand(svg, v, lf, L, [TX, TY, TW, TH], lay.dock);
   else mmTitleFlow(svg, v, lf, L, [TX, TY, TW, TH]);
   mmApplyBlkOff(svg);
@@ -1251,8 +1262,9 @@ function mmCompose(v, lf, L, K) {
     : (L === "en" ? "Remove some elements or switch layout / scale." : "Noņem kādu elementu vai maini lapas izkārtojumu / mērogu.");
   T_(svg, area0[0] + 4, area0[1] + 20, msg1, { fs: 3.1, fw: 600, fill: "#b3261e" });
   T_(svg, area0[0] + 4, area0[1] + 26, msg2, { fs: 2.6, fill: MM_DARK });
-  MM_TMAX = null;
+  MM_TBOX = null;
   window.MM_SCALE = userSC || 100;
+  window.MM_SCALE_CUSTOM = mmIsCustomScale(K);
   if (bot) mmTitleBand(svg, v, lf, L, [TX, TY, TW, TH], null); else mmTitleFlow(svg, v, lf, L, [TX, TY, TW, TH]);
   return ret(svg);
 }
@@ -1287,6 +1299,7 @@ function modelSheet(v) {
       if (mmCompose(v, lf, L, Object.assign({ orient: "p", tpos: "r", elementi: (K && K.elementi) || MM_CLS }, K || {}, { merogs: sc, _strictOnly: true }))) { bestFit = sc; break; }
     }
     window.MM_SCALE = userSC;
+    window.MM_SCALE_CUSTOM = mmIsCustomScale(K);
     svg.dataset.mmWarn = JSON.stringify({ userSC, bestFit, reason: chk.reason || "overflow", issues: chk.issues || [], bounds: chk.B || clsB });
     return ret(svg);
   }
@@ -1322,6 +1335,7 @@ function modelSheetAt(v, scMin, exact) {
   // platām/lielām mājām mērogs 1:150, citādi 1:100 (vai lietotāja izvēlētais exact mērogs)
   const SC = exact && scMin ? scMin : Math.max(scMin || 0, (v.D > 4500 || v.W > 12000) ? 150 : 100), k = 1 / SC, w = v.W * k, d = v.D * k;
   window.MM_SCALE = SC;
+  window.MM_SCALE_CUSTOM = exact && scMin ? mmIsCustomScale(KK) : false;
   const br = typeof arRowGeo === "function" ? arRowGeo().bubR : 300;
   const axP = typeof axOffs === "function" ? axOffs(v, { axes: true, tags: false, axOff: 1650 }) : { n: 1650, s: 1650, w: 1650, e: 1650 };
   const pPad = 2 * br + 120, pL = (axP.w + pPad) * k, pR = ((v.W > 15500 ? Math.max(1600, axP.e) : axP.e) + pPad) * k, pT = (axP.n + pPad) * k;
@@ -1368,7 +1382,8 @@ function modelSheetAt(v, scMin, exact) {
   const TX = minTX <= 168 ? 168 : minTX;
   const TW = minTX <= 168 ? (241 - TX) : Math.min(73, 245 - TX);
   let expl1Bot = 0, expl2Bot = 0;
-  MM_TMAX = 245;
+  MM_TBOX = { l: 21, t: 11, r: 245.5, b: 409 };
+  svg.setAttribute("data-tbounds", `${MM_TBOX.l},${MM_TBOX.t},${MM_TBOX.r},${MM_TBOX.b}`);
   if (on("expl")) {
     if (TW < 40) {
       svg.dataset.mmOverflow = "1";
@@ -1381,7 +1396,7 @@ function modelSheetAt(v, scMin, exact) {
       }
     }
   }
-  MM_TMAX = null;
+  MM_TBOX = null;
   const head1W = on("expl") && TW >= 40 && expl1Bot > y - 4 ? Math.max(60, TX - 30) : 215;
   sheetHeading(el("g", { "data-head-for": "plan" }, svg), 26, y, head1W, tx.plan);
   if (lf) {

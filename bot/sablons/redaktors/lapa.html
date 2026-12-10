@@ -1212,6 +1212,16 @@ details.tr .trb .group > .cap { margin-bottom: 6px; }
 .arplanctl .ap-nd button { height: 25px; padding: 0 6px; font-size: 11.5px; font-weight: 600; background: var(--paper); color: var(--ink); border: 1px solid var(--line2); border-radius: 5px; white-space: nowrap; }
 .arplanctl .ap-nd button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .arplanctl .pnote { margin: 0; font-size: 11px; color: var(--muted); line-height: 1.3; }
+.kmcust { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.kmcust .kmc-pfx { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.kmcust input { width: 76px; height: 26px; padding: 0 6px; font-size: 12px; }
+.kmcust .kmc-hint { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.arplanctl .ap-cust { display: flex; align-items: center; gap: 5px; }
+.arplanctl .ap-cust button { height: 26px; padding: 0 8px; font-size: 12px; font-weight: 600; background: var(--paper); color: var(--ink); border: 1px solid var(--line2); border-radius: 5px; white-space: nowrap; }
+.arplanctl .ap-cust button:hover { border-color: var(--accent); }
+.arplanctl .ap-cust button[aria-checked="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.arplanctl .ap-cust span { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.arplanctl .ap-cust input { width: 72px; height: 26px; padding: 0 6px; font-size: 12px; }
 </style>
 <script>try { const t = localStorage.getItem("mmTheme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; if (localStorage.getItem("mmTrayShut") === "1") document.documentElement.classList.add("tray-shut"); } catch (_) {}</script>
 
@@ -1244,6 +1254,7 @@ details.tr .trb .group > .cap { margin-bottom: 6px; }
           </div>
           <div id="kmLayTip" hidden></div>
           <p class="pcap">Mērogs</p><select id="kmSc" aria-label="Skices lapas mērogs"></select>
+          <div id="kmScCust" class="kmcust" hidden><span class="kmc-pfx">1 :</span><input id="kmScVal" type="number" min="10" max="1000" step="1" aria-label="Brīvais mērogs (piem. 85)"><span class="kmc-hint">bez M 1:…</span></div>
           <button type="button" id="kmBlkReset" hidden style="margin-top:6px;width:100%" title="Atgriež visus ar peli pabīdītos Skices lapas blokus (plānu, fasādes, eksplikāciju, materiālus) sākotnējās vietās">Atiestatīt bloku pozīcijas</button>
           <div class="chk"><label><input type="checkbox" id="kmOn"><span>Automātiskā kompozīcija (pielāgot elementus)</span></label></div>
           <div id="kmBody" hidden>
@@ -1654,7 +1665,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     void withRoof;
     { // aplodu tonis un notekas no modeļa (materiāli)
       const P = m.projekts || {}, tk = TONES[P.tonis] ? P.tonis : "peleks", tn = TONES[tk], lg = P.logu_tonis || tn.logi || "RAL 7016";
-      const X = { notekas_u: P.notekas_u || null, palodzes_prof: P.palodzes_prof || null, ievade: m.ievade || P.ievade || {}, pitch: (m.jumts || {}).pitch || P.pitch, sienas_hex: P.sienas_hex || null, wall_style: P.wall_style || null, fdims: P.fdims || null, fasMarks: P.fasMarks === undefined ? null : P.fasMarks, fasOff: P.fasOff || null, stampMode: P.stampMode || null, stampMul: P.stampMul || null, dimMul: P.dimMul || null, fHide: P.fHide || null, fOff: P.fOff || null, lvlHide: P.lvlHide || null, lvlFlip: P.lvlFlip || null, lvlOff: P.lvlOff || null, lvlPos: P.lvlPos || null, win_cas_style: P.win_cas_style || null, win_sprosi: P.win_sprosi || null, win_sprosiV: P.win_sprosiV || null, terDims: P.terDims === false ? false : null, ov_side: P.ov_side || null, chainOff: P.chainOff || null, tblOff: P.tblOff || null, blkOff: P.blkOff || null, wallPad: m.wallPad || null, apdare_orient: P.apdare_orient || null, notes_off: P.notes_off || null, fasade_side: P.fasade_side || null, fasade_wall: P.fasade_wall || null, kompozicija: P.kompozicija || null, titul: P.titul || null, parkare_hex: P.parkare_hex || null, parkare_side: P.parkare_side || null, parkare_side_ral: P.parkare_side_ral || null, fascia_hex: P.fascia_hex || null, fascia_ral: P.fascia_ral || null, fascia_side: P.fascia_side || null, fascia_side_ral: P.fascia_side_ral || null, roofL: roofLGrid(m), parkare_ral: P.parkare_ral || null, ar_vizl: P.ar_vizl || null, fasade_lum: P.fasade_hex && P.fasade_tex ? [1, 3, 5].reduce((a, i, j) => a + [.299, .587, .114][j] * parseInt(P.fasade_hex.slice(i, i + 2), 16), 0) / 255 : (tn.lum || .25), layer_marks: P.layer_marks || null, fonts: P.fonts || null, ...("modela_nosaukums" in P ? { modela_nosaukums: P.modela_nosaukums } : {}), ...(Array.isArray(P.adrese) ? { adrese: P.adrese } : {}), logo: P.logo || null, arOn: arOn(m), arParts: arOn(m) ? arPartsOf(m) : null, arPlanScale: (P.ar && +P.ar.planScale) || 0, arPlanOff: (P.ar && Array.isArray(P.ar.planOff)) ? P.ar.planOff : null, pamatu_plans: P.pamatu_plans || null, arTb: (P.ar && P.ar.tb) || {}, arData: (P.ar && P.ar.data) || {}, uznemums: P.uznemums || (window.MM_LOCAL || {}).company || "", vejkaste: (m.jumts || {}).vejkaste !== false, palodzes: P.palodzes || null, aplodas: P.aplodas || null, notekas: P.notekas || {}, tonis: tk, tonis_lv: P.fasade_hex && P.fasade_ral ? P.fasade_ral : tn.lv, tonis_en: P.fasade_hex && P.fasade_ral ? P.fasade_ral : tn.en, tonis_sw: P.fasade_hex || tn.sw, sturi: P.sturi_opc ? (P.sturi_opc === "nav" ? 0 : 90) : (tn.sturi || 0), sturi_opc: P.sturi_opc || null, sturi_hex: P.sturi_opc ? ({ balts: "#F2F0EA", melns: "#1d1d1d", tonis: tn.sw }[P.sturi_opc] || "#F2F0EA") : null, fascia: tn.vejmala === "balta", logi: lg, logi_hex: P.logu_hex || (RAL[lg] || NCS[lg] || [0, "#383E42"])[1],
+      const X = { notekas_u: P.notekas_u || null, palodzes_prof: P.palodzes_prof || null, ievade: m.ievade || P.ievade || {}, pitch: (m.jumts || {}).pitch || P.pitch, sienas_hex: P.sienas_hex || null, wall_style: P.wall_style || null, fdims: P.fdims || null, fasMarks: P.fasMarks === undefined ? null : P.fasMarks, fasOff: P.fasOff || null, stampMode: P.stampMode || null, stampMul: P.stampMul || null, dimMul: P.dimMul || null, fHide: P.fHide || null, fOff: P.fOff || null, lvlHide: P.lvlHide || null, lvlFlip: P.lvlFlip || null, lvlOff: P.lvlOff || null, lvlPos: P.lvlPos || null, win_cas_style: P.win_cas_style || null, win_sprosi: P.win_sprosi || null, win_sprosiV: P.win_sprosiV || null, terDims: P.terDims === false ? false : null, ov_side: P.ov_side || null, chainOff: P.chainOff || null, tblOff: P.tblOff || null, blkOff: P.blkOff || null, wallPad: m.wallPad || null, apdare_orient: P.apdare_orient || null, notes_off: P.notes_off || null, fasade_side: P.fasade_side || null, fasade_wall: P.fasade_wall || null, kompozicija: P.kompozicija || null, titul: P.titul || null, parkare_hex: P.parkare_hex || null, parkare_side: P.parkare_side || null, parkare_side_ral: P.parkare_side_ral || null, fascia_hex: P.fascia_hex || null, fascia_ral: P.fascia_ral || null, fascia_side: P.fascia_side || null, fascia_side_ral: P.fascia_side_ral || null, roofL: roofLGrid(m), parkare_ral: P.parkare_ral || null, ar_vizl: P.ar_vizl || null, fasade_lum: P.fasade_hex && P.fasade_tex ? [1, 3, 5].reduce((a, i, j) => a + [.299, .587, .114][j] * parseInt(P.fasade_hex.slice(i, i + 2), 16), 0) / 255 : (tn.lum || .25), layer_marks: P.layer_marks || null, fonts: P.fonts || null, ...("modela_nosaukums" in P ? { modela_nosaukums: P.modela_nosaukums } : {}), ...(Array.isArray(P.adrese) ? { adrese: P.adrese } : {}), logo: P.logo || null, arOn: arOn(m), arParts: arOn(m) ? arPartsOf(m) : null, arPlanScale: (P.ar && +P.ar.planScale) || 0, arPlanCustom: !!(P.ar && P.ar.planScaleCustom), arPlanOff: (P.ar && Array.isArray(P.ar.planOff)) ? P.ar.planOff : null, pamatu_plans: P.pamatu_plans || null, arTb: (P.ar && P.ar.tb) || {}, arData: (P.ar && P.ar.data) || {}, uznemums: P.uznemums || (window.MM_LOCAL || {}).company || "", vejkaste: (m.jumts || {}).vejkaste !== false, palodzes: P.palodzes || null, aplodas: P.aplodas || null, notekas: P.notekas || {}, tonis: tk, tonis_lv: P.fasade_hex && P.fasade_ral ? P.fasade_ral : tn.lv, tonis_en: P.fasade_hex && P.fasade_ral ? P.fasade_ral : tn.en, tonis_sw: P.fasade_hex || tn.sw, sturi: P.sturi_opc ? (P.sturi_opc === "nav" ? 0 : 90) : (tn.sturi || 0), sturi_opc: P.sturi_opc || null, sturi_hex: P.sturi_opc ? ({ balts: "#F2F0EA", melns: "#1d1d1d", tonis: tn.sw }[P.sturi_opc] || "#F2F0EA") : null, fascia: tn.vejmala === "balta", logi: lg, logi_hex: P.logu_hex || (RAL[lg] || NCS[lg] || [0, "#383E42"])[1],
         pamati: P.pamati === "platne" ? "platne" : "stabveida", pamatu_augstums: +P.pamatu_augstums > 0 ? +P.pamatu_augstums : null, cokols: P.cokols || "RAL 9005", cokols_hex: P.cokols === "RAL 7016" ? "#383E42" : "#1d1d1d", cokols_k: P.cokols_k || null, cokols_plate: P.cokols_plate && P.cokols_plate !== "betons" ? P.cokols_plate : null, cokols_plate_hex: ({ "RAL 9005": "#2b2b2d", "RAL 7016": "#575c60" })[P.cokols_plate] || "#9b9c98" };
       const rfOv = mo ? (mo.par ? { mono: { fall: mo.fall, lo: mo.lo, hi: mo.hi, par: true, dz: mo.dz }, pitch: +mo.deg.toFixed(3), eave: mo.lo, hip: 0, ov: 0 } : { mono: { fall: mo.fall, lo: mo.lo, hi: mo.hi }, pitch: +mo.deg.toFixed(3), eave: mo.lo, hip: 0 }) : null;
       const ov = `;window.MM_EDITOR=1;(function(){var P=AR.projekts=AR.projekts||{},X=${JSON.stringify(X)};for(var k in X)P[k]=X[k];var RF=${JSON.stringify(rfOv)};AR.roof=AR.roof||{};if(RF){for(var rk in RF)AR.roof[rk]=RF[rk];}else{delete AR.roof.mono;}var PL=${JSON.stringify(P.piragi_layers||null)};if(PL&&AR.layers)for(var lk in PL){if(AR.layers[lk])AR.layers[lk].layers=PL[lk];}var PN=${JSON.stringify(P.piragi_names||null)};if(PN&&AR.layers)for(var nk in PN){if(AR.layers[nk]&&PN[nk])AR.layers[nk].name=PN[nk];}var WT=${JSON.stringify((P.wall_types||[]).map(function(w){return{id:w.id,name:w.name,layers:w.layers}}))};if(AR.layers)WT.forEach(function(w){if(w.id&&w.layers)AR.layers[w.id]={name:w.name||w.id,layers:w.layers};});var F0=AR.floor||{},pg=X.pamatu_augstums||F0.posts_ground||(F0.foundation==="stabi"?F0.above:0)||600;AR.floor=X.pamati==="platne"?{foundation:"plate",above:180,posts_ground:pg}:{foundation:"stabi",above:pg,posts_ground:pg};var PZ={stabveida:[["Pamati: stabveida pamati.","Cokols: metāla apdare "+X.cokols+"."],["Foundation: post foundation.","Plinth: metal cladding "+X.cokols+"."]],platne:[["Pamati: pamatu plātne.",X.cokols_plate?"Cokols: tonēts betons "+X.cokols_plate+".":"Cokols: betons."],["Foundation: slab foundation.",X.cokols_plate?"Plinth: tinted concrete "+X.cokols_plate+".":"Plinth: concrete."]]}[X.pamati],fx=function(a,re,nw){a=(a||[]).filter(function(t){return !re.test(t)});return nw.concat(a)};P.piezimes=fx(P.piezimes,/^(Pamati|Cokols):/,PZ[0]);P.piezimes_en=fx(P.piezimes_en,/^(Foundation|Plinth):/,PZ[1]);AR.win=AR.win||{};AR.win.colorOut=X.logi;var tc=function(c){return c==="tonis"?X.tonis_sw:c};AR.win.casingColor=tc(X.aplodas)||X.logi;AR.win.sillColor=tc(X.palodzes);if(X.arOn){AR.parts=X.arParts;AR.tb=Object.assign({},AR.tb,X.arTb);AR.data=Object.assign({},AR.data,X.arData);AR.tb.logo=X.arTb&&X.arTb.logo?X.arTb.logo:X.logo==="none"?"":(X.logo||((!X.uznemums||X.uznemums==="MM Homes")&&window.MM_LOGO)||"");}})();`;
@@ -1741,7 +1752,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         const n = clone(model); n.projekts = n.projekts || {};
         const T = n.projekts.titul || {}, legAp = T.stils === "apaksa";
         if (!n.projekts.kompozicija) n.projekts.kompozicija = { on: false, orient: legAp ? "l" : "p", tpos: legAp ? "b" : "r", elementi: ["plan", "loft", "fas_south", "fas_west", "fas_north", "fas_east", "expl", "mat"], merogs: w.bestFit };
-        else n.projekts.kompozicija.merogs = w.bestFit;
+        else { n.projekts.kompozicija.merogs = w.bestFit; delete n.projekts.kompozicija.merogsCustom; }
         mmWarnDismissed = ""; view = null; commit(n); syncKm();
       };
       bar.appendChild(bf);
@@ -4445,7 +4456,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const nt = document.createElement("p"); nt.className = "note"; nt.textContent = "Velc terases malu, lai to pagarinātu vai saīsinātu; dubultklikšķis uz malas pievieno stūri; velc laukumu, lai pārbīdītu. Precīza pārbīde: spied Tab, ieraksti mm un Enter."; p.appendChild(nt);
   }
   function axoPanel(p, h, sub, g) {
-    h.textContent = "Būvasis"; sub.textContent = "attālums no mājas · velc joslu";
+    h.textContent = "Būvasis"; sub.textContent = "attālums no mājas · velc aplīšus";
     const A = axO(model), NM = { n: "Ziemeļi", s: "Dienvidi", w: "Rietumi", e: "Austrumi" };
     g.append(pGrp(...Object.keys(NM).map(k => field(NM[k], A[k], (n, v) => { n.axOff = Object.assign({}, axO(n), { [k]: Math.max(1200, v) }); }))));
     p.append(pHd(h, sub), g);
@@ -6027,22 +6038,50 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       }
     }
     const K0 = K || { elementi: ["plan", "loft", "fas_south", "fas_west", "fas_north", "fas_east", "expl", "mat"], merogs: "auto" };
-    { const sc = $("kmSc"), curSc = String(K0.merogs || "auto");
+    { const sc = $("kmSc"), custRow = $("kmScCust"), custIn = $("kmScVal");
+      const STD_SC = [50, 75, 100, 125, 150, 200, 250, 300];
+      const rawSc = K0.merogs || "auto", numSc = rawSc === "auto" ? 0 : +rawSc;
+      const isCust = !!(K0.merogsCustom || (numSc > 0 && !STD_SC.includes(numSc)));
+      const curSc = isCust ? "custom" : String(rawSc);
       let liveSc = null; try { liveSc = FR[live] && FR[live].contentWindow && FR[live].contentWindow.MM_SCALE; } catch (_) {}
       sc.innerHTML = "";
       const autoTxt = liveSc && curSc === "auto" ? `Auto (tagad 1:${liveSc})` : "Auto (lielākais, kas ietilpst)";
-      [["auto", autoTxt], ...[50, 75, 100, 125, 150, 200, 250, 300].map(x => [String(x), "1:" + x])].forEach(([v, t]) => {
+      [["auto", autoTxt], ...STD_SC.map(x => [String(x), "1:" + x]), ["custom", isCust && numSc ? `Savs (1:${numSc})` : "Savs (custom)…"]].forEach(([v, t]) => {
         const o = document.createElement("option"); o.value = v; o.textContent = t; if (curSc === v) o.selected = true; sc.append(o);
       });
+      if (custRow) custRow.hidden = !isCust;
+      if (custIn) {
+        if (document.activeElement !== custIn) custIn.value = String(numSc || liveSc || 100);
+        const applyCust = () => {
+          const v = Math.max(10, Math.min(1000, Math.round(+custIn.value || 0)));
+          if (!v || (isCust && v === numSc)) { custIn.value = String(numSc || liveSc || 100); return; }
+          mmWarnDismissed = "";
+          const n = clone(model); n.projekts = n.projekts || {};
+          if (!n.projekts.kompozicija) n.projekts.kompozicija = { on: false, orient: curO, tpos: curT, elementi: ["plan", "loft", "fas_south", "fas_west", "fas_north", "fas_east", "expl", "mat"], merogs: v, merogsCustom: true };
+          else { n.projekts.kompozicija.merogs = v; n.projekts.kompozicija.merogsCustom = true; }
+          view = null; commit(n); syncKm();
+        };
+        custIn.onchange = applyCust;
+        custIn.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); applyCust(); } };
+      }
       sc.onchange = () => {
         mmWarnDismissed = "";
-        const val = sc.value === "auto" ? "auto" : +sc.value;
         const n = clone(model); n.projekts = n.projekts || {};
+        if (sc.value === "custom") {
+          const v = Math.max(10, Math.min(1000, Math.round(numSc || liveSc || 100)));
+          if (!n.projekts.kompozicija) n.projekts.kompozicija = { on: false, orient: curO, tpos: curT, elementi: ["plan", "loft", "fas_south", "fas_west", "fas_north", "fas_east", "expl", "mat"], merogs: v, merogsCustom: true };
+          else { n.projekts.kompozicija.merogs = v; n.projekts.kompozicija.merogsCustom = true; }
+          view = null; commit(n); syncKm();
+          if (custIn) { custIn.focus(); custIn.select(); }
+          return;
+        }
+        const val = sc.value === "auto" ? "auto" : +sc.value;
         if (!n.projekts.kompozicija) {
           if (val === "auto") return;
           n.projekts.kompozicija = { on: false, orient: curO, tpos: curT, elementi: ["plan", "loft", "fas_south", "fas_west", "fas_north", "fas_east", "expl", "mat"], merogs: val };
         } else {
           n.projekts.kompozicija.merogs = val;
+          delete n.projekts.kompozicija.merogsCustom;
         }
         view = null; commit(n); syncKm();
       };
@@ -6132,15 +6171,40 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     if (!host) return;
     host.innerHTML = "";
     const A = (model.projekts && model.projekts.ar) || {};
+    const STD_AR = [50, 75, 100, 125, 150];
     const curSc = +A.planScale || 0;
+    const isCust = !!(A.planScaleCustom || (curSc > 0 && !STD_AR.includes(curSc)));
     const off = Array.isArray(A.planOff) ? [+A.planOff[0] || 0, +A.planOff[1] || 0] : [0, 0];
-    const setSc = v => { const n = clone(model); n.projekts = n.projekts || {}; n.projekts.ar = n.projekts.ar || arDefaults(n); if (v) n.projekts.ar.planScale = v; else delete n.projekts.ar.planScale; commit(n); syncAr(); };
+    const setSc = (v, custom) => {
+      const n = clone(model); n.projekts = n.projekts || {}; n.projekts.ar = n.projekts.ar || arDefaults(n);
+      if (v) { n.projekts.ar.planScale = v; if (custom) n.projekts.ar.planScaleCustom = true; else delete n.projekts.ar.planScaleCustom; }
+      else { delete n.projekts.ar.planScale; delete n.projekts.ar.planScaleCustom; }
+      commit(n); syncAr();
+    };
     const setOff = (x, y) => { const n = clone(model); n.projekts = n.projekts || {}; n.projekts.ar = n.projekts.ar || arDefaults(n); const nx = Math.max(-120, Math.min(120, Math.round(x * 10) / 10)), ny = Math.max(-120, Math.min(120, Math.round(y * 10) / 10)); if (nx || ny) n.projekts.ar.planOff = [nx, ny]; else delete n.projekts.ar.planOff; commit(n); syncAr(); };
     const scRow = document.createElement("div"); scRow.className = "ap-sc"; scRow.setAttribute("role", "radiogroup"); scRow.setAttribute("aria-label", "Plānu mērogs");
     [[0, "Auto"], [50, "1:50"], [75, "1:75"], [100, "1:100"], [125, "1:125"], [150, "1:150"]].forEach(([v, t]) => {
-      const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(curSc === v));
-      b.onclick = () => { if (curSc !== v) setSc(v); }; scRow.append(b);
+      const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(!isCust && curSc === v));
+      b.onclick = () => { if (isCust || curSc !== v) setSc(v, false); }; scRow.append(b);
     });
+    const custRow = document.createElement("div"); custRow.className = "ap-cust";
+    const cb = document.createElement("button"); cb.type = "button"; cb.textContent = "Savs"; cb.setAttribute("role", "radio"); cb.setAttribute("aria-checked", String(isCust));
+    const pfx = document.createElement("span"); pfx.textContent = "1 :";
+    const ci = document.createElement("input"); ci.type = "number"; ci.min = "10"; ci.max = "1000"; ci.step = "1"; ci.placeholder = "85"; ci.setAttribute("aria-label", "Brīvais plānu mērogs");
+    ci.value = String(curSc || 100);
+    const applyArCust = () => {
+      const v = Math.max(10, Math.min(1000, Math.round(+ci.value || 0)));
+      if (!v) { ci.value = String(curSc || 100); return; }
+      if (!isCust || v !== curSc) setSc(v, true);
+    };
+    cb.onclick = () => {
+      const v = curSc || 100;
+      if (!isCust) setSc(v, true);
+      const inp = host.querySelector(".ap-cust input"); if (inp) { inp.focus(); inp.select(); }
+    };
+    ci.onchange = applyArCust;
+    ci.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); applyArCust(); } };
+    custRow.append(cb, pfx, ci);
     const xy = document.createElement("div"); xy.className = "ap-xy";
     const mkIn = (lbl, val, fn) => { const l = document.createElement("label"); l.textContent = lbl; const i = document.createElement("input"); i.type = "number"; i.step = "1"; i.min = "-120"; i.max = "120"; i.value = String(val); i.onchange = () => fn(+i.value || 0); l.append(i); return l; };
     xy.append(mkIn("Nobīde X, mm", off[0], v => setOff(v, off[1])), mkIn("Nobīde Y, mm", off[1], v => setOff(off[0], v)));
@@ -6149,8 +6213,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.title = ti; b.onclick = () => setOff(off[0] + dx, off[1] + dy); nd.append(b);
     });
     const rst = document.createElement("button"); rst.type = "button"; rst.textContent = "Centrēt"; rst.title = "Atgriezt automātisku centrēšanu (0, 0)"; rst.disabled = !off[0] && !off[1]; rst.onclick = () => setOff(0, 0); nd.append(rst);
-    const nt = document.createElement("p"); nt.className = "pnote"; nt.textContent = "Kopīgs mērogs un pozīcija: 1. stāvam, mansardam un jumta plānam.";
-    host.append(scRow, xy, nd, nt);
+    const nt = document.createElement("p"); nt.className = "pnote"; nt.textContent = "Kopīgs mērogs un pozīcija: 1. stāvam, mansardam un jumta plānam. Brīvais mērogs slēpj M 1:… plāna nosaukumā.";
+    host.append(scRow, custRow, xy, nd, nt);
   }
   function syncAr() {
     syncSec();

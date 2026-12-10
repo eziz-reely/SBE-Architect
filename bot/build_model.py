@@ -646,8 +646,8 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
     cad = cad.replace(old, 'const sheetsOut = window.MODEL_SHEET ? mmSheets(pv) : ARC ? arSheets(pv)', 1)
     sc = 'T_(g, -ROOF.ov + ttl.length * 262 + 350, 2450, "M 1:100"'
     assert sc in cad, 'SBE cad.js: nav atrasts fasādes mērogs'
-    cad = cad.replace(sc, 'if (!opt.noScale) ' + sc.replace('"M 1:100"', '"M 1:" + (window.MM_SCALE || 100)'), 1)
-    cad = cad.replace('T_(svg, 26 + hd.length * 2.75 + 6, 197, "M 1:100"', 'T_(svg, 26 + hd.length * 2.75 + 6, 197, "M 1:" + (window.MODEL_SHEET ? (window.MM_SCALE || 100) : (window.AR_PD || 100))', 1)
+    cad = cad.replace(sc, 'if (!opt.noScale && !window.MM_SCALE_CUSTOM) ' + sc.replace('"M 1:100"', '"M 1:" + (window.MM_SCALE || 100)'), 1)
+    cad = cad.replace('T_(svg, 26 + hd.length * 2.75 + 6, 197, "M 1:100"', 'if (!window.MM_SCALE_CUSTOM) T_(svg, 26 + hd.length * 2.75 + 6, 197, "M 1:" + (window.MODEL_SHEET ? (window.MM_SCALE || 100) : (window.AR_PD || 100))', 1)
     for a, b in [
         # [MM] daudzdaļu logs: imposts bez savas kontūras (tikai rāmja tonis), neveramajai daļai tāda pati rūts mala kā veramajai, lai stikli un sadalījums izskatās vienādi
         ('      const p = PN[k], sash = p.turn || p.tilt || p.slide, i = sash ? sw : 25;\n      if (k) R(gx - fw, gx, b0, b1, { fill: fc, ...thin });   // mullion\n      if (sash) R(gx, gx + pw, b0, b1, { fill: fc, ...ln });',
@@ -928,6 +928,7 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
         'function arPlanGeo(v) {   // [MM] kopīgs mērogs un pozīcija lapā 1. stāvam, mansardam un jumta plānam (būvasis sakrīt lapā)\n'
         '  const P = (window.AR && AR.projekts) || {}, A = P.ar || {};\n'
         '  const forced = +(P.arPlanScale || A.planScale || 0);\n'
+        '  const custom = !!(P.arPlanCustom || A.planScaleCustom) || (forced > 0 && ![50, 75, 100, 125, 150].includes(forced));\n'
         '  const off = P.arPlanOff || A.planOff || [0, 0], ox = +off[0] || 0, oy = +off[1] || 0;\n'
         '  const OS = P.ov_side || {}, ov0 = ROOF.ov || 0;\n'
         '  const od = q => (!ROOF.hip && OS[q] != null && !isNaN(+OS[q])) ? +OS[q] : ov0;\n'
@@ -946,7 +947,7 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
         '    return { s, d, mL, mR, mT, mB, totW: (v.W + mL + mR) * s, totH: (v.D + mT + mB) * s, rAx: { n: rN, s: rS, w: rW, e: rE } };\n'
         '  };\n'
         '  let pick = null;\n'
-        '  if (forced >= 25 && forced <= 300) pick = evalAt(forced);\n'
+        '  if (forced >= 10 && forced <= 1000) pick = evalAt(forced);\n'
         '  else {\n'
         '    for (const d of [50, 75, 100, 125, 150]) { const q = evalAt(d); if (q.totW <= 268 && q.totH <= 178) { pick = q; break; } }\n'
         '    if (!pick) pick = evalAt(150);\n'
@@ -955,7 +956,7 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
         '  const wx = Math.max(108, 404 - schedX);\n'
         '  const autoX = 23 + ((schedX - 4 - 23) - pick.totW) / 2 + pick.mL * pick.s;\n'
         '  const autoY = 13 + ((191 - 13) - pick.totH) / 2 + pick.mT * pick.s;\n'
-        '  return Object.assign(pick, { px: +(autoX + ox).toFixed(2), py: +(autoY + oy).toFixed(2), schedX, wx });\n'
+        '  return Object.assign(pick, { custom: !!(forced >= 10 && forced <= 1000 && custom), px: +(autoX + ox).toFixed(2), py: +(autoY + oy).toFixed(2), schedX, wx });\n'
         '}\n'
         'function arScalePlan(v) { const G = arPlanGeo(v); return [G.s, G.d]; }\n')
     n0 = ar.index('function wrap(t, n) {')
@@ -989,18 +990,18 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
          '    if (/^pam\\d$/.test(k)) { out.push(pamArSheet(v, k, sc => sheet(k, title, sc))); return; }\n'
          '    if (k === "mansards") {\n'
          '      if (!LF_) return;\n'
-         '      window.AR_PK = PG_.s === 0.01 ? null : PG_.s; window.AR_PD = PG_.d; window.MM_SCALE = PG_.d; window.AR_PGEO = PG_;\n'
+         '      window.AR_PK = PG_.s === 0.01 ? null : PG_.s; window.AR_PD = PG_.d; window.MM_SCALE = PG_.d; window.MM_SCALE_CUSTOM = !!PG_.custom; window.AR_PGEO = PG_;\n'
          '      const svg = planSheet(LF_, { sheetEl: sheet(k, title, "1:" + PG_.d), furniture: true, tags: false, wallTags: false, wallLegend: false, sections: false, symbols: false, notes: arNotes(["Mansarda stāva plāns.", "Izmēri līdz konstrukcijas virsmai."]), markTables: false, heading: "MANSARDA PLĀNS", tag: "-mansards", planGeo: PG_, isLoft: true });\n'
-         '      window.AR_PK = null; window.AR_PD = 100; window.MM_SCALE = 100; window.AR_PGEO = null;\n'
+         '      window.AR_PK = null; window.AR_PD = 100; window.MM_SCALE = 100; window.MM_SCALE_CUSTOM = false; window.AR_PGEO = null;\n'
          '      out.push(svg); return;\n'
          '    }\n'
          '    if (k === "plan" || k === "mebel") {'),
         ('      const svg = planSheet(v, { sheetEl: sheet(k, title, "1:100"),',
-         '      window.AR_PK = PG_.s === 0.01 ? null : PG_.s; window.AR_PD = PG_.d; window.MM_SCALE = PG_.d; window.AR_PGEO = PG_;\n      const svg = planSheet(v, { sheetEl: sheet(k, title, "1:" + PG_.d), planGeo: PG_,'),
+         '      window.AR_PK = PG_.s === 0.01 ? null : PG_.s; window.AR_PD = PG_.d; window.MM_SCALE = PG_.d; window.MM_SCALE_CUSTOM = !!PG_.custom; window.AR_PGEO = PG_;\n      const svg = planSheet(v, { sheetEl: sheet(k, title, "1:" + PG_.d), planGeo: PG_,'),
         ('      out.push(svg); return;\n    }\n    const svg = sheet(k, title, k === "mezgli"',
-         '      window.AR_PK = null; window.AR_PD = 100; window.MM_SCALE = 100; window.AR_PGEO = null;\n      out.push(svg); return;\n    }\n    const [fs_, fd_] = (k === "fas1" || k === "fas2") ? arScaleFas(v, H) : [0.01, 100];\n    const svg = sheet(k, title, k === "jumts" ? "1:" + PG_.d : (k === "fas1" || k === "fas2") ? "1:" + fd_ : k === "mezgli"'),
+         '      window.AR_PK = null; window.AR_PD = 100; window.MM_SCALE = 100; window.MM_SCALE_CUSTOM = false; window.AR_PGEO = null;\n      out.push(svg); return;\n    }\n    const [fs_, fd_] = (k === "fas1" || k === "fas2") ? arScaleFas(v, H) : [0.01, 100];\n    const svg = sheet(k, title, k === "jumts" ? "1:" + PG_.d : (k === "fas1" || k === "fas2") ? "1:" + fd_ : k === "mezgli"'),
         ('    if (k === "jumts") {\n      roofPlan(el("g", { transform: "translate(57 50) scale(0.01)" }, svg), v);\n      sheetHeading(svg, 26, 197, 199, "JUMTA PLĀNS");',
-         '    if (k === "jumts") {\n      window.AR_PK = PG_.s === 0.01 ? null : PG_.s; window.AR_PD = PG_.d; window.MM_SCALE = PG_.d; window.AR_PGEO = PG_;\n      const rg_ = el("g", { "data-ar-plan": "1", transform: `translate(${PG_.px} ${PG_.py}) scale(${PG_.s})` }, svg);\n      roofPlan(rg_, v); if (PG_.s !== 0.01) arFix(rg_, Math.min(1.15, 0.01 / PG_.s));\n      sheetHeading(svg, 26, 197, 199, "JUMTA PLĀNS");\n      window.AR_PK = null; window.AR_PD = 100; window.MM_SCALE = 100; window.AR_PGEO = null;'),
+         '    if (k === "jumts") {\n      window.AR_PK = PG_.s === 0.01 ? null : PG_.s; window.AR_PD = PG_.d; window.MM_SCALE = PG_.d; window.MM_SCALE_CUSTOM = !!PG_.custom; window.AR_PGEO = PG_;\n      const rg_ = el("g", { "data-ar-plan": "1", transform: `translate(${PG_.px} ${PG_.py}) scale(${PG_.s})` }, svg);\n      roofPlan(rg_, v); if (PG_.s !== 0.01) arFix(rg_, Math.min(1.15, 0.01 / PG_.s));\n      sheetHeading(svg, 26, 197, 199, "JUMTA PLĀNS");\n      window.AR_PK = null; window.AR_PD = 100; window.MM_SCALE = 100; window.MM_SCALE_CUSTOM = false; window.AR_PGEO = null;'),
         ('      notesBlock(svg, 252, 22, 152, [notes[0], UNITS, ...notes.slice(1)]);',
          '      notesBlock(svg, PG_.schedX, 22, PG_.wx, [notes[0], UNITS, ...notes.slice(1)]);'),
         ('      elevation(el("g", { "data-block": "elev-" + a, transform: `translate(52 150) scale(0.01)` }, svg), v, a, { levels: true, title: `FASĀDE ASĪS ${sideAxes(v, a)}` });\n'
@@ -1008,7 +1009,7 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
          '      { const La = v.W + 2 * ROOF.ov, Lb = v.D + 2 * ROOF.ov, wa = (k === "fas1" ? v.D : v.D) , xa = 40 + ROOF.ov * fs_, xb = Math.min(266, xa + La * fs_ + 60 + ROOF.ov * fs_);\n'
          '        const aLen = (a === "south" || a === "north") ? La : Lb, bLen = (b === "south" || b === "north") ? La : Lb; void wa; void bLen;\n'
          '        const x1 = fs_ === 0.01 ? 52 : 62 + ROOF.ov * fs_, x2 = fs_ === 0.01 ? 266 : Math.min(266, x1 + aLen * fs_ + 70);\n'
-         '        const gy_ = fs_ === 0.01 ? 150 : Math.min(150, 174.5 - 2450 * fs_);   // nosaukums paliek tajā pašā vietā lapā\n        window.AR_K = 0.01 / fs_; window.MM_SCALE = fd_;\n'
+         '        const gy_ = fs_ === 0.01 ? 150 : Math.min(150, 174.5 - 2450 * fs_);   // nosaukums paliek tajā pašā vietā lapā\n        window.AR_K = 0.01 / fs_; window.MM_SCALE = fd_; window.MM_SCALE_CUSTOM = false;\n'
          '        const ga = el("g", { "data-block": "elev-" + a, transform: `translate(${x1} ${gy_}) scale(${fs_})` }, svg); elevation(ga, v, a, { levels: true, title: `FASĀDE ASĪS ${sideAxes(v, a)}` }); arFix(ga, 0.01 / fs_);\n'
          '        const gb = el("g", { "data-block": "elev-" + b, transform: `translate(${x2} ${gy_}) scale(${fs_})` }, svg); elevation(gb, v, b, { levels: true, title: `FASĀDE ASĪS ${sideAxes(v, b)}` }); arFix(gb, 0.01 / fs_);\n'
          '        window.AR_K = 1; window.MM_SCALE = 100; void xa; void xb; }\n'),
@@ -1288,7 +1289,9 @@ function mmD2(g, d, i) {
     ]:
         assert a_ in cad, 'cad.js: fasādes asu bloks ' + a_[:30]
         cad = cad.replace(a_, b_, 1)
-    cad = cad.replace('function sheetHeading(svg, x, y, w, title, scale = "M 1:100")', 'function sheetHeading(svg, x, y, w, title, scale = "M 1:" + (window.MM_SCALE || 100))', 1)
+    cad = cad.replace('function sheetHeading(svg, x, y, w, title, scale = "M 1:100")', 'function sheetHeading(svg, x, y, w, title, scale = window.MM_SCALE_CUSTOM ? "" : "M 1:" + (window.MM_SCALE || 100))', 1)
+    cad = cad.replace('T_(g, x + title.length * 2.75 + 6, y, scale, { fs: 3.4, fill: "#444" });', 'if (scale) T_(g, x + title.length * 2.75 + 6, y, scale, { fs: 3.4, fill: "#444" });', 1)
+    cad = cad.replace('T_(g, -ov + name.length * 262 + 350, 2450, "M 1:100", { fs: 260, fill: "#444" });', 'if (!window.MM_SCALE_CUSTOM) T_(g, -ov + name.length * 262 + 350, 2450, "M 1:" + (window.MODEL_SHEET ? (window.MM_SCALE || 100) : 100), { fs: 260, fill: "#444" });', 1)
     # fasādes tonis: SBE apdares tekstūru aizstāj ar izvēlēto (sablons/tex)
     import re
     tex = (pr.get('fasade_tex') if pr.get('fasade_hex') else None) or base64.b64encode(open(os.path.join(HERE, 'sablons', tone['tex']), 'rb').read()).decode()
