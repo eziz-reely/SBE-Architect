@@ -133,6 +133,8 @@ label.chk input { width: auto; }
 .cv a.th.img { height: 200px; }
 .cv a.th.two span { background: #fff; border: 1px solid var(--line); display: grid; place-items: center; overflow: hidden; border-radius: 2px; }
 .cv a.th.two img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.cv a.th.pl { height: 200px; padding: 8px; background: #fff; }   /* izvēlēta varianta plānojums */
+.cv a.th.pl img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .tn { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 5px; padding: 4px 5px; border-radius: 99px; background: rgba(20,22,25,.55); }
 .tn button { width: 16px; height: 16px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); }
 .tn button[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
@@ -140,6 +142,8 @@ label.chk input { width: auto; }
 .vr button { height: 24px; padding: 0 9px; border: 1px solid var(--line); border-radius: 3px; background: transparent; color: var(--ink); font: 600 11.5px var(--f-ui); cursor: pointer; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vr button:hover { border-color: var(--accent); color: var(--accent); }
 .vr button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.vr button[data-var=""]::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-right: 5px; vertical-align: 1px; }   /* galvenais variants */
+.vr button[data-var=""][aria-pressed="true"]::before { background: #fff; }
 .st { display: flex; gap: 4px; padding: 6px 8px 0; overflow-x: auto; scrollbar-width: thin; }
 .st button { flex: none; width: 46px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 2px; overflow: hidden; }
 .st button img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -371,18 +375,18 @@ function plan(p) {
 // kartītes attēls: paša bildes > bota vizualizācijas izvēlētajā tonī > plāns un fasāde no rasējuma > shēma
 const TONES = { peleks: ["Pelēks", "#3B3C40"], sarkans: ["Sarkans", "#7A382A"], koks: ["Koks", "#A56D37"], zals: ["Zaļš", "#46564A"], balts: ["Balts", "#BABBC0"] };
 const VS = {};   // projekta key -> { t: tonis, i: bildes nr }
-const AV = {};   // projekta key -> izvēlētā varianta id ("" = galvenais)
+const AV = {};   // projekta key -> izvēlētā varianta id ("" = galvenais); nav ieraksta = vizualizācijas ar toņiem
 const varsOf = p => (p.vars || []).length > 1 ? p.vars : [];
 function varBar(p) {
   const L = varsOf(p); if (!L.length) return "";
-  const cur = AV[p.key] || "";
-  return `<div class="vr" role="group" aria-label="Plānojuma varianti">${L.map(v => `<button type="button" data-var="${esc(v.id)}" data-k="${p.key}" aria-pressed="${v.id === cur}" title="${esc(v.label)}">${esc(v.label)}</button>`).join("")}</div>`;
+  const cur = AV[p.key];
+  return `<div class="vr" role="group" aria-label="Plānojuma varianti">${L.map(v => `<button type="button" data-var="${esc(v.id)}" data-k="${p.key}" aria-pressed="${v.id === cur}" title="${esc(v.label)}${v.id ? "" : " (galvenais)"}: rādīt plānojumu${v.id === cur ? " (vēlreiz: atpakaļ uz vizualizāciju)" : ""}">${esc(v.label)}</button>`).join("")}</div>`;
 }
 function coverHtml(p) {
-  const av = AV[p.key] || "", vv = varsOf(p).find(v => v.id === av);
-  if (vv && (vv.thumbs.plans || vv.thumbs.fasade)) {
-    const href = `/edit/${p.key}?var=${encodeURIComponent(av)}`;
-    return `<div class="cv"><a class="th two" href="${href}" title="Atvērt redaktorā: ${esc(vv.label)}"><span>${vv.thumbs.plans ? `<img loading="lazy" src="${esc(vv.thumbs.plans)}" alt="Plāns">` : ""}</span><span>${vv.thumbs.fasade ? `<img loading="lazy" src="${esc(vv.thumbs.fasade)}" alt="Fasāde">` : ""}</span></a>${vv.ok ? "" : '<span class="wait">atjauno…</span>'}</div>` + varBar(p);
+  const av = AV[p.key], vv = av === undefined ? null : varsOf(p).find(v => v.id === av);
+  if (vv && (vv.thumbs.plans || vv.thumbs.fasade)) {   // izvēlēts variants: tikai tā plānojums
+    const href = av ? `/edit/${p.key}?var=${encodeURIComponent(av)}` : `/edit/${p.key}`, src = vv.thumbs.plans || vv.thumbs.fasade;
+    return `<div class="cv"><a class="th pl" href="${href}" title="Atvērt redaktorā: ${esc(vv.label)}"><img loading="lazy" src="${esc(src)}" alt="Plānojums ${esc(vv.label)}"></a>${vv.ok ? "" : '<span class="wait">atjauno…</span>'}</div>` + varBar(p);
   }
   return coverHtml0(p) + varBar(p);
 }
@@ -421,7 +425,7 @@ document.addEventListener("click", async e => {
   if (a) { const inp = document.createElement("input"); inp.type = "file"; inp.multiple = true; inp.accept = "image/png,image/jpeg,image/webp"; inp.onchange = () => upImgs(a.dataset.addimg, inp.files); inp.click(); return; }
 });
 document.addEventListener("click", e => {
-  const vb = e.target.closest("[data-var]"); if (vb) { AV[vb.dataset.k] = vb.dataset.var; render(); return; }
+  const vb = e.target.closest("[data-var]"); if (vb) { if (AV[vb.dataset.k] === vb.dataset.var) delete AV[vb.dataset.k]; else AV[vb.dataset.k] = vb.dataset.var; render(); return; }
   const t = e.target.closest("[data-tone]"), im = e.target.closest("[data-img]");
   if (t) { VS[t.dataset.k] = { t: t.dataset.tone, i: 0 }; render(); }
   if (im) { VS[im.dataset.k].i = +im.dataset.img; render(); }

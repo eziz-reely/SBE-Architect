@@ -1,6 +1,6 @@
 // ---- Pirms-eksporta pārbaude (Preflight), automātisks melnraksta backups (localStorage) un nosaukta Undo/Redo vēsture ----
 (function () {
-  const DRAFT_KEY = () => "mmDraft:" + ((typeof BASE !== "undefined" && BASE && BASE.id) || (model && model.id) || "model");
+  const DRAFT_KEY = () => "mmDraft:" + ((typeof BASE !== "undefined" && BASE && BASE.id) || (model && model.id) || "model") + (window.MM_VARID ? ":" + window.MM_VARID : "");   // plānojuma variantam savs melnraksts
   const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const stripCache = m => {
     const c = clone(m);
@@ -212,5 +212,6 @@
   }
 
   setTimeout(() => { showDraftBanner(); syncHistoryTitles(); }, 120);
-  window.MM_PREFLIGHT = { run, renderPanel, saveDraft, loadDraft, clearDraft, restoreDraft, pushLabel, onUndo, onRedo, syncHistoryTitles, labelDiff };
+  function resetHistory() { undoLab.length = 0; redoLab.length = 0; syncHistoryTitles(); }   // pārslēdzot plānojuma variantu
+  window.MM_PREFLIGHT = { resetHistory, run, renderPanel, saveDraft, loadDraft, clearDraft, restoreDraft, pushLabel, onUndo, onRedo, syncHistoryTitles, labelDiff };
 })();

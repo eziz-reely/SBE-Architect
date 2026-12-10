@@ -912,6 +912,8 @@ header .tb > #bRepl { margin-left: 6px; padding-left: 11px; border-left: 1px sol
 #varTabs button { height: 26px; padding: 0 9px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--muted); font: 600 12px/1 var(--f-ui); cursor: pointer; white-space: nowrap; max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
 #varTabs button:hover { background: var(--hover); color: var(--ink); }
 #varTabs button.on { background: var(--accent); color: #fff; }
+#varTabs button.main::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-right: 5px; vertical-align: 1px; }   /* galvenais variants */
+#varTabs button.main.on::before { background: #fff; }
 #varTabs button.vt-act { font-weight: 500; color: var(--muted); border-color: var(--line2); }
 #varTabs button.vt-act:hover { color: #2266d8; border-color: #2266d8; background: transparent; }
 #vars { position: absolute; top: var(--pb, 46px); right: 0; bottom: 0; width: 300px; overflow: auto; padding: 10px 10px 16px; background: var(--desk); border-left: 1px solid var(--line2); display: none; z-index: 3; }
@@ -927,7 +929,12 @@ header .tb > #bRepl { margin-left: 6px; padding-left: 11px; border-left: 1px sol
 #stage #vars .vb iframe { position: absolute !important; left: 0 !important; top: 0 !important; border: 0; background: #fff; transform-origin: 0 0; pointer-events: none; width: 1600px !important; height: 1600px !important; }
 .vtoast { position: fixed; top: 58px; right: 20px; max-width: 420px; z-index: 50; padding: 10px 14px; border-radius: 6px; background: #1f2328; color: #fff; font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,.3); }
 .vtoast.err { background: #b42318; }
-#vars .vcur { position: sticky; top: -10px; z-index: 2; margin: -10px -10px 10px; padding: 9px 12px; background: #2266d8; color: #fff; font-size: 13px; font-weight: 600; }
+#vars .vcur { position: sticky; top: -10px; z-index: 2; margin: -10px -10px 10px; padding: 6px 6px 6px 12px; background: #2266d8; color: #fff; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+#vars .vcur span { flex: 1; min-width: 0; }
+#vars .vcur button.x { width: 28px; height: 28px; border: 0; border-radius: 4px; background: transparent; color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
+#vars .vcur button.x:hover { background: rgba(255,255,255,.18); }
+#vars .vmore { width: 100%; height: 30px; border: 1px dashed var(--line2); border-radius: 5px; background: transparent; color: var(--muted); font: 600 12px var(--f-ui); cursor: pointer; }
+#vars .vmore:hover { border-color: #2266d8; color: #2266d8; }
 #vars .vn { margin: 0 0 10px; font-size: 12px; color: var(--muted, #6b7178); }
 #rail { width: 112px; box-sizing: border-box; }
 #railT { grid-template-columns: 50px 50px; }
@@ -5452,6 +5459,13 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     if (!db) { status("Saglabāšana šeit nav pieejama. Lejupielādē model.json."); return; }
     $("bSave").disabled = true; status("Saglabā…");
     try {
+      if (curVar) {   // atvērts plānojuma variants (ne galvenais): ieraksta varianti/<id>.json
+        const m = clone(model); delete m._planner;
+        await varPost("/api/variant-save/" + VK(), { id: curVar, model: m });
+        const v = VARS.find(q => q.id === curVar); if (v) v.model = m;
+        dirty = false; if (window.MM_PREFLIGHT) MM_PREFLIGHT.clearDraft(); status("Saglabāts variants " + planLbl(m) + " " + new Date().toLocaleString("lv-LV") + " (projekta mapē varianti/" + curVar + ".json). Galvenais nemainās.");
+        $("bSave").disabled = false; return;
+      }
       await db.doc(DOC).set({ id: model.id, json: JSON.stringify(model), saved: new Date().toISOString() });
       dirty = false; if (window.MM_PREFLIGHT) MM_PREFLIGHT.clearDraft(); status("Saglabāts " + new Date().toLocaleString("lv-LV") + (window.MM_LOCAL ? ". model.json ierakstīts projekta mapē, LV/EN lapas pārbūvējas fonā." : ". Pasaki Claude, lai pārbūvē failus."));
     } catch (e) { status("Neizdevās saglabāt: " + (e.message || e.code || e)); }
@@ -5944,7 +5958,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       $("fProj").onsubmit = async e => {
         e.preventDefault(); err.hidden = true; ok.disabled = true;
         try {
-          const payload = { name: iName.value.trim(), folder: iFld.value.trim(), model };
+          if (curVar && dirty) await $("bSave").onclick();   // atvērtais variants: vispirms tā izmaiņas uz varianti/
+          const payload = { name: iName.value.trim(), folder: iFld.value.trim(), model: mainM() };   // model.json vienmēr = galvenais
           if (isCopy && $("pjCo") && $("pjCo").value) payload.company = $("pjCo").value;
           const r = await fetch((isCopy ? "/api/copy/" : "/api/rename/") + encodeURIComponent(L.key), {
             method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
@@ -5961,10 +5976,9 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
             }
             status(`Izveidota projekta kopija: ${j.name} (mape: ${j.folder}).`);
           } else {
-            const n = clone(model);
-            n.id = j.folder; n.nosaukums = j.name;
-            n.projekts = n.projekts || {}; n.projekts.modela_nosaukums = j.name;
-            model = n; dirty = false;
+            const ren = m0 => { const n = clone(m0); n.id = j.folder; n.nosaukums = j.name; n.projekts = n.projekts || {}; n.projekts.modela_nosaukums = j.name; return n; };
+            if (curVar) MAINM = ren(MAINM); else dirty = false;
+            model = ren(model);
             if (L.setKey) L.setKey(j.key, j.folder, j.dir); else { L.key = j.key; L.folder = j.folder; L.dir = j.dir; }
             hn.textContent = j.name;
             document.title = j.name + " · Redaktors";
@@ -6607,36 +6621,64 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     } catch (_) { clearTimeout(tm); }
   })();
 
-  // ---- plānojuma varianti: tā pati māja, cits telpu izkārtojums; saglabājas projekta mapē varianti/ ----
+  // ---- plānojuma varianti V1, V2…: neatkarīgas projekta kopijas. Galvenais = model.json (pēc noklusējuma V1), pārējie varianti/<id>.json.
+  //      Cilne tikai atver variantu labošanai, galveno maina ar atsevišķu pogu. "Mainīt plānojumu" dod alternatīvas tikai atvērtajam variantam (uz diska nesaglabājas).
   const VK = () => (window.MM_LOCAL || {}).key;
-  let VARS = [], varBusy = false;
+  let VARS = [], varBusy = false, curVar = "", MAINM = null, ALTS = [];   // curVar: atvērtā varianta id ("" = galvenais); MAINM: galvenā modelis, kamēr atvērts cits variants
   const planLbl = m => (m && m.planLabel) || "V1";
   const varNo = v => { if (v.model && v.model.planNo) return +v.model.planNo; const n = /(\d+)/.exec(planLbl(v.model)); return n ? +n[1] : 0; };
-  const mainNo = () => (model && model.planNo) || 1;
-  // variantu cilnes augšā: V1, V2, V3 …; aktīvā = galvenais modelis. Klikšķis pārslēdz, dubultklikšķis pārsauc.
+  const mainM = () => (curVar ? MAINM : model);
+  const mainNo = () => (mainM() && mainM().planNo) || 1;
+  const varEnts = () => [{ id: "", no: mainNo(), model: mainM() }, ...VARS.map(v => ({ id: v.id, no: varNo(v), model: v.id === curVar ? model : v.model, v }))].sort((a, b) => a.no - b.no);
+  window.MM_VARID = "";
+  const mainWrite = m => db.doc(DOC).set({ id: m.id, json: JSON.stringify(m), saved: new Date().toISOString() });
+  // variantu cilnes augšā: V1, V2, V3 …; punkts = galvenais. Klikšķis atver variantu labošanai, dubultklikšķis pārsauc.
   function varTabs() {
     const H = $("varTabs"); if (!H) return; H.textContent = "";
     if (!VK()) { H.hidden = true; return; }
     H.hidden = false;
-    const all = [{ main: true, no: mainNo(), model }, ...VARS.map(v => ({ main: false, no: varNo(v), v, model: v.model }))].sort((a, b) => a.no - b.no);
-    all.forEach(x => {
-      const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", x.main);
-      b.className = x.main ? "on" : ""; b.textContent = planLbl(x.model); b.title = x.main ? "Šis variants ir atvērts. Dubultklikšķis: pārsaukt" : "Pārslēgties uz " + planLbl(x.model) + ". Dubultklikšķis: pārsaukt";
-      b.onclick = () => { clearTimeout(b._t); if (!x.main) b._t = setTimeout(() => varMain(x.v), 260); };   // dubultklikšķis nedrīkst pārslēgt
+    varEnts().forEach(x => {
+      const on = x.id === curVar, main = !x.id && VARS.length > 0;
+      const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", on);
+      b.className = (on ? "on" : "") + (main ? " main" : ""); b.textContent = planLbl(x.model);
+      b.title = (main ? "Galvenais variants (arhīvā un model.json). " : "") + (on ? "Šis variants ir atvērts." : "Atvērt " + planLbl(x.model) + " labošanai.") + " Dubultklikšķis: pārsaukt";
+      b.onclick = () => { clearTimeout(b._t); if (!on) b._t = setTimeout(() => varOpen(x.id), 260); };   // dubultklikšķis nedrīkst pārslēgt
       b.ondblclick = () => { clearTimeout(b._t); varRename(x); };
       H.appendChild(b);
     });
     const mk = (t, ttl, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "vt-act"; b.textContent = t; b.title = ttl; b.onclick = fn; H.appendChild(b); };
-    mk("+ Dublēt", "Izveidot pašreizējā projekta pilnu kopiju kā jaunu variantu un pārslēgties uz to", varDup);
+    mk("+ Dublēt", "Izveidot atvērtā varianta pilnu kopiju kā jaunu variantu un atvērt to", varDup);
+    if (curVar) {
+      mk("Padarīt par galveno", "Atvērtais variants kļūst par galveno (arhīvā un model.json). Līdzšinējais galvenais paliek kā variants.", varMakeMain);
+      mk("Dzēst", "Dzēst atvērto variantu (galvenais un citi varianti paliek)", varDel);
+    }
   }
   async function varRename(x) {
     const cur = planLbl(x.model), nm = (window.prompt("Varianta nosaukums", cur) || "").trim().slice(0, 40);
     if (!nm || nm === cur) return;
     try {
-      if (x.main) { const nm2 = clone(model); nm2.planLabel = nm; commit(nm2); }
+      if (x.id === curVar) { const nm2 = clone(model); nm2.planLabel = nm; commit(nm2); }
+      else if (!x.id) { MAINM.planLabel = nm; await mainWrite(MAINM); }
       else { x.v.model.planLabel = nm; await varPost("/api/variant-save/" + VK(), { id: x.v.id, model: x.v.model }); }
-      varsRender(); varHead();
+      varHead();
     } catch (e) { status("Pārsaukt neizdevās: " + e.message); }
+  }
+  // atver variantu labošanai (galvenais nemainās); nesaglabātās izmaiņas vispirms saglabā atvērtajā variantā
+  async function varOpen(id, note) {
+    if (varBusy || id === curVar) return;
+    const t = id ? VARS.find(q => q.id === id) : null; if (id && !t) return;
+    if (dirty) { await $("bSave").onclick(); if (dirty) { varNote("Atvērto variantu neizdevās saglabāt, tāpēc nepārslēdzu.", true); return; } }
+    if (curVar) { const v = VARS.find(q => q.id === curVar); if (v) v.model = clone(model); } else MAINM = clone(model);
+    const nm = clone(id ? t.model : MAINM); delete nm._planner;
+    curVar = id; window.MM_VARID = id; if (!id) MAINM = null;
+    ALTS = []; altsRender();
+    model = nm; undo = []; redo = []; sel = null; dirty = false;
+    if (window.MM_PREFLIGHT && MM_PREFLIGHT.resetHistory) MM_PREFLIGHT.resetHistory();
+    try { check(); } catch (_) {}
+    buttons(); panel(); try { syncTb(); } catch (_) {} render(); try { fasTint(); } catch (_) {}
+    if (!$("razView").hidden) setTimeout(razBuild, 50);
+    varHead();
+    varNote(note || ("Atvērts " + planLbl(nm) + (id ? ". Galvenais paliek " + planLbl(MAINM) + "." : " (galvenais).")));
   }
   async function varDup() {
     if (varBusy) return; varBusy = true;
@@ -6644,24 +6686,49 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       const cur = clone(model); delete cur._planner; if (!cur.planNo) cur.planNo = 1; if (!cur.planLabel) cur.planLabel = "V1";
       const j = await varPost("/api/variant-dup/" + VK(), { model: cur });
       VARS.push(j); varBusy = false;
-      await varMain(j, "Izveidots " + planLbl(j.model) + " (pilna kopija). Labo to brīvi, V1 paliek nemainīts.");
+      await varOpen(j.id, "Izveidots " + planLbl(j.model) + " (kopija no " + planLbl(cur) + "). Labo to brīvi, pārējie varianti nemainās.");
     } catch (e) { varNote("Dublēt neizdevās: " + (e.message || e) + " (pārstartē programmu, ja tā nav atjaunināta).", true); }
     varBusy = false;
   }
-  const varExpSel = new Set();   // izvēlētie varianti eksportam pēc varianta numura (V1 = 1), jo atvērtais variants mainās pārslēdzot
+  // atvērtais variants kļūst par galveno: tas uz model.json, līdzšinējais galvenais uz varianti/<id>.json
+  async function varMakeMain() {
+    if (!curVar || varBusy) return; varBusy = true;
+    try {
+      const id = curVar, v = VARS.find(q => q.id === id), old = clone(MAINM); delete old._planner; if (!old.planNo) old.planNo = 1; if (!old.planLabel) old.planLabel = "V1";
+      const nm = clone(model); delete nm._planner;
+      await mainWrite(nm);   // vispirms galvenais: ja otrs solis neizdodas, nekas nepazūd (variants paliek arī savā failā)
+      await varPost("/api/variant-swap/" + VK(), { id, model: old });
+      v.model = old; curVar = ""; window.MM_VARID = ""; MAINM = null; model = nm; dirty = false;
+      if (window.MM_PREFLIGHT) MM_PREFLIGHT.clearDraft();
+      varHead(); varNote(planLbl(nm) + " tagad ir galvenais. " + planLbl(old) + " palika kā variants.");
+    } catch (e) { varNote("Neizdevās nomainīt galveno: " + (e.message || e), true); }
+    varBusy = false;
+  }
+  async function varDel() {
+    if (!curVar || varBusy) return;
+    const id = curVar, lb = planLbl(model);
+    if (!confirm("Dzēst variantu " + lb + "? Galvenais un citi varianti paliek.")) return;
+    try {
+      await varPost("/api/variant-del/" + VK(), { id });
+      VARS = VARS.filter(q => q.id !== id); dirty = false;
+      await varOpen("", "Variants " + lb + " dzēsts. Atvērts galvenais (" + planLbl(MAINM) + ").");
+    } catch (e) { varNote("Dzēst neizdevās: " + (e.message || e), true); }
+  }
+  const varExpSel = new Set();   // izvēlētie varianti eksportam pēc varianta numura (V1 = 1)
   let varExpInit = false;
   function varExpRender() {   // bloks eksporta logā: izvēlies, kurus variantus eksportēt
     const H = $("expVars"); if (!H) return; H.textContent = "";
     if (!VK() || !VARS.length) return;
-    const all = [{ id: "main", no: mainNo(), model }, ...VARS.map(v => ({ id: v.id, no: varNo(v), model: v.model }))].sort((a, b) => a.no - b.no);
-    if (!varExpInit) { varExpSel.add(all[0].no); varExpInit = true; }   // pēc noklusējuma tikai V1
+    const all = varEnts().map(x => ({ ...x, id: x.id || "main" }));
+    if (!varExpInit) { varExpSel.add(mainNo()); varExpInit = true; }   // pēc noklusējuma tikai galvenais
     const cap = document.createElement("p"); cap.className = "pcap"; cap.textContent = "Plānojuma varianti"; H.appendChild(cap);
     const box = document.createElement("div"); box.style.cssText = "display:flex;flex-wrap:wrap;gap:4px 12px;margin:2px 0 8px";
     all.forEach(x => {
       const l = document.createElement("label"); l.style.cssText = "display:inline-flex;align-items:center;gap:5px;font-size:13px;cursor:pointer";
       const c = document.createElement("input"); c.type = "checkbox"; c.style.cssText = "width:auto;margin:0"; c.checked = varExpSel.has(x.no);
       c.onchange = () => { if (c.checked) varExpSel.add(x.no); else varExpSel.delete(x.no); bt.disabled = !varExpSel.size; };
-      l.append(c, document.createTextNode(planLbl(x.model) + (x.id === "main" ? " (atvērts)" : ""))); box.appendChild(l);
+      const tags = [x.id === "main" ? "galvenais" : "", (x.id === "main" ? "" : x.id) === curVar ? "atvērts" : ""].filter(Boolean);
+      l.append(c, document.createTextNode(planLbl(x.model) + (tags.length ? " (" + tags.join(", ") + ")" : ""))); box.appendChild(l);
     });
     H.appendChild(box);
     const bt = document.createElement("button"); bt.type = "button"; bt.className = "it"; bt.disabled = !varExpSel.size;
@@ -6677,9 +6744,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     } catch (e) { varNote("Eksports neizdevās: " + (e.message || e), true); }
   }
   function varHead() {
-    const t = $("hTag"); if (!t) return; const on = VARS.length > 0 || (model && model.planLabel);
-    t.textContent = on ? "Skices labošana · plānojums: " + planLbl(model) : "Skices labošana";
-    const b = document.querySelector("#vars .vcur"); if (b) b.textContent = "Šobrīd galvenais: " + planLbl(model);
+    const t = $("hTag");
+    if (t) { const on = VARS.length > 0 || (model && model.planLabel); t.textContent = on ? "Skices labošana · plānojums: " + planLbl(model) + (!curVar && VARS.length ? " (galvenais)" : "") : "Skices labošana"; }
     varTabs();
   }
   const varTxt = async r => { if (!r.ok) throw new Error((await r.text()) || r.status); return r.json(); };
@@ -6693,28 +6759,36 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       fr.style.transform = `scale(${k}) translate(${-r.left}px,${-r.top}px)`; wrap.style.height = Math.round(r.height * k) + "px";
     } catch (_) {}
   }
-  function varsRender() {
-    const H = $("vars"); H.textContent = ""; varTabs();
-    $("stage").classList.toggle("hasv", VARS.length > 0);
-    if (!VARS.length) return;
-    VARS.sort((a, b) => varNo(a) - varNo(b));
-    const cb = document.createElement("div"); cb.className = "vcur"; cb.textContent = "Šobrīd galvenais: " + planLbl(model); H.appendChild(cb);
-    const n = document.createElement("p"); n.className = "vn"; n.textContent = "Citi plānojumi: " + VARS.length + ". Klikšķis uz lapas vai „Galvenais” to padara par galveno (līdzšinējais galvenais paliek šeit ar savu nosaukumu).";
+  // "Mainīt plānojumu" alternatīvas pa labi: tikai atvērtajam variantam; izvēle nomaina tā izkārtojumu (Atsaukt atgriež)
+  function altsRender() {
+    const H = $("vars"); H.textContent = "";
+    $("stage").classList.toggle("hasv", ALTS.length > 0);
+    if (!ALTS.length) return;
+    const cb = document.createElement("div"); cb.className = "vcur";
+    const ct = document.createElement("span"); ct.textContent = "Mainīt plānojumu: " + planLbl(model);
+    const cx = document.createElement("button"); cx.type = "button"; cx.className = "x"; cx.textContent = "×"; cx.title = "Aizvērt alternatīvas"; cx.setAttribute("aria-label", "Aizvērt alternatīvas"); cx.onclick = () => { ALTS = []; altsRender(); };
+    cb.append(ct, cx); H.appendChild(cb);
+    const n = document.createElement("p"); n.className = "vn"; n.textContent = "Alternatīvas tikai " + planLbl(model) + " variantam. Klikšķis uz lapas vai „Izvēlēties” nomaina telpu izkārtojumu; mājas iestatījumi un citi varianti nemainās.";
     H.appendChild(n);
-    VARS.forEach((v, i) => {
+    ALTS.forEach((m, i) => {
       const c = document.createElement("div"); c.className = "vc";
-      const pm = v.model._planner || {}, h = document.createElement("div"); h.className = "vh";
-      const t = document.createElement("b"); t.textContent = planLbl(v.model); t.title = planLbl(v.model) + (pm.forma ? " · " + pm.forma : "") + (pm.tips ? " · " + pm.tips : "");
-      const mb = document.createElement("button"); mb.type = "button"; mb.textContent = "Galvenais"; mb.title = "Padarīt par galveno plānojumu"; mb.onclick = () => varMain(v);
-      const xb = document.createElement("button"); xb.type = "button"; xb.className = "x"; xb.textContent = "×"; xb.title = "Aizvērt šo variantu"; xb.setAttribute("aria-label", "Aizvērt: " + planLbl(v.model));
-      xb.onclick = async () => { try { await varPost("/api/variant-del/" + VK(), { id: v.id }); VARS = VARS.filter(q => q !== v); varsRender(); } catch (e) { status("Variantu neizdevās aizvērt: " + e.message); } };
-      h.append(t, mb, xb);
-      const w = document.createElement("div"); w.className = "vb"; w.style.height = "200px"; w.onclick = () => varMain(v);
-      const fr = document.createElement("iframe"); fr.title = "Variants " + v.id; fr.tabIndex = -1; w.appendChild(fr);
+      const pm = m._planner || {}, h = document.createElement("div"); h.className = "vh";
+      const t = document.createElement("b"); t.textContent = "Alternatīva " + (i + 1); t.title = [pm.forma, pm.tips].filter(Boolean).join(" · ");
+      const mb = document.createElement("button"); mb.type = "button"; mb.textContent = "Izvēlēties"; mb.title = "Lietot šo izkārtojumu " + planLbl(model) + " variantam"; mb.onclick = () => altPick(m);
+      h.append(t, mb);
+      const w = document.createElement("div"); w.className = "vb"; w.style.height = "200px"; w.onclick = () => altPick(m);
+      const fr = document.createElement("iframe"); fr.title = "Alternatīva " + (i + 1); fr.tabIndex = -1; w.appendChild(fr);
       c.append(h, w); H.appendChild(c);
       fr.onload = () => { varFit(fr, w); setTimeout(() => varFit(fr, w), 500); setTimeout(() => varFit(fr, w), 1500); };
-      setTimeout(() => { try { const m = clone(v.model); delete m._planner; fr.srcdoc = sheetHtml(m, false); } catch (e) { console.error("variants", e); } }, 60 + i * 250);
+      setTimeout(() => { try { const q = clone(m); delete q._planner; fr.srcdoc = sheetHtml(q, false); } catch (e) { console.error("alternatīva", e); } }, 60 + i * 250);
     });
+    const more = document.createElement("button"); more.type = "button"; more.className = "vmore"; more.textContent = "Vēl alternatīvas"; more.onclick = () => $("bRepl").onclick(); H.appendChild(more);
+  }
+  function altPick(m) {
+    const n = clone(m); delete n._planner;
+    ["planLabel", "planNo"].forEach(k => { if (model[k] !== undefined) n[k] = model[k]; else delete n[k]; });
+    sel = null; commit(n, "Mainīts plānojums"); ALTS = []; altsRender();
+    varNote("Plānojums nomainīts " + planLbl(n) + " variantam. Atsaukt atgriež iepriekšējo, „Saglabāt” ieraksta.");
   }
   function varNote(t, err) {
     status(t); let n = $("vtoast"); if (!n) { n = document.createElement("div"); n.id = "vtoast"; n.className = "vtoast"; n.setAttribute("role", "status"); document.body.appendChild(n); }
@@ -6724,27 +6798,19 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     if (!VK()) return;
     $("bRepl").hidden = false; varTabs();
     try {
-      VARS = (await fetch("/api/variants/" + VK()).then(varTxt)).variants || []; varsRender(); varHead();
+      VARS = (await fetch("/api/variants/" + VK()).then(varTxt)).variants || []; varHead();
       const want = new URLSearchParams(location.search).get("var"), tv = want && VARS.find(q => q.id === want);   // arhīvs atver konkrētu variantu
-      if (tv) { try { history.replaceState(null, "", location.pathname); } catch (_) {} await varMain(tv); }
+      if (want !== null) { try { history.replaceState(null, "", location.pathname); } catch (_) {} }
+      if (tv) await varOpen(tv.id);
     } catch (e) { console.warn("varianti", e); }
   }
-  async function varMain(v, note) {
-    try {
-      const old = clone(model); delete old._planner; old.planLabel = planLbl(model); if (!old.planNo) old.planNo = 1;
-      await varPost("/api/variant-swap/" + VK(), { id: v.id, model: old });
-      const nm = clone(v.model); delete nm._planner;
-      v.model = old; sel = null; commit(nm); varsRender(); varHead();
-      await $("bSave").onclick();   // galvenais uz diska = atvērtais variants (arhīvs un pārējie rīki rāda to pašu)
-      varNote(note || ("Atvērts: " + planLbl(nm) + ". Iepriekšējais (" + planLbl(old) + ") ir saglabāts un redzams pa labi."));
-    } catch (e) { status("Neizdevās nomainīt: " + e.message); }
-  }
   $("bRepl").onclick = async () => {
-    if (varBusy) return; varBusy = true; const b = $("bRepl"); b.disabled = true; varNote("Plānotājs veido jaunus plānojumus…");
+    if (varBusy) return; varBusy = true; const b = $("bRepl"); b.disabled = true; varNote("Plānotājs meklē plānojumus " + planLbl(model) + " variantam…");
     try {
-      const j = await varPost("/api/replan/" + VK(), { model, skip: VARS.length });
-      if (!j.variants.length) varNote("Citu plānojumu šiem gabarītiem plānotājs neatrada" + (VARS.length ? " (esošie ir pa labi)." : ".") + (j.why && j.why.length ? " Iemesls: " + j.why[0] : ""));
-      else { VARS = VARS.concat(j.variants); varsRender(); varHead(); varNote("Pievienoti " + j.variants.length + " jauni plānojumi pa labi no skices."); }
+      const cur = clone(model); delete cur._planner;
+      const j = await varPost("/api/replan-alts/" + VK(), { model: cur, skip: ALTS.length });
+      if (!j.variants.length) varNote("Citu plānojumu šiem gabarītiem plānotājs neatrada" + (ALTS.length ? " (esošie ir pa labi)." : ".") + (j.why && j.why.length ? " Iemesls: " + j.why[0] : ""));
+      else { ALTS = ALTS.concat(j.variants.map(v => v.model)); altsRender(); varNote(j.variants.length + " plānojuma alternatīvas " + planLbl(model) + " variantam pa labi. Izvēlies vienu vai aizver ar ×."); }
     } catch (e) { varNote("Plānojumus neizdevās izveidot: " + (e.message || e) + " (pārstartē programmu, ja tā nav atjaunināta).", true); }
     b.disabled = false; varBusy = false;
   };

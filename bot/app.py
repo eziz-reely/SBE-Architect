@@ -977,6 +977,15 @@ class H(BaseHTTPRequestHandler):
                     for m in new:
                         vid = var_next(d); m['planLabel'] = 'V%d' % int(vid[1:]); m['planNo'] = int(vid[1:]); var_save(d, vid, m); res.append({'id': vid, 'model': m})
                 return self.send(200, {'variants': res, 'total': len(have) + len(res), 'why': why[:6]})
+            if p.startswith('/api/replan-alts/'):   # body: {model, skip}; plānojuma alternatīvas atvērtajam variantam (uz diska nesaglabā)
+                d = path_for(p[17:]); cur = b.get('model')
+                if not d or not isinstance(cur, dict) or 'W' not in cur:
+                    return self.send(400, 'Nederīgs modelis', 'text/plain; charset=utf-8')
+                try:
+                    new, why = replan_variants(cur, int(b.get('skip') or 0), 3)
+                except SystemExit as e:
+                    return self.send(400, str(e), 'text/plain; charset=utf-8')
+                return self.send(200, {'variants': [{'model': m} for m in new], 'why': why[:6]})
             if p.startswith('/api/variant-dup/'):   # body: {model}: pilna projekta kopija kā nākamais variants (V2, V3...)
                 d = path_for(p[17:]); cur = b.get('model')
                 if not d or not isinstance(cur, dict) or 'W' not in cur:
