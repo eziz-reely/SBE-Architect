@@ -167,20 +167,47 @@
   }
 
   // every selectable thing in one block, in that block's local coordinates
+  let AXB = 3150, AXC = {};
+  function axBubbles(bl, X) {   // faktiskie uzzīmētie būvasu aplīši pa pusēm (n/s/w/e), bloka lokālajās koordinātās
+    const out = { n: [], s: [], w: [], e: [] }, ov = overlay(bl.g);
+    let inv = null; try { inv = bl.g.getCTM().inverse(); } catch (_) {}
+    bl.g.querySelectorAll("circle").forEach(c => {
+      if (ov.contains(c)) return;
+      const r0 = +c.getAttribute("r") || 0;
+      if (c.getAttribute("data-axbub") !== "1" && Math.abs(r0 - 300) >= 1) return;
+      let cx = +c.getAttribute("cx") || 0, cy = +c.getAttribute("cy") || 0, r = r0;
+      if (inv && c.parentNode !== bl.g) {
+        try {
+          const m = inv.multiply(c.getCTM()), p0 = new DOMPoint(cx, cy).matrixTransform(m), p1 = new DOMPoint(cx + r0, cy).matrixTransform(m);
+          cx = p0.x; cy = p0.y; r = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+        } catch (_) {}
+      }
+      if (cy < -100 && cy > -25000) out.n.push({ cx, cy, r });
+      else if (cy > X.D + 100 && cy < X.D + 25000) out.s.push({ cx, cy, r });
+      else if (cx < -100 && cx > -25000) out.w.push({ cx, cy, r });
+      else if (cx > X.W + 100 && cx < X.W + 25000) out.e.push({ cx, cy, r });
+    });
+    return out;
+  }
   function axO(X) {   // asu galu attālums katrā pusē (kā build_model: ārpus mērķēdēm un ārtelpām), X.axOff to pārraksta
     const pts = [].concat(X.porch ? [X.porch.poly] : [], (X.terraces || []).map(t => t.poly)).flat();
     const ex = { n: Math.max(0, ...pts.map(q => -q[1])), s: Math.max(0, ...pts.map(q => q[1] - X.D)), w: Math.max(0, ...pts.map(q => -q[0])), e: Math.max(0, ...pts.map(q => q[0] - X.W)) }, r = {};
-    ["n", "s", "w", "e"].forEach(k => { r[k] = X.axOff && X.axOff[k] != null ? X.axOff[k] : AXB + (ex[k] > 0 ? ex[k] + 400 : 0); });
+    ["n", "s", "w", "e"].forEach(k => { r[k] = X.axOff && X.axOff[k] != null ? X.axOff[k] : (AXC[k] != null ? AXC[k] : AXB + (ex[k] > 0 ? ex[k] + 400 : 0)); });
     return r;
   }
-  // [UI3] asu galu pamata attālums no lapas zīmējuma (Skicē 1650, AR lapās 3150): mēra pēc ziemeļu asu apļiem, lai josla un vilkšana sakrīt ar redzamo
-  let AXB = 3150;
+  // [UI3] asu galu attālums no lapas zīmējuma katrā pusē: mēra pēc faktiskajiem asu aplīšiem, lai vilkšana sākas bez lēciena
   function axBaseSync(bl) {
-    if (M.axOff && M.axOff.n != null) return;
-    const ys = [...bl.g.querySelectorAll("circle")].filter(c => (c.getAttribute("data-axbub") === "1" || Math.abs(+c.getAttribute("r") - 300) < 1) && +c.getAttribute("cy") < 0 && +c.getAttribute("cy") > -20000).map(c => -(+c.getAttribute("cy")) - (+c.getAttribute("r") || 300));
-    if (!ys.length) return;
-    const pts = [].concat(M.porch ? [M.porch.poly] : [], (M.terraces || []).map(t => t.poly)).flat(), exn = Math.max(0, ...pts.map(q => -q[1]));
-    AXB = Math.min(...ys) - (exn > 0 ? exn + 400 : 0);
+    const B = axBubbles(bl, M);
+    AXC = {};
+    if (B.n.length) AXC.n = Math.round(Math.min(...B.n.map(c => -c.cy - c.r)));
+    if (B.s.length) AXC.s = Math.round(Math.min(...B.s.map(c => c.cy - c.r - M.D)));
+    if (B.w.length) AXC.w = Math.round(Math.min(...B.w.map(c => -c.cx - c.r)));
+    if (B.e.length) AXC.e = Math.round(Math.min(...B.e.map(c => c.cx - c.r - M.W)));
+    if (AXC.n != null && !(M.axOff && M.axOff.n != null)) {
+      const pts = [].concat(M.porch ? [M.porch.poly] : [], (M.terraces || []).map(t => t.poly)).flat(), exn = Math.max(0, ...pts.map(q => -q[1]));
+      AXB = AXC.n - (exn > 0 ? exn + 400 : 0);
+    }
+    return B;
   }
   function items(bl, X = M) {
     const out = [];
@@ -217,11 +244,20 @@
           bl.g.querySelectorAll("[data-chain]").forEach(e => { const q = e.getAttribute("data-chain").split(":"), at = +q[1]; if (isNaN(at)) return; const sd = q[0] === "x" ? (at < 0 ? "n" : at > X.D ? "s" : null) : (at < 0 ? "w" : at > X.W ? "e" : null); if (sd) CH[sd].push(at); });
           Object.entries(CH).forEach(([sd, a]) => { if (!a.length) return; const lo = Math.min(...a) - 260, hi = Math.max(...a) + 260;
             out.push({ k: "chn", i: sd, lv: "main", b: sd === "n" || sd === "s" ? [0, lo, X.W, hi] : [lo, 0, hi, X.D], pad: 0 }); }); }
-        if (X === M) axBaseSync(bl);
-        const AO = axO(X);   // asu galu josla katrā pusē: velc uz āru / iekšā, visas šīs puses asis pārvietojas kopā
-        const pb = Math.max(300, ep0 ? 10 * ep0 / 7 : 300);   // josla ap asu galiem un burbuļiem ≈ 10 px katrā pusē
-        out.push({ k: "axo", i: "n", lv: "main", b: [0, -AO.n - 300 - pb, X.W, -AO.n + pb * .4], pad: 0 }, { k: "axo", i: "s", lv: "main", b: [0, X.D + AO.s - pb * .4, X.W, X.D + AO.s + 300 + pb], pad: 0 },
-          { k: "axo", i: "w", lv: "main", b: [-AO.w - 300 - pb, 0, -AO.w + pb * .4, X.D], pad: 0 }, { k: "axo", i: "e", lv: "main", b: [X.W + AO.e - pb * .4, 0, X.W + AO.e + 300 + pb, X.D], pad: 0 });
+        const AB = X === M ? axBaseSync(bl) : axBubbles(bl, X);
+        const AO = axO(X);   // asu aplīši katrā pusē: uzvedot/atlasot iezīmējas paši aplīši zili, velkot pārvietojas visa puse
+        const pb = Math.max(80, ep0 ? 6 * ep0 / 7 : 80);
+        ["n", "s", "w", "e"].forEach(sd => {
+          const bs = AB[sd] || [];
+          if (bs.length) {
+            const x0 = Math.min(...bs.map(c => c.cx - c.r)), y0 = Math.min(...bs.map(c => c.cy - c.r));
+            const x1 = Math.max(...bs.map(c => c.cx + c.r)), y1 = Math.max(...bs.map(c => c.cy + c.r));
+            out.push({ k: "axo", i: sd, lv: "main", b: [x0, y0, x1, y1], pad: pb, bubs: bs });
+          } else {
+            const fb = sd === "n" ? [0, -AO.n - 600, X.W, -AO.n] : sd === "s" ? [0, X.D + AO.s, X.W, X.D + AO.s + 600] : sd === "w" ? [-AO.w - 600, 0, -AO.w, X.D] : [X.W + AO.e, 0, X.W + AO.e + 600, X.D];
+            out.push({ k: "axo", i: sd, lv: "main", b: fb, pad: 0 });
+          }
+        });
       }
       if (X === M) { const inv = bl.g.getCTM().inverse(); bl.g.querySelectorAll("[data-dimrow]").forEach(e => { let bb; try { bb = e.getBBox(); } catch (_) { return; } const m = inv.multiply(e.getCTM()), P = [[bb.x, bb.y], [bb.x + bb.width, bb.y + bb.height]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(m));
           out.push({ k: "dchain", i: e.getAttribute("data-dimrow"), lv: bl.lv, b: [Math.min(P[0].x, P[1].x), Math.min(P[0].y, P[1].y), Math.max(P[0].x, P[1].x), Math.max(P[0].y, P[1].y)], pad: 0 }); }); }   // plāna ārējās mēru ķēdes: atlasāmas, Delete dzēš visu ķēdi
@@ -373,6 +409,10 @@
       const p = toLocal(bl.g, cx, cy);
       items(bl).forEach(it => {
         if (!inB(p, it.b, it.pad)) return;
+        if (it.k === "axo" && it.bubs && it.bubs.length) {
+          const tol = it.pad || 80;
+          if (!it.bubs.some(c => Math.hypot(p[0] - c.cx, p[1] - c.cy) <= c.r + tol)) return;
+        }
         if (it.k === "stamp") { const rr = bl.g.getBoundingClientRect(); if (cx < rr.left || cx > rr.right || cy < rr.top || cy > rr.bottom) return; }   // zīmes tiek meklētas tikai savā blokā (citā blokā tās lokālās koordinātes var sakrist)
         if (it.k === "fblk" && place) return;
         if (it.k === "d2") {   // 2D: līnija tikai tuvu tai, laukums tikai iekšpusē
@@ -385,7 +425,7 @@
         }
         if (it.k === "porch" && !inPoly(p, X0.porch.poly)) return;
         if (it.k === "ter" && X0.terraces && X0.terraces[it.i] && !inPoly(p, X0.terraces[it.i].poly)) return;   // terase atlasāma tikai savā kontūrā (L formas terase neaizsedz sienu, kas ir tās ierobežojošā taisnstūrī)
-        const a = area(it.b) + (it.k === "ter" || it.k === "porch" ? 2e9 : 0) - (it.k === "tvert" ? 1e10 : 0) - (it.k === "alvl" ? 1e7 : 0) - (it.k === "decor" && sel && sel.k === "decor" && sel.i === it.i ? 1e10 : 0) + (it.k === "furn" ? 1e8 : it.k === "stamp" ? 5e7 : it.k === "gut" ? 1e9 : it.k === "idim" ? 2e8 : it.k === "fblk" ? 4e8 : 0);   // logi, durvis un augstuma atzīmes pirms mēbelēm un fasādes bloka
+        const a = area(it.b) + (it.k === "ter" || it.k === "porch" ? 2e9 : 0) - (it.k === "tvert" ? 1e10 : 0) - (it.k === "alvl" ? 1e7 : 0) - (it.k === "axo" ? 5e6 : 0) - (it.k === "decor" && sel && sel.k === "decor" && sel.i === it.i ? 1e10 : 0) + (it.k === "furn" ? 1e8 : it.k === "stamp" ? 5e7 : it.k === "gut" ? 1e9 : it.k === "idim" ? 2e8 : it.k === "fblk" ? 4e8 : 0);   // logi, durvis un augstuma atzīmes pirms mēbelēm un fasādes bloka
         if (!best || a < best.a) best = { a, it, bl, p };
       });
     });
@@ -556,6 +596,17 @@
   }
   // elements zem kursora: gaiši zils, lai redz, ko paņems klikšķis
   let hovKey = "";
+  function drawAxBubbles(o, bubs, k, isHov) {   // būvasu aplīšu zils izcēlums (uzvedot vai atlasot), bez taisnstūra kastes
+    const cls = isHov ? "hv" : undefined;
+    bubs.forEach(c => {
+      mk(o, "circle", Object.assign(cls ? { class: cls } : {}, {
+        cx: c.cx, cy: c.cy, r: c.r + (isHov ? 0.35 : 0.45) / k,
+        fill: "#2266d8", "fill-opacity": isHov ? 0.18 : 0.24,
+        stroke: "#2266d8", "stroke-width": (isHov ? 0.55 : 0.85) / k,
+        "pointer-events": "none"
+      }));
+    });
+  }
   function hover(h) {
     const key = h ? [h.it.k, h.it.i, h.it.lv, h.bl.type, h.it.w ? h.it.w.lo : "", h.it.w && h.it.w.v0 != null ? Math.round(h.it.w.axis === "x" ? h.p[1] / 200 : h.p[0] / 200) : ""].join("|") : "";
     if (!h) hovWall = null;
@@ -563,6 +614,7 @@
     document.querySelectorAll("g.mm-ov .hv").forEach(x => x.remove());
     if (!h || !h.it || !h.it.b || same(h.it, sel)) return;
     const k = ek(h.bl), b = h.it.b.slice();
+    if (h.it.k === "axo" && h.it.bubs && h.it.bubs.length) { drawAxBubbles(overlay(h.bl.g), h.it.bubs, k, true); return; }
     if (h.it.k === "wall") { b[0] = Math.max(b[0], 0); b[2] = Math.min(b[2], M.W); b[1] = Math.max(b[1], 0); b[3] = Math.min(b[3], M.D); }
     if (h.it.k === "wall" && !h.it.w.ext && h.it.w.v0 != null) {
       const w = h.it.w, X = w.axis === "x", u = X ? h.p[1] : h.p[0], pairs = linePairs(w.axis, w.lo, w.hi), segs = wallChains(pairs); let best = -1, bd = 1e9;
@@ -1090,7 +1142,8 @@
     blocks().forEach(bl => items(bl).forEach(it => {
       if (!same(it, sel) && !linked(it, sel)) return;
       const k = ek(bl), o = overlay(bl.g);
-      if (it.k !== "ter" && it.k !== "porch") rect(o, it.b, false, k, it.k === "furn" ? 0 : undefined);   // terase un lievenis: tikai paša kontūra (nevis ierobežojošais taisnstūris)
+      if (it.k !== "ter" && it.k !== "porch" && !(it.k === "axo" && it.bubs && it.bubs.length)) rect(o, it.b, false, k, it.k === "furn" ? 0 : undefined);   // terase, lievenis, būvasis: savs izcēlums (nevis taisnstūris)
+      if (it.k === "axo" && it.bubs && it.bubs.length) drawAxBubbles(o, it.bubs, k, false);
       if (it.k === "ter") { const t = M.terraces[it.i]; mk(o, "polygon", { points: t.poly.map(q => q.join(",")).join(" "), fill: "rgba(34,102,216,.10)", stroke: ACC, "stroke-width": 1.2 / k, "stroke-dasharray": `${2.4 / k} ${1.6 / k}` }); t.poly.forEach(q => snapMark(o, q, true, k)); }
       if (it.k === "porch") mk(o, "polygon", { points: M.porch.poly.map(q => q.join(",")).join(" "), fill: "rgba(34,102,216,.10)", stroke: ACC, "stroke-width": 1.2 / k, "stroke-dasharray": `${2.4 / k} ${1.6 / k}` });
       if (it.k === "stamp" && (it.lv === "main" || it.lv === "loft")) zoneHandles().forEach(h => { const s0 = 2.6 / k; mk(o, "line", Object.assign(h.ax === "x" ? { x1: h.v, y1: h.s0, x2: h.v, y2: h.s1 } : { x1: h.s0, y1: h.v, x2: h.s1, y2: h.v }, { stroke: ACC, "stroke-width": 1.4 / k })); mk(o, "rect", { x: h.pt[0] - s0 / 2, y: h.pt[1] - s0 / 2, width: s0, height: s0, fill: "#fff", stroke: ACC, "stroke-width": 0.45 / k }); });
@@ -2279,7 +2332,7 @@
   function ghostEls(bl, it) {   // plāna mēri un asis: kuru zīmējumu ņemt spokam
     const ch = it.k !== "axo" && bl.g.querySelector("[data-chain]"), row = ch && ch.closest("[data-dimrow]");
     const host = row ? row.parentNode : ch ? ch.parentNode : bl.g;   // mēriem: visa mēru grupa (visas puses), lai neķer mēbeles vai sienas
-    return ghostIn(bl, it.b, host, it.k === "axo" || it.k === "chn" ? 420 : 220);   // ķēžu līnijas iziet 120 mm aiz galiem, asu apļi 300 mm
+    return ghostIn(bl, it.b, host, it.k === "axo" ? 80 : it.k === "chn" ? 420 : 220);   // ķēžu līnijas iziet 120 mm aiz galiem, asu aplīši jau ir b robežās
   }
   function ghostIn(bl, b, host, pd) {   // zīmējuma elementi, kas pilnībā ir taisnstūrī b (+pd), bloka koordinātās
     const inv = bl.g.getCTM().inverse(), ov = overlay(bl.g), out = [];
