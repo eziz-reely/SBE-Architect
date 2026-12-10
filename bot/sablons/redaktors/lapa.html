@@ -5070,14 +5070,32 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         field("Apakša", it.z0, (n, v) => { const w = S(n), s = Math.max(0, v); if (w.z1) w.z1 = s + (w.z1 - w.z0); w.z0 = s; fix(n); }),
         field("No stūra", it.u0, (n, v) => { const w = S(n), L = w.u1 - w.u0; w.u0 = v; w.u1 = v + L; fix(n); })
       ];
-      if (!it.win) {   // slīpā loga augstums: augšmala seko jumtam
-        const J = model.jumts || {}, sp = (it.side === "east" || it.side === "west") ? model.D : model.W, ev = J.eave || 2600, tn = Math.tan((J.pitch || 30) * Math.PI / 180), gap = it.gap != null ? +it.gap : 245, top = u => ev + Math.min(u, sp - u) * tn - gap, mid = sp / 2;
-        const hL = Math.round(Math.max(0, top(it.u0) - it.z0)), hR = Math.round(Math.max(0, top(it.u1) - it.z0)), hM = it.u0 < mid && it.u1 > mid ? Math.round(Math.max(0, top(mid) - it.z0)) : 0;
-        const zTop = Math.round(Math.max(top(it.u0), top(it.u1), it.u0 < mid && it.u1 > mid ? top(mid) : 0));
+      if (!it.win) {   // slīpā (trapeces) loga augstums un leņķis: pēc jumta (arī vienslīpam) vai ar roku
+        const J = model.jumts || {}, s0 = it.side, sp = (s0 === "east" || s0 === "west") ? model.D : model.W, gap = it.gap != null ? +it.gap : 245, L = it.u1 - it.u0, rd = Math.PI / 180;
+        let top;   // jumta augšmala (mm virs ±0) pie loga koordinātas u, atskaitot atstarpi
+        if (J.forma === "vienslipa") {
+          const fall = ["north", "south", "east", "west"].includes(J.krit) ? J.krit : "south", hiS = { north: "south", south: "north", east: "west", west: "east" }[fall], run = (fall === "north" || fall === "south") ? model.D : model.W;
+          const lo = +J.h_zema || +J.eave || 2600, hi = +J.h_augsta || (lo + 900), tn = (hi - lo) / (run || 1), role = s0 === fall ? "low" : s0 === hiS ? "high" : "prof";
+          const sd = role === "prof" ? (({ south: { east: 1, west: -1 }, north: { east: -1, west: 1 }, east: { south: -1, north: 1 }, west: { south: 1, north: -1 } }[fall] || {})[s0] || 1) : 1;
+          const a = u => s0 === "north" ? model.W - u : s0 === "east" ? model.D - u : u;
+          top = u => (role === "low" ? lo : role === "high" ? hi : lo + (sd > 0 ? a(u) : run - a(u)) * tn) - gap;
+        } else {
+          const ev = J.eave || 2600, tn = Math.tan((J.pitch || 30) * rd);
+          top = u => ev + Math.min(u, sp - u) * tn - gap;
+        }
+        const man = it.h != null, mid = sp / 2;
+        const hL = man ? +it.h : Math.max(0, top(it.u0) - it.z0), hR = man ? hL + L * Math.tan((+it.ang || 0) * rd) : Math.max(0, top(it.u1) - it.z0);
+        const hM = !man && J.forma !== "vienslipa" && it.u0 < mid && it.u1 > mid ? Math.max(0, top(mid) - it.z0) : 0;
+        const hMax = Math.max(hL, hR, hM), ang0 = man ? (+it.ang || 0) : Math.atan2(hR - hL, L) / rd;
+        const toMan = w => { if (w.h == null) { w.h = Math.round(hL); w.ang = +ang0.toFixed(1); } };
+        const curMax = w => Math.max(+w.h, +w.h + (w.u1 - w.u0) * Math.tan((+w.ang || 0) * rd));
         dimNodes.push(
-          field("Maks. augst.", Math.max(hL, hR, hM), (n, v) => { S(n).z0 = Math.max(0, zTop - Math.max(100, v)); fix(n); }),
-          stepBtns(field("Līdz jumtam", gap, (n, v) => { const w = S(n); w.gap = Math.max(0, Math.min(1500, Math.round(v))); fix(n); }), 10)
+          field("Augstums", Math.round(hMax), (n, v) => { const w = S(n); toMan(w); const d = Math.max(100, v) - curMax(w); w.h = Math.max(50, Math.round(w.h + d)); fix(n); }),
+          field("Leņķis, °", +ang0.toFixed(1), (n, v) => { const w = S(n); toMan(w); const mx = curMax(w), a = Math.max(-80, Math.min(80, v)); w.ang = +a.toFixed(1); w.h = Math.max(50, Math.round(a >= 0 ? mx - (w.u1 - w.u0) * Math.tan(a * rd) : mx)); fix(n); }),
+          field("Augšmala", man ? "man" : "auto", (n, v) => { const w = S(n); if (v === "auto") { delete w.h; delete w.ang; } else toMan(w); fix(n); }, { auto: "Pēc jumta", man: "Ar roku" })
         );
+        if (!man) dimNodes.push(stepBtns(field("Līdz jumtam", gap, (n, v) => { const w = S(n); w.gap = Math.max(0, Math.min(1500, Math.round(v))); fix(n); }), 10));
+        const nm = document.createElement("p"); nm.className = "note full"; nm.textContent = `Augstums kreisajā malā ${Math.round(hL)} mm, labajā ${Math.round(hR)} mm`; dimNodes.push(nm);
       }
       if (it.z1) dimNodes.splice(1, 0, field("Augstums", it.z1 - it.z0, (n, v) => { const w = S(n); w.z1 = w.z0 + Math.max(100, Math.round(v)); fix(n); }));   // loga augstums (apakša paliek)
       if (it.z1) dimNodes.push(field("Augša", it.z1, (n, v) => { S(n).z1 = v; fix(n); }));
@@ -6165,6 +6183,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const gwPts = g => {   // slīpais/piecstūra logs gala sienā, punkti (y, z)
       const yy = u => (g.side === "west" ? D - u : u), u0 = g.u0, u1 = g.u1, xs = g.side === "west" ? 0 : W, top = u => roofZ(xs, yy(u)) - (g.gap != null ? +g.gap + 150 : 395);
       if (g.win) return [[u0, g.z0], [u1, g.z0], [u1, g.z1], [u0, g.z1]].map(([u, z]) => [yy(u), z]);
+      if (g.h != null) { const hl = +g.h, hr = Math.max(0, hl + (u1 - u0) * Math.tan((+g.ang || 0) * Math.PI / 180)); return [[u0, g.z0], [u1, g.z0], [u1, g.z0 + hr], [u0, g.z0 + hl]].map(([u, z]) => [yy(u), z]); }
       // [MM] malas apgriež tur, kur jumta līnija nokāpj zem loga apakšas (kā 2D), citādi daudzstūris krustojas pats ar sevi un 3D logs izjūk
       const um = D / 2, lo = Math.min(u0, u1), hi = Math.max(u0, u1), ok = u => top(u) >= g.z0 + 1, mid = Math.max(lo, Math.min(hi, um));
       if (!ok(mid)) return null;

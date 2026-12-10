@@ -1114,8 +1114,16 @@
   // izvēlētā loga / durvju izmēri pie kursora, kontrolei
   let selPt = null;
   // [TRE] slīpā loga augstums: augšmala seko jumtam (jumta augstums pie malas − 200 mm), logs ir trapece; atgriež {hL, hR, hMax, zTop}
+  // gala (profila) siena, kur der slīpais logs: divslīpu un L jumtam east/west, vienslīpam tā siena, kas nav ne krituma, ne augstā puse
+  function gwEnd(X, s) { const J = (X && X.jumts) || {}; if (J.forma === "vienslipa") { const mi = monoInfo(X, s); return !!mi && mi.role === "prof"; } return s === "east" || s === "west"; }
+  // slīpā loga augšmalas leņķis (°) pret horizontāli: ieraksts ar roku (gw.ang) vai pēc jumta
+  function gwAng(X, gw) { if (gw.h != null) return +gw.ang || 0; const mi = monoInfo(X, gw.side); return mi && mi.role === "prof" ? mi.deg : (((X.jumts || {}).pitch) || 30); }
   function gwHeights(X, gw) {
     const s = gw.side, sp = (s === "east" || s === "west") ? X.D : X.W, J = X.jumts || {}, mi = monoInfo(X, s), gap = gw.gap != null ? +gw.gap : 245;
+    if (gw.h != null) {   // ieraksts ar roku: augstums pie u0 malas un leņķis uz u1 pusi
+      const hL = Math.max(0, +gw.h), hR = Math.max(0, hL + (gw.u1 - gw.u0) * Math.tan((+gw.ang || 0) * Math.PI / 180)), hMax = Math.max(hL, hR);
+      return { hL: Math.round(hL), hR: Math.round(hR), hMax: Math.round(hMax), zTop: Math.round(gw.z0 + hMax) };
+    }
     const ev = J.eave || 2600, tn = Math.tan((J.pitch || 30) * Math.PI / 180), top = mi && mi.role === "prof" ? (u => mi.zw(mapU(s, u)) - gap) : (u => ev + Math.min(u, sp - u) * tn - gap);
     const u0 = gw.u0, u1 = gw.u1, mid = sp / 2, hL = Math.max(0, top(u0) - gw.z0), hR = Math.max(0, top(u1) - gw.z0), hM = !mi && u0 < mid && u1 > mid ? Math.max(0, top(mid) - gw.z0) : 0, hMax = gw.z1 ? gw.z1 - gw.z0 : Math.max(hL, hR, hM);
     return { hL: Math.round(hL), hR: Math.round(hR), hMax: Math.round(hMax), zTop: Math.round(gw.z0 + hMax) };
@@ -3945,7 +3953,7 @@
     const len = 1000, u0 = r10(a - len / 2), z0 = slope && GWB ? GWB : Math.max(GWB, r10(z == null ? 2500 : z));
     const gw = slope ? { side, u0, u1: u0 + len, z0 } : { side, u0, u1: u0 + len, z0, win: 1, z1: z0 + 550, kind: "hopper" };
     N.gableWins = N.gableWins || []; N.gableWins.push(gw);
-    if (N.loft) { N.loft.windows = N.loft.windows || []; N.loft.windows.push(Object.assign({ len, sill: z0, head: slope ? z0 + 800 : z0 + 550, kind: slope ? "fixed" : "hopper", x: side === "west" ? 0 : N.W - T, y: u0, o: "v", out: side === "west" ? -1 : 1, side }, slope ? { shape: "gable" } : {})); }
+    if (N.loft && (side === "east" || side === "west")) { N.loft.windows = N.loft.windows || []; N.loft.windows.push(Object.assign({ len, sill: z0, head: slope ? z0 + 800 : z0 + 550, kind: slope ? "fixed" : "hopper", x: side === "west" ? 0 : N.W - T, y: u0, o: "v", out: side === "west" ? -1 : 1, side }, slope ? { shape: "gable" } : {})); }
     return { k: "gw", i: N.gableWins.length - 1, lv: "main" };
   }
   // mēra likšana: redzams, kur gals pielīp (pildīts kvadrāts = pielipis, aplis = brīvs), un kad līnija iet vienā ķēdē ar citu mēru
@@ -4879,7 +4887,7 @@
       return;
     }
     if (P.t === "door") return no("Durvis ieliec plānā");
-    const eave = (M.jumts && M.jumts.eave) || 2600, z = -p[1], gable = bl.side === "east" || bl.side === "west";
+    const eave = (M.jumts && M.jumts.eave) || 2600, z = -p[1], gable = bl.side === "east" || bl.side === "west" || (P.t === "gwin" && gwEnd(M, bl.side));
     if (z < -300) { document.body.style.cursor = ""; return; }
     let z0, z1;
     if (gable && (z > eave - 150 || P.t === "gwin")) { z0 = Math.max(eave - 400, z); z1 = z0 + (P.t === "gwin" ? 800 : 550); }
@@ -5419,7 +5427,7 @@
           let a0 = a - len / 2, best = null;
           [a0, a0 + len, a0 + len / 2].forEach(v => tg.forEach(t => { const df = t - v; if (Math.abs(df) <= rad && (!best || Math.abs(df) < Math.abs(best.df))) best = { df, t }; }));
           if (best) a0 += best.df;
-          if (side === "east" || side === "west") return { N, sel: newGableWin(N, side, a0 + len / 2, null, P.t === "gwin") };
+          if (gwEnd(N, side) || side === "east" || side === "west") return { N, sel: newGableWin(N, side, a0 + len / 2, null, P.t === "gwin") };
           if (P.t === "gwin") return { miss: "Slīpo logu var ielikt tikai gala sienā." };
           const at = Math.max(T, Math.min(N.W - T - len, r10(a0))), z0 = GWB || 2500;
           N.loft = N.loft || {}; N.loft.windows = N.loft.windows || [];
@@ -5447,7 +5455,7 @@
           pts.push([a, z]); return { pending: pts.length < 3 ? "Turpini likt punktus." : "Turpini vai uzklikšķini pirmajā punktā, lai noslēgtu." };
         }
         if (P.t !== "win" && P.t !== "gwin") return { miss: "Mēbeles un durvis ieliec plānā." };
-        const a = mapU(s, p[0]), z = -p[1], gable = s === "east" || s === "west";
+        const a = mapU(s, p[0]), z = -p[1], gable = s === "east" || s === "west" || (P.t === "gwin" && gwEnd(M, s));
         if (gable && (z > eave - 150 || P.t === "gwin")) return { N, sel: newGableWin(N, s, a, Math.max(z, eave - 400), P.t === "gwin") };
         return { N, sel: newWin(N, s, a, z) };
       }

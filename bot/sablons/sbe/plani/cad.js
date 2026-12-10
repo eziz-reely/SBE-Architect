@@ -1011,11 +1011,15 @@ function elevation(parent, v, side, opt = { levels: true }) {
     // fixed gable window with two sloping edges (pentagon), outside casing like the standard windows
     const gg = el("g", {}, g), z0 = gw.z0 || 2450, off = gw.gap != null ? +gw.gap : 245, k = 1 / Math.cos(ROOF.pitch * Math.PI / 180), cas = (window.AR && window.AR.win && window.AR.win.casing) ?? 0;
     // logs nekad neiziet ārpus gala trijstūra: malas apgriež pie jumta līnijām (stūros tas var kļūt trijstūrains); kores virsotne ir fasādes vidū, ne loga vidū
-    const uMin = Math.max(0, (z0 + off - ROOF.eave) / tan), a0 = Math.max(b0, uMin), a1 = Math.min(b1, span - uMin);
+    // augšmala: ieraksts ar roku (gw.h = augstums pie u0 malas, gw.ang = leņķis uz u1 pusi), vienslīpa profila siena (pēc jumta) vai divslīpu galā (zemāk, divas pusplaknes)
+    const u0x = map(gw.u0), u1x = map(gw.u1), sgn = u1x >= u0x ? 1 : -1;
+    const lin = gw.h != null ? (() => { const m = sgn * Math.tan((+gw.ang || 0) * Math.PI / 180); return [m, z0 + (+gw.h) - m * u0x]; })()
+      : (MN && MN.role === "prof" && !MN.par && MN.zw) ? (() => { const z00 = MN.zw(0), m = (MN.zw(span) - z00) / span; return [m, z00 - off]; })() : null;
+    const uMin = lin ? 0 : Math.max(0, (z0 + off - ROOF.eave) / tan), a0 = Math.max(b0, uMin), a1 = Math.min(b1, span - uMin);
     if (a1 - a0 < 50) return;
     // izliekts daudzstūris: taisnstūris [L, R] × [apakša, ∞), apgriezts ar abām jumta pusplaknēm (nobīde dz uz leju)
     const poly = (L, R, zb, dz) => {
-      const h = [[tan, ROOF.eave - off - dz], [-tan, ROOF.eave - off - dz + span * tan]];   // z <= m·u + c
+      const h = lin ? [[lin[0], lin[1] - dz]] : [[tan, ROOF.eave - off - dz], [-tan, ROOF.eave - off - dz + span * tan]];   // z <= m·u + c
       let pg = [[L, zb], [R, zb], [R, 1e6], [L, 1e6]];
       h.forEach(([m, c]) => { const f = q => c + m * q[0] - q[1], out = [];
         pg.forEach((q, j) => { const r = pg[(j + 1) % pg.length], fq = f(q), fr = f(r);
