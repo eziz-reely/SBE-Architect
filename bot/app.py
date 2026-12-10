@@ -148,7 +148,32 @@ def media(dp, key, mtime):
             else:
                 own.append({'url': url(os.path.join('viz', f)), 'mtime': os.path.getmtime(os.path.join(vd, f))})
     own.sort(key=lambda x: (x['mtime'], x['url']))   # pirmā ielikta bilde ir vāks
-    return {'thumbs': th, 'thumbOk': fresh, 'vizBot': bot, 'vizOwn': [x['url'] for x in own]}
+    vs = []   # plānojuma varianti: V1 = galvenais (model.json), tālāk varianti/<id>.json; miniatūras miniaturas/<id>_plans|fasade.png
+    vdir = os.path.join(dp, 'varianti')
+    if os.path.isdir(vdir):
+        try:
+            main = json.load(open(os.path.join(dp, 'model.json'), encoding='utf-8'))
+        except Exception:
+            main = {}
+        vs.append({'id': '', 'no': main.get('planNo') or 1, 'label': main.get('planLabel') or 'V1', 'thumbs': th, 'ok': fresh})
+        for f in sorted(os.listdir(vdir)):
+            if not f.endswith('.json'):
+                continue
+            vid = f[:-5]; fp = os.path.join(vdir, f)
+            try:
+                vm = json.load(open(fp, encoding='utf-8'))
+            except Exception:
+                continue
+            vt = {}
+            for n in ('plans', 'fasade'):
+                rel = os.path.join('miniaturas', vid + '_' + n + '.png')
+                if os.path.exists(os.path.join(dp, rel)):
+                    vt[n] = url(rel)
+            ok = len(vt) == 2 and all(os.path.getmtime(os.path.join(dp, 'miniaturas', vid + '_' + n + '.png')) >= os.path.getmtime(fp) for n in ('plans', 'fasade')) and ver_ok
+            m_ = re.search(r'(\d+)', vid)
+            vs.append({'id': vid, 'no': vm.get('planNo') or (int(m_.group(1)) if m_ else 0), 'label': vm.get('planLabel') or vid, 'thumbs': vt, 'ok': ok})
+        vs.sort(key=lambda x: x['no'])
+    return {'thumbs': th, 'thumbOk': fresh, 'vizBot': bot, 'vizOwn': [x['url'] for x in own], 'vars': vs}
 
 
 def _counts(dp):
@@ -227,11 +252,47 @@ def var_save(d, vid, m):
 
 
 def var_next(d):
-    vd = var_dir(d); n = 1
+    vd = var_dir(d); n = 2   # V1 ir galvenais (model.json), varianti sākas no V02
     ids = {f[:-5] for f in os.listdir(vd)} if os.path.isdir(vd) else set()
     while f'V{n:02d}' in ids:
         n += 1
     return f'V{n:02d}'
+
+
+def var_page(d, vid, lang='LV'):
+    """Varianta A3 lapa (miniatūrām un eksportam): uzbūvē varianti/_b/<id>/ mapē, ja tās nav vai tā ir vecāka par variantu."""
+    src = os.path.join(var_dir(d), vid + '.json')
+    bd = os.path.join(var_dir(d), '_b', vid); os.makedirs(bd, exist_ok=True)
+    mp = os.path.join(bd, 'model.json')
+    if not os.path.exists(mp) or os.path.getmtime(mp) < os.path.getmtime(src):
+        shutil.copy2(src, mp)
+    m = json.load(open(mp, encoding='utf-8'))
+    f = os.path.join(bd, 'rasejumi', f"{m['id']}_{lang}.html")
+    if not os.path.exists(f) or os.path.getmtime(f) < os.path.getmtime(mp):
+        rebuild_pages(mp)
+    return f
+
+
+def vars_export(d):
+    """Visi plānojuma varianti (galvenais + varianti/) uz eksports/<Vn>/: LV un EN lapas un model.json."""
+    items = [('main', os.path.join(d, 'model.json'))] + [(v['id'], os.path.join(var_dir(d), v['id'] + '.json')) for v in var_list(d)]
+    out = []
+    for vid, src in items:
+        m = json.load(open(src, encoding='utf-8'))
+        lab = safe_name(m.get('planLabel')) or ('V1' if vid == 'main' else vid)
+        od = os.path.join(d, 'eksports', lab); os.makedirs(od, exist_ok=True)
+        if vid == 'main':
+            rebuild_pages(src)
+            rd = os.path.join(d, 'rasejumi')
+        else:
+            var_page(d, vid); rd = os.path.join(var_dir(d), '_b', vid, 'rasejumi')
+        for lang in ('LV', 'EN'):
+            f = os.path.join(rd, f"{m['id']}_{lang}.html")
+            if os.path.exists(f):
+                shutil.copy2(f, os.path.join(od, f"{m['id']}_{lab}_{lang}.html"))
+        shutil.copy2(src, os.path.join(od, 'model.json'))
+        out.append(lab)
+    return out
 
 
 def path_for(key):
@@ -688,7 +749,9 @@ class H(BaseHTTPRequestHandler):
                 sets, act = spec_sets(company_spec(d))
                 return self.send(200, {'defaults': default_layers(), 'sets': sets, 'active': act})
             if p.startswith('/lv/'):
-                d = path_for(p[4:])
+                d = path_for(p[4:]); qv = re.sub(r'[^A-Za-z0-9_-]', '', (urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get('var') or [''])[0])
+                if d and qv and os.path.isfile(os.path.join(var_dir(d), qv + '.json')):   # varianta A3 lapa miniatūrām
+                    return self.send(200, open(var_page(d, qv), encoding='utf-8').read(), 'text/html; charset=utf-8')
                 return self.send(200, lv_page(d), 'text/html; charset=utf-8') if d else self.send(404, 'Nav', 'text/plain; charset=utf-8')
             if p.startswith('/pf/'):   # projekta faili (bildes) kartītēm: tikai miniaturas/ un viz/
                 k, _, rel = p[4:].partition('/'); d = path_for(k); rel = urllib.parse.unquote(rel)
@@ -880,7 +943,7 @@ class H(BaseHTTPRequestHandler):
                 if not d or not data:
                     return self.send(400, 'Nav datu', 'text/plain; charset=utf-8')
                 if isT:
-                    if nm not in ('plans', 'fasade'):
+                    if not re.fullmatch(r'(V\d+_)?(plans|fasade)', nm):
                         return self.send(400, 'Nederīgs nosaukums', 'text/plain; charset=utf-8')
                     od = os.path.join(d, 'miniaturas'); os.makedirs(od, exist_ok=True)
                     open(os.path.join(od, nm + '.png'), 'wb').write(data)
@@ -910,8 +973,31 @@ class H(BaseHTTPRequestHandler):
                 res = []
                 with LOCK:
                     for m in new:
-                        vid = var_next(d); m['planLabel'] = 'Variants %d' % int(vid[1:]); var_save(d, vid, m); res.append({'id': vid, 'model': m})
+                        vid = var_next(d); m['planLabel'] = 'V%d' % int(vid[1:]); m['planNo'] = int(vid[1:]); var_save(d, vid, m); res.append({'id': vid, 'model': m})
                 return self.send(200, {'variants': res, 'total': len(have) + len(res), 'why': why[:6]})
+            if p.startswith('/api/variant-dup/'):   # body: {model}: pilna projekta kopija kā nākamais variants (V2, V3...)
+                d = path_for(p[17:]); cur = b.get('model')
+                if not d or not isinstance(cur, dict) or 'W' not in cur:
+                    return self.send(400, 'Nederīgs modelis', 'text/plain; charset=utf-8')
+                import copy
+                with LOCK:
+                    vid = var_next(d); n = int(vid[1:]); m = copy.deepcopy(cur); m.pop('_planner', None)
+                    m['planLabel'] = 'V%d' % n; m['planNo'] = n; var_save(d, vid, m)
+                return self.send(200, {'id': vid, 'model': m})
+            if p.startswith('/api/variant-save/'):   # body: {id, model}: pārraksta variantu (pārsaukšana, labojumi)
+                d = path_for(p[18:]); vid = re.sub(r'[^A-Za-z0-9_-]', '', str(b.get('id') or '')); m = b.get('model')
+                if not d or not vid or not isinstance(m, dict) or not os.path.isfile(os.path.join(var_dir(d), vid + '.json')):
+                    return self.send(400, 'Nav varianta', 'text/plain; charset=utf-8')
+                with LOCK:
+                    var_save(d, vid, m)
+                return self.send(200, {'ok': True})
+            if p.startswith('/api/variants-export/'):
+                d = path_for(p[21:])
+                if not d:
+                    return self.send(404, 'Nav projekta', 'text/plain; charset=utf-8')
+                with LOCK:
+                    labs = vars_export(d)
+                return self.send(200, {'ok': True, 'labels': labs, 'dir': os.path.join(d, 'eksports')})
             if p.startswith('/api/variant-del/'):
                 d = path_for(p[17:]); vid = re.sub(r'[^A-Za-z0-9_-]', '', str(b.get('id') or ''))
                 fp = os.path.join(var_dir(d or ''), vid + '.json')

@@ -136,6 +136,10 @@ label.chk input { width: auto; }
 .tn { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 5px; padding: 4px 5px; border-radius: 99px; background: rgba(20,22,25,.55); }
 .tn button { width: 16px; height: 16px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); }
 .tn button[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+.vr { display: flex; gap: 4px; padding: 6px 8px 0; flex-wrap: wrap; }
+.vr button { height: 24px; padding: 0 9px; border: 1px solid var(--line); border-radius: 3px; background: transparent; color: var(--ink); font: 600 11.5px var(--f-ui); cursor: pointer; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vr button:hover { border-color: var(--accent); color: var(--accent); }
+.vr button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 .st { display: flex; gap: 4px; padding: 6px 8px 0; overflow-x: auto; scrollbar-width: thin; }
 .st button { flex: none; width: 46px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 2px; overflow: hidden; }
 .st button img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -367,7 +371,22 @@ function plan(p) {
 // kartītes attēls: paša bildes > bota vizualizācijas izvēlētajā tonī > plāns un fasāde no rasējuma > shēma
 const TONES = { peleks: ["Pelēks", "#3B3C40"], sarkans: ["Sarkans", "#7A382A"], koks: ["Koks", "#A56D37"], zals: ["Zaļš", "#46564A"], balts: ["Balts", "#BABBC0"] };
 const VS = {};   // projekta key -> { t: tonis, i: bildes nr }
+const AV = {};   // projekta key -> izvēlētā varianta id ("" = galvenais)
+const varsOf = p => (p.vars || []).length > 1 ? p.vars : [];
+function varBar(p) {
+  const L = varsOf(p); if (!L.length) return "";
+  const cur = AV[p.key] || "";
+  return `<div class="vr" role="group" aria-label="Plānojuma varianti">${L.map(v => `<button type="button" data-var="${esc(v.id)}" data-k="${p.key}" aria-pressed="${v.id === cur}" title="${esc(v.label)}">${esc(v.label)}</button>`).join("")}</div>`;
+}
 function coverHtml(p) {
+  const av = AV[p.key] || "", vv = varsOf(p).find(v => v.id === av);
+  if (vv && (vv.thumbs.plans || vv.thumbs.fasade)) {
+    const href = `/edit/${p.key}?var=${encodeURIComponent(av)}`;
+    return `<div class="cv"><a class="th two" href="${href}" title="Atvērt redaktorā: ${esc(vv.label)}"><span>${vv.thumbs.plans ? `<img loading="lazy" src="${esc(vv.thumbs.plans)}" alt="Plāns">` : ""}</span><span>${vv.thumbs.fasade ? `<img loading="lazy" src="${esc(vv.thumbs.fasade)}" alt="Fasāde">` : ""}</span></a>${vv.ok ? "" : '<span class="wait">atjauno…</span>'}</div>` + varBar(p);
+  }
+  return coverHtml0(p) + varBar(p);
+}
+function coverHtml0(p) {
   const st = VS[p.key] = VS[p.key] || { t: null, i: 0 }, href = p.ext ? `/lapa/${p.key}` : `/edit/${p.key}`, tg = p.ext ? ' target="_blank" rel="noopener"' : "";
   const tones = Object.keys(TONES).filter(t => p.vizBot[t]);
   let imgs = p.vizOwn, toneBar = "";
@@ -402,6 +421,7 @@ document.addEventListener("click", async e => {
   if (a) { const inp = document.createElement("input"); inp.type = "file"; inp.multiple = true; inp.accept = "image/png,image/jpeg,image/webp"; inp.onchange = () => upImgs(a.dataset.addimg, inp.files); inp.click(); return; }
 });
 document.addEventListener("click", e => {
+  const vb = e.target.closest("[data-var]"); if (vb) { AV[vb.dataset.k] = vb.dataset.var; render(); return; }
   const t = e.target.closest("[data-tone]"), im = e.target.closest("[data-img]");
   if (t) { VS[t.dataset.k] = { t: t.dataset.tone, i: 0 }; render(); }
   if (im) { VS[im.dataset.k].i = +im.dataset.img; render(); }
@@ -422,13 +442,14 @@ async function thumbs() {
   if (thumbBusy) return; thumbBusy = true;
   try {
     for (const p of D.projects.filter(x => !x.thumbOk)) { try { await capture(p); } catch (e) { console.warn("miniatūra", p.id, e); } }
+    for (const p of D.projects) for (const v of varsOf(p)) if (v.id && !v.ok) { try { await capture(p, v.id); } catch (e) { console.warn("varianta miniatūra", p.id, v.id, e); } }
   } finally { thumbBusy = false; }
-  if (D.projects.some(x => !x.thumbOk)) { const r = await api("/api/projects"); D = r; render(); }
+  if (D.projects.some(x => !x.thumbOk || varsOf(x).some(v => v.id && !v.ok))) { const r = await api("/api/projects"); D = r; render(); }
 }
-async function capture(p) {
+async function capture(p, vid) {
   const f = document.createElement("iframe"); f.setAttribute("aria-hidden", "true"); f.tabIndex = -1;
   f.style.cssText = "position:fixed;left:-20000px;top:0;width:1700px;height:2300px;border:0;visibility:hidden";
-  f.src = "/lv/" + p.key; document.body.appendChild(f);
+  f.src = "/lv/" + p.key + (vid ? "?var=" + encodeURIComponent(vid) : ""); document.body.appendChild(f);
   await new Promise(r => { f.onload = r; setTimeout(r, 60000); }); await sleep(1500);
   const doc = f.contentDocument;
   for (const [name, sel] of [["plans", '[data-block="plan"]'], ["fasade", '[data-block="elev-south"]']]) {
@@ -450,7 +471,7 @@ async function capture(p) {
     const img = new Image(); img.src = url; await img.decode();
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H; cv.getContext("2d").drawImage(img, 0, 0, W, H); URL.revokeObjectURL(url);
     const blob = await new Promise(r => cv.toBlob(r, "image/png"));
-    await fetch(`/api/thumb/${p.key}?name=${name}`, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: blob });
+    await fetch(`/api/thumb/${p.key}?name=${vid ? vid + "_" : ""}${name}`, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: blob });
   }
   f.remove();
 }
