@@ -376,7 +376,7 @@ function plan(p) {
 const TONES = { peleks: ["Pelēks", "#3B3C40"], sarkans: ["Sarkans", "#7A382A"], koks: ["Koks", "#A56D37"], zals: ["Zaļš", "#46564A"], balts: ["Balts", "#BABBC0"] };
 const VS = {};   // projekta key -> { t: tonis, i: bildes nr }
 const AV = {};   // projekta key -> izvēlētā varianta id ("" = galvenais); nav ieraksta = vizualizācijas ar toņiem
-const varsOf = p => (p.vars || []).length > 1 ? p.vars : [];
+const varsOf = p => (p.vars || []).length > 1 ? p.vars : (!p.ext && p.thumbs && (p.thumbs.plans || p.thumbs.fasade) ? [{ id: "", no: 1, label: "V1", thumbs: p.thumbs, ok: p.thumbOk }] : []);   // bez variantiem: viena V1 poga (plānojuma skats)
 function varBar(p) {
   const L = varsOf(p); if (!L.length) return "";
   const cur = AV[p.key];
