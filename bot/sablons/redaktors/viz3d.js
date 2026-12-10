@@ -1763,19 +1763,31 @@
       V.open = true; $("v3").hidden = false; init(); if (!V.renderer) return;
       V.tone = V.tone || lv0(); $("v3lens").value = V.lens; $("v3tone").value = V.tone; $("v3shad").checked = !!V.shadows; if ($("v3noroof")) $("v3noroof").checked = !!V.noRoof; $("v3odere").value = (model.projekts || {}).logu_odere === "fasade" ? "fasade" : "aplodas"; syncKar(); $("v3atm").value = V.atm; terraceUI(); terList(); rebuild(); resize(); setView(V.view);
     }
-    // arhīva kartītei: pašreizējais 3D skats kā PNG (~960 px plats); null, ja 3D vēl nav zīmēts
-    async function snap(tones) {   // tones: ["peleks", "sarkans", "koks"] → [{ tone, blob }] (pa vienam skatam katrā tonī); bez saraksta: pašreizējais tonis
-      if (!V.renderer || !V.canvas || !V.w || !V.h) return null;
-      const t0 = V.tone, out = [];
+    // arhīva kartītei: 3D skats 3/4 no ieejas puses un labās puses (ieeja dienvidos = 3/4 DA), ~960 px plats PNG katrā tonī
+    // strādā arī tad, ja 3D logs nav atvērts (zīmē paslēptā kanvā); skatītāja kameru, toni un režīmus pēc tam atjauno
+    function entrySide(m) {
+      const d = (m.doors || []).find(q => q.entry); if (!d) return "south";
+      return d.o === "h" ? (d.y < (m.D || 0) / 2 ? "north" : "south") : (d.x < (m.W || 0) / 2 ? "west" : "east");
+    }
+    async function snap(tones) {   // tones: ["peleks", "sarkans", "koks"] → [{ tone, blob }]; bez saraksta: pašreizējais tonis
+      if (!V.inited) init();
+      if (!V.renderer || !V.canvas) return null;
+      const keys = ["tone", "az", "el", "free", "ortho", "pan", "dist0", "view", "kar", "noRoof", "shadows", "w", "h"], S0 = {}; keys.forEach(k => { S0[k] = V[k]; });
+      const r = V.renderer, pr = r.getPixelRatio(), W = 1440, H = 960, out = [], list = tones && tones.length ? tones : [V.tone || lv0()];
       try {
-        for (const tk of (tones && tones.length ? tones : [t0 || lv0()])) {
-          if (tones && tones.length && V.tone !== tk) { V.tone = tk; rebuild(); }
-          draw();
-          const w = 960, h = Math.round(w * V.h / V.w), c = document.createElement("canvas"); c.width = w; c.height = h;
+        V.view = { south: "SE", east: "NE", north: "NW", west: "SW" }[entrySide(model)]; V.az = viewAz(V.view);
+        V.el = 0; V.free = false; V.ortho = false; V.pan = [0, 0, 0]; V.dist0 = null; V.kar = false; V.noRoof = false; V.shadows = false;
+        V.w = W; V.h = H; r.setPixelRatio(1); r.setSize(W, H, false);
+        for (const tk of list) {
+          V.tone = tk; rebuild(); draw();
+          const w = 960, h = Math.round(w * H / W), c = document.createElement("canvas"); c.width = w; c.height = h;
           c.getContext("2d").drawImage(V.canvas, 0, 0, w, h);
           out.push({ tone: tk, blob: await new Promise(ok => c.toBlob(ok, "image/png")) });
         }
-      } finally { if (tones && tones.length && V.tone !== t0) { V.tone = t0; if ($("v3tone")) $("v3tone").value = t0 || ""; rebuild(); draw(); } }
+      } finally {
+        keys.forEach(k => { V[k] = S0[k]; }); r.setPixelRatio(pr);
+        if (V.open) { if ($("v3tone")) $("v3tone").value = V.tone || ""; syncKar(); rebuild(); resize(); } else if (V.w && V.h) r.setSize(V.w, V.h, false);
+      }
       return out;
     }
     function close() { const was = V.open && V.renderer; V.open = false; $("v3").hidden = true; if (was && window.MM_PUSH3D) window.MM_PUSH3D(); }

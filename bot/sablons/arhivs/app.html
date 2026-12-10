@@ -447,8 +447,18 @@ async function thumbs() {
   try {
     for (const p of D.projects.filter(x => !x.thumbOk)) { try { await capture(p); } catch (e) { console.warn("miniatūra", p.id, e); } }
     for (const p of D.projects) for (const v of varsOf(p)) if (v.id && !v.ok) { try { await capture(p, v.id); } catch (e) { console.warn("varianta miniatūra", p.id, v.id, e); } }
+    for (const p of D.projects.filter(need3d)) { try { await capture3d(p); } catch (e) { console.warn("3D bildes", p.id, e); } }
   } finally { thumbBusy = false; }
-  if (D.projects.some(x => !x.thumbOk || varsOf(x).some(v => v.id && !v.ok))) { const r = await api("/api/projects"); D = r; render(); }
+  if (D.projects.some(x => !x.thumbOk || varsOf(x).some(v => v.id && !v.ok) || need3d(x))) { const r = await api("/api/projects"); D = r; render(); }
+}
+// projektam nav vizualizāciju: 3D bildes (3/4 no ieejas puses, 3 toņi) uzzīmē redaktors paslēptā iframe; pārzīmē, ja modelis mainījies
+const need3d = p => !p.ext && !p.view3dOk && !(p.vizOwn || []).length && !Object.keys(p.vizBot || {}).length;
+async function capture3d(p) {
+  const f = document.createElement("iframe"); f.setAttribute("aria-hidden", "true"); f.tabIndex = -1;
+  f.style.cssText = "position:fixed;left:-20000px;top:0;width:1600px;height:1000px;border:0";
+  let done; const ok = new Promise(r => { done = r; }), on = e => { if (e.origin === location.origin && e.data && e.data.mm3d === p.key) done(); };
+  addEventListener("message", on); f.src = "/edit/" + p.key + "?snap3d=1"; document.body.appendChild(f);
+  try { await Promise.race([ok, sleep(90000)]); } finally { removeEventListener("message", on); f.remove(); }
 }
 async function capture(p, vid) {
   const f = document.createElement("iframe"); f.setAttribute("aria-hidden", "true"); f.tabIndex = -1;

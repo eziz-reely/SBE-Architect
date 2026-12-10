@@ -6763,6 +6763,11 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       for (const q of L) await fetch("/api/thumb/" + encodeURIComponent(VK()) + "?name=3d_" + q.tone, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: q.blob });
     } catch (e) { /* kartīte paliek ar plānu */ }
   };
+  // arhīvs atver redaktoru paslēptā iframe ar ?snap3d=1, ja projektam nav vizualizāciju un 3D bilžu: uzzīmē 3D bildes un paziņo arhīvam
+  if (/[?&]snap3d=1/.test(location.search) && window.parent !== window) {
+    const go = () => setTimeout(async () => { try { await window.MM_PUSH3D(); } finally { try { parent.postMessage({ mm3d: VK() }, location.origin); } catch (e) {} } }, 1200);
+    if (document.readyState === "complete") go(); else addEventListener("load", go);
+  }
   let VARS = [], varBusy = false, curVar = "", MAINM = null, ALTS = [];   // curVar: atvērtā varianta id ("" = galvenais); MAINM: galvenā modelis, kamēr atvērts cits variants
   const planLbl = m => (m && m.planLabel) || "V1";
   const varNo = v => { if (v.model && v.model.planNo) return +v.model.planNo; const n = /(\d+)/.exec(planLbl(v.model)); return n ? +n[1] : 0; };
