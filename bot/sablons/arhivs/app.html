@@ -409,7 +409,7 @@ function coverHtml0(p) {
   }
   if (p.ext) return `<div class="cv"><a class="th" href="${href}"${tg} title="Atvērt lapu"><span style="display:grid;place-items:center;gap:6px;color:var(--muted);font-size:12px"><svg class="i" style="width:44px;height:44px" aria-hidden="true"><use href="#i-file"/></svg>Ārēja lapa</span></a></div>`;
   if (p.thumbs.plans || p.thumbs.fasade)
-    return `<div class="cv"><a class="th two" href="${href}" title="Atvērt redaktorā"><span>${p.thumbs.plans ? `<img loading="lazy" src="${esc(p.thumbs.plans)}" alt="Plāns">` : ""}</span><span>${p.thumbs.fasade ? `<img loading="lazy" src="${esc(p.thumbs.fasade)}" alt="Fasāde">` : ""}</span></a>${p.thumbOk ? "" : '<span class="wait">atjauno…</span>'}</div>`;
+    return `<div class="cv"><a class="th two" href="${href}" title="Atvērt redaktorā"><span>${p.thumbs.plans ? `<img loading="lazy" src="${esc(p.thumbs.plans)}" alt="Plāns">` : ""}</span><span>${p.thumbs.fasade ? `<img loading="lazy" src="${esc(p.thumbs.fasade)}" alt="Fasāde">` : ""}</span></a>${!p.thumbOk ? '<span class="wait">atjauno…</span>' : need3d(p) ? '<span class="wait">veido 3D…</span>' : ""}</div>`;
   return `<div class="cv"><a class="th" href="${href}" title="Atvērt redaktorā">${plan(p)}</a><span class="wait">gatavo plānu…</span></div>`;
 }
 async function upImgs(key, files) {
@@ -447,7 +447,9 @@ async function thumbs() {
   try {
     for (const p of D.projects.filter(x => !x.thumbOk)) { try { await capture(p); } catch (e) { console.warn("miniatūra", p.id, e); } }
     for (const p of D.projects) for (const v of varsOf(p)) if (v.id && !v.ok) { try { await capture(p, v.id); } catch (e) { console.warn("varianta miniatūra", p.id, v.id, e); } }
-    for (const p of D.projects.filter(need3d)) { try { await capture3d(p); } catch (e) { console.warn("3D bildes", p.id, e); } }
+    for (const p of D.projects.filter(need3d)) {   // pa vienam; kartīte atjaunojas uzreiz pēc katra projekta
+      try { await capture3d(p); D = await api("/api/projects"); render(); } catch (e) { console.warn("3D bildes", p.id, e); }
+    }
   } finally { thumbBusy = false; }
   if (D.projects.some(x => !x.thumbOk || varsOf(x).some(v => v.id && !v.ok) || need3d(x))) { const r = await api("/api/projects"); D = r; render(); }
 }
