@@ -1028,16 +1028,17 @@ function elevation(parent, v, side, opt = { levels: true }) {
       return pg;
     };
     const pts = pg => pg.map(q => P(q[0], q[1])).join(" ");
-    const shape = (i, o = 0) => pts(poly(a0 + i - o, a1 - i + o, z0 + i, i * k - o * k));
+    const kk = lin ? Math.sqrt(1 + lin[0] * lin[0]) : k;   // perpendikulāra atkāpe pa augšmalu: ar roku ievadītam leņķim / vienslīpam pēc paša slīpuma, nevis jumta slīpuma
+    const shape = (i, o = 0) => pts(poly(a0 + i - o, a1 - i + o, z0 + i, i * kk - o * kk));
     if (cas) el("polygon", { points: shape(0, cas), fill: (typeof colHex === "function" ? colHex(WINC().cas, "#24282b") : "#24282b"), stroke: "#111", "stroke-width": 8 }, gg);
     // frame in the window colour directly (no black layer), thin rebate line, glass
     el("polygon", { points: shape(0), fill: colHex(WINC().out), stroke: "#111", "stroke-width": 7 }, gg);
     el("polygon", { points: shape(18), fill: "none", stroke: "#111", "stroke-width": 4 }, gg);
-    const gl = poly(a0 + 95, a1 - 95, z0 + 95, 95 * k);
+    const gl = poly(a0 + 95, a1 - 95, z0 + 95, 95 * kk);
     if (gl.length > 2) {
       el("polygon", { points: pts(gl), fill: "#8fadbb", stroke: "#111", "stroke-width": 4 }, gg);
       // shadow of the head and the left jamb on the glass (as on the other windows): glass minus the inset area, always inside the glass
-      const lit = poly(a0 + 95 + 180, a1 - 95, z0 + 95, 95 * k + 300);
+      const lit = poly(a0 + 95 + 180, a1 - 95, z0 + 95, 95 * kk + 300);
       const dd = q => `M ${q.map(p => P(p[0], p[1]).replace(",", " ")).join(" L ")} Z`;
       el("path", { d: dd(gl) + (lit.length > 2 ? " " + dd(lit) : ""), "fill-rule": "evenodd", fill: "rgba(20,40,52,.38)" }, gg);
     }
