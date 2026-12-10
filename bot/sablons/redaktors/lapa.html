@@ -1207,6 +1207,7 @@ details.tr .trb .group > .cap { margin-bottom: 6px; }
       <div id="tbp" class="pop" hidden role="dialog" aria-label="Rakstlaukums">
         <p class="pcap">Lapas</p>
         <div class="seg seg2 modeseg" id="tbMode" role="radiogroup" aria-label="Lapas"><button type="button" data-m="skice" role="radio">Skice<small>1 lapa</small></button><button type="button" data-m="ar" role="radio">AR projekts<small>visas lapas</small></button></div>
+        <div class="chk"><label title="Plānā paliek tikai ārējie gabarīti, būvasis pievelkas tuvāk fasādei (mājaslapai). Katram variantam savs."><input type="checkbox" id="kmGab"><span>Izmēri tikai gabarītiem (mājaslapai)</span></label></div>
         <div id="kmBox" class="arbox">
           <p class="pcap">Lapas izkārtojums</p>
           <div class="seg lay4" id="kmLay4" role="radiogroup" aria-label="Lapas izkārtojums">
@@ -2101,6 +2102,9 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   function setMove(v) { moveOn = !!v; toFrame({ mmMove: moveOn }); }
   // Vienota kontūru ikonu kopa: 24×24 režģis, līnija 1.6, apaļi gali. Rīki kā Lucide stila zīmes, logi/durvis/mēbeles kā vienkāršoti plāna simboli.
   const IC = {
+    gE: '<rect x="3" y="6" width="10" height="12"/><path d="M14 12h7M18 9l3 3-3 3"/>', gW: '<rect x="11" y="6" width="10" height="12"/><path d="M10 12H3M6 9l-3 3 3 3"/>',
+    gS: '<rect x="6" y="3" width="12" height="10"/><path d="M12 14v7M9 18l3 3 3-3"/>', gN: '<rect x="6" y="11" width="12" height="10"/><path d="M12 10V3M9 6l3-3 3 3"/>',
+    gX: '<rect x="4" y="4" width="11" height="11"/><path d="M15 15l6 6M21 16v5h-5" /><path d="M15 9h3v3M9 15v3h3" stroke-dasharray="1.5 1.5"/>',
     rail: '<path d="M3 8h18M3 20h18M5 8v12M9 8v12M13 8v12M17 8v12M21 8v12"/>',
     mv: '<path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/>',
     win: '<path d="M2 9h3v6H2M22 9h-3v6h3"/><rect x="5" y="9" width="14" height="6"/><path d="M5 12h14"/>',
@@ -4739,7 +4743,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         const fA = field("Platība, m²", +a0.toFixed(2), (n, v) => { toFrame({ mmRoomArea: { m2: v, dir: roomDir } }); throw "async"; });
         fA.title = "Ieraksti vajadzīgo platību un Enter: siena pabīdās virzienā, kas izvēlēts blakus";
         { const i0 = fA.querySelector("input"); if (i0) { i0.value = a0.toFixed(2); i0.dataset.val = a0.toFixed(2); i0.step = "0.5"; } }
-        const fD = field("Aug uz", roomDir, (n, v) => { roomDir = v; throw "async"; }, { e: "→ austrumiem (labā siena)", w: "← rietumiem (kreisā siena)", s: "↓ dienvidiem (apakšējā siena)", n: "↑ ziemeļiem (augšējā siena)", scale: "Proporcionāli (→ un ↓)" });
+        const fD = iconSeg("Aug uz", roomDir, [["w", icon("gW"), "Pa kreisi (rietumu siena)"], ["n", icon("gN"), "Uz augšu (ziemeļu siena)"], ["s", icon("gS"), "Uz leju (dienvidu siena)"], ["e", icon("gE"), "Pa labi (austrumu siena)"], ["scale", icon("gX"), "Proporcionāli (abos virzienos)"]], null, { pick: v => { roomDir = v; panel(); }, short: { w: "←", n: "↑", s: "↓", e: "→", scale: "proporcionāli" } });
         g.append(fA, fD);
         if (sel.focusArea) setTimeout(() => { const i = fA.querySelector("input"); if (i) { i.focus(); i.select(); } }, 30);
       }
@@ -5685,6 +5689,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const on = !!(K && K.on !== false) || legAp;
     const curO = (K && K.orient) ? K.orient : (legAp ? "l" : "p");
     const curT = (K && K.tpos) ? K.tpos : (legAp ? "b" : "r");
+    $("kmGab").checked = !!model.gabMeri;
     $("kmOn").checked = on; $("kmBody").hidden = !on || !!(P.ar && P.ar.on); $("kmBox").hidden = !!(P.ar && P.ar.on);
     document.querySelectorAll("#kmLay4 button").forEach(b => {
       b.setAttribute("aria-checked", String(b.dataset.o === curO && b.dataset.t === curT));
@@ -5750,6 +5755,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       lb.append(cb, sp); tt.append(lb); });
   }
   function kmSet(fn) { const n = clone(model); n.projekts = n.projekts || {}; if (!n.projekts.kompozicija) n.projekts.kompozicija = { on: true, orient: "p", tpos: "r", elementi: ["plan", "loft", "fas_south", "fas_west", "fas_north", "fas_east", "expl", "mat"], merogs: "auto" }; if (n.projekts.titul && n.projekts.titul.stils === "apaksa") { if (!n.projekts.kompozicija.orient) n.projekts.kompozicija.orient = "l"; if (!n.projekts.kompozicija.tpos) n.projekts.kompozicija.tpos = "b"; delete n.projekts.titul.stils; if (!Object.keys(n.projekts.titul).length) delete n.projekts.titul; } fn(n); view = null; commit(n); syncKm(); }
+  $("kmGab").onchange = () => { const N = clone(model); if ($("kmGab").checked) N.gabMeri = true; else delete N.gabMeri; commit(N); };
   $("kmOn").onchange = () => { if ($("kmOn").checked) kmSet(n => { n.projekts.kompozicija.on = true; }); else { const n = clone(model); n.projekts = n.projekts || {}; if (n.projekts.kompozicija) n.projekts.kompozicija.on = false; if (n.projekts.titul && n.projekts.titul.stils === "apaksa") delete n.projekts.titul.stils; view = null; commit(n); syncKm(); } };
   document.querySelectorAll("#kmLay4 button").forEach(b => b.onclick = () => kmSet(n => { n.projekts.kompozicija.on = true; n.projekts.kompozicija.orient = b.dataset.o; n.projekts.kompozicija.tpos = b.dataset.t; }));
   document.querySelectorAll("#kmDock button").forEach(b => b.onclick = () => kmSet(n => { if (b.dataset.d === "auto") delete n.projekts.kompozicija.dock; else n.projekts.kompozicija.dock = b.dataset.d; }));
