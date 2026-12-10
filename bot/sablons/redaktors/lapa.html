@@ -1490,10 +1490,12 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   // [MM] kāpnes (taisnas, L, redeļu) abos stāvos, kā build_model._kapnes_abos_stavos: 1. stāvā ar griezuma līniju (v=3), mansardā pilnas.
   // Ielikts vienā stāvā → otrā stāvā zīmējas tajā pašā vietā (tikai zīmējums, rediģē tur, kur ielikts).
   const STAIRS = ["kapnes", "kapnesL", "trepes"];
-  const stB = f => (f && f[0] === "_rot" ? f[4] : f) || [];
-  const isSt = f => STAIRS.includes(stB(f)[0]);
-  const stCut = f => f[0] === "_rot" ? [f[0], f[1], f[2], f[3], stCut(f[4])] : f[0] === "trepes" ? f : [f[0] + "3", ...f.slice(1)];   // redeļu kāpnes vienmēr pilnas (bez griezuma)
-  const stKey = f => { const b = stB(f); return [b[0], Math.round(b[1]), Math.round(b[2]), f[0] === "_rot" ? f[1] : 0].join(); };
+  const stB = f => { while (f && f[0] === "_rot") f = f[4]; return f || []; };   // arī ligzdoti pagriezieni
+  const stN = f => String(stB(f)[0] || "").replace(/[13]$/, "");   // detalizācija (…1, …3) nemaina veidu
+  const isSt = f => STAIRS.includes(stN(f));
+  const stCut = f => f[0] === "_rot" ? [f[0], f[1], f[2], f[3], stCut(f[4])] : stN(f) === "trepes" ? f : [stN(f) + "3", ...f.slice(1)];   // redeļu kāpnes vienmēr pilnas (bez griezuma)
+  const stRots = f => { const a = []; while (f && f[0] === "_rot") { a.push(f[1]); f = f[4]; } return a.join("/"); };
+  const stKey = f => { const b = stB(f); return [stN(f), Math.round(b[1]), Math.round(b[2]), stRots(f)].join(); };
   function stairsBoth(m) {   // → [papildu kāpnes 1. stāvam, papildu kāpnes mansardam]
     if (!m.loft) return [[], []];
     const g = (m.furniture || []).filter(isSt), l = (m.loft.furniture || []).filter(isSt), gk = new Set(g.map(stKey)), lk = new Set(l.map(stKey));

@@ -6,7 +6,7 @@ Rezultāts:  <modeļa mape>/rasejumi/<id>_LV.html un <id>_EN.html
 Noformējums nāk no SBE šablona (sablons/sbe = kopija no SBE-ARHITEKTS/sablons/arhitekts).
 Šablona failus nemaina: rev. bloks, sienu biezumi un lapas izkārtojums tiek ielikti, būvējot.
 """
-import base64, json, os, sys
+import base64, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SBE = os.path.join(HERE, 'sablons', 'sbe')
@@ -31,19 +31,28 @@ def _kapnes_abos_stavos(m):
     lf = m.get('loft')
     if not lf:
         return m, {}
-    def base(f):
-        return f[4] if f[0] == '_rot' else f
+    def base(f):   # arī ligzdoti pagriezieni
+        while f and f[0] == '_rot':
+            f = f[4]
+        return f
+    def nm(f):   # detalizācija (…1, …3) nemaina veidu
+        return re.sub(r'[13]$', '', str(base(f)[0]))
     def is_st(f):
-        return base(f)[0] in STAIRS
+        return nm(f) in STAIRS
+    def rots(f):
+        a = []
+        while f and f[0] == '_rot':
+            a.append(f[1]); f = f[4]
+        return tuple(a)
     def key(f):
         b = base(f)
-        return (b[0], round(b[1]), round(b[2]), f[1] if f[0] == '_rot' else 0)
+        return (nm(f), round(b[1]), round(b[2]), rots(f))
     def cut(f):
         if f[0] == '_rot':
             return [f[0], f[1], f[2], f[3], cut(f[4])]
-        if f[0] == 'trepes':   # redeļu kāpnes vienmēr pilnas, bez griezuma līnijas
+        if nm(f) == 'trepes':   # redeļu kāpnes vienmēr pilnas, bez griezuma līnijas
             return f
-        return [f[0] + '3'] + list(f[1:])
+        return [nm(f) + '3'] + list(f[1:])
     g_all, l_all = list(m.get('furniture', [])), list(lf.get('furniture', []))
     st = {}
     for f in g_all + l_all:
