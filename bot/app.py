@@ -173,8 +173,8 @@ def media(dp, key, mtime):
             m_ = re.search(r'(\d+)', vid)
             vs.append({'id': vid, 'no': vm.get('planNo') or (int(m_.group(1)) if m_ else 0), 'label': vm.get('planLabel') or vid, 'thumbs': vt, 'ok': ok})
         vs.sort(key=lambda x: x['no'])
-    v3 = os.path.join('miniaturas', '3d.png')
-    return {'view3d': url(v3) if os.path.exists(os.path.join(dp, v3)) else '', 'thumbs': th, 'thumbOk': fresh, 'vizBot': bot, 'vizOwn': [x['url'] for x in own], 'vars': vs}
+    v3 = {t: url(os.path.join('miniaturas', f'3d_{t}.png')) for t in TONES if os.path.exists(os.path.join(dp, 'miniaturas', f'3d_{t}.png'))}   # 3D skata bildes (ja nav vizualizāciju)
+    return {'view3d': v3, 'thumbs': th, 'thumbOk': fresh, 'vizBot': bot, 'vizOwn': [x['url'] for x in own], 'vars': vs}
 
 
 def _counts(dp):
@@ -946,7 +946,7 @@ class H(BaseHTTPRequestHandler):
                 if not d or not data:
                     return self.send(400, 'Nav datu', 'text/plain; charset=utf-8')
                 if isT:
-                    if not re.fullmatch(r'((V\d+_)?(plans|fasade)|3d)', nm):
+                    if not re.fullmatch(r'((V\d+_)?(plans|fasade)|3d_(peleks|sarkans|koks|zals|balts))', nm):
                         return self.send(400, 'Nederīgs nosaukums', 'text/plain; charset=utf-8')
                     od = os.path.join(d, 'miniaturas'); os.makedirs(od, exist_ok=True)
                     open(os.path.join(od, nm + '.png'), 'wb').write(data)

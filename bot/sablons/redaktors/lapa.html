@@ -6745,8 +6745,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   window.MM_PUSH3D = async () => {
     try {
       if (!VK() || curVar || !window.MM_VIZ3D) return;
-      const b = await MM_VIZ3D.snap(); if (!b) return;
-      await fetch("/api/thumb/" + encodeURIComponent(VK()) + "?name=3d", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: b });
+      const L = await MM_VIZ3D.snap(["peleks", "sarkans", "koks"]); if (!L) return;   // trīs toņi kā bota vizualizācijām
+      for (const q of L) await fetch("/api/thumb/" + encodeURIComponent(VK()) + "?name=3d_" + q.tone, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: q.blob });
     } catch (e) { /* kartīte paliek ar plānu */ }
   };
   let VARS = [], varBusy = false, curVar = "", MAINM = null, ALTS = [];   // curVar: atvērtā varianta id ("" = galvenais); MAINM: galvenā modelis, kamēr atvērts cits variants
