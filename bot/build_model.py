@@ -65,10 +65,12 @@ def _kapnes_abos_stavos(m):
 
 def rev_block(m, rev=REV):
     keys = ['level', 'W', 'D', 'rooms', 'doors', 'windows', 'axes', 'stampAt', 'stampScale', 'levelAt', 'innerDims', 'userDims', 'gabMeri', 'slantDims',
-            'wallTags', 'sections', 'gableWins', 'ceiling', 'ceilingNote', 'planNotes', 'winOk', 'noLeaf', 'decor', 'entryInChain', 'porch', 'terraces', 'axOff', 'posts', 'railings', 'freeWalls', 'apbuve', 'dimOff', 'wallCuts', 'wallPad']
+            'wallTags', 'sections', 'gableWins', 'ceiling', 'ceilingNote', 'planNotes', 'winOk', 'noLeaf', 'decor', 'entryInChain', 'porch', 'terraces', 'axOff', 'posts', 'railings', 'freeWalls', 'apbuve', 'dimOff', 'wallCuts', 'wallPad', 'draw2d']
     rv = {'id': 'A', 'rev': rev, 'short': m['nosaukums'], 'marks': True, 'openRooms': [], 'fixtures': [], 'openings': [],
           'poly': m.get('poly') or [[0, 0], [m['W'], 0], [m['W'], m['D']], [0, m['D']]], 'recess': m.get('recess', {})}
     rv.update({k: m[k] for k in keys if k in m})
+    if rv.get('draw2d'):   # [MM] 2D zīmējumi: katrā stāvā tikai savi
+        rv['draw2d'] = [d for d in rv['draw2d'] if (d.get('lv') or 'main') == ('loft' if rev != REV else 'main')]
     if (m.get('loft')):
         rv['loftLevel'] = m['loft'].get('level')
     rv['wcs'] = [f[1:] for f in m.get('furniture', []) if f[0] == 'toilet']   # tualetes pamatu plāna Ø110 izvadam (mm-pamati.js)
@@ -1136,6 +1138,36 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
     assert a_ in cad, 'cad.js: nav atrasta apbūves tabula'
     cad = cad.replace(a_, 'FL.forEach((e, i) => { cell(c2 / 2, y + (2 + i) * RH, e.n, { a: "middle" }); cell(WX - 2, y + (2 + i) * RH, m2(e.a), { a: "end" }); ln(0, y + (3 + i) * RH, WX, y + (3 + i) * RH); });\n    cell(c2 - 2, y + (2 + FL.length) * RH, "Kopā:", { a: "end" }); cell(WX - 2, y + (2 + FL.length) * RH, m2(footA(v)), { a: "end" });', 1)
     cad = cad.replace('function cadPlan(', FOOT + 'function cadPlan(', 1)
+    # [MM] 2D zīmējumi plānā (model.draw2d, katram lv "main"/"loft"): līnija/polilīnija, taisnstūris, aplis, laukums; līnija pilna/raustīta/punktēta, biezums, krāsa; šrafējums (pilns, slīps, krustenisks, režģis, punkti) ar toni un soli
+    D2 = r"""let MMD2N = 0;
+function mmD2(g, d, i) {
+  const LW = { 1: 5, 2: 10, 3: 20 }, lw = +d.lw === 0 ? 0 : (LW[d.lw] || 5), lc = d.lc || "#111", hc = d.hc || "#555", gg = el("g", { "data-d2": i }, g);
+  const A = { stroke: lw ? lc : "none", "stroke-width": lw || 0, "stroke-linejoin": "round", "stroke-linecap": d.ls === "p" ? "round" : "butt" };
+  if (d.ls === "d") A["stroke-dasharray"] = `${70 + lw * 6} ${45 + lw * 3}`;
+  else if (d.ls === "p") A["stroke-dasharray"] = `0.1 ${30 + lw * 3}`;
+  else if (d.ls === "dp") A["stroke-dasharray"] = `${90 + lw * 6} ${35 + lw * 2} 0.1 ${35 + lw * 2}`;
+  let fill = "none";
+  const hp = d.t === "line" ? "" : d.hp || "";
+  if (hp === "solid") fill = d.hc || "#d9d9d9";
+  else if (hp) {
+    const s = Math.max(20, +d.hs || 150), id = "mmd2p" + (MMD2N++), rot = { diag: 45, diag2: -45, cross: 45, horiz: 0, vert: 90, grid: 0, dots: 0 }[hp] || 0, defs = el("defs", {}, gg);
+    const pt = el("pattern", { id, patternUnits: "userSpaceOnUse", width: s, height: s, patternTransform: `rotate(${rot + (+d.ha || 0)})` }, defs), sw = Math.max(3, Math.min(8, s / 30));
+    if (hp === "dots") el("circle", { cx: s / 2, cy: s / 2, r: Math.max(6, s / 12), fill: hc }, pt);
+    else {
+      el("line", { x1: 0, y1: s / 2, x2: s, y2: s / 2, stroke: hc, "stroke-width": sw }, pt);
+      if (hp === "cross" || hp === "grid") el("line", { x1: s / 2, y1: 0, x2: s / 2, y2: s, stroke: hc, "stroke-width": sw }, pt);
+    }
+    fill = `url(#${id})`;
+  }
+  if (d.t === "circle") el("circle", { cx: d.c[0], cy: d.c[1], r: Math.max(1, +d.r || 1), fill, ...A }, gg);
+  else if (d.t === "rect") { const [a, b] = d.pts; el("rect", { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), width: Math.abs(b[0] - a[0]), height: Math.abs(b[1] - a[1]), fill, ...A }, gg); }
+  else if ((d.pts || []).length > 1) el(d.t === "line" ? "polyline" : "polygon", { points: d.pts.map(q => q.join(",")).join(" "), fill: d.t === "line" ? "none" : fill, ...A }, gg);
+}
+"""
+    cad = cad.replace('function cadPlan(', D2 + 'function cadPlan(', 1)
+    a_ = '  if (opt.furniture && v.furn) furniture(g, v.furn);'
+    assert cad.count(a_) == 1, 'cad.js: mēbeļu zīmēšana plānā'
+    cad = cad.replace(a_, '  (v.draw2d || []).forEach((d, i) => { if (d.t !== "line") mmD2(g, d, i); });   // [MM] 2D laukumi zem mēbelēm\n' + a_ + '\n  (v.draw2d || []).forEach((d, i) => { if (d.t === "line") mmD2(g, d, i); });   // [MM] 2D līnijas virs mēbelēm', 1)
     # [MM] izgriezta starpsiena: atlikums, kas nav garāks par sienas biezumu (tikai mezgla kvadrāts), arī pazūd; redaktorā tas nebija atlasāms un palika kā stabiņš.
     # Ja kvadrātu sedz šķērssiena (tā turpinās līdz telpai), balto izgriezumu nezīmē, citādi tas izdzēš šķērssienas galu
     a_ = '      const parts = []; if (a > s0 + 1) parts.push([s0, a]); if (b < s1 - 1) parts.push([b, s1]);'

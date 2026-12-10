@@ -191,6 +191,12 @@
       Object.entries(fb).forEach(([i, b]) => out.push({ k: "furn", i: +i, lv: bl.lv, b, pad: 40 }));
       (idims(bl.lv, X) || []).forEach((d, i) => out.push({ k: "idim", i, lv: bl.lv, b: d[0] === "x" ? [0, d[1] - 160, M.W, d[1] + 160] : [d[1] - 160, 0, d[1] + 160, M.D], pad: 60 }));
       (X.railings || []).forEach((r, i) => { if ((r.lv || "main") !== bl.lv) return; r.pts.forEach((a, j) => { const c = r.pts[j + 1]; if (!c) return; out.push({ k: "rail", i, j, lv: bl.lv, b: [Math.min(a[0], c[0]) - 25, Math.min(a[1], c[1]) - 25, Math.max(a[0], c[0]) + 25, Math.max(a[1], c[1]) + 25], pad: 50 }); }); });   // margas: katrs posms atlasāms, atlasa visu margu
+      (X.draw2d || []).forEach((d, i) => { if ((d.lv || "main") !== bl.lv) return;   // 2D zīmējumi: līnijas posmi (tuvu līnijai) un laukums (iekšpusē, zemākā prioritāte)
+        const P = d2Pts(d);
+        if (d.t === "circle") { const r = +d.r || 0; out.push({ k: "d2", i, lv: bl.lv, b: [d.c[0] - r, d.c[1] - r, d.c[0] + r, d.c[1] + r], pad: 60, circ: true, fill: !!d.hp }); return; }
+        P.forEach((a, j) => { const c = P[j + 1] || (d.t !== "line" && P.length > 2 ? P[0] : null); if (!c) return; out.push({ k: "d2", i, j, lv: bl.lv, b: [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[0], c[0]), Math.max(a[1], c[1])], pad: 60, seg: [a, c] }); });
+        if (d.t !== "line" && d.hp && P.length > 2) { const xs = P.map(q => q[0]), ys = P.map(q => q[1]); out.push({ k: "d2", i, lv: bl.lv, b: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], pad: 0, poly: P }); }
+      });
       (L.slantDims || []).forEach((d, i) => { const mx = (d[0] + d[2]) / 2, my = (d[1] + d[3]) / 2; out.push({ k: "sdim", i, lv: bl.lv, b: [mx - 250, my - 250, mx + 250, my + 250], pad: 40 }); });   // slīps mērs: atlasāms pie vidus (teksta)
       (L.userDims || []).forEach((d, i) => out.push({ k: "dim", i, lv: bl.lv, b: d[0] === "x" ? [d[2], d[1] - 160, d[3], d[1] + 160] : [d[1] - 160, d[2], d[1] + 160, d[3]], pad: 60 }));
       if (bl.lv === "main") {
@@ -368,6 +374,14 @@
         if (!inB(p, it.b, it.pad)) return;
         if (it.k === "stamp") { const rr = bl.g.getBoundingClientRect(); if (cx < rr.left || cx > rr.right || cy < rr.top || cy > rr.bottom) return; }   // zīmes tiek meklētas tikai savā blokā (citā blokā tās lokālās koordinātes var sakrist)
         if (it.k === "fblk" && place) return;
+        if (it.k === "d2") {   // 2D: līnija tikai tuvu tai, laukums tikai iekšpusē
+          const m0 = bl.g.getScreenCTM(), tol = m0 && m0.a ? Math.max(40, 7 / Math.abs(m0.a)) : 80;
+          if (it.seg && segD(p, it.seg[0], it.seg[1]) > tol) return;
+          if (it.poly && !inPoly(p, it.poly)) return;
+          if (it.circ) { const D = M.draw2d[it.i], e = Math.hypot(p[0] - D.c[0], p[1] - D.c[1]); if (!(Math.abs(e - D.r) <= tol || (it.fill && e <= D.r))) return; }
+          const a = it.seg || (it.circ && !it.fill) ? 1e3 : 3e8 + area(it.b) / 1e3;   // līnija pirms mēbelēm; laukums pēc mēbelēm un mēriem, bet pirms lapas bloka
+          if (!best || a < best.a) best = { a, it, bl, p }; return;
+        }
         if (it.k === "porch" && !inPoly(p, X0.porch.poly)) return;
         if (it.k === "ter" && X0.terraces && X0.terraces[it.i] && !inPoly(p, X0.terraces[it.i].poly)) return;   // terase atlasāma tikai savā kontūrā (L formas terase neaizsedz sienu, kas ir tās ierobežojošā taisnstūrī)
         const a = area(it.b) + (it.k === "ter" || it.k === "porch" ? 2e9 : 0) - (it.k === "tvert" ? 1e10 : 0) - (it.k === "alvl" ? 1e7 : 0) - (it.k === "decor" && sel && sel.k === "decor" && sel.i === it.i ? 1e10 : 0) + (it.k === "furn" ? 1e8 : it.k === "stamp" ? 5e7 : it.k === "gut" ? 1e9 : it.k === "idim" ? 2e8 : it.k === "fblk" ? 4e8 : 0);   // logi, durvis un augstuma atzīmes pirms mēbelēm un fasādes bloka
@@ -1024,6 +1038,13 @@
     drawGuides();
     document.querySelectorAll("g.mm-ov").forEach(o => o.remove());
     if (!sel) return;
+    if (sel.k === "d2") {   // 2D zīmējums: kontūra zilā un virsotnes
+      const d = (M.draw2d || [])[sel.i], bl = blocks().find(b => b.type === "plan" && b.lv === (sel.lv || "main")); if (!d || !bl) return;
+      const k = ek(bl), o = overlay(bl.g), st = { fill: d.t === "line" ? "none" : "rgba(34,102,216,.10)", stroke: ACC, "stroke-width": 1.2 / k };
+      if (d.t === "circle") { mk(o, "circle", Object.assign({ cx: d.c[0], cy: d.c[1], r: d.r }, st)); mk(o, "circle", { cx: d.c[0], cy: d.c[1], r: 1.2 / k, fill: ACC }); }
+      else { const P = d2Pts(d); mk(o, d.t === "line" ? "polyline" : "polygon", Object.assign({ points: P.map(q => q.join(",")).join(" ") }, st)); P.forEach(q => mk(o, "rect", { x: q[0] - 1.1 / k, y: q[1] - 1.1 / k, width: 2.2 / k, height: 2.2 / k, fill: "#fff", stroke: ACC, "stroke-width": 0.4 / k })); }
+      return;
+    }
     if (sel.k === "fboard") {   // izvēlēts fascijas dēlis: kontūra pa jumta malu
       const bl = blocks().find(b => b.type === "elev" && b.side === sel.side); if (!bl) return;
       const k = ek(bl), F = (window.__FDF || {})[sel.side] || {}, o = overlay(bl.g), pz = F.pz || [0, 0, 0, 0], sp = span(sel.side), eT = F.eT != null ? F.eT : (F.eEdge || 2400) + 300, vt = (M.projekts || {}).fascia ? 220 : 100;
@@ -1873,6 +1894,12 @@
     const N = clone(M);
     if (d.h.bl.type === "plan") {
       const L = lv(it.lv, N);
+      if (it.k === "d2") {   // 2D zīmējums: pārvieto visu; Shift = tikai pa vienu asi
+        const D = N.draw2d[it.i]; let ddx = r10(dx), ddy = r10(dy); if (d.shift) { if (Math.abs(dx) >= Math.abs(dy)) ddy = 0; else ddx = 0; }
+        if (D.c) D.c = [+(D.c[0] + ddx).toFixed(1), +(D.c[1] + ddy).toFixed(1)];
+        if (D.pts) D.pts = D.pts.map(q => [+(q[0] + ddx).toFixed(1), +(q[1] + ddy).toFixed(1)]);
+        return N;
+      }
       if (it.k === "post") {
         const q = N.posts[it.i], b0 = [q.x, q.y, q.x + q.w, q.y + q.d], gp = d.gp0 || [q.x + q.w / 2, q.y + q.d / 2];
         let ddx = dx, ddy = dy, lock = null;
@@ -2632,6 +2659,7 @@
     if (place && place.t === "post") return postClick(e);
     if (place && place.t === "terrace") return terClick(e);
     if (place && place.t === "rail") return railClick(e);
+    if (place && place.t === "d2") return d2Click(e);
     if (place) {
       const r = placeAt(e.clientX, e.clientY);
       if (r.miss) { post({ t: "hint", text: r.miss }); return true; }
@@ -3253,6 +3281,7 @@
     if (place && (place.t === "wall" || place.t === "cut")) { wallPreview(e.clientX, e.clientY); return; }
     if (place && place.t === "post") { postPreview(e.clientX, e.clientY); return; }
     if (place && place.t === "rail") { railPreview(e.clientX, e.clientY, e.shiftKey); return; }
+    if (place && place.t === "d2") { document.body.style.cursor = "crosshair"; d2Preview(e.clientX, e.clientY, e.shiftKey); return; }
     if (place && place.t === "terrace") { place.alt = e.altKey; place.lx = e.clientX; place.ly = e.clientY; terPreview(e.clientX, e.clientY, e.shiftKey); return; }
     if (place && place.t === "apbuve") { apbPreview(e.clientX, e.clientY); return; }
     if (place && place.t === "axis") { axPreview(e.clientX, e.clientY); return; }
@@ -3693,6 +3722,7 @@
     }
     if (place && place.t === "terrace" && e.key === "Enter") { e.preventDefault(); terFinish(); return; }
     if (place && place.t === "rail" && e.key === "Enter") { e.preventDefault(); railFinish(); return; }
+    if (place && place.t === "d2" && !e.ctrlKey && !e.metaKey && d2Key(e)) { e.preventDefault(); return; }
     if (place && place.t === "rail" && e.key === "Backspace") { e.preventDefault(); (place.pts || []).pop(); return; }
     if (place && place.t === "terrace" && e.key === "Backspace") { e.preventDefault(); (place.pts || []).pop(); return; }
     if ((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z")) { e.preventDefault(); post({ t: e.shiftKey ? "redo" : "undo" }); return; }
@@ -3779,6 +3809,7 @@
   addEventListener("dblclick", e => {
     if (place && place.t === "terrace") { terFinish(); return; }
     if (place && place.t === "rail") { railFinish(); return; }
+    if (place && place.t === "d2") { if (place.s === "line" || place.s === "area") d2Finish(); return; }
     const h = hit(e.clientX, e.clientY);
     if (!h && !place) { const el = document.elementFromPoint(e.clientX, e.clientY), g = el && el.closest && el.closest("g[data-block]"); if (isoB) iso(null); else if (g) iso(g.getAttribute("data-block")); return; }
     if (h && h.it.k === "tedge") {   // dubultklikšķis uz terases malas: jauns stūris (kontūru var lauzt un velkt)
@@ -4867,6 +4898,70 @@
     const lvl = place.rlv === "loft" ? "loft" : "main";
     place = null; document.body.style.cursor = ""; document.querySelectorAll("g.mm-ov .gh").forEach(q => q.remove());
     post({ t: "edit", model: N, sel: { k: "rail", i: N.railings.length - 1, lv: lvl }, placed: true });
+  }
+  // ---- 2D zīmēšana plānā: līnija (polilīnija), taisnstūris, aplis, laukums ar šrafējumu (model.draw2d) ----
+  const segD = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)) : 0; return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+  function d2Pts(d) { if (d.t === "rect" && d.pts && d.pts.length === 2) { const [a, b] = d.pts; return [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]]; } return d.pts || []; }
+  const D2N = { line: "Līnija", rect: "Taisnstūris", circle: "Aplis", area: "Laukums" };
+  function d2Pt(bl, p, pts, shift) {   // pielīp: stūri, mēbeļu stūri, citu 2D zīmējumu punkti; tad asis/sienas; Shift = taisni no pēdējā punkta
+    const m0 = bl.g.getScreenCTM(), thr = m0 && m0.a ? 12 / Math.abs(m0.a) : 120, last = pts[pts.length - 1];
+    if (shift && last) { const X = Math.abs(p[0] - last[0]) >= Math.abs(p[1] - last[1]); p = X ? [p[0], last[1]] : [last[0], p[1]]; }
+    let fb = {}; try { fb = furnBoxes(bl); } catch (_) {}
+    const cand = (bl.lv === "main" ? refPoints(-1) : []).concat(Object.values(fb).flatMap(b => [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]), (M.draw2d || []).filter(d => (d.lv || "main") === bl.lv).flatMap(d => d.t === "circle" ? [d.c] : d2Pts(d)), pts);
+    let bq = null, bd = thr; cand.forEach(q => { const e = Math.hypot(q[0] - p[0], q[1] - p[1]); if (e < bd) { bd = e; bq = q; } });
+    if (bq && !(shift && last)) return { q: [+(+bq[0]).toFixed(1), +(+bq[1]).toFixed(1)], hit: true };
+    const x = shift && last && p[0] === last[0] ? p[0] : snapAx(bl.lv, "x", p[0], 120), y = shift && last && p[1] === last[1] ? p[1] : snapAx(bl.lv, "y", p[1], 120);
+    return { q: [r10(x), r10(y)], hit: false };
+  }
+  function d2Block(cx, cy) { return blocks().find(b => { if (b.type !== "plan" || (place && place.lv && b.lv !== place.lv)) return false; const r = b.g.getBoundingClientRect(); return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom; }) || null; }
+  function d2Typed(a, q, v) { const L = Math.hypot(q[0] - a[0], q[1] - a[1]) || 1; return [+(a[0] + (q[0] - a[0]) / L * v).toFixed(1), +(a[1] + (q[1] - a[1]) / L * v).toFixed(1)]; }
+  function d2Hint() { const s = place.s, n = (place.pts || []).length;
+    post({ t: "hint", text: place.buf ? (s === "circle" ? "Diametrs: " : "Garums: ") + place.buf + " mm (Enter)" : s === "rect" ? (n ? "Uzklikšķini pretējo stūri." : "Taisnstūris: uzklikšķini pirmo stūri.") : s === "circle" ? (n ? "Uzklikšķini apļa malu vai ieraksti diametru un Enter." : "Aplis: uzklikšķini centru.") : (n ? "Nākamais punkts (vai ieraksti garumu). " + (s === "area" ? "Klikšķis pirmajā punktā, dubultklikšķis vai Enter noslēdz." : "Dubultklikšķis vai Enter beidz.") + " Shift = taisni." : (s === "area" ? "Laukums" : "Līnija") + ": uzklikšķini sākumu.") }); }
+  function d2Preview(cx, cy, shift) {
+    const bl = d2Block(cx, cy); if (!bl) return;
+    const p = toLocal(bl.g, cx, cy), o = overlay(bl.g); document.querySelectorAll("g.mm-ov .gh").forEach(e => e.remove());
+    const k = ek(bl), g = mk(o, "g", { class: "gh" }), pts = place.pts || [], sn = d2Pt(bl, p, pts, shift), last = pts[pts.length - 1];
+    let q = sn.q; if (place.buf && last && place.s !== "circle") q = d2Typed(last, q, +place.buf);
+    place.cur = q; place.lx = cx; place.ly = cy;
+    const st = { fill: place.s === "line" ? "none" : "rgba(34,102,216,.10)", stroke: ACC, "stroke-width": 1.2 / k, "stroke-dasharray": `${2.4 / k} ${1.6 / k}` };
+    if (place.s === "circle" && last) { const r = place.buf ? +place.buf / 2 : Math.hypot(q[0] - last[0], q[1] - last[1]); mk(g, "circle", Object.assign({ cx: last[0], cy: last[1], r }, st)); label(g, last[0] + r + 3 / k, last[1], "Ø " + Math.round(2 * r) + " mm", k); }
+    else if (place.s === "rect" && last) { mk(g, "rect", Object.assign({ x: Math.min(last[0], q[0]), y: Math.min(last[1], q[1]), width: Math.abs(q[0] - last[0]), height: Math.abs(q[1] - last[1]) }, st)); label(g, q[0] + 3 / k, q[1] - 3 / k, Math.round(Math.abs(q[0] - last[0])) + " × " + Math.round(Math.abs(q[1] - last[1])) + " mm", k); }
+    else if (pts.length) { const all = pts.concat([q]); mk(g, place.s === "area" ? "polygon" : "polyline", Object.assign({ points: all.map(a => a.join(",")).join(" ") }, st)); label(g, q[0] + 3 / k, q[1] - 3 / k, Math.round(Math.hypot(q[0] - last[0], q[1] - last[1])) + " mm", k); }
+    pts.forEach(a => snapMark(g, a, true, k)); snapMark(g, q, sn.hit, k);
+  }
+  function d2Click(e) {
+    const bl = d2Block(e.clientX, e.clientY); if (!bl) return true;
+    place.pts = place.pts || []; if (!place.pts.length) place.lv = bl.lv;
+    const sn = d2Pt(bl, toLocal(bl.g, e.clientX, e.clientY), place.pts, e.shiftKey), last = place.pts[place.pts.length - 1];
+    let q = sn.q; if (place.buf && last && place.s !== "circle") q = d2Typed(last, q, +place.buf); place.buf = "";
+    if (last && Math.hypot(q[0] - last[0], q[1] - last[1]) < 20) return true;
+    if (place.s === "area" && place.pts.length > 2 && Math.hypot(q[0] - place.pts[0][0], q[1] - place.pts[0][1]) < 30) { d2Finish(); return true; }
+    place.pts.push(q);
+    if ((place.s === "rect" || place.s === "circle") && place.pts.length === 2) { d2Finish(); return true; }
+    d2Hint(); return true;
+  }
+  function d2Finish(typed) {
+    const P = place, pts = (P.pts || []).slice(), lvl = P.lv || "main", sty = Object.assign({ lw: 1, ls: "s" }, P.sty || {});
+    let d = null;
+    if (P.s === "circle" && pts.length >= 1) { const r = typed ? typed / 2 : pts[1] ? Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]) : 0; if (r >= 10) d = Object.assign({ lv: lvl, t: "circle", c: pts[0], r: +r.toFixed(1) }, sty); }
+    else if (P.s === "rect" && pts.length === 2 && Math.abs(pts[1][0] - pts[0][0]) > 10 && Math.abs(pts[1][1] - pts[0][1]) > 10) d = Object.assign({ lv: lvl, t: "rect", pts }, sty);
+    else if (P.s === "area" && pts.length > 2) d = Object.assign({ lv: lvl, t: "area", pts, hp: "diag" }, sty);
+    else if (P.s === "line" && pts.length > 1) d = Object.assign({ lv: lvl, t: "line", pts }, sty);
+    if (!d) { post({ t: "hint", text: P.s === "area" ? "Laukumam vajag vismaz 3 punktus." : "Par maz punktu." }); return; }
+    const N = clone(M); N.draw2d = (N.draw2d || []).concat([d]);
+    place = null; document.body.style.cursor = ""; document.querySelectorAll("g.mm-ov .gh").forEach(q => q.remove());
+    post({ t: "edit", model: N, sel: { k: "d2", i: N.draw2d.length - 1, lv: lvl }, placed: true }); post({ t: "hint", text: "" });
+  }
+  function d2Key(e) {   // cipari = garums (līnijai, laukumam) vai diametrs (aplim); Enter apstiprina / pabeidz; Backspace dzēš ciparu vai pēdējo punktu
+    const k = e.key, pts = place.pts || [];
+    if (/^[0-9]$/.test(k) && pts.length) { place.buf = (place.buf || "") + k; d2Hint(); if (place.lx != null) d2Preview(place.lx, place.ly, false); return true; }
+    if (k === "Backspace") { if (place.buf) place.buf = place.buf.slice(0, -1); else pts.pop(); d2Hint(); if (place.lx != null) d2Preview(place.lx, place.ly, false); return true; }
+    if (k === "Enter") {
+      if (place.buf && place.s === "circle") { const v = +place.buf; place.buf = ""; d2Finish(v); return true; }
+      if (place.buf && place.cur && place.s !== "rect") { place.pts.push(place.cur); place.buf = ""; d2Hint(); return true; }
+      d2Finish(); return true;
+    }
+    return false;
   }
   function terClick(e) {
     const bl = terBlock(); if (!bl) return true;
