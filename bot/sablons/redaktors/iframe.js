@@ -191,6 +191,7 @@
       Object.entries(fb).forEach(([i, b]) => out.push({ k: "furn", i: +i, lv: bl.lv, b, pad: 40 }));
       (idims(bl.lv, X) || []).forEach((d, i) => out.push({ k: "idim", i, lv: bl.lv, b: d[0] === "x" ? [0, d[1] - 160, M.W, d[1] + 160] : [d[1] - 160, 0, d[1] + 160, M.D], pad: 60 }));
       (X.railings || []).forEach((r, i) => { if ((r.lv || "main") !== bl.lv) return; r.pts.forEach((a, j) => { const c = r.pts[j + 1]; if (!c) return; out.push({ k: "rail", i, j, lv: bl.lv, b: [Math.min(a[0], c[0]) - 25, Math.min(a[1], c[1]) - 25, Math.max(a[0], c[0]) + 25, Math.max(a[1], c[1]) + 25], pad: 50 }); }); });   // margas: katrs posms atlasāms, atlasa visu margu
+      (L.slantDims || []).forEach((d, i) => { const mx = (d[0] + d[2]) / 2, my = (d[1] + d[3]) / 2; out.push({ k: "sdim", i, lv: bl.lv, b: [mx - 250, my - 250, mx + 250, my + 250], pad: 40 }); });   // slīps mērs: atlasāms pie vidus (teksta)
       (L.userDims || []).forEach((d, i) => out.push({ k: "dim", i, lv: bl.lv, b: d[0] === "x" ? [d[2], d[1] - 160, d[3], d[1] + 160] : [d[1] - 160, d[2], d[1] + 160, d[3]], pad: 60 }));
       if (bl.lv === "main") {
         const m0 = bl.g.getScreenCTM(), ep0 = m0 && m0.a ? Math.max(40, 7 / Math.abs(m0.a)) : 90;   // malas uztveršanas josla ≈ 7 px
@@ -5119,8 +5120,8 @@
     post({ t: "edit", model: N, sel }); return true;
   }
   // starpsienu var arī uzvilkt: nospied pie vienas sienas, atlaid pie otras (atlaišana strādā kā otrais klikšķis)
-  let lastDn = null;
-  addEventListener("pointerdown", e => { lastDn = [e.clientX, e.clientY]; }, true);
+  let lastDn = null, dimShift = false;   // dimShift: Mērs ar Shift = slīps mērs
+  addEventListener("pointerdown", e => { lastDn = [e.clientX, e.clientY]; dimShift = e.shiftKey; }, true);
   addEventListener("pointerup", e => {
     if (!place || place.t !== "wall" || !place.p0 || !place.dn || Math.hypot(e.clientX - place.dn[0], e.clientY - place.dn[1]) < 12) return;
     const r = placeAt(e.clientX, e.clientY);
@@ -5135,8 +5136,15 @@
       const p = toLocal(bl.g, cx, cy), bb = bl.g.getBBox(); void bb;
       if (bl.type === "plan") {
         if (outPlan(p)) continue;
-        if (P.t === "dim") {   // divi klikšķi: sākums un beigas; ass pēc garākā virziena
-          if (!P.p0) { P.p0 = [p[0], p[1]]; P.lv = bl.lv; return { pending: "Tagad uzklikšķini mēra otro galu." }; }
+        if (P.t === "dim") {   // divi klikšķi: sākums un beigas; ass pēc garākā virziena (ar Shift otrajā klikšķī: slīps mērs jebkurā leņķī)
+          if (!P.p0) { P.p0 = [p[0], p[1]]; P.lv = bl.lv; return { pending: "Tagad uzklikšķini mēra otro galu (ar Shift: slīps mērs)." }; }
+          if (dimShift) {
+            const fbx = Object.values(furnBoxes(bl)), cand = refPoints(-1).concat(fbx.flatMap(b => [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]));
+            const sn = q => { let b = null, bd = 150; cand.forEach(r => { const e = Math.hypot(r[0] - q[0], r[1] - q[1]); if (e < bd) { bd = e; b = r; } }); return (b || q).map(v => +(+v).toFixed(1)); };
+            const a = sn(P.p0), c = sn(p); if (Math.hypot(c[0] - a[0], c[1] - a[1]) < 100) return { miss: "Mērs par īsu. Uzklikšķini tālāk." };
+            const L = lv(P.lv, N); L.slantDims = L.slantDims || []; L.slantDims.push([a[0], a[1], c[0], c[1]]);
+            return { N, sel: { k: "sdim", i: L.slantDims.length - 1, lv: P.lv } };
+          }
           const a = P.p0, X = Math.abs(p[0] - a[0]) >= Math.abs(p[1] - a[1]), ax = X ? "x" : "y";
           const u0 = snapAx(P.lv, ax, X ? a[0] : a[1]), u1 = snapAx(P.lv, ax, X ? p[0] : p[1]);
           if (Math.abs(u1 - u0) < 100) return { miss: "Mērs par īsu. Uzklikšķini tālāk." };

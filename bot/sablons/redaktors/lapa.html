@@ -1482,7 +1482,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   let pst = null, pamInfo = null, pamMode = null;   // pamMode: paliekošs pamatu plāna rīks (kontūra, stabs), ko jaunais rāmis turpina   // pamatu plāns: izvēlētais stabs, izkārtojuma dati no lapas
 
   // ---- the same model block build_model.py writes, plus a map from each furniture entry to its drawn shapes ----
-  const KEYS = ["railings", "level", "W", "D", "rooms", "doors", "windows", "axes", "stampAt", "stampScale", "levelAt", "innerDims", "userDims", "gabMeri", "wallTags", "sections", "gableWins", "ceiling", "ceilingNote", "planNotes", "winOk", "noLeaf", "decor", "entryInChain", "porch", "terraces", "axOff", "posts", "freeWalls", "apbuve", "dimOff", "wallCuts", "wallPad"];
+  const KEYS = ["railings", "level", "W", "D", "rooms", "doors", "windows", "axes", "stampAt", "stampScale", "levelAt", "innerDims", "userDims", "gabMeri", "slantDims", "wallTags", "sections", "gableWins", "ceiling", "ceilingNote", "planNotes", "winOk", "noLeaf", "decor", "entryInChain", "porch", "terraces", "axOff", "posts", "freeWalls", "apbuve", "dimOff", "wallCuts", "wallPad"];
   const call = f => f[0] === "_rot"
     ? `{ const i0 = F.length; ${call(f[4])} for (let i = i0; i < F.length; i++) F[i].tr = "rotate(${f[1]} ${f[2]} ${f[3]})" + (F[i].tr ? " " + F[i].tr : ""); }`
     : `${f[0]}(${f.slice(1).map(a => JSON.stringify(a)).join(", ")});`;
@@ -2208,7 +2208,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       endPlace(); if (moveOn) setMove(false); placing = clone(spec); onBtn = b; b.classList.add("on"); if (placing.t === "bucket") { placing.mat = clone(BMAT); bktSync(); }
       if (placing.vy && placing.entry) placing.entry[0] = typeV(placing.entry[0], detail);
       if (placing.entry && /^(kapnes|trepes)/.test(String(placing.entry[0]))) { stairFit(placing.entry, stairH()); placing.w = placing.entry[3]; placing.h = placing.entry[4]; spec = placing; }   // jaunās kāpnes pēc kāpņu formulas
-      $("hint").textContent = spec.t === "bucket" ? "Krāsas spainis: klikšķis uz stabu, terasi vai fasādi uzliek materiālu. Alt+klikšķis paņem materiālu no elementa. Materiālu izvēlies labajā joslā, sadaļā „Rīka opcijas”." : spec.t === "post" ? "Uzklikšķini plānā, kur likt stabu. Pēc tam: Ctrl+vilkt kopē, ieraksti /5 un Enter, lai attālumu sadalītu ar 5 stabiem (vai *3, lai atkārtotu)." : spec.t === "terrace" && spec.rect ? "Uzklikšķini terases pirmo stūri, tad pretējo stūri. Shift: brīvi, Esc atceļ." : spec.t === "terrace" ? "Uzklikšķini terases stūrus (Shift: brīvs leņķis, Backspace: atpakaļ). Dubultklikšķis, Enter vai klikšķis uz pirmā punkta noslēdz." : spec.t === "furn" ? "Uzklikšķini plānā, kur likt." : spec.t === "hpoly" ? "Uzklikšķini mājas ārsienu stūrus plānā (taisnleņķi). Klikšķis pirmajā punktā noslēdz. Telpas tiek apgrieztas pa jauno kontūru, tukšo vietu aizpildi ar zonām. Backspace atpakaļ, Esc atceļ." : spec.t === "fwall" ? "Uzklikšķini sienas sākumu un beigas (pielīp sienu virsmām un stūriem). Telpas nemainās. Esc beidz." : spec.t === "wall" ? "Uzklikšķini starpsienas sākumu pie ārsienas vai citas sienas, tad beigas. Siena pielīp citu sienu virsmām." : spec.t === "section" ? "Plānā pārvieto peli: rādās griezuma līnija. Tab (vai V / H) maina horizontālu un vertikālu. Klikšķis pievieno griezumu, to var pārbīdīt un noformēt labajā joslā sadaļā „Griezumi”. Esc beidz." : spec.t === "cut" ? "Uzklikšķini iekšējās sienas posma sākumu, tad beigas. Divi klikšķi vienā vietā izgriež visu posmu." : spec.t === "dim" ? "Plānā: uzklikšķini mēra pirmo galu (pielīp sienām). Fasādē: uzklikšķini punktu un izvēlies augstuma atzīmi vai lineāru mēru." : spec.t === "erase" ? "Klikšķis uz elementa dzēš to visu (siena: visa līnija). Esc beidz." : spec.t === "guide" ? "Uzklikšķini lapā: palīglīnija pielīp sienām, logiem, durvīm, mēbelēm un stūriem. Esc beidz." : spec.t === "zone" ? (spec.poly ? "Uzklikšķini telpas stūrus plānā (taisnleņķa kontūrs). Klikšķis pirmajā punktā noslēdz." : "Divi klikšķi plānā pretējos stūros: jauna telpa tiek nogriezta no esošās.") : spec.t === "decor" ? (spec.rect ? "Divi klikšķi fasādē pretējos stūros." : "Uzklikšķini stūrus fasādē. Klikšķis pirmajā punktā noslēdz."): spec.t === "door" ? "Uzklikšķini uz sienas plānā." : spec.t === "gwin" ? "Uzklikšķini gala fasādē virs dzegas." : "Uzklikšķini uz ārsienas plānā vai fasādē.";
+      $("hint").textContent = spec.t === "bucket" ? "Krāsas spainis: klikšķis uz stabu, terasi vai fasādi uzliek materiālu. Alt+klikšķis paņem materiālu no elementa. Materiālu izvēlies labajā joslā, sadaļā „Rīka opcijas”." : spec.t === "post" ? "Uzklikšķini plānā, kur likt stabu. Pēc tam: Ctrl+vilkt kopē, ieraksti /5 un Enter, lai attālumu sadalītu ar 5 stabiem (vai *3, lai atkārtotu)." : spec.t === "terrace" && spec.rect ? "Uzklikšķini terases pirmo stūri, tad pretējo stūri. Shift: brīvi, Esc atceļ." : spec.t === "terrace" ? "Uzklikšķini terases stūrus (Shift: brīvs leņķis, Backspace: atpakaļ). Dubultklikšķis, Enter vai klikšķis uz pirmā punkta noslēdz." : spec.t === "furn" ? "Uzklikšķini plānā, kur likt." : spec.t === "hpoly" ? "Uzklikšķini mājas ārsienu stūrus plānā (taisnleņķi). Klikšķis pirmajā punktā noslēdz. Telpas tiek apgrieztas pa jauno kontūru, tukšo vietu aizpildi ar zonām. Backspace atpakaļ, Esc atceļ." : spec.t === "fwall" ? "Uzklikšķini sienas sākumu un beigas (pielīp sienu virsmām un stūriem). Telpas nemainās. Esc beidz." : spec.t === "wall" ? "Uzklikšķini starpsienas sākumu pie ārsienas vai citas sienas, tad beigas. Siena pielīp citu sienu virsmām." : spec.t === "section" ? "Plānā pārvieto peli: rādās griezuma līnija. Tab (vai V / H) maina horizontālu un vertikālu. Klikšķis pievieno griezumu, to var pārbīdīt un noformēt labajā joslā sadaļā „Griezumi”. Esc beidz." : spec.t === "cut" ? "Uzklikšķini iekšējās sienas posma sākumu, tad beigas. Divi klikšķi vienā vietā izgriež visu posmu." : spec.t === "dim" ? "Plānā: uzklikšķini mēra pirmo galu (pielīp sienām); otrais klikšķis ar Shift = slīps mērs jebkurā leņķī. Fasādē: uzklikšķini punktu un izvēlies augstuma atzīmi vai lineāru mēru." : spec.t === "erase" ? "Klikšķis uz elementa dzēš to visu (siena: visa līnija). Esc beidz." : spec.t === "guide" ? "Uzklikšķini lapā: palīglīnija pielīp sienām, logiem, durvīm, mēbelēm un stūriem. Esc beidz." : spec.t === "zone" ? (spec.poly ? "Uzklikšķini telpas stūrus plānā (taisnleņķa kontūrs). Klikšķis pirmajā punktā noslēdz." : "Divi klikšķi plānā pretējos stūros: jauna telpa tiek nogriezta no esošās.") : spec.t === "decor" ? (spec.rect ? "Divi klikšķi fasādē pretējos stūros." : "Uzklikšķini stūrus fasādē. Klikšķis pirmajā punktā noslēdz."): spec.t === "door" ? "Uzklikšķini uz sienas plānā." : spec.t === "gwin" ? "Uzklikšķini gala fasādē virs dzegas." : "Uzklikšķini uz ārsienas plānā vai fasādē.";
       toFrame({ mmPlace: spec }); railSync(); gClrSync();
     };
     b.title = item.n + " · " + item.s;
@@ -2602,6 +2602,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       else if (k === "post") title = "Stabs";
       else if (k === "rail") title = "Margas";
       else if (k === "decor") title = "Fasādes elements";
+      else if (k === "sdim") title = "Slīps mērs";
       else if (k === "dim" || k === "idim" || k === "fdim") title = k === "fdim" && ((model.projekts || {}).fdims || [])[sel.i]?.k === "lvl" ? "Augstuma atzīme" : "Mērs";
       else if (k === "alvl") title = "Augstuma atzīme";
       else if (k === "guide") title = "Palīglīnija";
@@ -2950,6 +2951,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     if (s.k === "dchain") return (m.dimOff || []).includes(s.i) ? null : { dchain: s.i };
     if (s.k === "alvl") return ((m.projekts || {}).lvlHide || []).includes(s.i) ? null : { alvl: s.i };
     if (s.k === "dim") { const L = lvOf(m, s); return L && (L.userDims || [])[s.i]; }
+    if (s.k === "sdim") { const L = lvOf(m, s); return L && (L.slantDims || [])[s.i]; }
     if (s.k === "idim") { const L = lvOf(m, s); return L && (L.innerDims || (s.lv === "loft" ? m.innerDims : null) || [])[s.i]; }
     const L = lvOf(m, s); if (!L) return null;
     return (s.k === "win" ? L.windows : s.k === "door" ? L.doors : L.furniture || [])[s.i];
@@ -4875,6 +4877,12 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       const b = document.createElement("button"); b.type = "button"; b.className = "del"; b.textContent = "Dzēst atzīmi"; b.onclick = del; r.appendChild(b); p.append(r);
       return;
     }
+    if (sel.k === "sdim") {
+      h.textContent = "Slīps mērs"; sub.textContent = where + ` · ${Math.round(Math.hypot(it[2] - it[0], it[3] - it[1]))} mm`;
+      p.append(h, sub);
+      const r0 = document.createElement("div"); r0.className = "row"; const b0 = document.createElement("button"); b0.type = "button"; b0.className = "del"; b0.textContent = "Dzēst"; b0.onclick = del; r0.appendChild(b0); p.appendChild(r0);
+      return;
+    }
     if (sel.k === "gut" || sel.k === "dim") {
       if (sel.k === "gut") { h.textContent = GUTN(sel.i); sub.textContent = sel.i.length === 2 ? "Notekcaurule: velc pa fasādi (vai M) · Delete dzēš tikai šo cauruli" : "Dzēš visu noteku šajā pusē"; }
       else {
@@ -5435,6 +5443,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     else if (sel.k === "alvl") { n.projekts = n.projekts || {}; n.projekts.lvlHide = (n.projekts.lvlHide || []).concat([sel.i]); }
     else if (sel.k === "gut") { n.projekts = n.projekts || {}; (n.projekts.notekas = n.projekts.notekas || {})[sel.i] = false; }
     else if (sel.k === "dim") lvOf(n, sel).userDims.splice(sel.i, 1);
+    else if (sel.k === "sdim") lvOf(n, sel).slantDims.splice(sel.i, 1);
     else if (sel.k === "idim") idOwn(n, sel).splice(sel.i, 1);
     else if (sel.k === "gw") { const gw = n.gableWins[sel.i], lw = n.loft && (n.loft.windows || []).find(w => gwMatch(gw, w)); if (lw) n.loft.windows.splice(n.loft.windows.indexOf(lw), 1); n.gableWins.splice(sel.i, 1); }
     else {

@@ -55,7 +55,7 @@ def _kapnes_abos_stavos(m):
 
 
 def rev_block(m, rev=REV):
-    keys = ['level', 'W', 'D', 'rooms', 'doors', 'windows', 'axes', 'stampAt', 'stampScale', 'levelAt', 'innerDims', 'userDims', 'gabMeri',
+    keys = ['level', 'W', 'D', 'rooms', 'doors', 'windows', 'axes', 'stampAt', 'stampScale', 'levelAt', 'innerDims', 'userDims', 'gabMeri', 'slantDims',
             'wallTags', 'sections', 'gableWins', 'ceiling', 'ceilingNote', 'planNotes', 'winOk', 'noLeaf', 'decor', 'entryInChain', 'porch', 'terraces', 'axOff', 'posts', 'railings', 'freeWalls', 'apbuve', 'dimOff', 'wallCuts', 'wallPad']
     rv = {'id': 'A', 'rev': rev, 'short': m['nosaukums'], 'marks': True, 'openRooms': [], 'fixtures': [], 'openings': [],
           'poly': m.get('poly') or [[0, 0], [m['W'], 0], [m['W'], m['D']], [0, m['D']]], 'recess': m.get('recess', {})}
@@ -660,6 +660,10 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
         ('  const entryX = v.entryInChain ? v.doors.filter(d => d.entry).flatMap(d => [d.x, d.x + d.w]) : [];', '  const entryX = ent("south");'),
         # [MM] lietotāja pievienotie mēri plānā: [ass, novietojums, no, līdz]
         ('  (v.innerDims || []).forEach(([axis, at], k) => chainCad(dg, cross(axis, at), axis, at, 0, true, k > 0));', '  (v.gabMeri ? [] : v.innerDims || []).forEach(([axis, at], k) => chainCad(dg, cross(axis, at), axis, at, 0, true, k > 0));\n  (v.gabMeri ? [] : v.userDims || []).forEach(([axis, at, a, b]) => chainCad(dg, [a, b], axis, at, 0, true));\n'
+         '  (v.gabMeri ? [] : v.slantDims || []).forEach(([x1, y1, x2, y2]) => {   // [MM] slīps mērs starp diviem punktiem (teksts gar līniju, vienmēr lasāms)\n'
+         '    if (x2 < x1 || (x2 === x1 && y2 < y1)) [x1, y1, x2, y2] = [x2, y2, x1, y1];\n'
+         '    chainCad(el("g", { transform: `translate(${x1} ${y1}) rotate(${Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI})` }, dg), [0, Math.hypot(x2 - x1, y2 - y1)], "x", 0, 0, true);\n'
+         '  });\n'
          '  if (!v.gabMeri && !(window.AR && AR.projekts && AR.projekts.terDims === false)) (v.terraces || []).filter(t => !t.hidePlan).forEach(t => {   // [MM] terases dziļums automātiski: mērs no mājas malas līdz terases ārmalai, blakus terasei\n'
          '    if (!t.poly || t.poly.length < 3) return; const xs = t.poly.map(q => q[0]), ys = t.poly.map(q => q[1]), b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], o = 450;\n'
          '    if (b[1] >= v.D - 5) chainCad(dg, [b[1], b[3]], "y", b[0] - o, 0, true); else if (b[3] <= 5) chainCad(dg, [b[1], b[3]], "y", b[0] - o, 0, true);\n'
