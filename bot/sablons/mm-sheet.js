@@ -256,7 +256,7 @@ function mmMatList(L) {   // materiālu leģenda (tā pati kā klasiskajā lapā
 // plāna zīmējuma izvirzījumi ārpus mājas taisnstūra (terases, lievenis, kontūra): ap tiem pārvietojas asis un mēru ķēdes, tāpēc bloks par tik lielāks
 function mmPlanExt(vv) {
   const W = vv.W, D = vv.D, e = { l: 0, r: 0, t: 0, b: 0 }, add = pl => (pl || []).forEach(q => { e.l = Math.max(e.l, -q[0]); e.r = Math.max(e.r, q[0] - W); e.t = Math.max(e.t, -q[1]); e.b = Math.max(e.b, q[1] - D); });
-  add(vv.poly); (vv.terraces || []).forEach(t => { if (!t.up) add(t.poly); }); if (vv.porch) add(vv.porch.poly);
+  add(vv.poly); (vv.terraces || []).forEach(t => { if (!t.up && !t.hidePlan) add(t.poly); }); if (vv.porch) add(vv.porch.poly);
   return e;
 }
 // griezumi, kas rādās Skices lapā: tie, kam s.skice = true; ja neviens nav atzīmēts, pirmais (vai noklusētais horizontālais)
@@ -328,7 +328,7 @@ function mmBlockSizes(v, lf, L, K, SC, aw, vizBlk, tight = false) {
 }
 // ---- Sistemātiska grupētā kompozīcija: plāni savā blokā, fasādes savā blokā, griezumi savā blokā; eksplikācija, materiāli un vizualizācija brīvajās kabatās (vai apakšējā rakstlaukumā) ----
 function mmPlanOuts(v, L) {
-  return [].concat(v.porch ? [{ name: v.porch.name || (L === "en" ? "Porch" : "Lievenis"), poly: v.porch.poly }] : [], (v.terraces || []).filter(t => !t.up && !t.pak));
+  return [].concat(v.porch ? [{ name: v.porch.name || (L === "en" ? "Porch" : "Lievenis"), poly: v.porch.poly }] : [], (v.terraces || []).filter(t => !t.up && !t.pak && !t.hidePlan));
 }
 function mmTabsSpec(v, lf, L) {
   const tx = MM_TXT[L], outs = mmPlanOuts(v, L);
@@ -1362,7 +1362,7 @@ function modelSheetAt(v, scMin, exact) {
       svg.dataset.mmOverflow = "1";
     } else {
       const t1y = Math.max(12, PY - 12);
-      expl1Bot = t1y + mmTable(svg, TX, t1y, TW, tx.expl, tx.f1, mmRooms(v), L, polyArea(v.poly), [].concat(v.porch ? [{ name: v.porch.name || (L === "en" ? "Porch" : "Lievenis"), poly: v.porch.poly }] : [], (v.terraces || []).filter(t => !t.up && !t.pak)));
+      expl1Bot = t1y + mmTable(svg, TX, t1y, TW, tx.expl, tx.f1, mmRooms(v), L, polyArea(v.poly), [].concat(v.porch ? [{ name: v.porch.name || (L === "en" ? "Porch" : "Lievenis"), poly: v.porch.poly }] : [], (v.terraces || []).filter(t => !t.up && !t.pak && !t.hidePlan)));
       if (lf) {
         const t2y = Math.max(LY - 8, expl1Bot + 4);
         expl2Bot = t2y + mmTable(svg, TX, t2y, TW, tx.expl, tx.f2, mmRooms(lf), L);
