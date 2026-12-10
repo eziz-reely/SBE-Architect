@@ -173,7 +173,8 @@ def media(dp, key, mtime):
             m_ = re.search(r'(\d+)', vid)
             vs.append({'id': vid, 'no': vm.get('planNo') or (int(m_.group(1)) if m_ else 0), 'label': vm.get('planLabel') or vid, 'thumbs': vt, 'ok': ok})
         vs.sort(key=lambda x: x['no'])
-    return {'thumbs': th, 'thumbOk': fresh, 'vizBot': bot, 'vizOwn': [x['url'] for x in own], 'vars': vs}
+    v3 = os.path.join('miniaturas', '3d.png')
+    return {'view3d': url(v3) if os.path.exists(os.path.join(dp, v3)) else '', 'thumbs': th, 'thumbOk': fresh, 'vizBot': bot, 'vizOwn': [x['url'] for x in own], 'vars': vs}
 
 
 def _counts(dp):
@@ -945,7 +946,7 @@ class H(BaseHTTPRequestHandler):
                 if not d or not data:
                     return self.send(400, 'Nav datu', 'text/plain; charset=utf-8')
                 if isT:
-                    if not re.fullmatch(r'(V\d+_)?(plans|fasade)', nm):
+                    if not re.fullmatch(r'((V\d+_)?(plans|fasade)|3d)', nm):
                         return self.send(400, 'Nederīgs nosaukums', 'text/plain; charset=utf-8')
                     od = os.path.join(d, 'miniaturas'); os.makedirs(od, exist_ok=True)
                     open(os.path.join(od, nm + '.png'), 'wb').write(data)

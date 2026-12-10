@@ -5580,6 +5580,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         $("bSave").disabled = false; return;
       }
       await db.doc(DOC).set({ id: model.id, json: JSON.stringify(model), saved: new Date().toISOString() });
+      if (window.MM_PUSH3D) window.MM_PUSH3D();
       dirty = false; if (window.MM_PREFLIGHT) MM_PREFLIGHT.clearDraft(); status("Saglabāts " + new Date().toLocaleString("lv-LV") + (window.MM_LOCAL ? ". model.json ierakstīts projekta mapē, LV/EN lapas pārbūvējas fonā." : ". Pasaki Claude, lai pārbūvē failus."));
     } catch (e) { status("Neizdevās saglabāt: " + (e.message || e.code || e)); }
     $("bSave").disabled = false;
@@ -6740,6 +6741,14 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   // ---- plānojuma varianti V1, V2…: neatkarīgas projekta kopijas. Galvenais = model.json (pēc noklusējuma V1), pārējie varianti/<id>.json.
   //      Cilne tikai atver variantu labošanai, galveno maina ar atsevišķu pogu. "Mainīt plānojumu" dod alternatīvas tikai atvērtajam variantam (uz diska nesaglabājas).
   const VK = () => (window.MM_LOCAL || {}).key;
+  // 3D skata attēls arhīva kartītei (rāda, ja projektam nav vizualizāciju): nosūta, ja 3D skats ir bijis atvērts; tikai galvenajam modelim
+  window.MM_PUSH3D = async () => {
+    try {
+      if (!VK() || curVar || !window.MM_VIZ3D) return;
+      const b = await MM_VIZ3D.snap(); if (!b) return;
+      await fetch("/api/thumb/" + encodeURIComponent(VK()) + "?name=3d", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: b });
+    } catch (e) { /* kartīte paliek ar plānu */ }
+  };
   let VARS = [], varBusy = false, curVar = "", MAINM = null, ALTS = [];   // curVar: atvērtā varianta id ("" = galvenais); MAINM: galvenā modelis, kamēr atvērts cits variants
   const planLbl = m => (m && m.planLabel) || "V1";
   const varNo = v => { if (v.model && v.model.planNo) return +v.model.planNo; const n = /(\d+)/.exec(planLbl(v.model)); return n ? +n[1] : 0; };

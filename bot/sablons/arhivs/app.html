@@ -407,6 +407,7 @@ function coverHtml0(p) {
       (imgs.length > 1 || own ? `<div class="st">${imgs.map((u, j) => `<span class="sw"><button type="button" data-img="${j}" data-k="${p.key}" aria-pressed="${j === i}" aria-label="Bilde ${j + 1}"><img loading="lazy" src="${esc(u)}" alt=""></button>${own ? `<button type="button" class="x" ${del(u)} title="Izņemt" aria-label="Izņemt bildi ${j + 1}">${ico("x")}</button>` : ""}</span>`).join("")}` +
         (own ? `<button type="button" class="add" data-addimg="${p.key}" title="Pievienot bildes" aria-label="Pievienot bildes">${ico("plus")}</button>` : "") + `</div>` : "");
   }
+  if (p.view3d && !p.ext) return `<div class="cv"><a class="th img" href="${href}" title="Atvērt redaktorā (3D skats)"><img loading="lazy" src="${esc(p.view3d)}" alt="3D skats"></a></div>`;   // nav vizualizāciju: 3D skats no redaktora
   if (p.ext) return `<div class="cv"><a class="th" href="${href}"${tg} title="Atvērt lapu"><span style="display:grid;place-items:center;gap:6px;color:var(--muted);font-size:12px"><svg class="i" style="width:44px;height:44px" aria-hidden="true"><use href="#i-file"/></svg>Ārēja lapa</span></a></div>`;
   if (p.thumbs.plans || p.thumbs.fasade)
     return `<div class="cv"><a class="th two" href="${href}" title="Atvērt redaktorā"><span>${p.thumbs.plans ? `<img loading="lazy" src="${esc(p.thumbs.plans)}" alt="Plāns">` : ""}</span><span>${p.thumbs.fasade ? `<img loading="lazy" src="${esc(p.thumbs.fasade)}" alt="Fasāde">` : ""}</span></a>${p.thumbOk ? "" : '<span class="wait">atjauno…</span>'}</div>`;
