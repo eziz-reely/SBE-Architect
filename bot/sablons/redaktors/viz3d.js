@@ -808,7 +808,7 @@
           box(par, x, y, 165, h, 290, 630, M.fab2);   // roku balsti
           box(par, x + w - 165, y, 165, h, 290, 630, M.fab2);
           box(par, x + 10, bs ? y + h - 200 : y, w - 20, 200, 290, 810, M.fab2);   // atzveltne
-          const n = Math.max(2, Math.round((w - 330) / 680)), cw = (w - 340) / n;
+          const n = Math.max(1, Math.round((w - 400) / 700)), cw = (w - 340) / n;
           for (let k = 0; k < n; k++) {
             box(par, x + 170 + k * cw + 6, bs ? y + 10 : y + 205, cw - 12, h - 215, 290, 435, M.fab);
             box(par, x + 170 + k * cw + 14, bs ? y + h - 320 : y + 195, cw - 28, 130, 435, 780, M.fab);

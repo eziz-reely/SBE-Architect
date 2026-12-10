@@ -1099,6 +1099,10 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
     ]:
         if a_ in cad: cad = cad.replace(a_, b_, 1)
         else: print('BRĪDINĀJUMS: cad.js neatrasts:', a_[:50])
+    # [MM] dīvāna sēdvietu skaits pēc garuma (~700 mm vienai sēdvietai starp roku balstiem): īss dīvāns 2, garāks 3, ļoti garš 4
+    a_ = 'const n = 3, cw = (w - 400) / n;'
+    assert cad.count(a_) == 1, 'cad.js: dīvāna sēdvietas'
+    cad = cad.replace(a_, 'const n = Math.max(1, Math.round((w - 400) / 700)), cw = (w - 400) / n;', 1)
     cad = _ov_per_edge(cad)
     cad = _mm_extra(cad)
     cad = cad.replace('/*AR*/', ar + '\n' + sheet, 1)
