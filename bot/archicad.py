@@ -90,6 +90,27 @@ def _floor_data(m, pref="", fl=1):
         else:
             a_, b_ = reach(x, y + h / 2, -1, 0), reach(x + w, y + h / 2, 1, 0)
             walls.append({"id": f"{pref}P{k_}", "a": (x - a_, y + h / 2), "b": (x + w + b_, y + h / 2), "t": h, "outer": False})
+    # ---- redaktora izgrieztie starpsienu posmi (wallCuts: [o, ass, no, līdz]) tikai 1. stāvā; atlikums ne garāks par biezumu (mezgla kvadrāts) arī pazūd ----
+    if not pref:
+        for o_, c_, a0, a1 in (m.get('wallCuts') or []):
+            nw = []
+            for w_ in walls:
+                vv = abs(w_['a'][0] - w_['b'][0]) < 1
+                if w_['outer'] or vv != (o_ == 'v') or abs((w_['a'][0] if vv else w_['a'][1]) - c_) > 3:
+                    nw.append(w_)
+                    continue
+                k = 1 if vv else 0
+                s0, s1 = sorted((w_['a'][k], w_['b'][k]))
+                if a1 <= s0 or a0 >= s1:
+                    nw.append(w_)
+                    continue
+                for u0, u1 in ((s0, a0), (a1, s1)):
+                    if u1 - u0 > w_['t'] + 10:
+                        pa, pb = list(w_['a']), list(w_['b'])
+                        pa[k], pb[k] = u0, u1
+                        nw.append({**w_, 'id': w_['id'] + ('a' if u0 == s0 else 'b'), 'a': tuple(pa), 'b': tuple(pb)})
+            walls[:] = nw
+
     # ---- ailas ----
     def host(o, s, p0, p1, outer_only=False):
         """Siena, uz kuras guļ aila: ārsienai pēc ārējās malas (on_edge), starpsienai pēc ass."""

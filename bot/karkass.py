@@ -973,7 +973,7 @@ def generate(m):
                     continue
                 tee_ = any(q['hz'] != a_['hz'] and a_['hi'] - 60 <= q['c'] <= b_['lo'] + 60 and q['lo'] - q['dp'] - 150 <= a_['c'] <= q['hi'] + q['dp'] + 150
                            for q in PR if q is not a_ and q is not b_)
-                if gap_ <= 60 or tee_:
+                if gap_ <= 260 or tee_:   # kā plānā (cad.js): kolineāri gabali ar spraugu līdz 260 mm (izgriezts mezgls) ir viena siena
                     PR[ia] = {**a_, 'hi': max(a_['hi'], b_['hi']), 'walls': a_['walls'] + b_['walls']}
                     del PR[ib]
                     again = True
