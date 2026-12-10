@@ -457,10 +457,13 @@ async function thumbs() {
 const need3d = p => !p.ext && !p.view3dOk && !(p.vizOwn || []).length && !Object.keys(p.vizBot || {}).length;
 async function capture3d(p) {
   const f = document.createElement("iframe"); f.setAttribute("aria-hidden", "true"); f.tabIndex = -1;
-  f.style.cssText = "position:fixed;left:-20000px;top:0;width:1600px;height:1000px;border:0";
-  let done; const ok = new Promise(r => { done = r; }), on = e => { if (e.origin === location.origin && e.data && e.data.mm3d === p.key) done(); };
+  // logā, bet neredzams (ārpus ekrāna pārlūks iframe nezīmē un WebGL bilde paliek tukša)
+  f.style.cssText = "position:fixed;left:0;top:0;width:1600px;height:1000px;border:0;opacity:0;pointer-events:none;z-index:-1";
+  let done; const ok = new Promise(r => { done = r; }), on = e => { if (e.origin === location.origin && e.data && e.data.mm3d === p.key) done(e.data.err || ""); };
   addEventListener("message", on); f.src = "/edit/" + p.key + "?snap3d=1"; document.body.appendChild(f);
-  try { await Promise.race([ok, sleep(90000)]); } finally { removeEventListener("message", on); f.remove(); }
+  let er;
+  try { er = await Promise.race([ok, sleep(90000).then(() => "redaktors neatbildēja 90 s")]); } finally { removeEventListener("message", on); f.remove(); }
+  if (er) { console.warn("3D bildes", p.name, er); toast(`3D bilde neizdevās (${p.name}): ${er}`); }
 }
 async function capture(p, vid) {
   const f = document.createElement("iframe"); f.setAttribute("aria-hidden", "true"); f.tabIndex = -1;

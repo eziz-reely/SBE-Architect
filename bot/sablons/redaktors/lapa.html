@@ -6756,16 +6756,17 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   //      Cilne tikai atver variantu labošanai, galveno maina ar atsevišķu pogu. "Mainīt plānojumu" dod alternatīvas tikai atvērtajam variantam (uz diska nesaglabājas).
   const VK = () => (window.MM_LOCAL || {}).key;
   // 3D skata attēls arhīva kartītei (rāda, ja projektam nav vizualizāciju): nosūta, ja 3D skats ir bijis atvērts; tikai galvenajam modelim
-  window.MM_PUSH3D = async () => {
+  window.MM_PUSH3D = async () => {   // atgriež "" (izdevās) vai iemeslu (arhīvs to parāda)
     try {
-      if (!VK() || curVar || !window.MM_VIZ3D) return;
-      const L = await MM_VIZ3D.snap(["peleks", "sarkans", "koks"]); if (!L) return;   // trīs toņi kā bota vizualizācijām
-      for (const q of L) await fetch("/api/thumb/" + encodeURIComponent(VK()) + "?name=3d_" + q.tone, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: q.blob });
-    } catch (e) { /* kartīte paliek ar plānu */ }
+      if (!VK()) return "nav projekta atslēgas"; if (curVar) return "atvērts variants"; if (!window.MM_VIZ3D) return "nav 3D";
+      const L = await MM_VIZ3D.snap(["peleks", "sarkans", "koks"]); if (!L) return "3D neizdevās uzzīmēt (WebGL)";   // trīs toņi kā bota vizualizācijām
+      for (const q of L) { if (!q.blob) return "tukša bilde"; const r = await fetch("/api/thumb/" + encodeURIComponent(VK()) + "?name=3d_" + q.tone, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: q.blob }); if (!r.ok) return "serveris: " + r.status + " " + (await r.text()).slice(0, 80); }
+      return "";
+    } catch (e) { return String((e && e.message) || e); }   // kartīte paliek ar plānu
   };
   // arhīvs atver redaktoru paslēptā iframe ar ?snap3d=1, ja projektam nav vizualizāciju un 3D bilžu: uzzīmē 3D bildes un paziņo arhīvam
   if (/[?&]snap3d=1/.test(location.search) && window.parent !== window) {
-    const go = () => setTimeout(async () => { try { await window.MM_PUSH3D(); } finally { try { parent.postMessage({ mm3d: VK() }, location.origin); } catch (e) {} } }, 1200);
+    const go = () => setTimeout(async () => { let er = "nezināma kļūda"; try { er = await window.MM_PUSH3D(); } finally { try { parent.postMessage({ mm3d: VK(), err: er || "" }, location.origin); } catch (e) {} } }, 1200);
     if (document.readyState === "complete") go(); else addEventListener("load", go);
   }
   let VARS = [], varBusy = false, curVar = "", MAINM = null, ALTS = [];   // curVar: atvērtā varianta id ("" = galvenais); MAINM: galvenā modelis, kamēr atvērts cits variants
