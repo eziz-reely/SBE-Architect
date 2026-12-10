@@ -5086,7 +5086,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         const man = it.h != null, mid = sp / 2;
         const hL = man ? +it.h : Math.max(0, top(it.u0) - it.z0), hR = man ? hL + L * Math.tan((+it.ang || 0) * rd) : Math.max(0, top(it.u1) - it.z0);
         const hM = !man && J.forma !== "vienslipa" && it.u0 < mid && it.u1 > mid ? Math.max(0, top(mid) - it.z0) : 0;
-        const hMax = Math.max(hL, hR, hM), ang0 = man ? (+it.ang || 0) : Math.atan2(hR - hL, L) / rd;
+        const hMax = Math.max(hL, hR, hM), roofAng = J.forma === "vienslipa" ? Math.atan2(top(it.u1) - top(it.u0), L) / rd : ((J.pitch || 30) * (((it.u0 + it.u1) / 2 > mid && !(it.u0 < mid && it.u1 > mid)) ? -1 : 1)), ang0 = man ? (+it.ang || 0) : roofAng;
         const toMan = w => { if (w.h == null) { w.h = Math.round(hL); w.ang = +ang0.toFixed(1); } };
         const curMax = w => Math.max(+w.h, +w.h + (w.u1 - w.u0) * Math.tan((+w.ang || 0) * rd));
         dimNodes.push(
