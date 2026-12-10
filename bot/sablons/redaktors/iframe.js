@@ -4007,7 +4007,22 @@
     [...new Set(hits.map(e => e.ri))].forEach(ri => { const rm = N.rooms[ri]; if (rm.r.every(q => q.length === 4)) rm.r = mergeBoxes(rm.r.map(q => [q[0], q[1], q[0] + q[2], q[1] + q[3]])).map(b => [b[0], b[1], +(b[2] - b[0]).toFixed(1), +(b[3] - b[1]).toFixed(1)]); });   // apvieno telpas gabalus
     return { N };
   }
+  // starpsiena dzēstas (izgrieztas) sienas vietā: izgriezumu atceļ, siena atgriežas (sprauga nepieder nevienai telpai, tāpēc parastais ceļš tur neder)
+  function uncutSpec(X, vertical, c, a, b) {
+    if (b < a) [a, b] = [b, a];
+    const oc = vertical ? "v" : "h", L = (X.wallCuts || []).filter(q => q[0] === oc && Math.abs(q[1] - c) <= 110 && Math.min(q[3], b) - Math.max(q[2], a) > 100);
+    if (!L.length) return null;
+    const lo = Math.min(...L.map(q => q[2])), hi = Math.max(...L.map(q => q[3]));
+    return { L, a: a <= lo + 300 ? lo : Math.max(a, lo), b: b >= hi - 300 ? hi : Math.min(b, hi) };
+  }
+  function uncutWall(N, vertical, c, a, b) {
+    const sp = uncutSpec(N, vertical, c, a, b); if (!sp) return null;
+    N.wallCuts = (N.wallCuts || []).flatMap(q => { if (!sp.L.includes(q)) return [q]; const o = []; if (sp.a - q[2] > 10) o.push([q[0], q[1], q[2], +sp.a.toFixed(1)]); if (q[3] - sp.b > 10) o.push([q[0], q[1], +sp.b.toFixed(1), q[3]]); return o; });
+    if (!N.wallCuts.length) delete N.wallCuts;
+    return { N };
+  }
   function addPartitionAcross(N, vertical, c, a, b, th) {
+    { const u = uncutWall(N, vertical, c, a, b); if (u) return u; }
     { const t = trimAcross(N, vertical, c, a, b, th); if (t) return t; }
     const pl = acrossPlan(N, vertical, c, a, b, th); if (pl.err) return pl;
     for (const sg of pl.segs) { const r = addPartition(N, vertical, c, sg[0], sg[1], th); if (r.err) return r; }
@@ -4910,7 +4925,7 @@
       if (!place.p0) { snapMark(g, [sx.hit ? sx.v : p[0], sy.hit ? sy.v : p[1]], sx.hit || sy.hit, k); label(g, p[0], p[1] - 2.2 / k, (sx.mid || sy.mid ? "Sienas vidus · " : "") + "Starpsiena: uzklikšķini sākumu (pie sienas)", k); return; }
       const a = place.p0, vertical = Math.abs(p[1] - a[1]) >= Math.abs(p[0] - a[0]), h = PTv() / 2;
       const c = partC(bl.lv, vertical ? "x" : "y", vertical ? a[0] : a[1]).v, v0 = snapAx(bl.lv, vertical ? "y" : "x", vertical ? a[1] : a[0], 300), v1 = snapAx(bl.lv, vertical ? "y" : "x", vertical ? p[1] : p[0], 300);
-      let sp = acrossPlan(M, vertical, c, v0, v1); if (sp.err) { const t = trimAcross(clone(M), vertical, c, v0, v1); if (t && !t.err) sp = { a: Math.min(v0, v1), b: Math.max(v0, v1) }; }
+      let sp = uncutSpec(M, vertical, c, v0, v1) || acrossPlan(M, vertical, c, v0, v1); if (sp.err) { const t = trimAcross(clone(M), vertical, c, v0, v1); if (t && !t.err) sp = { a: Math.min(v0, v1), b: Math.max(v0, v1) }; }
       const A = sp.err ? Math.min(v0, v1) : sp.a, B = sp.err ? Math.max(v0, v1) : sp.b;
       const bb = vertical ? [c - h, A, c + h, B] : [A, c - h, B, c + h];
       rect(g, bb, true, k, 0); label(g, bb[0], bb[1] - 2.2 / k, sp.err ? sp.err : `${Math.round(B - A)} mm`, k); return;
