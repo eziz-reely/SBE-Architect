@@ -1119,6 +1119,10 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
     assert a_ in cad, 'cad.js: nav atrasta apbūves tabula'
     cad = cad.replace(a_, 'FL.forEach((e, i) => { cell(c2 / 2, y + (2 + i) * RH, e.n, { a: "middle" }); cell(WX - 2, y + (2 + i) * RH, m2(e.a), { a: "end" }); ln(0, y + (3 + i) * RH, WX, y + (3 + i) * RH); });\n    cell(c2 - 2, y + (2 + FL.length) * RH, "Kopā:", { a: "end" }); cell(WX - 2, y + (2 + FL.length) * RH, m2(footA(v)), { a: "end" });', 1)
     cad = cad.replace('function cadPlan(', FOOT + 'function cadPlan(', 1)
+    # [MM] izgriezta starpsiena: atlikums, kas nav garāks par sienas biezumu (tikai mezgla kvadrāts), arī pazūd; redaktorā tas nebija atlasāms un palika kā stabiņš
+    a_ = '      const parts = []; if (a > s0 + 1) parts.push([s0, a]); if (b < s1 - 1) parts.push([b, s1]);'
+    assert cad.count(a_) == 1, 'cad.js: wallCuts atlikumi'
+    cad = cad.replace(a_, '      const parts = [[s0, a], [b, s1]].filter(([u0, u1]) => u1 - u0 > 1 && (u1 - u0 > (vv ? wl[2] : wl[3]) + 10 || !cutBoxes.push(vv ? [wl[0], u0, wl[2], u1 - u0, o] : [u0, wl[1], u1 - u0, wl[3], o])));', 1)
     # [MM] plāna ārējās mēru ķēdes: katrai rindai atslēga "puse:veids" (o atveres, w sienas, a asis, t kopējais); izdzēstās (v.dimOff) izlaiž, pārējās salīdzina vienādos attālumos
     old = cad[cad.index('  const side = (open, wall, ax, dir, sgn, base) => {'):cad.index('  side([0, v.W, ...wins(w => w.o === "h" && winSide(v, w) === "north"')]
     new = ('''  const side = (open, wall, ax, dir, sgn, base, sid) => {
