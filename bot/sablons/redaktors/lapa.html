@@ -1447,6 +1447,14 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const OS = (n.projekts || {}).ov_side || {}, ovH = OS[{ north: "south", south: "north", east: "west", west: "east" }[fall]], oH = ovH != null ? +ovH : (+J.ov || 0);
     return { par, dz, fall, lo, hi, run, tn, deg, top: par ? hi : hi + oH * tn + ROOF_T / Math.cos(Math.atan(tn)) };
   }
+  // vienslīpu jumts 3D (tā pati loģika kā cad.js monoFacade): q = attālums no zemās sienas ārmalas, z = jumta apakša (lo + q·tn), wall = sienas augša
+  // parapets: jumta virsma lo + q·tn (klājs 120), teknes siena līdz lo, pārējās trīs līdz hi; null = nav vienslīpa
+  function monoZ(m) {
+    const mo = monoNums(m); if (!mo) return null;
+    const W = +m.W, D = +m.D, f = mo.fall, q = (x, y) => f === "south" ? D - y : f === "north" ? y : f === "east" ? W - x : x, z = (x, y) => mo.lo + q(x, y) * mo.tn;
+    const dir = { south: [0, 1], north: [0, -1], east: [1, 0], west: [-1, 0] }[f];
+    return Object.assign({}, mo, { q, dir, z: mo.par ? (x, y) => z(x, y) - 120 : z, wall: mo.par ? (x, y) => (q(x, y) < 1 ? mo.lo : mo.hi) : z });
+  }
   function roofFix(n) {
     n.jumts = n.jumts || {}; n.ievade = n.ievade || {};
     { const mo = monoNums(n); if (mo) { n.jumts.eave = mo.lo; n.jumts.pitch = Math.round(mo.deg * 10) / 10; const plt = ((n.projekts || {}).pamati || "stabveida") === "platne"; n.ievade.augstums = Math.round(mo.top + (plt ? 0 : FLOOR_T)); n.ievade.augstums_0 = Math.round(mo.top); n.ievade.garums = n.W; n.ievade.platums = n.D; return; } }
@@ -6171,7 +6179,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const glass = (pts, ref, n) => (geo && geo.push({ k: "g", pts, ref, n }), put(`glass(ents, ${L(pts)})`));
     // ārsienas pa plāna kontūru (arī L un T): katra mala ir vertikāla siena līdz jumta apakšai, ar logu un durvju ailām
     const hipDeg = +J.hip || (/^(cetr|četr)/i.test(J.forma || "") ? pitch : 0) || +((TPL.match(/"roof":\s*\{[^}]*?"hip":\s*([\d.]+)/) || [])[1] || 0), tanH = hipDeg ? Math.tan(hipDeg * Math.PI / 180) : 0;
-    const ridgeU = eave + D / 2 * tan, RL = tanH ? null : roofL(m), roofZ = (x, y) => RL ? RL.z(x, y) : eave + Math.min(Math.min(y, D - y) * tan, tanH ? Math.min(x, W - x) * tanH : Infinity), roofAt = y => roofZ(W / 2, y);
+    const MZ = monoZ(m), ridgeU = eave + D / 2 * tan, RL = tanH || MZ ? null : roofL(m), roofZ = (x, y) => MZ ? MZ.z(x, y) : RL ? RL.z(x, y) : eave + Math.min(Math.min(y, D - y) * tan, tanH ? Math.min(x, W - x) * tanH : Infinity), roofAt = y => roofZ(W / 2, y);   // MZ: vienslīpu jumts
     const poly = (m.poly && m.poly.length > 2 ? m.poly : [[0, 0], [W, 0], [W, D], [0, D]]).map(p => [+p[0], +p[1]]);
     const inPoly = (px, py) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) c = !c; } return c; };
     const segD = (px, py, [ax, ay], [bx, by]) => { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)); return Math.hypot(px - ax - u * dx, py - ay - u * dy); };
@@ -6182,11 +6190,11 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const onEdge = (o, s, p0, p1) => edges.find(e => e.o === o && Math.abs(e.st - s) < 45 && p0 >= e.lo - 2 && p1 <= e.hi + 2);
     const exDoors = (m.doors || []).filter(d => onEdge(d.o, d.o === "h" ? d.y : d.x, d.o === "h" ? d.x : d.y, (d.o === "h" ? d.x : d.y) + d.w));
     const gwPts = g => {   // slīpais/piecstūra logs gala sienā, punkti (y, z)
-      const yy = u => (g.side === "west" ? D - u : u), u0 = g.u0, u1 = g.u1, xs = g.side === "west" ? 0 : W, top = u => roofZ(xs, yy(u)) - (g.gap != null ? +g.gap + 150 : 395);
+      const ns = g.side === "north" || g.side === "south", yy = u => u, u0 = g.u0, u1 = g.u1, xs = g.side === "west" ? 0 : W, ys = g.side === "north" ? 0 : D, top = u => (ns ? roofZ(u, ys) : roofZ(xs, yy(u))) - (g.gap != null ? +g.gap + 150 : 395);   // ns: vienslīpa jumta profila siena ziemeļos/dienvidos (punkti (x, z)); gw.u0/u1 ir plāna koordinātes (kā cad.js, karkass.py, mansarda logi), agrāk rietumos bija spoguļots
       if (g.win) return [[u0, g.z0], [u1, g.z0], [u1, g.z1], [u0, g.z1]].map(([u, z]) => [yy(u), z]);
       if (g.h != null) { const hl = +g.h, hr = Math.max(0, hl + (u1 - u0) * Math.tan((+g.ang || 0) * Math.PI / 180)); return [[u0, g.z0], [u1, g.z0], [u1, g.z0 + hr], [u0, g.z0 + hl]].map(([u, z]) => [yy(u), z]); }
       // [MM] malas apgriež tur, kur jumta līnija nokāpj zem loga apakšas (kā 2D), citādi daudzstūris krustojas pats ar sevi un 3D logs izjūk
-      const um = D / 2, lo = Math.min(u0, u1), hi = Math.max(u0, u1), ok = u => top(u) >= g.z0 + 1, mid = Math.max(lo, Math.min(hi, um));
+      const um = MZ ? -1e9 : D / 2, lo = Math.min(u0, u1), hi = Math.max(u0, u1), ok = u => top(u) >= g.z0 + 1, mid = MZ ? (top(lo) >= top(hi) ? lo : hi) : Math.max(lo, Math.min(hi, um));   // vienslīpam augstākais punkts ir loga augstākajā malā
       if (!ok(mid)) return null;
       const cut = (a, b) => { for (let i = 0; i < 40; i++) { const c = (a + b) / 2; if (ok(c)) b = c; else a = c; } return b; };   // a ārpus, b iekšā
       const a0 = ok(lo) ? lo : cut(lo, mid), a1 = ok(hi) ? hi : cut(hi, mid);
@@ -6209,7 +6217,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       }));
       ts.sort((u, v) => v - u);
       const uq = []; ts.forEach(u => { if (!uq.length || uq[uq.length - 1] - u > 1e-5) uq.push(u); });
-      let top = uq.map(u => { const x = ax + (bx - ax) * u, y = ay + (by - ay) * u; return [x, y, roofZ(x, y)]; });
+      const parLo = MZ && MZ.par && MZ.q(ax, ay) < 1 && MZ.q(bx, by) < 1;   // parapets: teknes siena zema, pārējās līdz parapeta augšai
+      let top = uq.map(u => { const x = ax + (bx - ax) * u, y = ay + (by - ay) * u; return [x, y, MZ && MZ.par ? (parLo ? MZ.lo : MZ.hi) : roofZ(x, y)]; });
       top = top.filter((p, i) => {
         if (i === 0 || i === top.length - 1) return true;
         const q = top[i - 1], r = top[i + 1];
@@ -6224,6 +6233,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
           const u = e.o === "h" ? d.x : d.y; const dh = [at(u, 0), at(u + d.w, 0), at(u + d.w, 2100), at(u, 2100)]; holes.push(dh); drs.push({ h: dh, d, i: (m.doors || []).indexOf(d) }); });
         if (e.o === "v" && (Math.abs(ax) < 1 || Math.abs(ax - W) < 1)) (m.gableWins || []).filter(g => g.side === (Math.abs(ax) < 1 ? "west" : "east")).forEach(g => {
           const pp = gwPts(g); if (pp && pp.length > 2 && pp.every(([y]) => y >= e.lo - 1 && y <= e.hi + 1)) { const h = pp.map(([y, z]) => [ax, y, z]); holes.push(h); glz.push({ h, ref: { k: "gwin", i: (m.gableWins || []).indexOf(g) } }); } });
+        if (MZ && e.o === "h" && (Math.abs(ay) < 1 || Math.abs(ay - D) < 1)) (m.gableWins || []).filter(g => g.side === (Math.abs(ay) < 1 ? "north" : "south")).forEach(g => {   // vienslīpam (krīt uz A/R) slīpie logi ziemeļu/dienvidu profila sienā
+          const pp = gwPts(g); if (pp && pp.length > 2 && pp.every(([x]) => x >= e.lo - 1 && x <= e.hi + 1)) { const h = pp.map(([x, z]) => [x, ay, z]); holes.push(h); glz.push({ h, ref: { k: "gwin", i: (m.gableWins || []).indexOf(g) } }); } });
       }
       solid("Ārsiena " + (ei + 1), "M_WALL", [[ax, ay, 0], [bx, by, 0], ...top], holes, T, [e.n[0], e.n[1], 0]);
       glz.forEach(({ h, ref }) => glass(h.map(([x, y, z]) => [x + e.n[0] * T / 2, y + e.n[1] * T / 2, z]), ref, e.n));
@@ -6252,7 +6263,10 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     // jumta pārkare pa malām (projekts.ov_side {north,south,east,west}; nav norādīts = jumts.ov); 0 = siena iet līdz jumtam
     const OS = P.ov_side || {}, od = q => (OS[q] != null && !isNaN(+OS[q])) ? +OS[q] : ov, oN = od("north"), oS = od("south"), oW = od("west"), oE = od("east");
     const zN = eave - oN * tan, zS = eave - oS * tan, zR = eave + D / 2 * tan, rI = tanH ? Math.min((D / 2 + ov) * tan / tanH, W / 2 + ov) : 0;   // četrslīpju: kores saīsinājums no gala
-    if (RL) RL.slopes.forEach(q => solid(q.name, "M_ROOF", q.pts, [], th, q.dir)); else {
+    if (MZ) {   // vienslīpu jumts: viena plakne; pārkare katrā malā (ov_side), parapetam klājs starp parapetiem
+      const o4 = MZ.par ? [MZ.fall === "west" ? 0 : T, MZ.fall === "north" ? 0 : T, MZ.fall === "east" ? 0 : T, MZ.fall === "south" ? 0 : T] : [-oW, -oN, -oE, -oS], [x0, y0, x1, y1] = [o4[0], o4[1], W - o4[2], D - o4[3]];
+      solid(MZ.par ? "Jumta klājs" : "Jumts", "M_ROOF", [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => [x, y, roofZ(x, y)]), [], MZ.par ? 120 : th, [MZ.dir[0] * MZ.tn, MZ.dir[1] * MZ.tn, 1]);
+    } else if (RL) RL.slopes.forEach(q => solid(q.name, "M_ROOF", q.pts, [], th, q.dir)); else {
     solid("Jumts ziemeļi", "M_ROOF", [[-oW, -oN, zN], [W + oE, -oN, zN], [W + oE - rI, D / 2, zR], [-oW + rI, D / 2, zR]], [], th, [0, -1, 2]);
     solid("Jumts dienvidi", "M_ROOF", [[-oW, D + oS, zS], [W + oE, D + oS, zS], [W + oE - rI, D / 2, zR], [-oW + rI, D / 2, zR]], [], th, [0, 1, 2]);
     if (tanH) { solid("Jumts rietumi", "M_ROOF", [[-oW, -oN, zN], [-oW, D + oS, zS], [-oW + rI, D / 2, zR]], [], th, [-1, 0, 2]); solid("Jumts austrumi", "M_ROOF", [[W + oE, -oN, zN], [W + oE, D + oS, zS], [W + oE - rI, D / 2, zR]], [], th, [1, 0, 2]); } }
