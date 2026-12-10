@@ -5054,9 +5054,12 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       g.append(pGrp(...dimNodes), pGrp(...sashNodes));
       if (recGrp) g.append(recGrp);
     } else {
-      const wrapped = it[0] === "_rot", base = wrapped ? it[4] : it, B = n => (wrapped ? S(n)[4] : S(n));
-      const nm0 = base[0], nm = nm0.replace(/[13]$/, ""), vary = VARY.includes(nm) && nm0 !== "Ln"; h.textContent = FURN[nm] || nm; sub.textContent = where + (wrapped ? ` · pagriezts ${it[1]}°` : "");
-      const mv = (n, k, v) => { const f = S(n), d = v - B(n)[k]; B(n)[k] = v; if (wrapped) f[k === 1 ? 2 : 3] += d; };
+      // pagriezta mēbele var būt ietīta vairākkārt (_rot ap _rot): rāda un labo pašu mēbeli, griešanas leņķi saskaita
+      const rotChain = f => { const w = []; while (f && f[0] === "_rot") { w.push(f); f = f[4]; } return [w, f]; };
+      const [wr0, base] = rotChain(it), wrapped = wr0.length > 0, B = n => rotChain(S(n))[1];
+      const rotDeg = ((wr0.reduce((a, q) => a + (+q[1] || 0), 0) % 360) + 360) % 360;
+      const nm0 = base[0], nm = nm0.replace(/[13]$/, ""), vary = VARY.includes(nm) && nm0 !== "Ln"; h.textContent = FURN[nm] || nm; sub.textContent = where + (wrapped && rotDeg ? ` · pagriezts ${rotDeg}°` : "");
+      const mv = (n, k, v) => { const [w, f] = rotChain(S(n)), d = v - f[k]; f[k] = v; w.forEach(q => { q[k === 1 ? 2 : 3] += d; }); };
       if (nm === "Ln") g.append(field("X1", base[1], (n, v) => { B(n)[1] = v; }), field("Y1", base[2], (n, v) => { B(n)[2] = v; }), field("X2", base[3], (n, v) => { B(n)[3] = v; }), field("Y2", base[4], (n, v) => { B(n)[4] = v; }));
       else g.append(field("X, mm", base[1], (n, v) => mv(n, 1, v)), field("Y, mm", base[2], (n, v) => mv(n, 2, v)));
       if (["bed", "sofa", "sofaL", "R", "basin", "wardrobe", "desk", "galds", "kitchen", "mmF"].includes(nm) && typeof base[3] === "number" && typeof base[4] === "number")
