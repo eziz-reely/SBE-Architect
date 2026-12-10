@@ -1321,6 +1321,7 @@
     else if (t === "washer") s = "n";
     else if (t === "armchair") s = "e";
     else if (t === "tv" || t === "kitchen") s = "n";
+    else if (t === "shower") { const o = q[6] && typeof q[6] === "object" ? q[6] : {}, gl = q[4] || []; s = DIRS.includes(o.siena) ? o.siena : (["n", "w", "e", "s"].find(x => !gl.includes(x)) || "n"); }   // duša: puse ar galvu/maisītāju (vai pirmā bez stikla)
     if (!DIRS.includes(s)) return null;
     const deg = ((Math.round(totDeg(f) / 90) % 4) + 4) % 4;
     return DIRS[(DIRS.indexOf(s) + deg) % 4];
