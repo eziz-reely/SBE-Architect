@@ -3,7 +3,8 @@
 // un nosūta izmainīto model.json vecākajai lapai, kura lapu pārbūvē.
 (function () {
   const ED = window.MM_ED, M = ED.model, NS = "http://www.w3.org/2000/svg", ACC = "#d9480f";
-  const post = m => parent.postMessage(Object.assign({ mmEd: 1 }, m), "*");
+  let capEd = null;   // sienu savienošana: vairākus soļus savāc vienā labojumā
+  const post = m => { if (capEd && (m.t === "edit" || m.t === "hint")) { if (m.t === "edit") capEd.push(m); return; } parent.postMessage(Object.assign({ mmEd: 1 }, m), "*"); };
   const clone = o => JSON.parse(JSON.stringify(o));
   const r10 = v => Math.round(v / 10) * 10;
   const T = Math.min(...M.rooms.flatMap(r => r.r.map(q => q[0])));   // ārsienas biezums
@@ -1079,6 +1080,7 @@
       const k = ek(bl), o = overlay(bl.g), X = w.axis === "x", S = X ? M.D : M.W, a = w.ext && !w.poly ? 0 : (w.v0 != null ? w.v0 : T), b = w.ext && !w.poly ? S : (w.v1 != null ? w.v1 : S - T);
       const bb = X ? [w.lo, a, w.hi, b] : [a, w.lo, b, w.hi];
       mk(o, "rect", { x: bb[0], y: bb[1], width: bb[2] - bb[0], height: bb[3] - bb[1], fill: "rgba(217,72,15,.18)", stroke: ACC, "stroke-width": 0.6 / k });
+      if (sel.w2) { const w2 = sel.w2.w, [p0, p1] = wallSpan(w2), b2 = w2.axis === "x" ? [w2.lo, p0, w2.hi, p1] : [p0, w2.lo, p1, w2.hi]; mk(o, "rect", { x: b2[0], y: b2[1], width: b2[2] - b2[0], height: b2[3] - b2[1], fill: "rgba(217,72,15,.18)", stroke: ACC, "stroke-width": 0.6 / k, "stroke-dasharray": `${2 / k} ${1.2 / k}` }); }
       { const far = (X ? sel.at[1] : sel.at[0]) >= (a + b) / 2, e = far ? b : a, c = (w.lo + w.hi) / 2, q = X ? [c, e] : [e, c], r = 2.2 / k;   // kustīgais gals: tas, kuram tuvāk uzklikšķināts
         mk(o, "rect", { x: q[0] - r, y: q[1] - r, width: 2 * r, height: 2 * r, fill: ACC, stroke: "#fff", "stroke-width": 0.4 / k }); }
       label(o, X ? w.hi + 2 / k : (a + b) / 2, X ? (a + b) / 2 : w.lo - 2 / k, `${Math.round(b - a)} mm` + (wBuf ? `   ⌨ ${wBuf}` : ""), k);
@@ -3028,6 +3030,29 @@
     return Math.hypot(q.x - e.clientX, q.y - e.clientY) < 6 ? { bl, w, X, far, e: en } : null;
   }
   function selFar() { const w = sel.w, X = w.axis === "x", S = X ? M.D : M.W, a = w.ext && !w.poly ? 0 : (w.v0 != null ? w.v0 : T), b = w.ext && !w.poly ? S : (w.v1 != null ? w.v1 : S - T); return (X ? sel.at[1] : sel.at[0]) >= (a + b) / 2; }
+  function wallSpan(w) { const X = w.axis === "x", S = X ? M.D : M.W; return [w.ext && !w.poly ? 0 : (w.v0 != null ? w.v0 : T), w.ext && !w.poly ? S : (w.v1 != null ? w.v1 : S - T)]; }
+  function joinExt(P, Q) {   // cik pagarināt sienas P galu līdz sienai Q: T savienojumā līdz tuvākajai Q virsmai, stūrī (L) līdz tālākajai
+    const [a, b] = wallSpan(P), [qa, qb] = wallSpan(Q), cov = qa <= P.lo + 1 && qb >= P.hi - 1, c = (P.lo + P.hi) / 2, X = P.axis === "x";
+    let e, d;
+    if (Q.lo >= b - 1) { e = b; d = (cov ? Q.lo : Q.hi) - b; }
+    else if (Q.hi <= a + 1) { e = a; d = a - (cov ? Q.hi : Q.lo); }
+    else return null;
+    return d > 0.5 ? { at: X ? [c, e] : [e, c], d } : null;
+  }
+  function wallJoin() {   // [MM] Savienot sienas: siena + Shift+klikšķis uz otras, labais klikšķis
+    const A = sel && sel.k === "wall" && sel.w, B = sel && sel.w2 && sel.w2.w; if (!A || !B) return;
+    if (A.axis === B.axis) { post({ t: "hint", text: "Paralēlas sienas savienot nevar. Izvēlies perpendikulāru sienu." }); return; }
+    const ja = joinExt(A, B), jb = joinExt(B, A); if (!ja && !jb) { post({ t: "hint", text: "Sienas jau savienotas." }); return; }
+    const lvn = sel.lv, M0 = clone(M), out = [], setM = m => { Object.keys(M).forEach(k => delete M[k]); Object.assign(M, clone(m)); }, sw = (w, at) => ({ k: "wall", i: w.axis + ":" + Math.round(w.lo), lv: lvn, w, at: at.map(Math.round) });
+    capEd = out;
+    try {
+      if (ja) { sel = sw(A, ja.at); wallExtend(ja.d, "tiesi"); }
+      if (jb) { if (out.length) setM(out[out.length - 1].model); sel = sw(B, jb.at); wallExtend(jb.d, "tiesi"); }
+    } finally { capEd = null; setM(M0); }
+    const ed = out[out.length - 1]; if (!ed) { sel = sw(A, ja ? ja.at : jb.at); drawSel(); post({ t: "hint", text: "Sienas savienot neizdevās." }); return; }
+    sel = ed.sel; post({ t: "edit", model: ed.model, sel, resized: 1 }); post({ t: "hint", text: "Sienas savienotas." });
+  }
+  addEventListener("message", e => { if (e.data && e.data.mmWallJoin) wallJoin(); });
   function wallExtend(d, mode) {
     const w = sel.w, X = w.axis === "x", S = X ? M.D : M.W, a = w.ext && !w.poly ? 0 : (w.v0 != null ? w.v0 : T), b = w.ext && !w.poly ? S : (w.v1 != null ? w.v1 : S - T);
     const far = (X ? sel.at[1] : sel.at[0]) >= (a + b) / 2, end = far ? b : a, th = +(w.hi - w.lo).toFixed(1), o = X ? "v" : "h", s = X ? 1 : 0, q = X ? 3 : 2;   // s: sākuma, q: garuma vieta masīvā
@@ -3499,7 +3524,7 @@
       }, 600);
     }
   });
-  addEventListener("pointerup", () => {
+  addEventListener("pointerup", e => {
     if (zdrag) { zoneUp(); return; }
     if (!drag) return;
     if (drag.secd) { const d = drag; drag = null; document.body.style.cursor = ""; document.querySelectorAll("g.mm-ov .gh").forEach(x => x.remove()); if (d.moved && d.at != null) post({ t: "secMove", i: d.i, at: d.at }); else if (!d.moved) secPick(d); return; }
@@ -3622,6 +3647,12 @@
     }
     if (!d.moved && d.h && d.h.wall) {   // klikšķis uz sienas (bez vilkšanas): siena kļūst izvēlēta; tad var ierakstīt mm (piem. -1000 un Enter)
       const w = d.h.it.w; wBuf = "";
+      if (e && e.shiftKey && sel && sel.k === "wall" && sel.lv === d.h.it.lv && !(sel.w.axis === w.axis && Math.abs(sel.w.lo - w.lo) < 1 && sel.w.free == w.free)) {   // Shift+klikšķis: otrā siena savienošanai (labais klikšķis -> Savienot sienas)
+        sel = Object.assign({}, sel, { w2: { w: { axis: w.axis, lo: w.lo, hi: w.hi, ext: !!w.ext, poly: !!w.poly, v0: w.v0, v1: w.v1, free: w.free } } });
+        drawSel(); post({ t: "sel", sel });
+        post({ t: "hint", text: sel.w.axis === w.axis ? "Abas sienas ir paralēlas: savienot var tikai perpendikulāras sienas." : "Izvēlētas 2 sienas. Labais klikšķis: Savienot sienas." });
+        return;
+      }
       sel = { k: "wall", i: w.axis + ":" + Math.round(w.lo), lv: d.h.it.lv, w: { axis: w.axis, lo: w.lo, hi: w.hi, ext: !!w.ext, poly: !!w.poly, v0: w.v0, v1: w.v1, free: w.free }, at: [Math.round(d.h.p[0]), Math.round(d.h.p[1])] };
       if (d.h.it.lv === "main") { const fc = wallFace(sel.w, sel.at); if (fc) sel.face = fc; }
       drawSel(); post({ t: "sel", sel });
