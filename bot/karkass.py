@@ -1003,7 +1003,12 @@ def generate(m):
             q = min(cand, key=lambda r: abs(cur - r['c']))
             same = [r for r in PR if r['hz'] == q['hz'] and abs(r['c'] - q['c']) < 5]
             lo2, hi2 = min(r['lo'] for r in same), max(r['hi'] for r in same)
-            tee = lo2 < me['c'] - q['dp'] / 2 - 60 and hi2 > me['c'] + q['dp'] / 2 + 60       # sieta turpinās abās pusēs
+            X_, tol_ = q['dp'] / 2 + 60, me['dp'] + 200
+            # siena turpinās abās pusēs: viens gabals iet garām vai divi gabali beidzas tieši pie šīs sienas (T mezgls to sadalījis);
+            # kolineārs gabals tālāk ar atstarpi (piem. aiz atvērtas ejas) nav turpinājums, tur ir L stūris ar kasti
+            tee = (any(r['lo'] < me['c'] - X_ and r['hi'] > me['c'] + X_ for r in same)
+                   or (any(r['lo'] < me['c'] - X_ and r['hi'] >= me['c'] - tol_ for r in same) and any(r['hi'] > me['c'] + X_ and r['lo'] <= me['c'] + tol_ for r in same)))
+
             coll = any(i != j and r['hz'] == me['hz'] and abs(r['c'] - me['c']) < 5 and abs((r['lo'] if end else r['hi']) - cur) < 300 for i, r in enumerate(PR))
             near = q['c'] - sg * q['dp'] / 2        # skaldne, kas pavērsta pret sienas ķermeni
             far = q['c'] + sg * q['dp'] / 2
