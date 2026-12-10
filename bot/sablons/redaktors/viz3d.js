@@ -265,7 +265,8 @@
         if ((g.k !== "g" && g.k !== "d") || !g.n) return;
         const o = [-g.n[0], -g.n[1]], o3 = new THREE.Vector3(o[0], 0, o[1]), face = g.pts.map(p => T3([p[0] + o[0] * T / 2, p[1] + o[1] * T / 2, p[2]]));
         const w = g.k === "g" ? (g.ref.k === "win" ? (m.windows || [])[g.ref.i] : (m.gableWins || [])[g.ref.i]) : (m.doors || [])[g.ref.i], cas = w && w.casing != null ? +w.casing : ((window.AR && window.AR.win && window.AR.win.casing) ?? 100);
-        if (cas > 0 && !(g.k === "d" && w && w.stils === "bezramis")) casingBoards(face, o3, casM, grp, !(w && w.casingAll), cas);   // bezrāmja durvīm aplodu nav
+        const oFrameM = (g.k === "d" && w && w.col) ? mat(w.col) : frameM, oCasM = (g.k === "d" && w && w.cascol) ? mat(w.cascol) : casM;
+        if (cas > 0 && !(g.k === "d" && w && w.stils === "bezramis")) casingBoards(face, o3, oCasM, grp, !(w && w.casingAll), cas);   // bezrāmja durvīm aplodu nav
         const z0 = Math.min(...g.pts.map(p => p[2])), z1 = Math.max(...g.pts.map(p => p[2])), bot = g.pts.filter(p => p[2] <= z0 + 1);
         if (bot.length >= 2) {
           const a = bot[0], b = bot[bot.length - 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2, at = (f, off, z) => [a[0] + (b[0] - a[0]) * f + o[0] * off, a[1] + (b[1] - a[1]) * f + o[1] * off, z];
@@ -283,7 +284,7 @@
             }
           } else {
             const sdD = sideOf(g.pts, W, D), hl = (g.hinge !== "e") !== (sdD === "north" || sdD === "east");   // viris kā 2D: eņģes kreisajā pusē (skatoties no ārpuses)
-            { const facD = (P.logu_odere === "fasade") && X.wallTex; doorDetail(face, o3, hl, grp, frameM, steel, mat("#5f808f", { transparent: true, opacity: .7 }), facD ? X.wallTex(sdD || "south") : casM, facD, w && w.stils); }
+            { const facD = (P.logu_odere === "fasade") && X.wallTex; doorDetail(face, o3, hl, grp, oFrameM, steel, mat("#5f808f", { transparent: true, opacity: .7 }), facD ? X.wallTex(sdD || "south") : oCasM, facD, w && w.stils); }
             grp.add(obox([cx + o[0] * (T / 2 + 20), cy + o[1] * (T / 2 + 20), -10], t, L + 40, 120, 20, steel));   // slieksnis
           }
         }

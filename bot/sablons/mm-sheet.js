@@ -240,6 +240,18 @@ function mmMatTones(L, PR) {   // [MM] redaktora spaiņa toņi: katrai atseviš�
   { const sn = new Set(); (PR.wallPad || []).forEach(q => [[q.inHex, q.inRal, en ? "Wall segment, interior face" : "Sienas posms, iekšpuse"], [q.endHex, q.endRal, en ? "Wall segment, end face" : "Sienas posma gals"]].forEach(([hx, rl, nm]) => { if (!hx || sn.has(nm + hx)) return; sn.add(nm + hx); out.push([hx, nm, mmRalTxt(hx, rl)]); })); }   // sabiezinātā sienas posma toņi
   if (PR.parkare_hex) out.push([PR.parkare_hex, en ? "Roof overhang" : "Jumta pārkare", mmRalTxt(PR.parkare_hex, PR.parkare_ral)]);
   ["south", "north", "east", "west"].forEach(sd => { const q = (PR.parkare_side || {})[sd]; if (q) out.push([q, en ? `Roof overhang, ${SN[sd]} side` : `Jumta pārkare, ${SN[sd]} puse`, ((PR.parkare_side_ral || {})[sd]) || mmRalTxt(q)]); });
+  { const v0 = typeof V !== "undefined" && Array.isArray(V) ? (V.find(x => x.id === "A" && x.rev === 100) || V[0]) : null;
+    const lgHex = (PR.logi_hex || "#383E42").toLowerCase(), lgCode = (PR.logi || "RAL 7016").toUpperCase(), dSeen = new Set();
+    ((v0 && v0.doors) || []).forEach(d => {
+      if (!d || !d.col) return;
+      if (typeof mmOutDoor === "function" && !mmOutDoor(v0, d)) return;
+      const hx = String(d.col).toLowerCase(), cd = mmRalTxt(d.col, d.colral);
+      if (hx === lgHex && cd.toUpperCase() === lgCode) return;
+      const key = hx + "|" + cd.toUpperCase();
+      if (dSeen.has(key)) return;
+      dSeen.add(key);
+      out.push([d.col, en ? "Exterior door" : "Ārdurvis", cd]);
+    }); }
   return out;
 }
 // fasādes dēļu virziens (projekts.apdare_orient = "h"): koka apdares rindas teksts "horizontāls"

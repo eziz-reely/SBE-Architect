@@ -2928,7 +2928,7 @@
     } else {
       const skip = PK_SKIP[k], lk = k === "win" ? "len" : "w", ak = tt.o === "h" ? "x" : "y", lim = tt.o === "h" ? N.W : N.D;
       const oldMid = (tt[ak] || 0) + (tt[lk] || 0) / 2;
-      Object.keys(tt).forEach(f => { if (!skip.includes(f) && src[f] === undefined && ["casing", "casingAll", "kind", "tilt", "sill", "head", "h", "stils", "sprosi", "sprosiV", "color", "noLeaf", "parts"].includes(f)) delete tt[f]; });
+      Object.keys(tt).forEach(f => { if (!skip.includes(f) && src[f] === undefined && ["casing", "casingAll", "kind", "tilt", "sill", "head", "h", "stils", "sprosi", "sprosiV", "color", "col", "colral", "cascol", "casral", "noLeaf", "parts"].includes(f)) delete tt[f]; });
       Object.keys(src).forEach(f => { if (!skip.includes(f)) tt[f] = clone(src[f]); });
       if (tt[lk] > 0) tt[ak] = +Math.max(T, Math.min(lim - T - tt[lk], oldMid - tt[lk] / 2)).toFixed(1);
       if (k === "win" && src.parts && src.parts.length) { const tot = src.parts.reduce((a, p) => a + p.len, 0) || 1; tt.parts = src.parts.map(p => Object.assign(clone(p), { len: Math.round(p.len / tot * tt.len) })); const df = tt.len - tt.parts.reduce((a, p) => a + p.len, 0); tt.parts[tt.parts.length - 1].len += df; }
@@ -5254,7 +5254,7 @@
     const WS = wSeg && ((P.fasade_wall || {})[t.side] || []).find(q => Math.abs(q.u0 - wSeg.u0) < 2 && Math.abs(q.u1 - wSeg.u1) < 2);
     const FS = WS || (P.fasade_side || {})[t.side], SN = { north: "ziemeļu", south: "dienvidu", east: "austrumu", west: "rietumu" };
     if (e.altKey) {   // paņem materiālu
-      const o = t.k === "post" ? M.posts[t.i] : t.k === "ter" ? M.terraces[t.i] : t.k === "porch" ? M.porch : t.k === "frame" ? (t.wk === "win" && lv(t.lv, M).windows && lv(t.lv, M).windows[t.wi] && lv(t.lv, M).windows[t.wi][t.cas ? "cascol" : "col"] ? { col: lv(t.lv, M).windows[t.wi][t.cas ? "cascol" : "col"], ral: lv(t.lv, M).windows[t.wi][t.cas ? "casral" : "colral"] } : { col: P.logu_hex, ral: /^RAL/.test(P.logu_tonis || "") ? P.logu_tonis : null })
+      const o = t.k === "post" ? M.posts[t.i] : t.k === "ter" ? M.terraces[t.i] : t.k === "porch" ? M.porch : t.k === "frame" ? (((t.wk === "win" ? (lv(t.lv, M).windows || [])[t.wi] : t.wk === "door" ? (lv(t.lv, M).doors || [])[t.wi] : null) || {})[t.cas ? "cascol" : "col"] ? (() => { const q = (t.wk === "win" ? lv(t.lv, M).windows : lv(t.lv, M).doors)[t.wi]; return { col: q[t.cas ? "cascol" : "col"], ral: q[t.cas ? "casral" : "colral"] }; })() : { col: P.logu_hex, ral: /^(RAL|NCS)\b/.test(P.logu_tonis || "") ? P.logu_tonis : null })
         : t.k === "fb" ? (((P.fascia_side || {})[t.side]) ? { col: P.fascia_side[t.side], ral: (P.fascia_side_ral || {})[t.side] } : P.fascia_hex ? { col: P.fascia_hex, ral: P.fascia_ral } : (((P.parkare_side || {})[t.side]) ? { col: P.parkare_side[t.side], ral: (P.parkare_side_ral || {})[t.side] } : { col: P.parkare_hex, ral: P.parkare_ral })) : t.k === "ov" ? (((P.parkare_side || {})[t.side]) ? { col: P.parkare_side[t.side], ral: (P.parkare_side_ral || {})[t.side] } : { col: P.parkare_hex, ral: P.parkare_ral }) : FS ? { col: FS.hex, ral: FS.ral } : { col: P.fasade_hex, ral: P.fasade_ral };
       if ((t.k === "fas" || t.k === "ov" || t.k === "fb") && !o.col) { post({ t: "hint", text: (t.k === "fb" ? "Fascijas dēlim" : t.k === "ov" ? "Pārkarei" : "Fasādei") + " nav izvēlēta krāsa, nav ko paņemt." }); return true; }
       place.mat = { col: o.col || null, ral: o.ral || null, tex: o.tex || null, texW: o.texW || 1000, texRot: o.texRot || 0 };
@@ -5264,10 +5264,10 @@
     if (t.k === "frame") {
       if (!m.col) { post({ t: "hint", text: "Logu un durvju rāmjiem der tikai krāsa (RAL vai brīva)." }); return true; }
       N.projekts = N.projekts || {};
-      if (t.wk === "win" && !e.shiftKey && lv(t.lv, N).windows && lv(t.lv, N).windows[t.wi]) {   // viens logs: rāmis vai aplodas; Shift = visi logi
-        const w = lv(t.lv, N).windows[t.wi], kc = t.cas ? "cascol" : "col", kr = t.cas ? "casral" : "colral"; w[kc] = m.col; if (m.ral) w[kr] = m.ral; else delete w[kr];
-        post({ t: "hint", text: (t.cas ? "Nokrāsotas tikai šī loga aplodas." : "Nokrāsots tikai šis loga rāmis.") + " Shift+klikšķis krāso visus logus un durvis." });
-      } else { N.projekts.logu_hex = m.col; N.projekts.logu_tonis = m.ral || "Cita krāsa"; if (e.shiftKey) (N.windows || []).forEach(w => { ["col", "colral", "cascol", "casral"].forEach(k => delete w[k]); }); }
+      if ((t.wk === "win" || t.wk === "door") && !e.shiftKey && lv(t.lv, N)[t.wk === "win" ? "windows" : "doors"] && lv(t.lv, N)[t.wk === "win" ? "windows" : "doors"][t.wi]) {   // viens logs vai ārdurvis: vērtne/rāmis vai aplodas; Shift = visi
+        const w = lv(t.lv, N)[t.wk === "win" ? "windows" : "doors"][t.wi], kc = t.cas ? "cascol" : "col", kr = t.cas ? "casral" : "colral"; w[kc] = m.col; if (m.ral) w[kr] = m.ral; else delete w[kr];
+        post({ t: "hint", text: (t.wk === "door" ? (t.cas ? "Nokrāsotas šo ārdurvju aplodas." : "Nokrāsotas šīs ārdurvis.") : (t.cas ? "Nokrāsotas tikai šī loga aplodas." : "Nokrāsots tikai šis loga rāmis.")) + " Shift+klikšķis krāso visus logus un durvis." });
+      } else { N.projekts.logu_hex = m.col; N.projekts.logu_tonis = m.ral || "Cita krāsa"; if (e.shiftKey) { (N.windows || []).forEach(w => { ["col", "colral", "cascol", "casral"].forEach(k => delete w[k]); }); (N.doors || []).forEach(d => { ["col", "colral", "cascol", "casral"].forEach(k => delete d[k]); }); } }
     } else if (t.k === "fas" && e.shiftKey) {   // Shift+klikšķis: visa māja vienā tonī (atsevišķo sienu toņi tiek noņemti)
       if (!m.col) { post({ t: "hint", text: "Fasādei der tikai krāsa (RAL vai brīva), ne tekstūra." }); return true; }
       N.projekts = N.projekts || {}; N.projekts.fasade_hex = m.col; if (m.ral) N.projekts.fasade_ral = m.ral; else delete N.projekts.fasade_ral; delete N.projekts.fasade_side; delete N.projekts.fasade_wall;
