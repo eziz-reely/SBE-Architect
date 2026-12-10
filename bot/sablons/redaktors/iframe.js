@@ -1657,6 +1657,32 @@
       return (!joinX && q[2] < MINR && o[2] >= MINR) || (!joinY && q[3] < MINR && o[3] >= MINR);
     })));
   }
+  // sienas posma pārbīde: telpas taisnstūri pie sienas, kas iziet ārpus posma, sadalās posma galos (citādi visa telpa mainītos un pārbīde tiktu aizliegta)
+  function splitAtSpan(N, w, span) {
+    const X = w.axis === "x", A = X ? 0 : 1, B = X ? 1 : 0, S = X ? 2 : 3, Lq = X ? 3 : 2, out = [];
+    [N, N.loft].forEach(L => ((L && L.rooms) || []).forEach(rm => {
+      const nr = []; let hit = false;
+      rm.r.forEach(q => {
+        if (!q) { nr.push(q); return; }
+        const e0 = q[A], e1 = q[A] + q[S], p0 = q[B], p1 = q[B] + q[Lq];
+        const atWall = Math.abs(e1 - w.lo) < 1 || Math.abs(e0 - w.hi) < 1;
+        if (!atWall || p1 <= span.v0 + 1 || p0 >= span.v1 - 1 || (p0 >= span.v0 - 1 && p1 <= span.v1 + 1)) { nr.push(q); return; }
+        [[p0, Math.max(p0, span.v0)], [Math.max(p0, span.v0), Math.min(p1, span.v1)], [Math.min(p1, span.v1), p1]].forEach(([u0, u1]) => {
+          if (u1 - u0 < 1) return; const c = q.slice(); c[B] = +u0.toFixed(1); c[Lq] = +(u1 - u0).toFixed(1); nr.push(c);
+        });
+        hit = true;
+      });
+      if (hit) { rm.r = nr; out.push(rm); }
+    }));
+    return out;
+  }
+  function mergeRects(rooms) {   // daļas atkal vienā taisnstūrī, ja tās sakrīt (siena atgriezta vietā)
+    rooms.forEach(rm => { let ch = true;
+      while (ch) { ch = false;
+        for (let i = 0; i < rm.r.length && !ch; i++) for (let j = 0; j < rm.r.length && !ch; j++) { if (i === j) continue; const a = rm.r[i], b = rm.r[j];
+          if (Math.abs(a[0] - b[0]) < .5 && Math.abs(a[2] - b[2]) < .5 && Math.abs(a[1] + a[3] - b[1]) < .5) { a[3] = +(a[3] + b[3]).toFixed(1); rm.r.splice(j, 1); ch = true; }
+          else if (Math.abs(a[1] - b[1]) < .5 && Math.abs(a[3] - b[3]) < .5 && Math.abs(a[0] + a[2] - b[0]) < .5) { a[2] = +(a[2] + b[2]).toFixed(1); rm.r.splice(j, 1); ch = true; } } } });
+  }
   function moveWall(w, d) {
     d = +(+d).toFixed(1); if (!d) return null;
     if (w.free != null) { const N = clone(M), f = N.freeWalls && N.freeWalls[w.free]; if (!f) return null; f[w.axis === "x" ? 0 : 1] = +(f[w.axis === "x" ? 0 : 1] + d).toFixed(1); return N; }   // brīva siena: pārbīda tikai pati
@@ -1664,7 +1690,9 @@
     const N = clone(M), X = w.axis === "x", inW = v => v >= w.lo - 1 && v <= w.hi + 1, origin = w.lo <= 0;
     const f = origin ? (v => (inW(v) ? v : v - d)) : (v => (inW(v) ? v + d : v));
     const span = !w.ext && w.v0 != null && w.v1 != null ? { v0: w.v0, v1: w.v1 } : null;
+    const cut = span ? splitAtSpan(N, w, span) : [];   // sienas posms: kaimiņtelpa, kas iet garām posmam, kļūst L formas (tikai posma daļa seko sienai)
     mapModel(N, w.axis, f, span);
+    if (cut.length) mergeRects(cut);
     const key = X ? "W" : "D", old = N[key];
     N[key] = +(origin ? old - d : (w.hi >= old - 1 ? old + d : old)).toFixed(1);
     if (w.ext) {   // ārsiena: mājas kontūra (poly), lievenis, terases un brīvie stabi seko sienai (agrāk kontūra tika atmesta un ārtelpas palika vietā)
@@ -3117,7 +3145,9 @@
     const lo = w.lo, hi = w.hi, c = (lo + hi) / 2, nl = +(c - t / 2).toFixed(1), nh = +(c + t / 2).toFixed(1); if (Math.abs((hi - lo) - t) < 1) return;
     const N = clone(M), f = v => v <= lo - 1 || v >= hi + 1 ? v : v < lo + 1 ? nl : v > hi - 1 ? nh : nl + (v - lo) / (hi - lo) * (nh - nl);
     const span = !w.ext && w.v0 != null && w.v1 != null ? { v0: w.v0, v1: w.v1 } : null;
+    const cut = span ? splitAtSpan(N, w, span) : [];   // sienas posms: kaimiņtelpa, kas iet garām posmam, kļūst L formas (tikai posma daļa seko sienai)
     mapModel(N, w.axis, f, span);
+    if (cut.length) mergeRects(cut);
     [N, N.loft].forEach(L => L && (L.doors || []).forEach(d => { const k = w.axis === "x" ? "x" : "y"; if (d.o === (w.axis === "x" ? "v" : "h") && Math.abs(d[k] - nl) < 1) d.th = t; }));
     const bad = roomsTooNarrow(N, M);
     if (bad) { post({ t: "hint", text: "Tā nevar: kāda telpa kļūtu šaurāka par 600 mm." }); return; }
