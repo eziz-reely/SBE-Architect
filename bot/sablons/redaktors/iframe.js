@@ -2659,6 +2659,8 @@
     if (place && place.t === "post") return postClick(e);
     if (place && place.t === "terrace") return terClick(e);
     if (place && place.t === "rail") return railClick(e);
+    if (e.altKey && e.button === 0 && (!place || place.t === "d2" || place.t === "d2paint") && (M.draw2d || []).length && d2AltClick(e)) return true;
+    if (place && place.t === "d2paint") return d2PaintClick(e);
     if (place && place.t === "d2") return d2Click(e);
     if (place) {
       const r = placeAt(e.clientX, e.clientY);
@@ -3282,6 +3284,7 @@
     if (place && place.t === "post") { postPreview(e.clientX, e.clientY); return; }
     if (place && place.t === "rail") { railPreview(e.clientX, e.clientY, e.shiftKey); return; }
     if (place && place.t === "d2") { document.body.style.cursor = "crosshair"; d2Preview(e.clientX, e.clientY, e.shiftKey); return; }
+    if (place && place.t === "d2paint") { document.body.style.cursor = "copy"; const h = hit(e.clientX, e.clientY); hover(h && h.it.k === "d2" ? h : null); return; }
     if (place && place.t === "terrace") { place.alt = e.altKey; place.lx = e.clientX; place.ly = e.clientY; terPreview(e.clientX, e.clientY, e.shiftKey); return; }
     if (place && place.t === "apbuve") { apbPreview(e.clientX, e.clientY); return; }
     if (place && place.t === "axis") { axPreview(e.clientX, e.clientY); return; }
@@ -3723,6 +3726,7 @@
     if (place && place.t === "terrace" && e.key === "Enter") { e.preventDefault(); terFinish(); return; }
     if (place && place.t === "rail" && e.key === "Enter") { e.preventDefault(); railFinish(); return; }
     if (place && place.t === "d2" && !e.ctrlKey && !e.metaKey && d2Key(e)) { e.preventDefault(); return; }
+    if (place && place.t === "d2paint" && e.key === "Escape") { place = null; d2Mode(false); document.body.style.cursor = ""; hover(null); post({ t: "hint", text: "" }); return; }
     if (place && place.t === "rail" && e.key === "Backspace") { e.preventDefault(); (place.pts || []).pop(); return; }
     if (place && place.t === "terrace" && e.key === "Backspace") { e.preventDefault(); (place.pts || []).pop(); return; }
     if ((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z")) { e.preventDefault(); post({ t: e.shiftKey ? "redo" : "undo" }); return; }
@@ -3894,8 +3898,10 @@
     if (!m || !("mmPlace" in m)) return;
     document.querySelectorAll(".fdc").forEach(x => x.remove());
     document.querySelectorAll("g.mm-ov .gh").forEach(x => x.remove());   // iepriekšējā rīka priekšskatījums
-    place = m.mmPlace; document.body.style.cursor = place ? "crosshair" : ""; drawGuides();
+    place = m.mmPlace; d2Mode(false); document.body.style.cursor = place ? "crosshair" : ""; drawGuides();
   });
+  addEventListener("message", e => { if (e.data && e.data.mmD2Off && place && place.t === "d2paint") { place = null; d2Mode(false); document.body.style.cursor = ""; hover(null); post({ t: "hint", text: "" }); } });
+  try { if (sessionStorage.getItem("mmD2Paint") && !place) place = { t: "d2paint" }; } catch (_) {}   // stila uzlikšana turpinās arī pēc lapas pārlādes
   const sideOfWall = w => (w.axis === "x" ? (w.lo <= 0 ? "west" : "east") : (w.lo <= 0 ? "north" : "south"));
   function newWin(N, side, a, z) {   // ordinary window in an outer wall, centred on a
     const len = 1000, sp = side === "east" || side === "west" ? N.D : N.W, at = Math.max(T, Math.min(sp - T - len, r10(a - len / 2)));
@@ -4910,8 +4916,11 @@
     const cand = (bl.lv === "main" ? refPoints(-1) : []).concat(Object.values(fb).flatMap(b => [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]), (M.draw2d || []).filter(d => (d.lv || "main") === bl.lv).flatMap(d => d.t === "circle" ? [d.c] : d2Pts(d)), pts);
     let bq = null, bd = thr; cand.forEach(q => { const e = Math.hypot(q[0] - p[0], q[1] - p[1]); if (e < bd) { bd = e; bq = q; } });
     if (bq && !(shift && last)) return { q: [+(+bq[0]).toFixed(1), +(+bq[1]).toFixed(1)], hit: true };
-    const x = shift && last && p[0] === last[0] ? p[0] : snapAx(bl.lv, "x", p[0], 120), y = shift && last && p[1] === last[1] ? p[1] : snapAx(bl.lv, "y", p[1], 120);
-    return { q: [r10(x), r10(y)], hit: false };
+    // punkta sekošana (kā SketchUp): punkti, kuriem pieskāries kursors, dod palīglīniju pa X un Y; pa to pielīp arī pie sienām
+    let gx = null, gy = null, bx = thr, by = thr;
+    (place && place.trk || []).forEach(t => { if (!(shift && last && p[0] === last[0]) && Math.abs(p[0] - t[0]) < bx) { bx = Math.abs(p[0] - t[0]); gx = t; } if (!(shift && last && p[1] === last[1]) && Math.abs(p[1] - t[1]) < by) { by = Math.abs(p[1] - t[1]); gy = t; } });
+    const x = gx ? gx[0] : shift && last && p[0] === last[0] ? p[0] : snapI(bl.lv, "x", p[0], 120).v, y = gy ? gy[1] : shift && last && p[1] === last[1] ? p[1] : snapI(bl.lv, "y", p[1], 120).v;   // sienas virsma precīzi, citādi 10 mm solis
+    return { q: [+(+x).toFixed(1), +(+y).toFixed(1)], hit: !!(gx && gy), gx, gy };
   }
   function d2Block(cx, cy) { return blocks().find(b => { if (b.type !== "plan" || (place && place.lv && b.lv !== place.lv)) return false; const r = b.g.getBoundingClientRect(); return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom; }) || null; }
   function d2Typed(a, q, v) { const L = Math.hypot(q[0] - a[0], q[1] - a[1]) || 1; return [+(a[0] + (q[0] - a[0]) / L * v).toFixed(1), +(a[1] + (q[1] - a[1]) / L * v).toFixed(1)]; }
@@ -4921,7 +4930,11 @@
     const bl = d2Block(cx, cy); if (!bl) return;
     const p = toLocal(bl.g, cx, cy), o = overlay(bl.g); document.querySelectorAll("g.mm-ov .gh").forEach(e => e.remove());
     const k = ek(bl), g = mk(o, "g", { class: "gh" }), pts = place.pts || [], sn = d2Pt(bl, p, pts, shift), last = pts[pts.length - 1];
-    let q = sn.q; if (place.buf && last && place.s !== "circle") q = d2Typed(last, q, +place.buf);
+    if (sn.hit && !sn.gx) { place.trk = (place.trk || []).filter(t => Math.hypot(t[0] - sn.q[0], t[1] - sn.q[1]) > 1).concat([sn.q]).slice(-3); }   // pieskartais punkts kļūst par sekošanas punktu
+    let q = sn.q;
+    { const gl = { stroke: ACC, "stroke-width": 0.5 / k, "stroke-dasharray": `${1.6 / k} ${1.1 / k}` };
+      if (sn.gx) { mk(g, "line", Object.assign({ x1: sn.gx[0], y1: sn.gx[1], x2: q[0], y2: q[1] }, gl)); mk(g, "circle", { cx: sn.gx[0], cy: sn.gx[1], r: 1 / k, fill: "none", stroke: ACC, "stroke-width": 0.4 / k }); }
+      if (sn.gy) { mk(g, "line", Object.assign({ x1: sn.gy[0], y1: sn.gy[1], x2: q[0], y2: q[1] }, gl)); mk(g, "circle", { cx: sn.gy[0], cy: sn.gy[1], r: 1 / k, fill: "none", stroke: ACC, "stroke-width": 0.4 / k }); } } if (place.buf && last && place.s !== "circle") q = d2Typed(last, q, +place.buf);
     place.cur = q; place.lx = cx; place.ly = cy;
     const st = { fill: place.s === "line" ? "none" : "rgba(34,102,216,.10)", stroke: ACC, "stroke-width": 1.2 / k, "stroke-dasharray": `${2.4 / k} ${1.6 / k}` };
     if (place.s === "circle" && last) { const r = place.buf ? +place.buf / 2 : Math.hypot(q[0] - last[0], q[1] - last[1]); mk(g, "circle", Object.assign({ cx: last[0], cy: last[1], r }, st)); label(g, last[0] + r + 3 / k, last[1], "Ø " + Math.round(2 * r) + " mm", k); }
@@ -4941,7 +4954,7 @@
     d2Hint(); return true;
   }
   function d2Finish(typed) {
-    const P = place, pts = (P.pts || []).slice(), lvl = P.lv || "main", sty = Object.assign({ lw: 1, ls: "s" }, P.sty || {});
+    const P = place, pts = (P.pts || []).slice(), lvl = P.lv || "main", sty = Object.assign({ lw: 1, ls: "s" }, P.sty || d2Sty || {});
     let d = null;
     if (P.s === "circle" && pts.length >= 1) { const r = typed ? typed / 2 : pts[1] ? Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]) : 0; if (r >= 10) d = Object.assign({ lv: lvl, t: "circle", c: pts[0], r: +r.toFixed(1) }, sty); }
     else if (P.s === "rect" && pts.length === 2 && Math.abs(pts[1][0] - pts[0][0]) > 10 && Math.abs(pts[1][1] - pts[0][1]) > 10) d = Object.assign({ lv: lvl, t: "rect", pts }, sty);
@@ -4951,6 +4964,23 @@
     const N = clone(M); N.draw2d = (N.draw2d || []).concat([d]);
     place = null; document.body.style.cursor = ""; document.querySelectorAll("g.mm-ov .gh").forEach(q => q.remove());
     post({ t: "edit", model: N, sel: { k: "d2", i: N.draw2d.length - 1, lv: lvl }, placed: true }); post({ t: "hint", text: "" });
+  }
+  // stila kopēšana: Alt+klikšķis uz 2D zīmējuma paņem tā līniju un šrafējumu; tad klikšķi uz citiem 2D uzliek to (Esc beidz); jaunie zīmējumi arī ar šo stilu
+  const D2K = ["ls", "lw", "lc", "hp", "hc", "hs", "ha"];
+  let d2Sty = null; try { d2Sty = JSON.parse(sessionStorage.getItem("mmD2Sty") || "null"); } catch (_) {}   // lapa pārlādējas pēc katras izmaiņas: stils un režīms glabājas sesijā
+  const d2Mode = on => { try { if (on) sessionStorage.setItem("mmD2Paint", "1"); else sessionStorage.removeItem("mmD2Paint"); } catch (_) {} };
+  function d2Pick(d) { d2Sty = {}; D2K.forEach(k => { if (d[k] != null) d2Sty[k] = d[k]; }); if (d.t === "line") ["hp", "hc", "hs", "ha"].forEach(k => delete d2Sty[k]); d2Sty.__line = d.t === "line"; try { sessionStorage.setItem("mmD2Sty", JSON.stringify(d2Sty)); } catch (_) {} }
+  function d2Put(d) { const s0 = d2Sty || {}; D2K.forEach(k => { if (d.t === "line" && /^h/.test(k)) return; if (s0.__line && /^h/.test(k)) return; if (s0[k] != null) d[k] = s0[k]; else delete d[k]; }); }
+  function d2AltClick(e) {
+    const h = hit(e.clientX, e.clientY); if (!h || h.it.k !== "d2") return false;
+    d2Pick(M.draw2d[h.it.i]);
+    if (place && place.t === "d2") { place.sty = Object.assign({}, d2Sty); delete place.sty.__line; post({ t: "hint", text: "Stils nokopēts: jaunais zīmējums būs ar to." }); return true; }
+    place = { t: "d2paint" }; d2Mode(true); document.body.style.cursor = "copy";
+    post({ t: "hint", text: "Stils nokopēts. Klikšķini uz citām 2D līnijām vai laukumiem, lai to uzliktu. Esc beidz." }); return true;
+  }
+  function d2PaintClick(e) {
+    const h = hit(e.clientX, e.clientY); if (!h || h.it.k !== "d2") { post({ t: "hint", text: "Klikšķini uz 2D līnijas vai laukuma. Esc beidz." }); return true; }
+    const N = clone(M); d2Put(N.draw2d[h.it.i]); sel = { k: "d2", i: h.it.i, lv: h.it.lv }; post({ t: "edit", model: N, sel }); return true;
   }
   function d2Key(e) {   // cipari = garums (līnijai, laukumam) vai diametrs (aplim); Enter apstiprina / pabeidz; Backspace dzēš ciparu vai pēdējo punktu
     const k = e.key, pts = place.pts || [];

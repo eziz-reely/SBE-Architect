@@ -2028,6 +2028,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     if (e.key === "Alt" && !e.ctrlKey && !e.metaKey) { e.preventDefault(); toFrame({ mmAlt: true }); return; }
     if (e.key === "Escape" && pickOn) { pickOn = false; toFrame({ mmPickOff: 1 }); toolOpt(); return; }
     if (e.key === "Escape" && moveOn) { setMove(false); railSync(); }
+    if (e.key === "Escape") toFrame({ mmD2Off: 1 });   // 2D stila uzlikšanas režīms (iframe)
     if (e.key === "Escape" && placing) { endPlace(); toFrame({ mmPlace: null }); }
     else if (e.key === "Escape" && sel) { sel = null; panel(); toFrame({ mmDesel: 1 }); }
     if (keyCap) return;
