@@ -121,7 +121,7 @@ IMG = ('.png', '.jpg', '.jpeg', '.webp')
 TONES = ('peleks', 'sarkans', 'koks', 'zals', 'balts')
 
 
-V3D_VER = 1   # arhīva 3D bilžu versija (miniaturas/3d_ver.txt): 1 = skats 3/4 no ieejas puses, vienslīpu jumts 3D (2026-12-10)
+V3D_VER = 2   # arhīva 3D bilžu versija (miniaturas/3d_ver.txt): 1 = skats 3/4 no ieejas puses, vienslīpu jumts 3D (2026-12-10); 2 = pieci toņi
 THUMB_VER = 3   # miniatūru zīmēšanas versija: palielini, ja jāpārzīmē visas (3 = fasādes tekstūras, 2026-11-25); versija tiek ierakstīta miniaturas/ver.txt
 
 def media(dp, key, mtime):
@@ -179,7 +179,7 @@ def media(dp, key, mtime):
         v3_ver = open(os.path.join(dp, 'miniaturas', '3d_ver.txt'), encoding='utf-8').read().strip() == str(V3D_VER)
     except OSError:
         v3_ver = False
-    v3ok = v3_ver and all(t in v3 and os.path.getmtime(os.path.join(dp, 'miniaturas', f'3d_{t}.png')) >= mtime for t in ('peleks', 'sarkans', 'koks'))   # arhīvs pārzīmē, ja modelis jaunāks vai vecā versija
+    v3ok = v3_ver and all(t in v3 and os.path.getmtime(os.path.join(dp, 'miniaturas', f'3d_{t}.png')) >= mtime for t in TONES)   # arhīvs pārzīmē, ja modelis jaunāks vai vecā versija
     return {'view3d': v3, 'view3dOk': v3ok, 'thumbs': th, 'thumbOk': fresh, 'vizBot': bot, 'vizOwn': [x['url'] for x in own], 'vars': vs}
 
 
@@ -958,7 +958,7 @@ class H(BaseHTTPRequestHandler):
                     open(os.path.join(od, nm + '.png'), 'wb').write(data)
                     if nm == 'fasade':   # pēdējā no divām: miniatūras gatavas šajā versijā
                         open(os.path.join(od, 'ver.txt'), 'w', encoding='utf-8').write(str(THUMB_VER))
-                    if nm == '3d_koks':   # pēdējā no trim 3D bildēm (peleks, sarkans, koks)
+                    if nm == '3d_' + TONES[-1]:   # pēdējā no piecām 3D bildēm (TONES secībā)
                         open(os.path.join(od, '3d_ver.txt'), 'w', encoding='utf-8').write(str(V3D_VER))
                     return self.send(200, {'ok': True})
                 nm = safe_name(nm) or 'bilde.jpg'; stem, ext = os.path.splitext(nm)
