@@ -264,7 +264,7 @@
       geo.forEach(g => {
         if ((g.k !== "g" && g.k !== "d") || !g.n) return;
         const o = [-g.n[0], -g.n[1]], o3 = new THREE.Vector3(o[0], 0, o[1]), face = g.pts.map(p => T3([p[0] + o[0] * T / 2, p[1] + o[1] * T / 2, p[2]]));
-        const w = g.k === "g" ? (g.ref.k === "win" ? (m.windows || [])[g.ref.i] : (m.gableWins || [])[g.ref.i]) : (m.doors || [])[g.ref.i], cas = w && w.casing != null ? +w.casing : ((window.AR && window.AR.win && window.AR.win.casing) ?? 100);
+        const w = g.k === "g" ? (g.ref.k === "win" ? (m.windows || [])[g.ref.i] : g.ref.k === "lwin" ? ((m.loft && m.loft.windows) || [])[g.ref.i] : (m.gableWins || [])[g.ref.i]) : (m.doors || [])[g.ref.i], cas = w && w.casing != null ? +w.casing : ((window.AR && window.AR.win && window.AR.win.casing) ?? 100);
         const oFrameM = (g.k === "d" && w && w.col) ? mat(w.col) : frameM, oCasM = (g.k === "d" && w && w.cascol) ? mat(w.cascol) : casM;
         if (cas > 0 && !(g.k === "d" && w && w.stils === "bezramis")) casingBoards(face, o3, oCasM, grp, !(w && w.casingAll), cas);   // bezrāmja durvīm aplodu nav
         const z0 = Math.min(...g.pts.map(p => p[2])), z1 = Math.max(...g.pts.map(p => p[2])), bot = g.pts.filter(p => p[2] <= z0 + 1);
@@ -1179,7 +1179,7 @@
           if (g.mat === "M_ROOF") me.userData.bk = { k: "ov" };
           grp.add(me); }
         else if (g.k === "g") {
-          { const rsd = sideOf(g.pts, m.W, m.D) || "south", fac = P.logu_odere === "fasade", w = g.ref.k === "win" ? (m.windows || [])[g.ref.i] : (m.gableWins || [])[g.ref.i]; windowDetail(g, WT, grp, frameM, glassM, picks, fac ? wallMat(rsd)[0] : casM, fac, w, steelM); }
+          { const rsd = sideOf(g.pts, m.W, m.D) || "south", fac = P.logu_odere === "fasade", w = g.ref.k === "win" ? (m.windows || [])[g.ref.i] : g.ref.k === "lwin" ? ((m.loft && m.loft.windows) || [])[g.ref.i] : (m.gableWins || [])[g.ref.i]; windowDetail(g, WT, grp, frameM, glassM, picks, fac ? wallMat(rsd)[0] : casM, fac, w, steelM); }
           const sd = sideOf(g.pts, m.W, m.D); if (sd) { if (g.pts.some(p => p[2] > (m.jumts && m.jumts.eave || 2600) - 400) || g.pts.length > 4) facts.gable[sd] = (facts.gable[sd] || 0) + 1; else facts.win[sd]++; }
         } else if (g.k === "d") {
           const p3 = g.pts.map(T3); { const dm = planeMesh(p3, frameM.clone(), 0); dm.userData.ref = g.ref; picks.push(dm); grp.add(dm); } frameAround(p3, frameM, grp, 90, 100);
@@ -1748,8 +1748,8 @@
       V.picked = mesh; updateGizmo(mesh); terList(); if (!mesh) { draw(); return; }
       const r = mesh.userData.ref || {};
       setEmissive(mesh, r.k === "ter" ? 0x163c7a : 0x2266d8);
-      const o = ({ win: model.windows, door: model.doors, gwin: model.gableWins, post: model.posts, ter: model.terraces }[r.k] || [])[r.i];
-      const nm = { win: "Logs", door: "Durvis", gwin: "Gala logs", post: "Stabs", ter: "Terase" }[r.k] || "Elements";
+      const o = ({ win: model.windows, door: model.doors, gwin: model.gableWins, lwin: model.loft && model.loft.windows, post: model.posts, ter: model.terraces }[r.k] || [])[r.i];
+      const nm = { win: "Logs", door: "Durvis", gwin: "Gala logs", lwin: "Mansarda logs", post: "Stabs", ter: "Terase" }[r.k] || "Elements";
       if (r.k === "ter" && o && o.poly) {
         const xs = o.poly.map(q => q[0]), ys = o.poly.map(q => q[1]);
         status(`${o.name || "Terase"}: ${Math.round(Math.max(...xs) - Math.min(...xs))} × ${Math.round(Math.max(...ys) - Math.min(...ys))} mm — velc zilos malu rokturus (dziļums/garums) vai pašu terasi`);
