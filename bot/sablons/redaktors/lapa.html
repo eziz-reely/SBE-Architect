@@ -3679,7 +3679,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     let best = -1, bs = 0, bz = false;
     L.rooms.forEach((rm, j) => { if (j === skip) return; let z0 = 0, z1 = 0;
       rm.r.forEach(q => dead.forEach(d => { const a = adj(q, d); if (a) { if (a[1] < 1) z0 += a[0]; else z1 += a[0]; } }));
-      const zero = z0 > 0, sc = zero ? z0 : z1; if (sc > 0 && ((zero && !bz) || (zero === bz && sc > bs))) { best = j; bs = sc; bz = zero; } });
+      const zero = z0 > 0, sc = zero ? z0 : z1; if (sc > 0 && ((zero && !bz) || (zero === bz && (zero ? sc > bs : (best < 0 || sc < bs))))) { best = j; bs = sc; bz = zero; } });   // bez spraugas: lielākais kopīgais garums; ar sienu starpā: tā telpa, kurai nodzēš vismazāk sienas (citu telpu, piem. WC, sienas paliek)
     if (best < 0) return;
     dead.forEach(d => {
       let e = d.slice();

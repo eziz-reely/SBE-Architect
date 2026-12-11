@@ -3150,9 +3150,28 @@
     else return null;
     return d > 0.5 ? { at: X ? [c, e] : [e, c], d } : null;
   }
+  // [MM] divas kolineāras sienas ar nelielu šķērsnobīdi -> viena taisna siena: otrā (Shift+klikšķis) pārbīdās pret pirmās (atlasītās) viduslīniju
+  function wallAlignInfo(A, B) {
+    if (A.axis !== B.axis) return null;
+    if (A.ext || B.ext) return { err: "Ārsienu ar citu sienu vienā līnijā nesaliek. Izvēlies divas starpsienas." };
+    const [a0, a1] = wallSpan(A), [b0, b1] = wallSpan(B), d = +(((A.lo + A.hi) - (B.lo + B.hi)) / 2).toFixed(1);
+    if (Math.min(a1, b1) - Math.max(a0, b0) > 50) return { err: "Šīs sienas iet blakus viena otrai, nevis vienā līnijā. Savienot var sienas, kas turpina viena otru." };
+    if (Math.abs(d) > 600) return { err: "Sienu nobīde ir " + Math.abs(Math.round(d)) + " mm: pārāk liela, lai tās uzskatītu par vienu sienu." };
+    return { d };
+  }
+  function wallAlign(A, B) {
+    const r = wallAlignInfo(A, B);
+    if (r.err) { post({ t: "hint", text: r.err }); return; }
+    if (Math.abs(r.d) < 0.5) { post({ t: "hint", text: "Sienas jau ir vienā līnijā." }); return; }
+    const N = moveWall(B, r.d) || moveWall(B, r.d, M, true);
+    if (!N) { post({ t: "hint", text: "Otro sienu pārbīdīt nevar: blakus telpa kļūtu par šauru vai mainītos citu sienu biezums." }); return; }
+    sel = { k: "wall", i: A.axis + ":" + Math.round(A.lo), lv: sel.lv, w: A, at: sel.at };
+    post({ t: "edit", model: N, sel, resized: 1 });
+    post({ t: "hint", text: "Sienas apvienotas vienā līnijā (otrā pārbīdīta par " + Math.abs(Math.round(r.d)) + " mm pret pirmo)." });
+  }
   function wallJoin() {   // [MM] Savienot sienas: siena + Shift+klikšķis uz otras, labais klikšķis
     const A = sel && sel.k === "wall" && sel.w, B = sel && sel.w2 && sel.w2.w; if (!A || !B) return;
-    if (A.axis === B.axis) { post({ t: "hint", text: "Paralēlas sienas savienot nevar. Izvēlies perpendikulāru sienu." }); return; }
+    if (A.axis === B.axis) { wallAlign(A, B); return; }
     const ja = joinExt(A, B), jb = joinExt(B, A); if (!ja && !jb) { post({ t: "hint", text: "Sienas jau savienotas." }); return; }
     const lvn = sel.lv, M0 = clone(M), out = [], setM = m => { Object.keys(M).forEach(k => delete M[k]); Object.assign(M, clone(m)); }, sw = (w, at) => ({ k: "wall", i: w.axis + ":" + Math.round(w.lo), lv: lvn, w, at: at.map(Math.round) });
     capEd = out;
@@ -3774,7 +3793,7 @@
       if (e && e.shiftKey && sel && sel.k === "wall" && sel.lv === d.h.it.lv && !(sel.w.axis === w.axis && Math.abs(sel.w.lo - w.lo) < 1 && sel.w.free == w.free)) {   // Shift+klikšķis: otrā siena savienošanai (labais klikšķis -> Savienot sienas)
         sel = Object.assign({}, sel, { w2: { w: { axis: w.axis, lo: w.lo, hi: w.hi, ext: !!w.ext, poly: !!w.poly, v0: w.v0, v1: w.v1, free: w.free } } });
         drawSel(); post({ t: "sel", sel });
-        post({ t: "hint", text: sel.w.axis === w.axis ? "Abas sienas ir paralēlas: savienot var tikai perpendikulāras sienas." : "Izvēlētas 2 sienas. Labais klikšķis: Savienot sienas." });
+        const al = sel.w.axis === w.axis ? wallAlignInfo(sel.w, sel.w2.w) : null; post({ t: "hint", text: al && al.err ? al.err : al ? "Izvēlētas 2 sienas vienā virzienā. Labais klikšķis: Savienot sienas (otrā izlīdzinās pret pirmo)." : "Izvēlētas 2 sienas. Labais klikšķis: Savienot sienas." });
         return;
       }
       sel = { k: "wall", i: w.axis + ":" + Math.round(w.lo), lv: d.h.it.lv, w: { axis: w.axis, lo: w.lo, hi: w.hi, ext: !!w.ext, poly: !!w.poly, v0: w.v0, v1: w.v1, free: w.free }, at: [Math.round(d.h.p[0]), Math.round(d.h.p[1])] };
@@ -4487,7 +4506,7 @@
     let best = -1, bs = 0, bz = false;
     L.rooms.forEach((rm, j) => { if (j === skip) return; let z0 = 0, z1 = 0;
       rm.r.forEach(q => dead.forEach(d => { const a = adj(q, d); if (a) { if (a[1] < 1) z0 += a[0]; else z1 += a[0]; } }));
-      const zero = z0 > 0, sc = zero ? z0 : z1; if (sc > 0 && ((zero && !bz) || (zero === bz && sc > bs))) { best = j; bs = sc; bz = zero; } });
+      const zero = z0 > 0, sc = zero ? z0 : z1; if (sc > 0 && ((zero && !bz) || (zero === bz && (zero ? sc > bs : (best < 0 || sc < bs))))) { best = j; bs = sc; bz = zero; } });   // bez spraugas: lielākais kopīgais garums; ar sienu starpā: tā telpa, kurai nodzēš vismazāk sienas (citu telpu, piem. WC, sienas paliek)
     if (best < 0) return;
     dead.forEach(d => {
       let e = d.slice();
