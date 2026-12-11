@@ -36,9 +36,11 @@ async function drag(page, block, x0, y0, x1, y1) {
   const [a, b] = await pt(page, block, x0, y0), [c, d] = await pt(page, block, x1, y1);
   await page.mouse.move(a, b); await page.mouse.down(); for (let i = 1; i <= 8; i++) await page.mouse.move(a + (c - a) * i / 8, b + (d - b) * i / 8); await page.mouse.up(); await ready(page);
 }
+// Rīka opciju panelis atlasei pārklāj lapas augšu, kur ir plāns: plānu izolē pa visu logu (poga #bIso ir slēpta, tāpēc spiež ar skriptu)
+async function isoPlan(page) { await page.evaluate(() => document.getElementById('bIso').click()); await ready(page); }
 const model = page => page.evaluate(() => JSON.parse(JSON.stringify(window.MMAPI.model())));
 const sel = page => page.evaluate(() => window.MMAPI.sel());
 let fails = 0;
 function ok(cond, name, extra) { if (!cond) fails++; console.log((cond ? 'OK   ' : 'KĻŪDA ') + name + (extra !== undefined ? '  ' + JSON.stringify(extra) : '')); }
 function done(errs) { if (errs && errs.length) { fails++; console.log('KĻŪDA lapas kļūdas: ' + errs.join(' | ')); } console.log(fails ? `\n${fails} kļūdas` : '\nViss kārtībā'); process.exit(fails ? 1 : 0); }
-module.exports = { ROOT, build, open, ready, live, pt, click, drag, model, sel, ok, done, frame };
+module.exports = { isoPlan, ROOT, build, open, ready, live, pt, click, drag, model, sel, ok, done, frame };

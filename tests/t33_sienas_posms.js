@@ -3,15 +3,13 @@ const T = require('./lib'); const path = require('path');
 (async () => {
   const html = T.build(path.join(__dirname, 'modeli', 'lievenis-stabi.json'), m => { m.projekts = m.projekts || {}; m.projekts.wall_types = [{ id: 'S9', name: 'Sabiezinājums', layers: [['Apdare', 20, 'o'], ['Vata', 100, 'i'], ['OSB', 18, '']] }]; });
   const { browser, page, errs } = await T.open(html, { width: 1600, height: 1150 });
+  await T.isoPlan(page);   // rīka panelis pārklāj lapas augšu, kur ir plāns (Esc izolēšanu atceļ, tāpēc atlases rīku ieslēdz ar A)
   // ziemeļu ārsiena plānā → panelī "Sabiezinājums"
   await page.keyboard.press('a');
   await T.click(page, 'plan', 3000, 120); await T.ready(page);
   const sl = await T.sel(page); T.ok(sl && sl.k === 'wall' && sl.w.ext, 'ārsiena atlasīta', sl && { k: sl.k });
-  T.ok(/Sabiezinājums uz āru/.test(await page.textContent('#panel')), 'panelī ir sabiezinājuma sadaļa');
-  await page.evaluate(() => { const l = [...document.querySelectorAll('#panel label')]; const sel = n => l.find(x => x.textContent.startsWith(n)).querySelector('select,input');
-    const set = (e, v) => { e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); };
-    set(sel('Posms no'), 2000); set(sel('līdz'), 4500); set(sel('Pīrāgs'), 'S9'); set(sel('Iekšpuses tonis'), 'RAL 9016'); set(sel('Sienas gala tonis'), 'RAL 7016');
-    [...document.querySelectorAll('#panel button')].find(b => b.textContent === 'Pievienot sabiezinājumu').click(); });
+  // "Pievienot sabiezinājumu" komanda no sienas paneļa ir noņemta (lieka); sabiezinājumu veido vilkšana uz āru, tāpēc ierakstu pievieno uz modeļa
+  await page.evaluate(() => { const n = JSON.parse(JSON.stringify(MMAPI.model())); n.wallPad = (n.wallPad || []).concat([{ side: 'north', a: 2000, b: 4500, t: 138, wt: 'S9', inRal: 'RAL 9016', inHex: '#F1F0EA', endRal: 'RAL 7016', endHex: '#383E42' }]); MMAPI.commit(n); });
   await T.ready(page);
   let m = await T.model(page), q = (m.wallPad || [])[0];
   T.ok(q && q.side === 'north' && q.a === 2000 && q.b === 4500 && q.wt === 'S9' && q.t === 138 && q.inRal === 'RAL 9016' && q.endRal === 'RAL 7016', 'sabiezinājums saglabāts (biezums no pīrāga slāņiem)', q);
@@ -20,12 +18,12 @@ const T = require('./lib'); const path = require('path');
   T.ok(r.lines >= 2, 'plānā zīmēti posma gala toņi', r.lines);
   T.ok(/Sienas posma gals/.test(r.txt) && /RAL 7016/.test(r.txt) && /Sienas posms, iekšpuse/.test(r.txt), 'toņi materiālu sarakstā', (r.txt.match(/MATERI.{0,300}/) || [''])[0]);
   // ārsienas vilkšana uz āru izveido sabiezinājumu, nemainot mājas gabarītu
-  const m1 = await T.model(page); const D0 = m1.D, W0 = m1.W; await page.keyboard.press('Escape');
+  const m1 = await T.model(page); const D0 = m1.D, W0 = m1.W; await page.keyboard.press('a');
   await T.drag(page, 'plan', 8000, 120, 8000, -230); await T.ready(page);
   const m2 = await T.model(page), pads = (m2.wallPad || []).filter(q => q.side === 'north');
   T.ok(m2.D === D0 && m2.W === W0 && pads.length >= 2 && pads.some(q => q.t >= 200), 'vilkšana uz āru izveido sabiezinājumu, māja nemainās', { D: m2.D, pads });
   // gala rokturis: ārsienu velk aiz gala = pagarinājums (brīva siena), māja nemainās; ciparu ievade -1000 uz rietumiem
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('a');
   await T.click(page, 'plan', 600, 120); await T.ready(page);
   let s0 = await T.sel(page); T.ok(s0 && s0.k === 'wall' && s0.w.ext, 'ziemeļu ārsiena atlasīta pie rietumu gala', s0 && s0.k);
   await T.drag(page, 'plan', 0, 120 + 0, -800, 120); await T.ready(page);

@@ -4,24 +4,24 @@ const T = require('./lib'); const path = require('path');
   const html = T.build(path.join(__dirname, 'modeli', 'lievenis-stabi.json'));
   const { browser, page, errs } = await T.open(html);
   const top = await page.evaluate(() => [...document.querySelectorAll('header button')].filter(b => b.offsetParent && !b.closest('.pop')).map(b => b.id));
-  T.ok(top.join() === 'bUndo,bRedo,bFit,bRib,bTb,bSave', 'augšā: atsaukt, atkārtot, visa lapa, Noformējums, Rakstlaukums, Saglabāt', top);
+  T.ok(top.join() === 'bUndo,bRedo,bTheme,bFit,bRib,bTbMode,bTb,bTopRaz,bRzS,bTop3d,bTopCen,bTopExp,bSave,bTray', 'augšā: atsaukt, atkārtot, motīvs, visa lapa, Noformējums, rakstlauks, ražošana, 3D, cenas, eksports, saglabāt, panelis', top);
   const rail = await page.evaluate(() => [...document.querySelectorAll('#rail button[data-id]')].map(b => b.dataset.id));
-  T.ok(['sel', 'er', 't0', 't1', 't2', 't3', 't4', 'zone', 'zonep', 't5', 't6', 'gv', 'gh', 'gs', 'ter', 'terp', 'dec', 'decp', 'post', 'bk'].every(i => rail.includes(i)), 'kreisajā joslā visi rīki', rail.length);
-  T.ok(await page.isVisible('#rail #b3d'), '3D poga kreisās joslas apakšā');
+  T.ok(['sel', 'G_er', 'G_win', 'G_door', 'G_wall', 'G_cut', 'G_zone', 'G_ter', 'G_dec', 'G_post', 'G_rail', 'G_dim', 'G_guide', 'G_bk'].every(i => rail.includes(i)), 'kreisajā joslā visi rīki', rail);
+  T.ok(await page.isVisible('#bTop3d'), '3D poga augšējā joslā');
   // katrs rīks ieslēdzas un statusa josla rāda nosaukumu
-  for (const id of ['t0', 'post', 'zone', 'dec', 'terp', 'gs']) {
+  for (const id of ['G_win', 'G_post', 'G_zone', 'G_dec', 'G_ter', 'G_guide']) {
     await page.click(`#rail button[data-id=${id}]`);
     const on = await page.evaluate(() => [...document.querySelectorAll('#rail button.on')].map(b => b.dataset.id).join());
     T.ok(on === id, 'rīks ' + id + ' ieslēdzas', [on, (await page.textContent('#sbTool')).slice(0, 40)]);
   }
-  await page.click('#rail button[data-id=bk]');
+  await page.click('#rail button[data-id=G_bk]');
   T.ok(await page.isVisible('details.tr[data-pane=tool] #bktGrid'), 'spainim parādās sadaļa "Rīka opcijas"');
   await page.click('#rail button[data-id=sel]');
   T.ok(!(await page.isVisible('details.tr[data-pane=tool]')), 'atlasei rīka opciju nav');
   // sadaļas
   T.ok(!(await page.isVisible('#topMode')), '"Lapa un eksports" sākumā sakļauta');
   await page.click('details.tr[data-pane=sheet] > summary');
-  T.ok(await page.isVisible('#topMode') && await page.isVisible('#topLang') && await page.isVisible('#bRazos') && await page.isVisible('#bReset'), 'sadaļā ir režīms, valoda, ražošana, atiestatīšana');
+  T.ok(await page.isVisible('#topMode') && await page.isVisible('#topLang') && await page.isVisible('#bReset'), 'sadaļā ir režīms, valoda, atiestatīšana (ražošana ir augšējā joslā)');
   await page.click('#bKeys'); T.ok(await page.isVisible('#keysPane'), 'taustiņu poga atver sadaļu "Taustiņi"');
   // mērījumu lauks: logs → platums
   const m0 = await T.model(page), w = m0.windows[0];
@@ -31,7 +31,7 @@ const T = require('./lib'); const path = require('path');
   const m1 = await T.model(page); T.ok(JSON.stringify(m1.windows[0]) !== JSON.stringify(w), 'skaitlis un Enter maina loga izmēru', [w, m1.windows[0]]);
   // telefons
   await page.setViewportSize({ width: 390, height: 800 }); await page.waitForTimeout(300);
-  T.ok(await page.isVisible('#rail button[data-id=post]') || await page.isVisible('#rail button[data-id=sel]'), 'telefonā rīku josla redzama');
+  T.ok(await page.isVisible('#rail button[data-id=G_post]') || await page.isVisible('#rail button[data-id=sel]'), 'telefonā rīku josla redzama');
   T.ok(await page.isVisible('#sbTool'), 'telefonā statusa rinda redzama');
   await browser.close(); T.done(errs);
 })();

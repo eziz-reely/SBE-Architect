@@ -4,7 +4,7 @@ const T = require('./lib'); const path = require('path');
   const html = T.build(path.join(__dirname, 'modeli', 'lievenis-stabi.json'));
   const { browser, page, errs } = await T.open(html, { width: 1600, height: 1150 });
   await page.evaluate(() => { const m = JSON.parse(JSON.stringify(MMAPI.model())); MMAPI.commit(m); }); await T.ready(page);
-  await page.keyboard.press('b'); await page.waitForTimeout(200);
+  await page.keyboard.press('b'); await page.waitForSelector('#bktGrid select', { timeout: 5000 });
   await page.evaluate(() => { const s = [...document.querySelectorAll('#bktGrid select')][0]; s.value = 'RAL 9016'; s.dispatchEvent(new Event('change', { bubbles: true })); });
   await page.waitForTimeout(150);
   const fr = await T.live(page);
@@ -20,7 +20,7 @@ const T = require('./lib'); const path = require('path');
   await T.click(page, 'elev-west', u, -(F.ridge - 1000 * Math.tan(30 * Math.PI / 180) - 100 - (F.govT || 0) / 2)); await T.ready(page);
   const sl = await T.sel(page); T.ok(sl && sl.k === 'fboard' && sl.side === 'west', 'klikšķis uz fascijas dēļa to atlasa', sl);
   T.ok(/Fascijas dēlis/.test(await page.textContent('#panel')), 'panelī "Fascijas dēlis"');
-  await page.evaluate(() => { const s = document.querySelector('#panel select'); s.value = 'RAL 7016'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await T.ready(page);
+  await page.click('#panel .cswb'); await page.click('#cpop [data-t=ral]'); await page.click('#cpop .cpc button[title^="RAL 7016"]'); await T.ready(page);   // tonis ir uznirstošajā krāsu logā
   m = await T.model(page); T.ok((m.projekts.fascia_side_ral || {}).west === 'RAL 7016' && m.projekts.fascia_side.west === '#383E42', 'panelī nomainīts tikai rietumu fascijas tonis', m.projekts.fascia_side_ral);
   await page.screenshot({ path: path.join(require('os').tmpdir(), 't25.png') });
   await browser.close(); T.done(errs);

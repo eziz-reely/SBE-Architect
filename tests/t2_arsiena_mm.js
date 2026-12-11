@@ -14,7 +14,7 @@ const T = require('./lib'); const path = require('path');
   await (await T.live(page)).evaluate(v => postMessage({ mmWall: { len: v } }, '*'), 500); await T.ready(page);
   m = await T.model(page); T.ok(Math.abs(m.W - (W0 - 500)) < 1, '500 + Enter: pagarinās par 500 mm', m.W);
   // panelis: garuma lauks
-  await page.evaluate(() => { const i = document.querySelector('#panel input[type=number]'); i.value = String(+i.value + 300); i.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.evaluate(() => { const i = document.querySelector('#panel input'); i.value = String(+i.value + 300); i.dispatchEvent(new Event('change', { bubbles: true })); });
   await T.ready(page); m = await T.model(page); T.ok(Math.abs(m.W - (W0 - 200)) < 1, 'paneļa lauks "Garums" maina garumu', m.W);
   // rietumu gals: klikšķis tuvāk rietumu galam, +400 → W aug, telpas pabīdās
   await T.click(page, 'plan', m.W * 0.2, 100);

@@ -3,7 +3,7 @@ const T = require('./lib'); const path = require('path');
 (async () => {
   const html = T.build(path.join(__dirname, 'modeli', 'lievenis-stabi.json'));
   const { browser, page, errs } = await T.open(html);
-  await page.click('#b3d'); await page.waitForTimeout(900);
+  await page.click('#bTop3d'); await page.waitForTimeout(900);
   // 1) izvēlas logu 3D skatā -> parādās 4 oranži rokturi (l, r, t, b) uz V.scene (ārpus V.grp)
   const gInfo = await page.evaluate(() => {
     const V = window.MM_VIZ3D.state;

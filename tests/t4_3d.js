@@ -3,7 +3,7 @@ const T = require('./lib'); const path = require('path');
 (async () => {
   const html = T.build(path.join(__dirname, 'modeli', 'lievenis-stabi.json'), m => { m.projekts.fasade_side = { south: { hex: '#7a3b2e' } }; m.projekts.parkare_hex = '#d8d2c4'; m.posts[0].h = 1500; });
   const { browser, page, errs } = await T.open(html);
-  await page.click('#b3d'); await page.waitForTimeout(900);
+  await page.click('#bTop3d'); await page.waitForTimeout(900);
   const r = await page.evaluate(() => { const V = window.MM_VIZ3D.state, m = window.MMAPI.model(); let meshes = 0, boxes = 0, cyls = 0, cols = new Set(), postH = [];
     V.grp.traverse(o => { if (!o.isMesh) return; meshes++; const g = o.geometry.type; if (g === 'BoxGeometry') { boxes++; if (o.geometry.parameters.width === 300 && o.geometry.parameters.depth === 300) postH.push(Math.round(o.geometry.parameters.height)); } if (g === 'CylinderGeometry') cyls++; [].concat(o.material).forEach(x => cols.add('#' + x.color.getHexString())); });
     return { ok: !!V.renderer, picks: V.picks.length, wins: m.windows.length, meshes, boxes, cyls, cols: [...cols], postH }; });
@@ -31,6 +31,6 @@ const T = require('./lib'); const path = require('path');
   T.ok(mt.terraces.length === nt0 + 2, '3D: divi klikšķi pieliek divas terases', mt.terraces.length - nt0);
   T.ok(tw && Math.min(...tw.poly.map(p => p[0])) === -1800 && Math.max(...tw.poly.map(p => p[0])) === 0, 'rietumu terase 1800 dziļa pie sienas', tw && tw.poly);
   T.ok(ts && Math.min(...ts.poly.map(p => p[1])) === 7036 && Math.max(...ts.poly.map(p => p[1])) === 8836 && Math.min(...ts.poly.map(p => p[0])) === 8561, 'dienvidu terase gar izvirzīto sienas posmu (8561..13073)', ts && ts.poly);
-  T.ok((await page.locator('#v3tList button').count()) === mt.terraces.length, 'terašu saraksts ar dzēšanas pogām');
+  T.ok((await page.locator('#v3tList button', { hasText: 'Dzēst' }).count()) === mt.terraces.length, 'terašu saraksts ar dzēšanas pogām');
   await browser.close(); T.done(errs);
 })();
