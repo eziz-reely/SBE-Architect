@@ -4,7 +4,8 @@
 (function () {
   const ED = window.MM_ED, M = ED.model, NS = "http://www.w3.org/2000/svg", ACC = "#d9480f";
   let capEd = null;   // sienu savienošana: vairākus soļus savāc vienā labojumā
-  const post = m => { if (capEd && (m.t === "edit" || m.t === "hint")) { if (m.t === "edit") capEd.push(m); return; } parent.postMessage(Object.assign({ mmEd: 1 }, m), "*"); };
+  const post = m => { if (m.t === "edit" && m.model && m.model.wallCuts) { m.model.wallCuts = m.model.wallCuts.filter(c => c[3] - c[2] >= 20); if (!m.model.wallCuts.length) delete m.model.wallCuts; }   // [MM] noapaļošanas pārpalikumi (< 20 mm) nav izgriezumi
+    if (capEd && (m.t === "edit" || m.t === "hint")) { if (m.t === "edit") capEd.push(m); return; } parent.postMessage(Object.assign({ mmEd: 1 }, m), "*"); };
   const clone = o => JSON.parse(JSON.stringify(o));
   const r10 = v => Math.round(v / 10) * 10;
   const T = Math.min(...M.rooms.flatMap(r => r.r.map(q => q[0])));   // ārsienas biezums
@@ -4364,7 +4365,7 @@
     const beyond = w.endIdx === 1 ? uRaw > w.v1 + mn : uRaw < w.v0 - mn;   // aiz sienas robežas: turpina pa telpām un sienām
     if (beyond) {
       const lim = w.endIdx === 1 ? w.v1 : w.v0;
-      if (Math.abs(lim - e0) >= mn) { const r1 = moveWallEnd(N, Object.assign({}, w), e0, lim, mid, wth, exact); if (r1.err && r1.err !== "Šeit nav ko aizpildīt ar sienu.") return r1; }
+      if (Math.abs(lim - e0) >= mn) { const r1 = moveWallEnd(N, Object.assign({}, w), e0, lim, mid, wth, true); if (r1.err && r1.err !== "Šeit nav ko aizpildīt ar sienu.") return r1; }
       if (N.wallCuts && N.wallCuts.length) {
         const oc = X ? "v" : "h", ea = Math.min(lim, uRaw), eb = Math.max(lim, uRaw), next = [];
         let ch = 0;

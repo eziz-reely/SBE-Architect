@@ -379,6 +379,16 @@ def _mm_extra(cad):
         # [MM] mēru ķēde bez derīgiem punktiem (iekšējā mēra līnija vairs nešķērso telpas pēc plānojuma maiņas) netiek zīmēta: citādi <line> ar NaN
         ('  pts = [...new Set(pts.map(Math.round))].sort((a, b) => a - b);\n',
          '  pts = [...new Set(pts.map(Math.round))].filter(Number.isFinite).sort((a, b) => a - b); if (pts.length < 2 || !Number.isFinite(at)) return;\n'),
+        # [MM] izgriezts posms īsāks par 20 mm (pārpalikums no noapaļošanas) nav izgriezums: citādi sienā paliek šķērslīnija
+        ('  (v.wallCuts || []).forEach(([o, c, a, b]) => {\n',
+         '  (v.wallCuts || []).forEach(([o, c, a, b]) => { if (b - a < 20) return;\n'),
+        # [MM] izgrieztā posma daļu, ko sedz šķērssiena (tā iet cauri mezglam), baltu nezīmē: citādi šķērssienā paliek balta kastīte
+        ('  // ArchiCAD-style clean-up: cores merge at junctions',
+         '  for (let i = cutBoxes.length - 1; i >= 0; i--) { const B = cutBoxes[i], [p, q, l, n] = B[4] === "v" ? [1, 3, 0, 2] : [0, 2, 1, 3]; let sg = [[B[p], B[p] + B[q]]];\n'
+         '    walls.forEach(u => { if (u[4] === B[4] || u[l] > B[l] + 2 || u[l] + u[n] < B[l] + B[n] - 2) return; const ua = u[p], ub = u[p] + u[q];\n'
+         '      sg = sg.flatMap(([s, e]) => ub <= s || ua >= e ? [[s, e]] : [[s, Math.max(s, ua)], [Math.min(e, ub), e]].filter(([x, y]) => y - x > 1)); });\n'
+         '    cutBoxes.splice(i, 1, ...sg.map(([s, e]) => { const k = B.slice(); k[p] = s; k[q] = e - s; return k; })); }\n'
+         '  // ArchiCAD-style clean-up: cores merge at junctions'),
         # [MM] pārbaudēm (tests/lib.js holes): uzzīmētās starpsienas un telpas
         ('  // ArchiCAD-style clean-up: cores merge at junctions',
          '  try { (window.__mmWalls = window.__mmWalls || {})[cid] = { walls: walls.map(w => w.slice(0, 5)), cuts: cutBoxes.map(c => c.slice(0, 4)), inner, R: R.map(r => r.slice()) }; } catch (e) {}\n  // ArchiCAD-style clean-up: cores merge at junctions'),

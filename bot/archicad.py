@@ -121,6 +121,8 @@ def _floor_data(m, pref="", fl=1):
     # ---- redaktora izgrieztie starpsienu posmi (wallCuts: [o, ass, no, līdz]) tikai 1. stāvā; atlikums ne garāks par biezumu (mezgla kvadrāts) arī pazūd ----
     if not pref:
         for o_, c_, a0, a1 in (m.get('wallCuts') or []):
+            if a1 - a0 < 20:   # noapaļošanas pārpalikums, nav izgriezums
+                continue
             nw = []
             for w_ in walls:
                 vv = abs(w_['a'][0] - w_['b'][0]) < 1
