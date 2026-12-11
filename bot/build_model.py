@@ -370,8 +370,18 @@ def _mm_extra(cad):
         # [MM] telpu koordinātes noapaļo līdz 0,1 mm (redaktora vilkšanā rodas 303.50002…): citādi vienas līnijas sienas nesavienojas un T mezglā starpsiena iet cauri
         ('  // partitions: strips between neighbouring rooms\n  const R = v.rooms.flatMap(rm => rm.r);',
          '  // partitions: strips between neighbouring rooms\n  v.rooms.forEach(rm => rm.r.forEach(q => { for (let i = 0; i < 4; i++) q[i] = Math.round(q[i] * 10) / 10; }));\n  const R = v.rooms.flatMap(rm => rm.r);'),
-        ('    if (A[l] !== B[l] || A[m] !== B[m] || B[p] > A[p] + A[q] + 260',
-         '    if (Math.abs(A[l] - B[l]) > 1 || Math.abs(A[m] - B[m]) > 1 || B[p] > A[p] + A[q] + 260'),
+        # [MM] vienas līnijas posmi ir viena siena arī tad, ja sprauga starp tiem > 260 mm, bet tajā nav telpas (šķērssiena pārbīdīta, T mezgli nobīdīti): citādi krustojumā paliek balta kastīte
+        ('    if (A[l] !== B[l] || A[m] !== B[m] || B[p] > A[p] + A[q] + 260 || A[p] > B[p] + B[q] + 260) continue;',
+         '    if (Math.abs(A[l] - B[l]) > 1 || Math.abs(A[m] - B[m]) > 1) continue;\n'
+         '    { const g0 = Math.min(A[p] + A[q], B[p] + B[q]), g1 = Math.max(A[p], B[p]), cm = A[l] + A[m] / 2; let ok = g1 - g0 <= 260;\n'
+         '      if (!ok) { ok = true; for (let u = g0 + 2.5; u < g1; u += 5) { const px = v ? cm : u, py = v ? u : cm; if (inRoom(px, py) || !inPoly(px, py)) { ok = false; break; } } }\n'
+         '      if (!ok) continue; }'),
+        # [MM] mēru ķēde bez derīgiem punktiem (iekšējā mēra līnija vairs nešķērso telpas pēc plānojuma maiņas) netiek zīmēta: citādi <line> ar NaN
+        ('  pts = [...new Set(pts.map(Math.round))].sort((a, b) => a - b);\n',
+         '  pts = [...new Set(pts.map(Math.round))].filter(Number.isFinite).sort((a, b) => a - b); if (pts.length < 2 || !Number.isFinite(at)) return;\n'),
+        # [MM] pārbaudēm (tests/lib.js holes): uzzīmētās starpsienas un telpas
+        ('  // ArchiCAD-style clean-up: cores merge at junctions',
+         '  try { (window.__mmWalls = window.__mmWalls || {})[cid] = { walls: walls.map(w => w.slice(0, 5)), cuts: cutBoxes.map(c => c.slice(0, 4)), inner, R: R.map(r => r.slice()) }; } catch (e) {}\n  // ArchiCAD-style clean-up: cores merge at junctions'),
         # [MM] spraugu starp telpām, ko jau aizpilda telpas taisnstūris (izdzēsts starpsienas posms), par sienu nezīmē: citādi pie ārsienas paliek balts robs
         ('  (v.freeWalls || []).forEach(f => walls.push([f[0], f[1], f[2], f[3], f[4]]));',
          '  for (let i = walls.length - 1; i >= 0; i--) {\n'
