@@ -58,6 +58,15 @@ const R = (m, n) => m.rooms.find(r => r.n === n).r;
     T.ok(c.length === 1 && c[0][0] === 'h' && c[0][2] >= 5127 && c[0][3] > 12000, 'dzēsta tikai labā puse', c);
     errs.push(...o.errs); await o.browser.close();
   }
+  { // 5b) siena turpinās abpus T mezgla: klikšķis uz apakšējās daļas atlasa visu līniju, pārbīde pārbīda abas daļas (viena siena)
+    const o = await openRooms([{ n: 'Kreisā', r: [[272.5, 272.5, 3000, 6491]] }, { n: 'Augša', r: [[3400.5, 272.5, 9400, 2000]] }, { n: 'Koridors', r: [[3400.5, 2400.5, 9400, 4363]] }]);
+    await T.click(o.page, 'plan', 3336, 5000); await T.ready(o.page);
+    const s = await T.sel(o.page); T.ok(s && s.w && s.w.v0 < 300 && s.w.v1 > 6700, 'atlasīta visa siena pāri T mezglam', s && s.w);
+    await T.drag(o.page, 'plan', 3336, 5000, 3636, 5000);
+    const m = await T.model(o.page), a = R(m, 'Augša')[0][0], k = R(m, 'Koridors')[0][0];
+    T.ok(a === k && a > 3500, 'abas daļas pārbīdītas kopā', { Augša: a, Koridors: k });
+    errs.push(...o.errs); await o.browser.close();
+  }
   { // 6) karkass: X mezglā horizontālā iet cauri, vertikālā dalās divos paneļos (agrāk abas gāja cauri un krustojās)
     const py = process.platform === 'win32' ? 'python' : 'python3';
     const code = "import json,sys,copy\nsys.path.insert(0,'.')\nimport karkass\nm=json.load(open(sys.argv[1],encoding='utf-8'))\n" +

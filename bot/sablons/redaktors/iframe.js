@@ -157,7 +157,7 @@
         if (a <= w.v0 + 1 && b > w.v0) w = Object.assign({}, w, { v0: b }); if (b >= w.v1 - 1 && a < w.v1) w = Object.assign({}, w, { v1: a }); }
       if (w.v1 - w.v0 < 1 || (u < w.v0 - 20 || u > w.v1 + 20)) return null;
       const vs = wallSegs(w); if (!vs.some(q => u > q[0] - 20 && u < q[1] + 20)) return null;   // dzēsts posms (spraugu aizpilda telpa): tur sienas nav
-      const ch = wallChains(linePairs(w.axis, w.lo, w.hi)).find(s => u >= s[0] - 20 && u <= s[1] + 20);
+      const ch = wallChains(linePairs(w.axis, w.lo, w.hi), true).find(s => u >= s[0] - 20 && u <= s[1] + 20);   // atlase un pārbīde: visa līnija pāri T/X mezgliem (savienotas sienas = viena siena); dzēšana — tikai līdz mezglam
       return ch ? Object.assign({}, w, { v0: ch[0], v1: ch[1] }) : w; };
     for (const a of R) for (const b of R) {
       if (b[0] - a[2] > 0 && b[0] - a[2] <= 300 && x >= a[2] - 20 && x <= b[0] + 20 && y >= Math.max(a[1], b[1]) && y <= Math.min(a[3], b[3])) { const r = cl({ axis: "x", lo: a[2], hi: b[0], v0: Math.max(a[1], b[1]), v1: Math.min(a[3], b[3]) }); if (r) return r; }
@@ -5290,17 +5290,29 @@
   const fdCache = {};
   function fCand(bl) {
     if (fdCache[bl.side]) return fdCache[bl.side];
-    const U = [0], Z = [0], lim = span(bl.side) * 1.5;
+    const U = [0], Z = [0], P = [], lim = span(bl.side) * 1.5;
     bl.g.querySelectorAll("rect,polygon,line,path,polyline").forEach(n => {
       if (n.closest("g.mm-ov") || n.closest("defs") || n.closest("clipPath") || n.hasAttribute("transform")) return;
       let b; try { b = n.getBBox(); } catch (_) { return; }
       if (!isFinite(b.x) || b.width > lim) return;
       U.push(b.x, b.x + b.width); Z.push(-b.y, -(b.y + b.height));
+      // [MM] stūru punkti (slīpa jumta mala, frontona stūris): to augstums nav kontūras bbox malā, tāpēc atzīme tur agrāk nepielipa
+      const tg = n.tagName.toLowerCase();
+      if (tg === "polygon" || tg === "polyline") { for (const q of n.points || []) if (isFinite(q.x) && isFinite(q.y)) P.push([q.x, -q.y]); }
+      else if (tg === "rect") P.push([b.x, -b.y], [b.x + b.width, -b.y], [b.x, -(b.y + b.height)], [b.x + b.width, -(b.y + b.height)]);
+      else if (tg === "line") P.push([+n.getAttribute("x1"), -n.getAttribute("y1")], [+n.getAttribute("x2"), -n.getAttribute("y2")]);
+      else if (tg === "path") { let x = 0, y = 0; ((n.getAttribute("d") || "").match(/[MLHVZACSQT][^MLHVZACSQTmlhvzacsqt]*/g) || []).forEach(sg => {   // tikai absolūtās komandas; loka/līkņu galapunkts
+        const c = sg[0], v = (sg.slice(1).match(/-?\d*\.?\d+(?:e-?\d+)?/gi) || []).map(Number);
+        if (c === "H") x = v[v.length - 1]; else if (c === "V") y = v[v.length - 1]; else if (c !== "Z" && v.length >= 2) { x = v[v.length - 2]; y = v[v.length - 1]; } else return;
+        if (isFinite(x) && isFinite(y)) P.push([x, -y]); }); }
     });
-    return (fdCache[bl.side] = { U, Z });
+    return (fdCache[bl.side] = { U, Z, P });
   }
   function fSnap(bl, p) {
     const c = fCand(bl), near = (arr, v) => { let r = null; arr.forEach(x => { if (Math.abs(x - v) < 150 && (r == null || Math.abs(x - v) < Math.abs(r - v))) r = x; }); return r; };
+    { const m = bl.g.getScreenCTM(), k = m ? Math.hypot(m.a, m.b) : 0, rad = k > 0 ? Math.min(250, Math.max(40, 12 / k)) : 150; let best = null, bd = rad;   // [MM] vispirms tuvākais stūra punkts (abas koordinātes kopā), ~12 px
+      c.P.forEach(q => { const d = Math.hypot(q[0] - p[0], q[1] + p[1]); if (d < bd) { bd = d; best = q; } });
+      if (best) return { u: Math.round(best[0]), z: Math.round(best[1]), hu: true, hz: true }; }
     const u = near(c.U, p[0]), z = near(c.Z, -p[1]);
     return { u: Math.round(u != null ? u : p[0]), z: Math.round(z != null ? z : -p[1]), hu: u != null, hz: z != null };
   }
