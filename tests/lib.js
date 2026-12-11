@@ -44,3 +44,27 @@ let fails = 0;
 function ok(cond, name, extra) { if (!cond) fails++; console.log((cond ? 'OK   ' : 'KĻŪDA ') + name + (extra !== undefined ? '  ' + JSON.stringify(extra) : '')); }
 function done(errs) { if (errs && errs.length) { fails++; console.log('KĻŪDA lapas kļūdas: ' + errs.join(' | ')); } console.log(fails ? `\n${fails} kļūdas` : '\nViss kārtībā'); process.exit(fails ? 1 : 0); }
 module.exports = { isoPlan, ROOT, build, open, ready, live, pt, click, drag, model, sel, ok, done, frame };
+// [MM] plāna "caurumi": vietas mājas iekšpusē, kas nav ne telpa, ne uzzīmēta siena, ne izgriezts posms (baltas kastītes ar kontūru pie savienojumiem)
+async function holes(page, minArea = 400) {
+  const fr = await live(page);
+  return fr.evaluate(minArea => {
+    const out = [], S = window.__mmWalls || {};
+    const ids = [...document.querySelectorAll('svg.a3 g[data-block=plan] > clipPath')].map(c => c.id);
+    const ks = Object.keys(S).filter(cid => ids.includes(cid)); if (!ks.length) throw new Error('holes: plāna sienas nav atrastas (window.__mmWalls)');
+    ks.forEach(cid => {
+      const { walls, cuts, inner, R } = S[cid], st = 5;
+      const inP = (x, y) => { let c = false; for (let i = 0, j = inner.length - 1; i < inner.length; j = i++) { const [xi, yi] = inner[i], [xj, yj] = inner[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+      const inR = (x, y, L, e) => L.some(r => x > r[0] - e && x < r[0] + r[2] + e && y > r[1] - e && y < r[1] + r[3] + e);
+      const xs = inner.map(p => p[0]), ys = inner.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), nx = Math.ceil((Math.max(...xs) - x0) / st), ny = Math.ceil((Math.max(...ys) - y0) / st);
+      const bad = new Uint8Array(nx * ny);
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = x0 + (i + .5) * st, y = y0 + (j + .5) * st;
+        if (inP(x, y) && !inR(x, y, R, 8) && !inR(x, y, walls, 1) && !inR(x, y, cuts, 1)) bad[j * nx + i] = 1; }
+      for (let k = 0; k < bad.length; k++) if (bad[k] === 1) { let n = 0, a = [1e9, 1e9, -1e9, -1e9]; const q = [k]; bad[k] = 2;
+        while (q.length) { const c = q.pop(), i = c % nx, j = (c - i) / nx; n++; a = [Math.min(a[0], i), Math.min(a[1], j), Math.max(a[2], i), Math.max(a[3], j)];
+          [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([di, dj]) => { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) return; const c2 = jj * nx + ii; if (bad[c2] === 1) { bad[c2] = 2; q.push(c2); } }); }
+        if (n * st * st >= minArea) out.push({ cid, x: Math.round(x0 + a[0] * st), y: Math.round(y0 + a[1] * st), w: (a[2] - a[0] + 1) * st, h: (a[3] - a[1] + 1) * st }); }
+    });
+    return out;
+  }, minArea);
+}
+module.exports.holes = holes;
