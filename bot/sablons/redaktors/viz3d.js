@@ -1492,7 +1492,10 @@
       $("v3views").onclick = e => { const b = e.target.closest("button"); if (b) setView(b.dataset.v); };
       $("v3tone").innerHTML = Object.keys(TONES).map(k => `<option value="${k}">${TONE_N[k] || k}</option>`).join("");
       $("v3atm").innerHTML = `<option value="auto">Automātiski (pēc modeļa nr.)</option>` + ATM_KEYS.map(k => `<option value="${k}">${(ATM[k].lv || k)}</option>`).join("");
-      $("v3tone").onchange = e => { V.tone = e.target.value; rebuild(); };
+      const tonBtns = () => { $("v3tones").innerHTML = Object.keys(TONES).map(k => `<button type="button" data-t="${k}" title="${TONE_N[k] || k}" aria-pressed="${k === (V.tone || lv0())}"><i style="background:${TONES[k].sw}"></i>${(TONE_N[k] || k).replace(/ \(.*\)/, "")}</button>`).join(""); };
+      tonBtns(); V.syncTones = () => document.querySelectorAll("#v3tones button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.t === (V.tone || lv0()))));
+      $("v3tones").onclick = e => { const b = e.target.closest("button"); if (!b) return; V.tone = b.dataset.t; $("v3tone").value = V.tone; V.syncTones(); rebuild(); };
+      $("v3tone").onchange = e => { V.tone = e.target.value; V.syncTones(); rebuild(); };
       $("v3atm").onchange = e => { V.atm = e.target.value; promptUpdate(); };
       $("v3lens").onchange = e => { V.lens = +e.target.value; V.dist0 = null; draw(); promptUpdate(); };
       $("v3mode").onclick = e => { const b = e.target.closest("button"); if (!b) return; V.kar = b.dataset.k === "1"; syncKar(); rebuild(); };
@@ -1660,7 +1663,7 @@
       else if (t.k === "fas") { const fs = n.projekts.fasade_side = Object.assign({}, n.projekts.fasade_side); fs[t.side] = ral ? { hex: col, ral } : { hex: col }; status("Nokrāsota " + SN[t.side] + " fasāde."); }
       else if (t.k === "ov") { n.projekts.parkare_hex = col; if (ral) n.projekts.parkare_ral = ral; else delete n.projekts.parkare_ral; status("Jumta pārkare nokrāsota."); }
       else { const o = t.k === "post" ? n.posts[t.i] : t.k === "ter" ? n.terraces[t.i] : n.porch; if (!o) return; if (BMAT.tex) { o.tex = BMAT.tex; o.texW = BMAT.texW || 1000; delete o.col; delete o.ral; status("Tekstūra uzlikta."); } else { o.col = col; if (ral) o.ral = ral; else delete o.ral; delete o.tex; status("Nokrāsots."); } }
-      V.tone = lv0(); if ($("v3tone")) $("v3tone").value = V.tone; commit(n); rebuild();
+      V.tone = lv0(); if ($("v3tone")) $("v3tone").value = V.tone; if (V.syncTones) V.syncTones(); commit(n); rebuild();
     }
     // terases pie fasādēm: klikšķis uz sienas pieliek terasi (model.terraces, tās pašas, ko zīmē plāns un fasādes) visā sienas posma garumā
     function addTer3d(ray) {
@@ -1762,7 +1765,7 @@
     }
     function openV() {
       V.open = true; $("v3").hidden = false; init(); if (!V.renderer) return;
-      V.tone = V.tone || lv0(); $("v3lens").value = V.lens; $("v3tone").value = V.tone; $("v3shad").checked = !!V.shadows; if ($("v3noroof")) $("v3noroof").checked = !!V.noRoof; $("v3odere").value = (model.projekts || {}).logu_odere === "fasade" ? "fasade" : "aplodas"; syncKar(); $("v3atm").value = V.atm; terraceUI(); terList(); rebuild(); resize(); setView(V.view);
+      V.tone = V.tone || lv0(); $("v3lens").value = V.lens; $("v3tone").value = V.tone; if (V.syncTones) V.syncTones(); $("v3shad").checked = !!V.shadows; if ($("v3noroof")) $("v3noroof").checked = !!V.noRoof; $("v3odere").value = (model.projekts || {}).logu_odere === "fasade" ? "fasade" : "aplodas"; syncKar(); $("v3atm").value = V.atm; terraceUI(); terList(); rebuild(); resize(); setView(V.view);
     }
     // arhīva kartītei: 3D skats 3/4 no ieejas puses un labās puses (ieeja dienvidos = 3/4 DA), ~960 px plats PNG katrā tonī
     // strādā arī tad, ja 3D logs nav atvērts (zīmē paslēptā kanvā); skatītāja kameru, toni un režīmus pēc tam atjauno
