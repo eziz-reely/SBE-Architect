@@ -90,6 +90,17 @@ def _floor_data(m, pref="", fl=1):
         else:
             a_, b_ = reach(x, y + h / 2, -1, 0), reach(x + w, y + h / 2, 1, 0)
             walls.append({"id": f"{pref}P{k_}", "a": (x - a_, y + h / 2), "b": (x + w + b_, y + h / 2), "t": h, "outer": False})
+    # ---- redaktora starpsienu pagarinājumi (freeWalls ar "i"): plānā tie ir starpsienas, tātad arī karkasā (citādi savienotā siena karkasā nesaslēdzas) ----
+    if not pref:
+        for f in (m.get('freeWalls') or []):
+            if len(f) < 6 or f[5] != 'i':
+                continue
+            x, y, w, h, o = (float(f[0]), float(f[1]), float(f[2]), float(f[3]), f[4])
+            k_ += 1
+            if o == 'v':
+                walls.append({"id": f"{pref}P{k_}", "a": (x + w / 2, y), "b": (x + w / 2, y + h), "t": w, "outer": False})
+            else:
+                walls.append({"id": f"{pref}P{k_}", "a": (x, y + h / 2), "b": (x + w, y + h / 2), "t": h, "outer": False})
     # ---- redaktora izgrieztie starpsienu posmi (wallCuts: [o, ass, no, līdz]) tikai 1. stāvā; atlikums ne garāks par biezumu (mezgla kvadrāts) arī pazūd ----
     if not pref:
         for o_, c_, a0, a1 in (m.get('wallCuts') or []):

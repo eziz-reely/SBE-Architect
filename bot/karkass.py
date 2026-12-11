@@ -1037,6 +1037,12 @@ def generate(m):
                     continue
                 tee_ = any(q['hz'] != a_['hz'] and a_['hi'] - 60 <= q['c'] <= b_['lo'] + 60 and q['lo'] - q['dp'] - 150 <= a_['c'] <= q['hi'] + q['dp'] + 150
                            for q in PR if q is not a_ and q is not b_)
+                if not a_['hz']:   # [MM] X mezgls: horizontālā siena turpinās abās pusēs, tad vertikālā tur dalās (abas cauri nevar iet: karkasi krustotos)
+                    X_, tol_ = a_['dp'] / 2 + 60, a_['dp'] + 200
+                    hx = [q for q in PR if q['hz'] and a_['hi'] - 5 <= q['c'] <= b_['lo'] + 5]
+                    if any(any(q['lo'] < a_['c'] - X_ and q['hi'] >= a_['c'] - tol_ for q in hx if abs(q['c'] - h0['c']) < 5)
+                           and any(q['hi'] > a_['c'] + X_ and q['lo'] <= a_['c'] + tol_ for q in hx if abs(q['c'] - h0['c']) < 5) for h0 in hx):   # tikai vienā līnijā (nobīdītas = divi T mezgli, vertikālā iet cauri)
+                        continue
                 if gap_ <= 260 or tee_:   # kā plānā (cad.js): kolineāri gabali ar spraugu līdz 260 mm (izgriezts mezgls) ir viena siena
                     PR[ia] = {**a_, 'hi': max(a_['hi'], b_['hi']), 'walls': a_['walls'] + b_['walls']}
                     del PR[ib]
