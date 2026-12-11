@@ -4496,8 +4496,13 @@
       if (gx >= 100 && gx <= 200) { const y0 = Math.max(a[1], b[1]), y1 = Math.min(a[1] + a[3], b[1] + b[3]); if (y1 - y0 > 50) out.push([a[0] + a[2], y0, gx, y1 - y0, "v"]); }
       if (gy >= 100 && gy <= 200) { const x0 = Math.max(a[0], b[0]), x1 = Math.min(a[0] + a[2], b[0] + b[2]); if (x1 - x0 > 50) out.push([x0, a[1] + a[3], x1 - x0, gy, "h"]); }
     }));
-    let W = out.filter(wl => !R.some(r => wl[4] === "v" ? r[0] <= wl[0] + 1 && r[0] + r[2] >= wl[0] + wl[2] - 1 && r[1] <= wl[1] + 1 && r[1] + r[3] >= wl[1] + wl[3] - 1
-      : r[1] <= wl[1] + 1 && r[1] + r[3] >= wl[1] + wl[3] - 1 && r[0] <= wl[0] + 1 && r[0] + r[2] >= wl[0] + wl[2] - 1));   // sprauga, ko aizpilda telpa (dzēsta siena), nav siena
+    let W = out.flatMap(wl => {   // sprauga, ko (arī daļēji) aizpilda telpa (dzēsta siena / zona), nav siena — tāpat kā plānā un karkasā
+      const v = wl[4] === "v", [p, q, l, m] = v ? [1, 3, 0, 2] : [0, 2, 1, 3];
+      const cov = R.filter(r => r[l] <= wl[l] + 1 && r[l] + r[m] >= wl[l] + wl[m] - 1).map(r => [Math.max(wl[p], r[p]), Math.min(wl[p] + wl[q], r[p] + r[q])]).filter(c => c[1] - c[0] > 1).sort((a, b) => a[0] - b[0]);
+      if (!cov.length) return [wl];
+      const parts = []; let cur = wl[p]; cov.forEach(([a, b]) => { if (a > cur + 50) parts.push([cur, a]); cur = Math.max(cur, b); }); if (wl[p] + wl[q] > cur + 50) parts.push([cur, wl[p] + wl[q]]);
+      return parts.map(([a, b]) => { const n = wl.slice(); n[p] = a; n[q] = b - a; return n; });
+    });
     if (l !== "loft") {
       (M.wallCuts || []).forEach(([o, c, a, b]) => { W = W.flatMap(wl => { if (wl[4] !== o) return [wl]; const v = o === "v", [p, q, i, j] = v ? [1, 3, 0, 2] : [0, 2, 1, 3];
         if (Math.abs(wl[i] + wl[j] / 2 - c) > 3) return [wl]; const s0 = wl[p], s1 = wl[p] + wl[q]; if (b <= s0 || a >= s1) return [wl];

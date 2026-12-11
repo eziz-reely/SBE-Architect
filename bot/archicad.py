@@ -77,6 +77,23 @@ def _floor_data(m, pref="", fl=1):
                 x0, x1 = max(a[0], b[0]), min(a[0] + a[2], b[0] + b[2])
                 if x1 - x0 > 50:
                     raw.append([x0, a[1] + a[3], x1 - x0, gy, "h"])
+    # [MM] spraugu, ko aizpilda telpas taisnstūris (izdzēsta zona/siena, absorbRects), par sienu neuzskata — tāpat kā plānā (build_model _mm_extra); citādi karkasā paliek spoku siena
+    cut_raw = []
+    for x, y, w, h, o in raw:
+        vv = o == "v"
+        p0, p1 = (y, y + h) if vv else (x, x + w)
+        l0, l1 = (x, x + w) if vv else (y, y + h)
+        cov = sorted((max(p0, (r[1] if vv else r[0])), min(p1, (r[1] + r[3] if vv else r[0] + r[2])))
+                     for r in R if (r[0] if vv else r[1]) <= l0 + 1 and (r[0] + r[2] if vv else r[1] + r[3]) >= l1 - 1)
+        cov = [c_ for c_ in cov if c_[1] - c_[0] > 1]
+        cur = p0
+        for a0, a1 in cov:
+            if a0 > cur + 50:
+                cut_raw.append([x, cur, w, a0 - cur, o] if vv else [cur, y, a0 - cur, h, o])
+            cur = max(cur, a1)
+        if p1 > cur + 50:
+            cut_raw.append([x, cur, w, p1 - cur, o] if vv else [cur, y, p1 - cur, h, o])
+    raw = cut_raw
     k_ = 0
     for x, y, w, h, o in raw:
         key = tuple(round(v, 1) if not isinstance(v, str) else v for v in (x, y, w, h, o))

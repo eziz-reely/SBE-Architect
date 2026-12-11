@@ -76,6 +76,11 @@ const R = (m, n) => m.rooms.find(r => r.n === n).r;
     const ax = JSON.parse(execFileSync(py, ['-c', code, base], { cwd: path.join(T.ROOT, 'bot'), env: Object.assign({}, process.env, { PYTHONIOENCODING: 'utf-8' }) }).toString().trim().split('\n').pop());
     const hz = ax.filter(a => a[0]), vt = ax.filter(a => !a[0]);
     T.ok(hz.length === 1 && vt.length === 2 && vt.every(a => a[3] <= 3064 - 20 || a[2] >= 3064 + 20), 'karkass: X mezglā vertikālā siena dalīta pie horizontālās', ax);
+    // spraugu, ko daļēji aizpilda telpas taisnstūris (dzēsta zona), karkass par sienu neuzskata (agrāk tur palika spoku panelis)
+    const code2 = code.replace(/m\['rooms'\]=\[.*\]\n/, "m['rooms']=[{'n':'A','r':[[272.5,272.5,2200,1300],[272.5,1700.5,2200,1500],[272.5,1572.5,1100,128]]},{'n':'C','r':[[2600.5,272.5,10200,6491]]}]\n");
+    const ax2 = JSON.parse(execFileSync(py, ['-c', code2, base], { cwd: path.join(T.ROOT, 'bot'), env: Object.assign({}, process.env, { PYTHONIOENCODING: 'utf-8' }) }).toString().trim().split('\n').pop());
+    const h2 = ax2.filter(a => a[0]);
+    T.ok(h2.length === 1 && h2[0][2] >= 1300, 'karkass: aizpildītā spraugas daļā nav sienas (siena tikai no 1372)', ax2);
   }
   T.done(errs);
 })().catch(e => { console.error(e); process.exit(1); });
