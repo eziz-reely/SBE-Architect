@@ -1,0 +1,660 @@
+{
+ "id": "MM-50-01-V01",
+ "nosaukums": "MM 50-01-V01",
+ "platiba_grupa": "50m2",
+ "ievade": {
+  "garums": 12500.0,
+  "platums": 4000.0,
+  "augstums": 4000.0,
+  "augstums_0": 3725
+ },
+ "W": 12500.0,
+ "D": 4000.0,
+ "jumts": {
+  "forma": "divslipju",
+  "pitch": 25,
+  "ov": 0,
+  "eave": 2467
+ },
+ "rooms": [
+  {
+   "n": "Guļamistaba 2",
+   "en": "Bedroom 2",
+   "r": [
+    [
+     283.5,
+     283.5,
+     2400.0,
+     3433.0
+    ]
+   ]
+  },
+  {
+   "n": "WC",
+   "en": "WC",
+   "r": [
+    [
+     2878.5,
+     283.5,
+     2000.0,
+     2038.0
+    ]
+   ]
+  },
+  {
+   "n": "Dzīvojamā istaba ar virtuvi",
+   "en": "Living room with kitchen",
+   "r": [
+    [
+     5073.5,
+     283.5,
+     4450.0,
+     3433.0
+    ]
+   ]
+  },
+  {
+   "n": "Guļamistaba",
+   "en": "Bedroom",
+   "r": [
+    [
+     9718.5,
+     283.5,
+     2498.0,
+     3433.0
+    ]
+   ]
+  },
+  {
+   "n": "Priekšnams",
+   "en": "Entrance hall",
+   "r": [
+    [
+     2878.5,
+     2516.5,
+     2195.0,
+     1200.0
+    ]
+   ]
+  }
+ ],
+ "doors": [
+  {
+   "x": 3476.0,
+   "y": 3716.5,
+   "o": "h",
+   "hinge": "s",
+   "side": 1,
+   "w": 1000,
+   "th": 283.5,
+   "entry": true
+  },
+  {
+   "x": 2683.5,
+   "y": 2591.5,
+   "o": "v",
+   "hinge": "s",
+   "side": -1,
+   "w": 800,
+   "th": 195
+  },
+  {
+   "x": 2953.5,
+   "y": 2321.5,
+   "o": "h",
+   "hinge": "s",
+   "side": -1,
+   "w": 800,
+   "th": 195
+  },
+  {
+   "x": 9523.5,
+   "y": 358.5,
+   "o": "v",
+   "hinge": "s",
+   "side": 1,
+   "w": 800,
+   "th": 195
+  }
+ ],
+ "windows": [
+  {
+   "len": 900,
+   "sill": 900,
+   "head": 2100,
+   "kind": "tilt",
+   "x": 1034.0,
+   "y": 0,
+   "o": "h",
+   "side": "north"
+  },
+  {
+   "len": 600,
+   "sill": 900,
+   "head": 2100,
+   "kind": "tilt",
+   "x": 3578.0,
+   "y": 0,
+   "o": "h",
+   "side": "north"
+  },
+  {
+   "len": 2400,
+   "sill": 0,
+   "head": 2100,
+   "kind": "fixed",
+   "x": 6098.0,
+   "y": 3716.5,
+   "o": "h",
+   "side": "south"
+  },
+  {
+   "len": 900,
+   "sill": 0,
+   "head": 2100,
+   "kind": "fixed",
+   "x": 5774.0,
+   "y": 0,
+   "o": "h",
+   "side": "north"
+  },
+  {
+   "len": 900,
+   "sill": 900,
+   "head": 2100,
+   "kind": "tilt",
+   "x": 10518.0,
+   "y": 0,
+   "o": "h",
+   "side": "north"
+  }
+ ],
+ "furniture": [
+  [
+   "bed",
+   283.5,
+   1133.5,
+   2000,
+   1400,
+   "w"
+  ],
+  [
+   "nightstand",
+   283.5,
+   683.5
+  ],
+  [
+   "toilet",
+   3878.0,
+   283.5,
+   1
+  ],
+  [
+   "shower",
+   4078.5,
+   1521.5,
+   800,
+   [
+    "w",
+    "n"
+   ]
+  ],
+  [
+   "basin",
+   2878.5,
+   283.5,
+   500,
+   450,
+   "n"
+  ],
+  [
+   "washer",
+   4278.5,
+   283.5
+  ],
+  [
+   "R",
+   5073.5,
+   283.5,
+   600,
+   2100.0
+  ],
+  [
+   "Ln",
+   5643.5,
+   283.5,
+   5643.5,
+   2383.5,
+   {
+    "dash": 1
+   }
+  ],
+  [
+   "R",
+   5093.5,
+   303.5,
+   560,
+   560
+  ],
+  [
+   "Ln",
+   5093.5,
+   303.5,
+   5653.5,
+   863.5,
+   {
+    "sw": 3
+   }
+  ],
+  [
+   "Ln",
+   5653.5,
+   303.5,
+   5093.5,
+   863.5,
+   {
+    "sw": 3
+   }
+  ],
+  [
+   "R",
+   5163.5,
+   1000.0,
+   420,
+   560,
+   {
+    "rx": 30
+   }
+  ],
+  [
+   "Ci",
+   5373.5,
+   1280.0,
+   22,
+   {
+    "sw": 3
+   }
+  ],
+  [
+   "R",
+   5113.5,
+   1600.0,
+   520,
+   460,
+   {
+    "rx": 15,
+    "sw": 4
+   }
+  ],
+  [
+   "Ci",
+   5243.5,
+   1710.0,
+   75,
+   {
+    "sw": 3
+   }
+  ],
+  [
+   "Ci",
+   5243.5,
+   1950.0,
+   75,
+   {
+    "sw": 3
+   }
+  ],
+  [
+   "Ci",
+   5503.5,
+   1710.0,
+   75,
+   {
+    "sw": 3
+   }
+  ],
+  [
+   "Ci",
+   5503.5,
+   1950.0,
+   75,
+   {
+    "sw": 3
+   }
+  ],
+  [
+   "sofa",
+   6673.5,
+   1183.5,
+   2400,
+   900,
+   "n"
+  ],
+  [
+   "bed",
+   9718.5,
+   1233.5,
+   2000,
+   1600,
+   "w"
+  ],
+  [
+   "nightstand",
+   9718.5,
+   2863.5
+  ]
+ ],
+ "axes": {
+  "x": [
+   [
+    0,
+    "1"
+   ],
+   [
+    12500.0,
+    "2"
+   ]
+  ],
+  "y": [
+   [
+    0,
+    "A"
+   ],
+   [
+    4000.0,
+    "B"
+   ]
+  ]
+ },
+ "stampAt": {
+  "0": [
+   1583.5,
+   663.5
+  ],
+  "1": [
+   3588.5,
+   1183.5
+  ],
+  "2": [
+   7344.0,
+   2563.5
+  ],
+  "3": [
+   11018.5,
+   3263.5
+  ],
+  "4": [
+   3978.5,
+   3096.5
+  ]
+ },
+ "stampScale": {
+  "0": 0.6,
+  "1": 0.45,
+  "2": 0.6,
+  "3": 0.6,
+  "4": 0.6
+ },
+ "levelAt": [
+  3178.5,
+  3416.5
+ ],
+ "innerDims": [
+  [
+   "x",
+   683.5
+  ],
+  [
+   "y",
+   683.5
+  ],
+  [
+   "y",
+   3278.5
+  ],
+  [
+   "y",
+   5473.5
+  ]
+ ],
+ "wallTags": [],
+ "sections": [],
+ "gableWins": [
+  {
+   "side": "west",
+   "u0": 1500.0,
+   "u1": 2500.0,
+   "z0": 2400,
+   "win": 1,
+   "z1": 2950,
+   "kind": "hopper"
+  }
+ ],
+ "ceiling": 2200,
+ "planNotes": [],
+ "projekts": {
+  "faze": "klients",
+  "tonis": "peleks",
+  "piragi": "ne"
+ },
+ "ceilingNote": "Griestu augstums zem mansarda 2200 mm, dzīvojamā istaba atvērta līdz jumtam.",
+ "winOk": [],
+ "loft": {
+  "level": 2364.5,
+  "rooms": [
+   {
+    "n": "Mansarda guļvieta",
+    "en": "Loft",
+    "r": [
+     [
+      283.5,
+      283.5,
+      4595.0,
+      2233.0
+     ],
+     [
+      283.5,
+      2516.5,
+      3595.0,
+      1200.0
+     ]
+    ]
+   },
+   {
+    "n": "Atvērts uz 1. stāvu",
+    "en": "Open to below",
+    "void": true,
+    "r": [
+     [
+      4878.5,
+      283.5,
+      4645.0,
+      3433.0
+     ],
+     [
+      3878.5,
+      2516.5,
+      1000.0,
+      1200.0
+     ]
+    ]
+   }
+  ],
+  "doors": [],
+  "windows": [
+   {
+    "len": 1000,
+    "sill": 2400,
+    "head": 2950,
+    "kind": "hopper",
+    "x": 0,
+    "y": 1500.0,
+    "o": "v",
+    "out": -1,
+    "side": "west"
+   }
+  ],
+  "furniture": [
+   [
+    "bed",
+    283.5,
+    1300.0,
+    2000,
+    1400,
+    "w"
+   ],
+   [
+    "Ln",
+    4878.5,
+    283.5,
+    4878.5,
+    2516.5,
+    {
+     "sw": 30
+    }
+   ],
+   [
+    "Ln",
+    3878.5,
+    2516.5,
+    4878.5,
+    2516.5,
+    {
+     "sw": 30
+    }
+   ],
+   [
+    "R",
+    4128.5,
+    2576.5,
+    500,
+    1080.0
+   ],
+   [
+    "Ln",
+    4128.5,
+    2786.5,
+    4628.5,
+    2786.5,
+    {
+     "sw": 4
+    }
+   ],
+   [
+    "Ln",
+    4128.5,
+    2996.5,
+    4628.5,
+    2996.5,
+    {
+     "sw": 4
+    }
+   ],
+   [
+    "Ln",
+    4128.5,
+    3206.5,
+    4628.5,
+    3206.5,
+    {
+     "sw": 4
+    }
+   ],
+   [
+    "Ln",
+    4128.5,
+    3416.5,
+    4628.5,
+    3416.5,
+    {
+     "sw": 4
+    }
+   ],
+   [
+    "Ln",
+    4878.5,
+    283.5,
+    9523.5,
+    3716.5,
+    {
+     "dash": 1
+    }
+   ],
+   [
+    "Ln",
+    9523.5,
+    283.5,
+    4878.5,
+    3716.5,
+    {
+     "dash": 1
+    }
+   ]
+  ],
+  "stampAt": {
+   "0": [
+    2581.0,
+    950.0
+   ]
+  },
+  "stampScale": {
+   "0": 0.55
+  },
+  "levelAt": [
+   883.5,
+   683.5
+  ],
+  "ceilingNote": ""
+ },
+ "_planner": {
+  "forma": "II",
+  "tips": "guļamistabas abos galos",
+  "klase": "lidz60",
+  "apbuve_m2": 50.0,
+  "telpas": [
+   {
+    "n": "Guļamistaba 2",
+    "m2": 8.2
+   },
+   {
+    "n": "WC",
+    "m2": 4.1
+   },
+   {
+    "n": "Dzīvojamā istaba ar virtuvi",
+    "m2": 15.3
+   },
+   {
+    "n": "Guļamistaba",
+    "m2": 8.6
+   },
+   {
+    "n": "Priekšnams",
+    "m2": 2.6
+   }
+  ],
+  "mansards": true,
+  "rules_check": {
+   "kludas": 0,
+   "bridinajumi": 0,
+   "info": [
+    "[loft] loft ir guļvieta: maksimālais augstums 1035 mm (< 1800), var tikai gulēt/rāpot. Konkurentu loftiem 1.8+ m."
+   ]
+  },
+  "piezimes": [],
+  "vertejums": 2.95,
+  "plusi": [
+   "maz gaiteņu (2.6 m²)",
+   "sanmezgls pie virtuves sienas",
+   "dzīvojamā 15 m² labās proporcijās"
+  ],
+  "vajas_vietas": [
+   "1 guļamistabas durvis ved uz dzīvojamo"
+  ],
+  "nr": 1,
+  "loma": "optimālais",
+  "pamatojums": "Izvēlēts, jo maz gaiteņu (2.6 m²); sanmezgls pie virtuves sienas; dzīvojamā 15 m² labās proporcijās. Vājā vieta: 1 guļamistabas durvis ved uz dzīvojamo.",
+  "nosaukums": "V01 II guļamistabas abos galos + mansards"
+ },
+ "entryInChain": true
+}
