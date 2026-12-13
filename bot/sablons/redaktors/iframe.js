@@ -3952,6 +3952,7 @@
     if (place && place.t === "terrace" && e.key === "Backspace") { e.preventDefault(); (place.pts || []).pop(); return; }
     if ((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z")) { e.preventDefault(); post({ t: e.shiftKey ? "redo" : "undo" }); return; }
     if ((e.ctrlKey || e.metaKey) && (e.key === "y" || e.key === "Y")) { e.preventDefault(); post({ t: "redo" }); return; }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && /^[kKsS]$/.test(e.key) && !(e.key === "S" || (e.key === "s" && e.shiftKey))) { e.preventDefault(); post({ t: "cmd", c: /k/i.test(e.key) ? "palette" : "save" }); return; }   // Ctrl+K komandas, Ctrl+S saglabāt
     if (e.key === "Escape" && drag) { if (drag.tbl && drag.g && drag.t0) drag.g.setAttribute("transform", `translate(${drag.t0.tx} ${drag.t0.ty})` + (drag.t0.k !== 1 ? ` scale(${drag.t0.k})` : "")); drag = null; document.body.style.cursor = ""; clearVpAlign(); document.querySelectorAll("g.mm-ov .gh").forEach(x => x.remove()); drawSel(); return; }
     if (e.key === "Escape" && pickMode && !drag && !place) { pickMode = false; document.body.style.cursor = ""; post({ t: "pick", pick, on: false }); post({ t: "hint", text: "Pipete izslēgta." }); return; }
     if (e.key === "Escape" && moveMode && !drag) { moveMode = false; document.body.style.cursor = ""; post({ t: "mvoff" }); }

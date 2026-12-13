@@ -40,6 +40,7 @@ for (const f of JS_FILES) {
   if (fs.existsSync(fp)) step('syntax: ' + f, process.execPath, ['--check', fp]);
 }
 step('rules_check --visi', py, ['bot/rules_check.py', '--visi']);
+step('planner režīmi + eksperts', py, ['tests/planner_rezimi.py']);
 
 if (!fast) {
   let hasPw = false;
