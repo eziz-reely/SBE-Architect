@@ -1238,7 +1238,7 @@ details.tr .trb .group > .cap { margin-bottom: 6px; }
     <button id="bUndo" class="ico" type="button" title="Atsaukt (Ctrl+Z)" aria-label="Atsaukt" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
     <button id="bRedo" class="ico" type="button" title="Atkārtot (Ctrl+Y)" aria-label="Atkārtot" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
     <button id="bTheme" class="ico" type="button" title="Krāsu režīms" aria-label="Krāsu režīms"></button>
-    <button id="bFit" class="ico" type="button" title="Rādīt visu lapu" aria-label="Visa lapa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg></button>
+    <button id="bFit" class="ico" type="button" title="Ietilpināt lapu ekrānā" aria-label="Ietilpināt lapu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg></button>
     <div id="varTabs" role="tablist" aria-label="Plānojuma varianti" hidden></div>
     <button id="bRepl" type="button" title="Mainīt plānojumu: jauni telpu, starpsienu, logu un mēbeļu varianti, mājas iestatījumi nemainās" hidden><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1.5"/><path d="M3 12h9M12 3v9M12 15v6M16 12h5"/></svg><span>Mainīt plānojumu</span></button>
     <button id="bRib" type="button" aria-expanded="false" title="Sienu, līniju un teksta noformējums"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span>Noformējums</span></button>
@@ -2538,7 +2538,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   const saveKeys = () => { try { localStorage.setItem("mmKeys", JSON.stringify(keyMap)); } catch (_) {} };
   const comboOf = e => (e.shiftKey ? "shift+" : "") + e.key.toLowerCase().replace(/^shift\+/, "");
   const keyLbl = k => k ? k.replace("shift+", "⇧").toUpperCase() : "—";
-  const RLBL = { sel: "Atlase", G_er: "Dzēst", G_wall: "Siena", G_cut: "Izgriezt", G_win: "Logs", G_door: "Durvis", G_zone: "Telpa", G_ter: "Terase", G_dec: "Fasāde", G_post: "Stabs", G_rail: "Margas", G_kap: "Kāpnes", G_bk: "Krāsot", G_sec: "Griezums", v3d: "3D", viso: "Izolēt", vghost: "1. stāvs", vkghost: "Karkass", G_dim: "Mērs", G_guide: "Palīglīn.", G_bva: "Būvasis", G_apb: "Apbūve" };   // īsie nosaukumi zem rīku ikonām
+  const RLBL = { sel: "Atlase", G_er: "Dzēst", G_wall: "Siena", G_cut: "Izgriezt", G_win: "Logs", G_door: "Durvis", G_zone: "Telpa", G_ter: "Terase", G_dec: "Elements", G_post: "Stabs", G_rail: "Margas", G_kap: "Kāpnes", G_bk: "Krāsot", G_sec: "Griezums", v3d: "3D", viso: "Izolēt", vghost: "Ghost", vkghost: "Karkass", G_dim: "Mērs", G_guide: "Palīglīn.", G_bva: "Būvasis", G_apb: "Apbūve" };   // īsie nosaukumi zem rīku ikonām
   function railBuild() {
     const r = $("railT"); r.innerHTML = "";
     let first = true, sec = "";
@@ -2952,7 +2952,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const k = $("keysPane"); k.innerHTML = "";
     ACTIONS.forEach(a => { const r = document.createElement("div"); r.className = "kr"; r.innerHTML = "<span>" + a.n + "</span>"; const b = document.createElement("button"); b.type = "button"; b.textContent = keyCap === a.id ? "spied taustiņu…" : keyLbl(keyMap[a.id]); if (keyCap === a.id) b.className = "cap";
       b.onclick = () => { keyCap = keyCap === a.id ? null : a.id; keysDraw(); }; r.appendChild(b); k.appendChild(r); });
-    const f = document.createElement("div"); f.className = "ft"; const rs = document.createElement("button"); rs.type = "button"; rs.textContent = "Atiestatīt"; rs.onclick = () => { keyMap = Object.assign({}, DEF); saveKeys(); keyCap = null; railBuild(); keysDraw(); };
+    const f = document.createElement("div"); f.className = "ft"; const rs = document.createElement("button"); rs.type = "button"; rs.textContent = "Noklusējuma taustiņi"; rs.onclick = () => { keyMap = Object.assign({}, DEF); saveKeys(); keyCap = null; railBuild(); keysDraw(); };
     f.appendChild(rs); k.appendChild(f);
     const h = document.createElement("p"); h.className = "kh"; h.textContent = "Uzklikšķini uz taustiņa, tad nospied jauno. Backspace noņem, Esc atceļ."; k.appendChild(h);
   }

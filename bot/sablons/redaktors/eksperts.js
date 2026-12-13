@@ -60,6 +60,8 @@
 #bCmd svg { width: 15px; height: 15px; }
 #bCmd:hover { color: var(--ink); border-color: #2266d8; }
 #mats .group.ctxhl, #lapaSets .group.ctxhl { box-shadow: inset 3px 0 0 #2266d8; background: color-mix(in srgb, #2266d8 6%, transparent); border-radius: 8px; padding-left: 10px !important; padding-right: 6px !important; }
+#tray p.ncmp { cursor: default; }
+#tray button.nmore { border: 0; background: none; padding: 0 2px; margin: 0; color: #2266d8; font-size: 12px; line-height: 1; cursor: pointer; min-height: 0; height: auto; width: auto; }
 #panel p.empty { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 #panel p.empty b { color: var(--ink); font-weight: 600; }
 #panel p.empty .ekk { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
@@ -181,6 +183,19 @@
       if (k !== ctxPrev) { ctxPrev = k; if (ctxOn && k && CTX[k]) { try { ctxGo(k); } catch (e) { console.warn("ctx", e); } } else if (!k) document.querySelectorAll(".ctxchip").forEach(e => e.remove()); }
     };
 
+    // ---- gari paskaidrojumi labajā panelī: pirmais teikums + ⓘ (pilns teksts uznirst un atveras klikšķinot) ----
+    const cmpNote = p => {
+      if (p.dataset.cmp) return; p.dataset.cmp = "1";
+      if ([...p.children].some(c => !/^(B|I|EM|STRONG|KBD|SPAN|BR)$/.test(c.tagName))) return;
+      const full = p.textContent.replace(/\s+/g, " ").trim(); if (full.length < 130) return;
+      const m = full.match(/^(.{20,110}?[.:;])\s/); const short = m ? m[1] : full.slice(0, 90).replace(/\s\S*$/, "") + "…";
+      const html = p.innerHTML; p.textContent = short + " "; p.title = full; p.classList.add("ncmp");
+      const b = document.createElement("button"); b.type = "button"; b.className = "nmore"; b.textContent = "ⓘ"; b.setAttribute("aria-label", "Rādīt visu paskaidrojumu"); b.setAttribute("aria-expanded", "false");
+      b.onclick = e => { e.stopPropagation(); p.innerHTML = html; p.classList.remove("ncmp"); p.removeAttribute("title"); };
+      p.appendChild(b);
+    };
+    { let q = 0; const tr = $("tray"); if (tr) new MutationObserver(() => { if (q) return; q = requestAnimationFrame(() => { q = 0; tr.querySelectorAll("p.note, p.hint, .group > p.cap + p, .trb > p:not(.cap):not(.eksd)").forEach(cmpNote); }); }).observe(tr, { childList: true, subtree: true }); }
+
     // ---- komandu palete ----
     const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
     let RECENT = []; try { RECENT = JSON.parse(localStorage.getItem("mmCmdRecent") || "[]") || []; } catch (_) {}
@@ -188,7 +203,7 @@
     function cmdItems() {
       const out = [], add = (g, id, n, run, o = {}) => out.push(Object.assign({ g, id, n, run }, o));
       ACTIONS.forEach(a => add("Rīki", "a:" + a.id, a.n, () => a.run(), { ic: a.ic, k: keyMap[a.id] ? keyLbl(keyMap[a.id]) : "" }));
-      [["bSave", "Saglabāt", "Ctrl+S"], ["bUndo", "Atsaukt", "Ctrl+Z"], ["bRedo", "Atkārtot", "Ctrl+Y"], ["bFit", "Visa lapa (tuvināt visu)", ""], ["bRepl", "Mainīt plānojumu (plānotāja alternatīvas)", ""], ["bRib", "Noformējums (lapas lente)", ""],
+      [["bSave", "Saglabāt", "Ctrl+S"], ["bUndo", "Atsaukt", "Ctrl+Z"], ["bRedo", "Atkārtot", "Ctrl+Y"], ["bFit", "Ietilpināt lapu ekrānā", ""], ["bRepl", "Mainīt plānojumu (plānotāja alternatīvas)", ""], ["bRib", "Noformējums (lapas lente)", ""],
         ["bTbMode", "Skices režīms", ""], ["bTopRaz", "Ražošanas režīms (karkass un tāme)", ""], ["bTop3d", "3D skats", ""], ["bTopCen", "Cenas", ""], ["bTopExp", "Eksportēt (PDF, SVG, DXF, SketchUp…)", ""], ["bTheme", "Krāsu režīms: gaišs / tumšs / auto", ""], ["bTray", "Paslēpt / parādīt labo paneli", ""]]
         .forEach(([id, n, k]) => { const b = $(id); if (b && !b.hidden && !b.disabled) add("Darbības", "b:" + id, n, () => b.click(), { ic: "cmdGo", k }); });
       [["eksperts", "Eksperts · plānojuma vērtējums"], ["check", "Pārbaude (MM noteikumi)"], ["add", "Mēbeles un kāpnes"], ["sheet", "Lapa un eksports"], ["notes", "Piezīmes lapā"], ["sec", "Griezumi"], ["help", "Palīdzība un taustiņi"]]
