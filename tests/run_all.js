@@ -18,6 +18,8 @@ const JS_FILES = [
   'bot/sablons/redaktors/viz3d.js',
   'bot/sablons/redaktors/razosana.js',
   'bot/sablons/redaktors/preflight.js',
+  'bot/sablons/redaktors/eksperts.js',
+  'bot/sablons/redaktors/saskarne.js',
 ];
 
 let failed = 0, passed = 0;

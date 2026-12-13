@@ -68,6 +68,7 @@ def main():
     page = page.replace('/*@@VIZ3D@@*/', viz3d).replace('__MM_THREE__', three)
     page = page.replace('/*@@PREFLIGHT@@*/', open(os.path.join(d, 'preflight.js'), encoding='utf-8').read())
     page = page.replace('/*@@EKSPERTS@@*/', open(os.path.join(d, 'eksperts.js'), encoding='utf-8').read())   # eksperta panelis, komandu palete
+    page = page.replace('/*@@SASKARNE@@*/', open(os.path.join(d, 'saskarne.js'), encoding='utf-8').read())   # saskarnes kārtība (cilnes, 3D sadaļas, eksports)
     for k, v in {'__MM_TONES__': jsstr(tones), '__MM_LAYERS__': jsstr(cfg['layers']), '__MM_TEMPLATE__': jsstr(tpl), '__MM_MODEL__': jsstr(m), '__MM_FRAME_JS__': jsstr(checker() + '\n' + frame),
                  '__MM_NAME__': (m.get('projekts') or {}).get('modela_nosaukums') or m['nosaukums'], '__MM_ID__': m['id']}.items():
         page = page.replace(k, v)

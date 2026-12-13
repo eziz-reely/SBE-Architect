@@ -59,6 +59,10 @@
 #bCmd { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--muted); font: 500 12.5px/1 var(--f-ui); cursor: pointer; }
 #bCmd svg { width: 15px; height: 15px; }
 #bCmd:hover { color: var(--ink); border-color: #2266d8; }
+#ctxPin { scroll-margin-top: 72px; margin: 0 0 12px; border-radius: 10px; box-shadow: 0 0 0 1.5px #2266d8; padding: 6px 8px 2px; }
+#ctxPin .ctxhd { display: flex; align-items: center; justify-content: space-between; margin: 0 0 4px; }
+#ctxPin .ctxx { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 14px; padding: 2px 6px; border-radius: 5px; } #ctxPin .ctxx:hover { background: var(--hover); color: var(--ink); }
+#ctxPin .group.ctxhl { box-shadow: none; background: none; padding-left: 0 !important; }
 #mats .group.ctxhl, #lapaSets .group.ctxhl { box-shadow: inset 3px 0 0 #2266d8; background: color-mix(in srgb, #2266d8 6%, transparent); border-radius: 8px; padding-left: 10px !important; padding-right: 6px !important; }
 #tray p.ncmp { cursor: default; }
 #tray button.nmore { border: 0; background: none; padding: 0 2px; margin: 0; color: #2266d8; font-size: 12px; line-height: 1; cursor: pointer; min-height: 0; height: auto; width: auto; }
@@ -162,25 +166,54 @@
     const CTX = { win: ["fasade", "Visi logi", "visiem logiem"], gw: ["fasade", "Visi logi", "visiem logiem"], door: ["fasade", "Visi logi", "visām ailām"],
       wall: ["konstr", "Konstrukcijas (pīrāgi)", "visām sienām"], fsien: ["fasade", "Fasāde", "visai fasādei"], fboard: ["fasade", "Fasāde", "visai fasādei"],
       roof: ["jumts", "Jumts", "visam jumtam"], stamp: [null, "Zonu zīmogi", "visām telpām"], room: [null, "Zonu zīmogi", "visām telpām"] };
+    // logam blakus arī pārējie visu logu iestatījumi no Fasādes grupas (krāsas, palodzes, odere, numuri)
+    const WINX = ["Logu aplodas", "Palodzes", "Palodzes profils (montāžas mezgls)", "Palodzes profila augstums, mm", "Ailu odere (iekšpuse)", "Logu un durvju numuri fasādēs"];
+    ["win", "gw", "door"].forEach(k => { CTX[k][3] = WINX; });
     let ctxOn = true; try { ctxOn = localStorage.getItem("mmCtxFollow") !== "0"; } catch (_) {}
     let ctxPrev = "";
-    function ctxGo(k, force) {
+    // logs/siena u.c.: globālā grupa tiek piesprausta Mājas paneļa augšā (bez sadaļu pārslēgšanas un ritināšanas); atlasi noņemot, atgriežas vietā
+    let pin = null;   // { g, ph }
+    function ctxUnpin() {
+      const box = $("ctxPin"); if (!pin) { if (box) box.remove(); return; } const { g, ph } = pin; pin = null;
+      if (ph.isConnected) { ph.replaceWith(g); const cur = $("mats") && $("mats").querySelector('.mseg [aria-selected="true"]'); if (cur) cur.click(); }
+      if (box) box.remove();
+    }
+    function ctxGo(k, force, jump = true) {
       const c = CTX[k]; document.querySelectorAll(".ctxhl").forEach(e => e.classList.remove("ctxhl")); document.querySelectorAll(".ctxchip").forEach(e => e.remove());
-      if (!c) return false;
+      if (!c) { ctxUnpin(); return false; }
       const host = c[0] ? $("mats") : $("lapaSets"); if (!host) return false;
-      const g = [...host.querySelectorAll(".group")].find(e => ((e.querySelector(":scope > .cap") || {}).textContent || "").trim() === c[1]); if (!g) return false;
-      if (c[0]) { tab("house"); const nb = host.querySelector(`.mseg [data-sec="${c[0]}"]`); if (nb && nb.getAttribute("aria-selected") !== "true") nb.click(); }
-      else tab("sheet");
-      const add = document.querySelector('details.tr[data-pane="add"]'); if (add && add.open && !force) add.open = false;   // mēbeļu bibliotēka netraucē
-      g.classList.add("ctxhl"); const cap = g.querySelector(":scope > .cap"); if (cap) { const ch = document.createElement("span"); ch.className = "ctxchip"; ch.textContent = "Globāli: " + c[2]; cap.appendChild(ch); }
-      try { g.scrollIntoView({ block: "start", behavior: "smooth" }); } catch (_) { try { g.scrollIntoView(); } catch (__) {} }
+      const capT = e => { const cp = e.querySelector(":scope > .cap"); if (!cp) return ""; const t = [...cp.childNodes].filter(n => !(n.classList && n.classList.contains("ctxchip"))).map(n => n.textContent).join(""); return t.trim(); };
+      if (pin && (!pin.g.isConnected || capT(pin.g) !== c[1])) ctxUnpin();   // panel() pārbūvē #mats: vecā piespraude vairs nav
+      const g = pin ? pin.g : [...host.querySelectorAll(".group")].find(e => capT(e) === c[1]); if (!g) return false;
+      const add = document.querySelector('details.tr[data-pane="add"]'); if (add && add.open && !force && jump) add.open = false;   // mēbeļu bibliotēka netraucē
+      if (c[0]) {
+        if (jump) tab("house");
+        if (!pin) {
+          const ph = document.createComment("ctx"); g.replaceWith(ph); pin = { g, ph };
+          const box = document.createElement("div"); box.id = "ctxPin";
+          const hd = document.createElement("div"); hd.className = "ctxhd"; hd.innerHTML = '<span class="ctxchip">Globāli: ' + c[2] + '</span>';
+          const x = document.createElement("button"); x.type = "button"; x.className = "ctxx"; x.title = "Rādīt sadaļā"; x.textContent = "↧"; x.onclick = () => { const sec = c[0]; ctxUnpin(); const nb = host.querySelector(`.mseg [data-sec="${sec}"]`); if (nb) nb.click(); setTimeout(() => { try { g.scrollIntoView({ block: "start" }); } catch (_) {} }, 30); };
+          hd.appendChild(x); box.append(hd, g);
+          const gr = g.querySelector(":scope > .grid");
+          if (gr && c[3]) c[3].forEach(n => { const f = host.querySelector(`[data-lab="${n}"]`), l = f && f.closest("label"); if (l && !g.contains(l)) gr.appendChild(l); }); const nav = host.querySelector(":scope > .mseg"); if (nav) nav.after(box); else host.prepend(box);
+        }
+        g.hidden = false; g.classList.add("ctxhl");
+        const pane = document.querySelector('details.tr[data-pane="house"]'); if (pane && !pane.open) pane.open = true;
+        if (jump) { try { $("ctxPin").scrollIntoView({ block: "start" }); } catch (_) {} }
+      } else {
+        ctxUnpin(); tab("sheet");
+        g.classList.add("ctxhl"); const cap = g.querySelector(":scope > .cap"); if (cap) { const ch = document.createElement("span"); ch.className = "ctxchip"; ch.textContent = "Globāli: " + c[2]; cap.appendChild(ch); }
+        try { g.scrollIntoView({ block: "start", behavior: "smooth" }); } catch (_) { try { g.scrollIntoView(); } catch (__) {} }
+      }
       return true;
     }
     const panelBase = panel;
     panel = function () {   // eslint-disable-line no-func-assign
       panelBase();
       const k = sel ? sel.k : "";
-      if (k !== ctxPrev) { ctxPrev = k; if (ctxOn && k && CTX[k]) { try { ctxGo(k); } catch (e) { console.warn("ctx", e); } } else if (!k) document.querySelectorAll(".ctxchip").forEach(e => e.remove()); }
+      const jump = k !== ctxPrev; ctxPrev = k;
+      if (ctxOn && k && CTX[k]) { if (jump || CTX[k][0]) { try { ctxGo(k, false, jump); } catch (e) { console.warn("ctx", e); } } }
+      else { document.querySelectorAll(".ctxchip").forEach(e => e.remove()); ctxUnpin(); }
     };
 
     // ---- gari paskaidrojumi labajā panelī: pirmais teikums + ⓘ (pilns teksts uznirst un atveras klikšķinot) ----
@@ -194,6 +227,7 @@
       b.onclick = e => { e.stopPropagation(); p.innerHTML = html; p.classList.remove("ncmp"); p.removeAttribute("title"); };
       p.appendChild(b);
     };
+    window.MMNOTE = cmpNote;
     { let q = 0; const tr = $("tray"); if (tr) new MutationObserver(() => { if (q) return; q = requestAnimationFrame(() => { q = 0; tr.querySelectorAll("p.note, p.hint, .group > p.cap + p, .trb > p:not(.cap):not(.eksd)").forEach(cmpNote); }); }).observe(tr, { childList: true, subtree: true }); }
 
     // ---- komandu palete ----
@@ -204,8 +238,10 @@
       const out = [], add = (g, id, n, run, o = {}) => out.push(Object.assign({ g, id, n, run }, o));
       ACTIONS.forEach(a => add("Rīki", "a:" + a.id, a.n, () => a.run(), { ic: a.ic, k: keyMap[a.id] ? keyLbl(keyMap[a.id]) : "" }));
       [["bSave", "Saglabāt", "Ctrl+S"], ["bUndo", "Atsaukt", "Ctrl+Z"], ["bRedo", "Atkārtot", "Ctrl+Y"], ["bFit", "Ietilpināt lapu ekrānā", ""], ["bRepl", "Mainīt plānojumu (plānotāja alternatīvas)", ""], ["bRib", "Noformējums (lapas lente)", ""],
-        ["bTbMode", "Skices režīms", ""], ["bTopRaz", "Ražošanas režīms (karkass un tāme)", ""], ["bTop3d", "3D skats", ""], ["bTopCen", "Cenas", ""], ["bTopExp", "Eksportēt (PDF, SVG, DXF, SketchUp…)", ""], ["bTheme", "Krāsu režīms: gaišs / tumšs / auto", ""], ["bTray", "Paslēpt / parādīt labo paneli", ""]]
+        ["bTbMode", "Skices režīms", ""], ["bTopRaz", "Ražošanas režīms (karkass un tāme)", ""], ["bTop3d", "3D skats", ""], ["bTopCen", "Cenas", ""], ["bTopExp", "Eksportēt (PDF, SVG, DXF, SketchUp…)", ""], ["bTray", "Paslēpt / parādīt labo paneli", ""]]
         .forEach(([id, n, k]) => { const b = $(id); if (b && !b.hidden && !b.disabled) add("Darbības", "b:" + id, n, () => b.click(), { ic: "cmdGo", k }); });
+      [["bTopCen", "Cenas un cenu profili (tāmei)"], ["bAcClaude", "Nodot Claude: ArchiCAD skripts"], ["bTheme", "Krāsu režīms: gaišs / tumšs / auto"], ["bPdf", "Lejupielādēt PDF"], ["bSkp", "Lejupielādēt SketchUp"], ["bDxf", "Lejupielādēt DXF"], ["bRazos", "Ražošanas pakete"]]
+        .forEach(([id, n]) => { const b = $(id); if (b && !out.some(x => x.id === "b:" + id)) add("Darbības", "b:" + id, n, () => b.click(), { ic: "cmdGo" }); });   // paslēptās vai dziļās pogas
       [["eksperts", "Eksperts · plānojuma vērtējums"], ["check", "Pārbaude (MM noteikumi)"], ["add", "Mēbeles un kāpnes"], ["sheet", "Lapa un eksports"], ["notes", "Piezīmes lapā"], ["sec", "Griezumi"], ["help", "Palīdzība un taustiņi"]]
         .forEach(([p, n]) => { if (document.querySelector(`details.tr[data-pane="${p}"]`)) add("Panelis", "p:" + p, n, () => { tab(p); if (p === "eksperts") eksTick(true); }, { ic: "cmdSet" }); });
       const secN = { izmeri: "Izmēri", jumts: "Jumts", fasade: "Fasāde", konstr: "Konstrukcijas" };

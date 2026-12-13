@@ -1,0 +1,181 @@
+  // ===== [UI4] Saskarnes kārtība: viena rinda augšā, labais panelis cilnēs, 3D panelis sadaļās, eksports flīzēs =====
+  // Ielikts lapa.html galvenajā IIFE (redaktors.py: /*@@SASKARNE@@*/) aiz eksperts.js. Esošo elementu id un notikumi paliek tie paši,
+  // mainās tikai izvietojums un teksti (garie paskaidrojumi → uznirstošs teksts). Nekas netiek dzēsts: retās darbības ir Ctrl+K paletē.
+  {
+    const UI_CSS = `
+header .tag#hTag { display: none !important; }
+/* Lapa cilne: eksporta dublikāti prom (ir augšējā joslā), retās grupas sakļautas */
+details.tr[data-pane="sheet"] .lpExp { display: none !important; }
+#lapaSets .group > .cap.gtg { cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
+#lapaSets .group > .cap.gtg::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); margin: 0 4px 3px 0; opacity: .55; transition: transform .15s; }
+#lapaSets .group.gcl > .cap.gtg::after { transform: rotate(-45deg); margin-bottom: 0; }
+#lapaSets .group.gcl > :not(.cap) { display: none !important; }
+header #bTheme, header #bTopCen { display: none !important; }
+header a.mark.back.icoonly { font-size: 0; gap: 0; padding-left: 8px; padding-right: 8px; }
+header a.mark.back.icoonly svg { width: 17px; height: 17px; }
+header #bCmd span { display: none; }
+@media (min-width: 1500px) { header #bCmd span { display: inline; } }
+#varTabs .vt-act.plus { min-width: 28px; padding: 0 6px; font-size: 16px; line-height: 1; }
+/* labais panelis: cilnes */
+#trTabs { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; padding: 6px; background: var(--paper); border-bottom: 1px solid var(--line); }
+#trTabs button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px 5px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: 600 11px/1 var(--f-ui); cursor: pointer; min-height: 0; height: auto; }
+#trTabs button svg { width: 20px; height: 20px; }
+#trTabs button:hover { color: var(--ink); background: var(--line); }
+#trTabs button[aria-selected="true"] { color: #2266d8; background: color-mix(in srgb, #2266d8 10%, transparent); }
+#trTabs button i { position: absolute; top: 2px; right: 6px; font: 700 9.5px/14px var(--f-ui); font-style: normal; min-width: 14px; padding: 0 3px; border-radius: 99px; color: #fff; background: #2266d8; }
+#trTabs button i.bad { background: var(--bad); } #trTabs button i.mid { background: #b7791f; }
+#tray details.tr.solo > summary { display: none; }
+/* 3D panelis: sadaļas */
+#v3side details.v3sec { border-top: 1px solid var(--line); }
+#v3side details.v3sec > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; padding: 10px 2px; font: 600 13px/1.2 var(--f-ui); color: var(--ink); }
+#v3side details.v3sec > summary::-webkit-details-marker { display: none; }
+#v3side details.v3sec > summary::after { content: ""; margin-left: auto; width: 6px; height: 6px; border-right: 1.6px solid var(--muted); border-bottom: 1.6px solid var(--muted); transform: rotate(-45deg); transition: transform .12s; }
+#v3side details.v3sec[open] > summary::after { transform: rotate(45deg); }
+#v3side details.v3sec > .v3in { display: grid; gap: 8px; padding: 0 0 12px; }
+/* eksports: flīzes ar ikonām, apraksts uznirst */
+#dExpAll .ebd, #dExpAll #exp.pop { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#dExpAll .ebd > :not(.it), #dExpAll #exp.pop > :not(.it) { grid-column: 1 / -1; }
+#dExpAll button.it[hidden], #dExpAll #bAcClaude { display: none !important; }
+#dExpAll button.it { padding: 9px 10px; font-weight: 600; }
+#dExpAll button.it { display: flex !important; align-items: center; gap: 10px; text-align: left; }
+#dExpAll button.it > svg.xi { width: 20px; height: 20px; flex: none; color: #2266d8; }
+#dExpAll button.it small { display: none !important; }
+#dExpAll .xgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#dExpAll .skpBox > small { display: none !important; }
+#dExpAll .pnote { font-size: 11.5px; }
+#tray p.ncmp, #v3side p.ncmp, dialog p.ncmp, .pop p.ncmp { cursor: default; }
+#v3side button.nmore, dialog button.nmore, .pop button.nmore { border: 0; background: none; padding: 0 2px; margin: 0; color: #2266d8; font-size: 12px; line-height: 1; cursor: pointer; min-height: 0; height: auto; width: auto; display: inline; }
+`;
+    { const st = document.createElement("style"); st.textContent = UI_CSS; document.head.appendChild(st); }
+    Object.assign(IC, {
+      tMaja: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/>',
+      tMeb: '<path d="M4 17v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5M4 17h16M6 17v2.5M18 17v2.5"/><path d="M7 10V7.5A1.5 1.5 0 0 1 8.5 6h7A1.5 1.5 0 0 1 17 7.5V10"/>',
+      tLapa: '<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/>',
+      tParb: '<path d="M12 3 4.5 6v5.5c0 4.4 3.1 8.3 7.5 9.5 4.4-1.2 7.5-5.1 7.5-9.5V6z"/><path d="m8.8 12 2.3 2.3 4.4-4.6"/>',
+      tHelp: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6M12 16.8v.2"/>',
+      xPdf: '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h5"/>',
+      xVec: '<path d="M4 20 20 4"/><rect x="2.5" y="17.5" width="4" height="4"/><rect x="17.5" y="2.5" width="4" height="4"/><path d="M4 9c4 0 7-2 8-5M20 15c-4 0-7 2-8 5"/>',
+      xCube: '<path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10"/>',
+      xCode: '<path d="m8 8-4.5 4L8 16M16 8l4.5 4-4.5 4M13.5 5l-3 14"/>',
+      xBox: '<path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/>',
+      xZap: '<path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/>',
+      xEur: '<path d="M17.5 6.5A7 7 0 1 0 17.5 17.5"/><path d="M4 10.5h9M4 13.5h9"/>',
+      xFrame: '<path d="M4 20V9l8-5 8 5v11"/><path d="M8 20v-8M12 20V8M16 20v-8M4 14h16"/>',
+    });
+    const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
+
+    // ---- 1. augšējā josla vienā rindā ----
+    function headerTidy() {
+      $$("header a.mark.back").forEach(a => { if (/Mape|Kopēt/.test(a.textContent) && !a.classList.contains("icoonly")) { a.setAttribute("aria-label", a.textContent.trim()); a.classList.add("icoonly"); } });
+      const r = $("bRepl"), rs = r && r.querySelector("span"); if (rs && rs.textContent !== "Alternatīvas") { rs.textContent = "Alternatīvas"; r.title = "Plānojuma alternatīvas atvērtajam variantam (eksperta režīmā). Mājas iestatījumi nemainās."; }
+      const sk = $("bTbMode"), rz = $("bTopRaz"), d3 = $("bTop3d");
+      [[sk, /Skices režīms/, "Skice"], [sk, /^AR režīms$/, "AR"], [rz, /Ražošanas režīms/, "Ražošana"], [d3, /3D skats/, "3D"]].forEach(([b, rx, t]) => { const s = b && [...b.querySelectorAll("span")].find(x => rx.test(x.textContent)); if (s) s.textContent = t; });
+      $$("#varTabs .vt-act").forEach(b => { if (/^\+ ?Dublēt$/.test(b.textContent.trim())) { b.textContent = "+"; b.classList.add("plus"); b.setAttribute("aria-label", "Dublēt variantu"); } });
+    }
+    headerTidy();
+    { const hd = document.querySelector("header"); if (hd) new MutationObserver(headerTidy).observe(hd, { childList: true, subtree: true, characterData: true }); }   // topSync u.c. atjauno garos tekstus
+
+    // ---- 2. labais panelis: 5 cilnes, viena redzama ----
+    const TABS = [["maja", "Māja", "tMaja", ["house", "sec"]], ["meb", "Mēbeles", "tMeb", ["add"]], ["lapa", "Lapa", "tLapa", ["sheet", "notes"]],
+      ["parb", "Pārbaude", "tParb", ["eksperts", "check"]], ["help", "Palīdzība", "tHelp", ["help"]]];
+    const tray = $("tray"); let trCur = "meb";
+    try { const v = localStorage.getItem("mmTrTab"); if (TABS.some(t => t[0] === v)) trCur = v; } catch (_) {}
+    const nav = document.createElement("nav"); nav.id = "trTabs"; nav.setAttribute("role", "tablist"); nav.setAttribute("aria-label", "Labais panelis");
+    TABS.forEach(([id, n, ic]) => { const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "tab"); b.dataset.tt = id; b.title = n; b.innerHTML = icon(ic) + "<span>" + n + "</span>"; b.onclick = () => trShow(id, true); nav.appendChild(b); });
+    if (tray) tray.prepend(nav);
+    function trShow(id, user) {
+      const t = TABS.find(x => x[0] === id); if (!t) return; trCur = id; try { localStorage.setItem("mmTrTab", id); } catch (_) {}
+      nav.querySelectorAll("[data-tt]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tt === id)));
+      const ds = $$("details.tr", tray).filter(d => d.dataset.pane !== "tool");
+      ds.forEach(d => { const on = t[3].includes(d.dataset.pane); d.hidden = !on; d.classList.toggle("solo", on && t[3].length === 1); if (on && t[3].length === 1) d.open = true; });
+      const vis = ds.filter(d => !d.hidden).sort((a, b) => t[3].indexOf(a.dataset.pane) - t[3].indexOf(b.dataset.pane)); if (vis.length > 1 && !vis.some(d => d.open)) vis[0].open = true;
+      if (user && id === "parb") { const e = vis.find(d => d.dataset.pane === "eksperts"); if (e && !e.open) e.open = true; }
+      if (user) tray.scrollTop = 0;
+    }
+    const tabBase = tab;
+    tab = function (p) {   // eslint-disable-line no-func-assign
+      const t = TABS.find(x => x[3].includes(p)); if (t && t[0] !== trCur) trShow(t[0]);
+      return tabBase(p);
+    };
+    trShow(trCur);
+    // nozīmītes cilnēs: eksperta punkti un pārbaudes kļūdas
+    const badges = () => {
+      const b = nav.querySelector('[data-tt="parb"]'); if (!b) return; let i = b.querySelector("i");
+      const ek = $("eksBadge"), ck = $("nCheck"), nck = ck && !ck.hidden ? +ck.textContent || 0 : 0;
+      const txt = nck ? String(nck) : ek && !ek.hidden ? ek.textContent : "";
+      if (!txt) { if (i) i.remove(); return; }
+      if (!i) { i = document.createElement("i"); b.appendChild(i); }
+      i.textContent = txt; i.className = nck ? "bad" : (ek && /mid|low/.test(ek.className) ? "mid" : "");
+      i.title = nck ? nck + " noteikumu piezīmes" : "Eksperta vērtējums";
+    };
+    [$("eksBadge"), $("nCheck")].forEach(e => { if (e) new MutationObserver(badges).observe(e, { attributes: true, childList: true, characterData: true, subtree: true }); });
+    badges();
+
+    // ---- 3. 3D panelis: sadaļas pēc virsrakstiem (pirmās divas atvērtas) ----
+    function v3sections() {
+      const side = $("v3side"); if (!side || side.dataset.sec) return; side.dataset.sec = "1";
+      const OPEN0 = ["Fasādes tonis", "Skats (fotogrāfa kadrs)"];
+      let st = {}; try { st = JSON.parse(localStorage.getItem("mmV3Sec") || "{}") || {}; } catch (_) {}
+      const kids = [...side.children]; let cur = null;
+      kids.forEach(el => {
+        if (el.matches("p.pcap")) {
+          const name = el.textContent.trim(), d = document.createElement("details"); d.className = "v3sec";
+          const s = document.createElement("summary"); s.textContent = name; const box = document.createElement("div"); box.className = "v3in";
+          d.append(s, box); d.open = name in st ? !!st[name] : OPEN0.includes(name);
+          d.addEventListener("toggle", () => { st[name] = d.open; try { localStorage.setItem("mmV3Sec", JSON.stringify(st)); } catch (_) {} });
+          el.replaceWith(d); cur = box; return;
+        }
+        if (cur) cur.appendChild(el);
+      });
+      // "Terase" un "Terases pie fasādēm" ir viena tēma
+      const secs = $$("details.v3sec", side), t1 = secs.find(d => d.querySelector("summary").textContent === "Terase"), t2 = secs.find(d => d.querySelector("summary").textContent === "Terases pie fasādēm");
+      if (t1 && t2) { const sub = t2.querySelector(".v3in"); [...sub.children].forEach(c => t1.querySelector(".v3in").appendChild(c)); t2.remove(); t1.querySelector("summary").textContent = "Terases"; }
+    }
+    v3sections();
+
+    // ---- 3b. Lapa cilne: īsi virsraksti, Lapa pirms Piezīmēm, eksporta dublikāts paslēpts, retās grupas sakļautas ----
+    { const ps = document.querySelector('details.tr[data-pane="sheet"]'), pn = document.querySelector('details.tr[data-pane="notes"]');
+      const ren = (d, t) => { const sp = d && d.querySelector(":scope > summary > span"); if (sp) sp.textContent = t; };
+      ren(ps, "Lapa"); ren(pn, "Piezīmes");
+      if (ps && pn && (pn.compareDocumentPosition(ps) & Node.DOCUMENT_POSITION_FOLLOWING)) ps.after(pn);
+      const be = $("bExpSide"); if (be) { be.classList.add("lpExp"); const c = be.previousElementSibling; if (c && c.matches("p.cap") && c.textContent.trim() === "Eksports") c.classList.add("lpExp"); }
+      const bk = $("bKarkass"); if (bk && ps && ps.contains(bk)) bk.classList.add("lpExp");   // tas pats ir augšā (Ražošana) un eksportā
+    }
+    const LP_CL = ["Fasādes lapā", "Vizualizāciju lapas", "Specifikācijas noformējums"];
+    let lpSt = {}; try { lpSt = JSON.parse(localStorage.getItem("mmLapaGr") || "{}") || {}; } catch (_) {}
+    function lapaGroups() {
+      const h = $("lapaSets"); if (!h) return;
+      $$(".group", h).forEach(g => {
+        const cap = g.querySelector(":scope > .cap"); if (!cap || cap.classList.contains("gtg")) return;
+        const n = cap.textContent.trim(); if (!LP_CL.includes(n)) return;
+        cap.classList.add("gtg"); cap.title = "Sakļaut / izvērst"; g.classList.toggle("gcl", n in lpSt ? !!lpSt[n] : true);
+        cap.addEventListener("click", () => { const c = g.classList.toggle("gcl"); lpSt[n] = c; try { localStorage.setItem("mmLapaGr", JSON.stringify(lpSt)); } catch (_) {} });
+      });
+    }
+    lapaGroups();
+    { const h = $("lapaSets"); if (h) new MutationObserver(lapaGroups).observe(h, { childList: true }); }
+
+    // ---- 4. eksports: ikonas, apraksts uznirst, reti formāti paletē ----
+    const XI = { bPdf: "xPdf", bSvg: "xVec", bDxf: "xVec", bSkp: "xCube", bAc: "xBox", bAcClaude: "xCode", bHtml: "xCode", bJson: "xCode", bRazos: "xFrame", bRazPdfX: "xFrame", bTamePdfX: "xEur", bCenX: "xEur" };
+    function expTidy() {
+      const d = $("dExpAll"); if (!d) return;
+      $$("button.it", d).forEach(b => {
+        const sm = b.querySelector("small"); if (sm && !b.title) b.title = sm.textContent.trim();
+        const k = XI[b.id] || (/elektr/i.test(b.textContent) ? "xZap" : /ražoš/i.test(b.textContent) ? "xFrame" : null);
+        if (k && !b.querySelector("svg.xi")) { b.insertAdjacentHTML("afterbegin", icon(k).replace("<svg ", '<svg class="xi" ')); }
+      });
+      const ac = $("bAcClaude"); if (ac) ac.hidden = true;   // retā darbība: Ctrl+K paletē
+      // ražošanas pogas vienā grupā (pakete un elektrība bija starp formātiem)
+      const rc = $$("p.pcap", d).find(p => p.textContent.trim() === "Ražošana");
+      if (rc && !rc.dataset.mv) { rc.dataset.mv = "1"; let at = rc; ["bProd", "bElec"].forEach(id => { const b = $(id); if (b) { at.after(b); at = b; } }); }
+      const sk = d.querySelector(".skpBox > small"); if (sk && !sk.parentNode.title) sk.parentNode.title = sk.textContent.trim();
+    }
+    expTidy();
+    { const d = $("dExpAll"); if (d) new MutationObserver(() => { if (d.open) expTidy(); }).observe(d, { attributes: true, attributeFilter: ["open"] }); }
+
+    // ---- 5. gari paskaidrojumi arī 3D panelī, dialogos un uznirstošajos logos ----
+    { let q = 0; new MutationObserver(() => { if (q) return; q = requestAnimationFrame(() => { q = 0;
+        $$("#v3side p.pnote, dialog p.note, dialog p.pnote, .pop p.pnote, #tray p.pnote").forEach(p => { if (p.id === "v3expMsg" || p.id === "expNo" || p.id === "v3kMsg") return; window.MMNOTE && window.MMNOTE(p); }); }); })
+        .observe(document.body, { childList: true, subtree: true }); }
+    window.MMUI = { tab: trShow, cur: () => trCur };
+  }

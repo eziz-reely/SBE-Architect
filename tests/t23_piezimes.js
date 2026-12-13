@@ -5,6 +5,7 @@ const L = require('./lib.js'); const path = require('path');
   const { browser, page, errs } = await L.open(html);
   await page.evaluate(() => { document.querySelector('details[data-pane=notes]').open = true; });
   await page.waitForTimeout(400);
+  await page.click('#trTabs [data-tt=lapa]'); await page.evaluate(() => { const d = document.querySelector('details.tr[data-pane=notes]'); if (d) d.open = true; });
   const rows = page.locator('#notesPane .nrow'); const n = await rows.count();
   L.ok(n >= 2, 'piezīmju saraksts ir', n);
   const t = await rows.first().locator('span').innerText();

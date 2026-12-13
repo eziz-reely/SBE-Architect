@@ -22,6 +22,7 @@ const path = require('path');
   T.ok(d0.rezims === 'standarts' && d0.punkti >= 0 && d0.punkti <= 100, 'eksperta vērtējums standarta režīmā', d0.kopsavilkums);
   T.ok(await page.evaluate(() => { const b = document.getElementById('eksBadge'); return !b.hidden && +b.textContent >= 0; }), 'sadaļas virsrakstā punktu nozīmīte');
   T.ok(await page.locator('#eksPane .ekcat > div').count() === 7, '7 kategorijas ar joslām');
+  await page.click('#trTabs [data-tt="parb"]');   // eksperts ir cilnē Pārbaude
   // režīma maiņa: projekts.plan_rezims, atsaucama, vērtējums pārrēķinās komfortā
   await page.click('#eksPane .ekseg button[data-rz="komforts"]');
   await page.waitForFunction(() => (window.MMEKS.data() || {}).rezims === 'komforts', null, { timeout: 15000 });
@@ -52,7 +53,14 @@ const path = require('path');
   T.ok((await page.evaluate(() => window.MMCMD.items().filter(x => x.g === 'Ievietot').length)) > 5, 'palete ietver mēbeļu bibliotēku');
   // globālie iestatījumi blakus atlasītajam logam
   await page.evaluate(() => window.MMAPI.select({ k: 'win', i: 0 })); await page.waitForTimeout(400);
-  T.ok(await page.evaluate(() => { const g = document.querySelector('#mats .group.ctxhl'); return !!g && /Visi logi/.test(g.textContent) && !!g.querySelector('.ctxchip') && document.querySelector('details.tr[data-pane="house"]').open; }), 'atlasot logu, labajā panelī izceļas "Visi logi" (globāli)');
+  T.ok(await page.evaluate(() => { const g = document.querySelector('#ctxPin .group.ctxhl'); return !!g && /Visi logi/.test(g.textContent) && !!document.querySelector('#ctxPin .ctxchip') && document.querySelector('details.tr[data-pane="house"]').open; }), 'atlasot logu, Mājas paneļa augšā piesprausts "Visi logi" (globāli)');
+  T.ok(await page.evaluate(() => ['Logu aplodas', 'Palodzes', 'Ailu odere (iekšpuse)'].every(n => document.querySelector(`#ctxPin [data-lab="${n}"]`))), 'piespraudē arī logu krāsas, palodzes un odere');
+  { const p0 = await page.evaluate(() => JSON.stringify(window.MMAPI.model().projekts || {}));
+    await page.evaluate(() => { const s = document.querySelector('#ctxPin [data-lab="Ailu odere (iekšpuse)"]'); const sel = s.tagName === 'SELECT' ? s : s.closest('label').querySelector('select'); sel.selectedIndex = (sel.selectedIndex + 1) % sel.options.length; sel.dispatchEvent(new Event('change', { bubbles: true })); });
+    await page.waitForTimeout(300);
+    T.ok(await page.evaluate(p0 => JSON.stringify(window.MMAPI.model().projekts || {}) !== p0, p0) && await page.$('#ctxPin'), 'piespraudes iestatījums maina modeli, piesprauda paliek'); }
+  await page.evaluate(() => window.MMAPI.select(null)); await page.waitForTimeout(200);
+  T.ok(await page.evaluate(() => !document.querySelector('#ctxPin') && [...document.querySelectorAll('#mats .group > .cap')].some(c => c.textContent.trim() === 'Visi logi')), 'atceļot atlasi, "Visi logi" atgriežas savā vietā');
   await page.evaluate(() => window.MMAPI.select(null)); await page.waitForTimeout(200);
   // Ctrl+S: saglabāšana (bezsaistē statuss mainās uz "Saglabāts …")
   await page.evaluate(() => { const n = JSON.parse(JSON.stringify(window.MMAPI.model())); n.projekts.plan_rezims = 'taupiba'; window.MMAPI.commit(n); });

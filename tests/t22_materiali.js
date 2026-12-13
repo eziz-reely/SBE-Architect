@@ -5,6 +5,7 @@ const L = require('./lib.js'); const path = require('path');
   const { browser, page, errs } = await L.open(html);
   await page.evaluate(() => { document.querySelector('details[data-pane=house]').open = true; document.querySelector('#mats [data-sec=fasade]').click(); });
   L.ok(await page.evaluate(() => !!document.querySelector('details[data-pane=house] #matsPane') && !document.querySelector('details[data-pane=mats]')), 'Materiāli ir sadaļā Māja (globāls iestatījums), nevis atsevišķā panelī');
+  await page.click('#trTabs [data-tt=maja]');
   const n = await page.locator('#matsPane .mrow').count();
   L.ok(n >= 7, 'materiālu saraksts ir (fasādes, pārkare, rāmji, stabi, terases)', n);
   const row = page.locator('#matsPane .mrow', { hasText: 'Austrumu fasāde' });
