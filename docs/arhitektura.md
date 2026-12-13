@@ -37,3 +37,9 @@ L jumts: `bot/sablons/mm-roofl.js` (`roofL`, `roofLGrid`, `roofPolyOf`, `roofLOn
 
 ## Noteikumi un zināšanas
 Mēbeļu un logu noteikumi: `bot/zinasanas_mebeles_logi.md` (avoti [MM], [MyCabin], [prakse]). Skaitļi un slēdži `R` vārdnīcā `planner.py`; sliekšņi augšā `rules_check.py`. Jauns noteikums: pievieno `rules_check.py`, ja pārbaudāms, un ieraksti zināšanu failā ar avotu.
+
+## Eksperts (plānojuma vērtējums) un režīmi
+`bot/eksperts.py`: `analize(model, rezims)` → punkti 0–100, 7 kategorijas (izmēri, gaisma un orientācija, zonējums, mitrās telpas, ergonomika, uzglabāšana, efektivitāte), atradumi ar avotu. Režīmi `REZIMI`: `taupiba` | `standarts` | `komforts`; normas vienā tabulā `_N` (viena rinda = trīs režīmu vērtības). Plāna puses → pasaules puses pēc `projekts.orientacija` (grādi, 0 = augša ziemeļi).
+`planner.plan(..., rezims)`: `mode_apply` uz laiku maina `SIZE` mērķus, gaiteņa platumu un `DAYLIGHT` (logu laukums), ranžē pēc `_planner.kopvertejums` (vertejums + eksperts). L spārnā arī variants "nakts zona ar gaiteni". CLI `--rezims`; `generate.py --rezims`; arhīva "Jauns projekts" → Plānošanas režīms (taupība/komforts = plānotāja varianti, `projekts.plan_rezims`).
+Serveris: POST `/api/eksperts` {model, rezims}. "Mainīt plānojumu" lieto `projekts.plan_rezims`.
+Redaktors: `bot/sablons/redaktors/eksperts.js` (`/*@@EKSPERTS@@*/` lapa.html IIFE): sadaļa "Eksperts" (režīms, punkti, atradumi → klikšķis atlasa telpu), komandu palete Ctrl+K (`MMCMD`), Ctrl+S, atlasot elementu labajā panelī atveras tā globālā grupa (logs → Māja › Fasāde › Visi logi; `CTX`), gari paskaidrojumi panelī saīsināti ar ⓘ. Testi: `tests/t47_eksperts_palete.js`, `tests/planner_rezimi.py`.

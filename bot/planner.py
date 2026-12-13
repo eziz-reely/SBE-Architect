@@ -611,21 +611,25 @@ def topo_L_fix(Lfx, beds, baths, klase):
     legs = [('liv',), ('bed',)]
     if half >= R['bed_min_side'][klase] - 300 and beds >= 2:
         legs.append(('bed', 'bed_s'))
+    cw = R['corridor'][klase]
+    if half >= R['bed_min_side'][klase] - 300 and beds >= 2 and hl - cw - t >= 2700:   # [eksperts] nakts zona: spārna gaitenis + divas guļamistabas
+        legs.append(('cor', 'bed', 'bed_s'))
     out = []
     for lk in legs:
         nb = sum(1 for k in lk if k.startswith('bed'))
         if nb > beds or (lk == ('liv',) and False):
             continue
-        cap = {'liv': 99, 'bed': SIZE[klase]['bed'][2] * 1.3, 'bed_s': SIZE[klase]['bed_s'][2] * 1.3}
-        wr = half if len(lk) == 2 else win
-        if any(wr * hl / 1e6 > cap[k] or (k != 'liv' and wr * hl / 1e6 < SIZE[klase][k][1] * .9) for k in lk):
+        cap = {'liv': 99, 'cor': 99, 'bed': SIZE[klase]['bed'][2] * 1.3, 'bed_s': SIZE[klase]['bed_s'][2] * 1.3}
+        wr = half if len(lk) >= 2 else win
+        hr = hl - cw - t if lk[0] == 'cor' else hl
+        if any(wr * hr / 1e6 > cap[k] or (k not in ('liv', 'cor') and wr * hr / 1e6 < SIZE[klase][k][1] * .9) for k in lk):
             continue
         for (name, rows_k, lf, typ), east in [(tp, e) for tp in templates_II(din, beds - nb, baths, klase) for e in (False, True)]:
             # otrais spārns rietumos (zem galvenā spārna rietumu gala) vai austrumos
             xl = Wb - wl + T if east else T          # otrā spārna iekšējā kreisā mala
             poly = ([[0, 0], [Wb, 0], [Wb, Db], [Wb - wl, Db], [Wb - wl, w], [0, w]] if east else
                     [[0, 0], [Wb, 0], [Wb, w], [wl, w], [wl, Db], [0, Db]])
-            pname = 'L, ' + {('liv',): 'dzīvojamā spārnā', ('bed',): 'guļamistaba spārnā', ('bed', 'bed_s'): 'divas guļamistabas spārnā'}[lk] + (' (A)' if east else ' (R)') + ', ' + name
+            pname = 'L, ' + {('liv',): 'dzīvojamā spārnā', ('bed',): 'guļamistaba spārnā', ('bed', 'bed_s'): 'divas guļamistabas spārnā', ('cor', 'bed', 'bed_s'): 'nakts zona ar gaiteni spārnā'}[lk] + (' (A)' if east else ' (R)') + ', ' + name
             group = []
             out.append((pname, group))
             if typ == 'lin':
@@ -653,6 +657,9 @@ def topo_L_fix(Lfx, beds, baths, klase):
                         if not up:
                             continue
                         liv.rects.append([xl, w - T, win, hl + t])
+                    elif len(lk) == 3:   # gaitenis spārna augšā (pie galvenā spārna), zem tā divas guļamistabas
+                        L.add('corridor', [[xl, y0l, win, cw]])
+                        L.add('bed', [[xl, y0l + cw + t, half, hr]]); L.add('bed_s', [[xl + half + t, y0l + cw + t, half, hr]])
                     elif len(lk) == 2:
                         L.add(lk[0], [[xl, y0l, half, hl]]); L.add(lk[1], [[xl + half + t, y0l, half, hl]])
                     else:
