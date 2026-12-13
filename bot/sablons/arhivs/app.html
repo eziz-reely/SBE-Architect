@@ -226,6 +226,7 @@ label.chk input { width: auto; }
       <label>Forma<select id="nForm"><option value="II">Taisnstūris</option><option value="L">L māja (divi spārni)</option></select></label>
       <label class="lf" hidden>Guļamistabas<select id="nBeds"><option value="">automātiski</option><option>1</option><option>2</option><option>3</option></select></label>
     </div>
+    <label class="h-only" title="Kā plānotājs izvēlas telpu izmērus, logus un labāko variantu">Plānošanas režīms<select id="nRez"><option value="standarts">Standarts (MM Homes)</option><option value="taupiba">Maksimālā taupība: moduļu māja, katrs m²</option><option value="komforts">Komforts: plašas, gaišas telpas</option></select></label>
     <div class="g2 two lf" hidden>
       <label>1. spārns: garums, mm<input id="nL1" type="number" inputmode="numeric" min="3000" max="40000" step="10" placeholder="15000"></label>
       <label>1. spārns: platums, mm<input id="nB1" type="number" inputmode="numeric" min="2500" max="15000" step="10" placeholder="7000"></label>
@@ -721,7 +722,7 @@ $("fNew").addEventListener("submit", async e => {
       nosaukums: $("nName").value, id: $("nId").value, mansards: $("nLoft").value, pamati: $("nFnd").value, tonis: $("nTone").value,
       jumta_forma: $("nRoof").value, krit: $("nFall").value, h_zema: +$("nRLo").value || "", h_augsta: +$("nRHi").value || "", dz: $("nRDz").value === "" ? "" : +$("nRDz").value,
       veids: $("nKind").value, diametrs: +$("nPd").value || 120, uzlaide: +$("nPu").value || 0, vainags_b: +$("nPv").value || 145,
-      forma: $("nForm").value, l1_garums: +$("nL1").value || "", l1_platums: +$("nB1").value || "", l2_garums: +$("nL2").value || "", l2_platums: +$("nB2").value || "", gulamistabas: $("nBeds").value });
+      forma: $("nForm").value, l1_garums: +$("nL1").value || "", l1_platums: +$("nB1").value || "", l2_garums: +$("nL2").value || "", l2_platums: +$("nB2").value || "", gulamistabas: $("nBeds").value, rezims: $("nRez").value });
     location.href = "/edit/" + r.key;
   } catch (er) { $("nErr").textContent = er.message; $("nErr").hidden = false; b.disabled = false; b.textContent = "Izveidot"; }
 });

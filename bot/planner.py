@@ -20,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import planlib        # noqa: E402
 import rules_check    # noqa: E402
+import eksperts       # noqa: E402
 import kontura as KT  # noqa: E402
 
 CFG = json.load(open(os.path.join(HERE, 'sablons', 'mm-config.json'), encoding='utf-8'))
@@ -60,6 +61,40 @@ NAME = {'liv': ('Dzīvojamā istaba ar virtuvi', 'Living room with kitchen'), 'h
         'corridor': ('Gaitenis', 'Corridor'), 'bath': ('WC', 'WC'), 'bath2': ('Vannasistaba', 'Bathroom'),
         'wc': ('WC', 'WC'), 'tech': ('Tehniskā telpa', 'Utility room'),
         'bed': ('Guļamistaba', 'Bedroom'), 'bed_s': ('Guļamistaba', 'Bedroom')}
+
+DAYLIGHT = 1 / 8     # logu laukums / grīdas laukums (režīms komforts: 1/6); eksperts.REZIMI normas 'daylight'
+
+# ---------------- režīmi (eksperts.REZIMI): taupība | standarts | komforts ----------------
+# Režīms maina telpu mērķa platības (rindu risinātājs tiecas uz tām), gaiteņa platumu, logu laukumu un ranžēšanu.
+# Standarts = līdzšinējā uzvedība (nekas netiek mainīts).
+MODE_SIZE = {'taupiba': {'bed': 0.86, 'bed_s': 0.88, 'bath': 0.85, 'hall': 0.75, 'liv': 0.92},
+             'standarts': {},
+             'komforts': {'bed': 1.18, 'bed_s': 1.15, 'bath': 1.2, 'hall': 1.3, 'liv': 1.15}}
+MODE_COR = {'taupiba': 0, 'standarts': 0, 'komforts': 100}
+
+
+def mode_apply(rz):
+    """Uzliek režīma parametrus moduļa globālajiem lielumiem; atgriež funkciju, kas tos atjauno."""
+    global DAYLIGHT
+    rz = eksperts.rezims_of(rz)
+    old = (copy.deepcopy(SIZE), copy.deepcopy(R['corridor']), DAYLIGHT)
+    for kl in SIZE:
+        for k, f in MODE_SIZE[rz].items():
+            goal, amin, amax, side = SIZE[kl][k]
+            g = goal * f
+            SIZE[kl][k] = (max(amin, min(g, amax * 0.98)), amin, max(amax, g * 1.05), side)
+    for kl in R['corridor']:
+        R['corridor'][kl] += MODE_COR[rz]
+    DAYLIGHT = max(1 / 8, eksperts.REZIMI[rz]['normas']['daylight'])
+
+    def restore():
+        global DAYLIGHT
+        SIZE.clear()
+        SIZE.update(old[0])
+        R['corridor'].clear()
+        R['corridor'].update(old[1])
+        DAYLIGHT = old[2]
+    return restore
 
 
 def r1(x):
@@ -972,7 +1007,7 @@ def win_sets(L, room, entry):
 
     res = []
     if k == 'liv':
-        need = area / 8 * 1e6
+        need = area * DAYLIGHT * 1e6
         # [MM] lielais stiklojums pēc mājas formas: šaura II -> gala fasāde; plata II -> garā fasāde; L/T -> spārna gals
         din_ = L.D - 2 * T
 
@@ -1022,16 +1057,16 @@ def win_sets(L, room, entry):
                 elif got >= need:
                     res.append([W1])
     elif k in ('bed', 'bed_s'):
-        ln = max(900, min(1800, math.ceil(area / 8 * 1e6 / 1200 / 100) * 100))
+        ln = max(900, min(1800, math.ceil(area * DAYLIGHT * 1e6 / 1200 / 100) * 100))
         pref = sorted(sides, key=lambda s: (0 if not is_gable(L, s[0]) else 1, -(s[2] - s[1])))
         for s, lo, hi, _ in pref:
             for where in ('c', 'lo', 'hi', 0.35, 0.65):
                 for a in place(s, lo, hi, ln, where):
                     res.append([std_win(L, s, a, ln, 900, 2100)])
-        if L.forma != 'II' and ln * 1200 < area / 8 * 1e6:   # [MM] liela L/T guļamistaba: divi logi (otrs citā sienā)
+        if L.forma != 'II' and ln * 1200 < area * DAYLIGHT * 1e6:   # [MM] liela L/T guļamistaba: divi logi (otrs citā sienā)
             for i, (s, lo, hi, _) in enumerate(pref):
                 for s2, lo2, hi2, _ in pref[i + 1:]:
-                    l2 = max(900, min(1800, math.ceil((area / 8 * 1e6 - ln * 1200) / 1200 / 100) * 100))
+                    l2 = max(900, min(1800, math.ceil((area * DAYLIGHT * 1e6 - ln * 1200) / 1200 / 100) * 100))
                     for a in place(s, lo, hi, ln, 'c'):
                         for a2 in place(s2, lo2, hi2, l2, 'c'):
                             res.insert(0, [std_win(L, s, a, ln, 900, 2100), std_win(L, s2, a2, l2, 900, 2100)])
@@ -2013,10 +2048,30 @@ def vertejums(m, klase):
 # ======================================================================================
 # 6. GALVENĀ FUNKCIJA
 # ======================================================================================
-def plan(L_mm, B_mm, H, beds=1, baths=1, formas=('II', 'L', 'T'), loft=False, n=4, griesti=2200, L_fix=None):
+def plan(L_mm, B_mm, H, beds=1, baths=1, formas=('II', 'L', 'T'), loft=False, n=4, griesti=2200, L_fix=None, rezims='standarts'):
     """loft: False = bez mansarda, True = ar un bez, 'only' = tikai ar mansardu.
     L_fix = (galvenā garums, galvenā platums, otrā spārna garums aiz galvenā, otrā platums): L māja ar dotiem spārniem;
-    tad L_mm, B_mm ir kopējie gabarīti un citas formas netiek veidotas."""
+    tad L_mm, B_mm ir kopējie gabarīti un citas formas netiek veidotas.
+    rezims: 'taupiba' | 'standarts' | 'komforts' (eksperts.REZIMI): telpu mērķa izmēri, gaitenis, logi un ranžēšana.
+    Ja režīmā neviens plāns neiznāk, mēģina ar standarta izmēriem (ranžē joprojām pēc režīma)."""
+    rz = eksperts.rezims_of(rezims)
+    restore = mode_apply(rz)
+    try:
+        out, rejected, klase = _plan(L_mm, B_mm, H, beds, baths, formas, loft, n, griesti, L_fix, rz)
+    finally:
+        restore()
+    if not out and rz != 'standarts':
+        out, rej2, klase = _plan(L_mm, B_mm, H, beds, baths, formas, loft, n, griesti, L_fix, rz)
+        for m in out:
+            m['_planner'].setdefault('piezimes', []).append(f"Režīma „{eksperts.REZIMI[rz]['n']}” izmēri neietilpa; telpas pēc standarta izmēriem.")
+        rejected = rejected + rej2
+    return out, rejected, klase
+
+
+REZ_N = {k: v['n'].lower() for k, v in eksperts.REZIMI.items()}
+
+
+def _plan(L_mm, B_mm, H, beds, baths, formas, loft, n, griesti, L_fix, rz):
     W, D = float(L_mm), float(B_mm)
     A = W * D / 1e6
     if L_fix:
@@ -2064,16 +2119,24 @@ def plan(L_mm, B_mm, H, beds=1, baths=1, formas=('II', 'L', 'T'), loft=False, n=
                 m['_L'] = L2
                 m['_planner']['vertejums'], m['_planner']['plusi'], m['_planner']['vajas_vietas'] = vertejums(m, klase)
                 m.pop('_L')
+                ek = eksperts.analize(m, rz)   # [eksperts] vērtējums režīmā; kopējā atzīme ranžēšanai (mazāka = labāka)
+                m['_planner']['eksperts'] = {'rezims': rz, 'punkti': ek['punkti'], 'vertejums': ek['vertejums'], 'kopsavilkums': ek['kopsavilkums'],
+                                             'kategorijas': {k['id']: k['punkti'] for k in ek['kategorijas']},
+                                             'problemas': [x['teksts'] for x in ek['atradumi'] if x['lim'] == 'problema'][:4],
+                                             'ieteikumi': [x['teksts'] for x in ek['atradumi'] if x['lim'] == 'ieteikums'][:4],
+                                             'labi': [x['teksts'] for x in ek['atradumi'] if x['lim'] == 'labi'][:4]}
+                m['_planner']['rezims'] = rz
+                m['_planner']['kopvertejums'] = round(m['_planner']['vertejums'] + (100 - ek['punkti']) / 6, 2)
                 good.append(m)
                 first_why = None
                 break
             if first_why:
                 rejected.append(f'{group[0].forma} {tname}{" + mansards" if lf else ""}: {first_why}')
     # [MM] labākie pēc arhitekta vērtējuma; vājos (daudz novirzes no konkurentiem) atmet, ja ir labāki
-    good.sort(key=lambda m: m['_planner']['vertejums'])
+    good.sort(key=lambda m: m['_planner']['kopvertejums'])
     if good:
-        best = good[0]['_planner']['vertejums']
-        for m in [m for m in good if m['_planner']['vertejums'] > best + 6]:
+        best = good[0]['_planner']['kopvertejums']
+        for m in [m for m in good if m['_planner']['kopvertejums'] > best + 8]:
             rejected.append(f"{m['_planner']['forma']} {m['_planner']['tips']}: vājš plāns ({'; '.join(m['_planner']['vajas_vietas']) or 'novirze no konkurentiem'})")
             good.remove(m)
     # līdz n katrai formai
@@ -2083,12 +2146,13 @@ def plan(L_mm, B_mm, H, beds=1, baths=1, formas=('II', 'L', 'T'), loft=False, n=
         if per.get(f, 0) < n:
             per[f] = per.get(f, 0) + 1
             out.append(m)
-    out.sort(key=lambda m: m['_planner']['vertejums'])
+    out.sort(key=lambda m: m['_planner']['kopvertejums'])
     for i, m in enumerate(out, 1):
         p = m['_planner']
         p['nr'] = i
         p['loma'] = 'optimālais' if i == 1 else 'alternatīva'
         why = '; '.join(p['plusi'][:3]) or 'vislabākais kopvērtējums'
+        why = f"eksperts {p['eksperts']['punkti']}/100 ({REZ_N[rz]}); " + why
         if i == 1:
             p['pamatojums'] = f"Izvēlēts, jo {why}." + (f" Vājā vieta: {p['vajas_vietas'][0]}." if p['vajas_vietas'] else '')
         else:
@@ -2179,6 +2243,7 @@ if __name__ == '__main__':
     ap.add_argument('--n', type=int, default=4, help='max variantu skaits katrai formai')
     ap.add_argument('--griesti', type=int, default=2200)
     ap.add_argument('--out', help='izvades mape (noklusējums planner_izvade/...)')
+    ap.add_argument('--rezims', default='standarts', choices=list(eksperts.REZIMI), help='taupiba (moduļu mājas, katrs m²) | standarts | komforts (ergonomika, plašums)')
     a = ap.parse_intermixed_args()
     nv = [float(x) for x in a.vertibas]
     L_fix = None
@@ -2192,13 +2257,14 @@ if __name__ == '__main__':
         for x in planlib.check_input(a.garums, a.platums, a.augstums):
             print('! ievade:', x)
     vs, rej, klase = plan(a.garums, a.platums, a.augstums, a.gulamistabas, a.vannasistabas,
-                          [f.strip().upper() for f in a.forma.split(',')], a.loft, a.n, a.griesti, L_fix)
+                          [f.strip().upper() for f in a.forma.split(',')], a.loft, a.n, a.griesti, L_fix, a.rezims)
     tag = f"{a.garums:.0f}x{a.platums:.0f}x{a.augstums:.0f}_{a.gulamistabas}g{a.vannasistabas}v"
     out = a.out or os.path.join(HERE, 'planner_izvade', tag)
     print(f'klase {klase}; derīgi varianti: {len(vs)}')
     for m in vs:
         p = m['_planner']
         print(f"  [{p['loma']}] {p['pamatojums']}")
+        print(f"      eksperts: {p['eksperts']['kopsavilkums']}" + (f" Problēmas: {'; '.join(p['eksperts']['problemas'])}" if p['eksperts']['problemas'] else ''))
         print(f"  {p['nosaukums']:45s} apbūve {p['apbuve_m2']:5.1f} m2  " + ', '.join(f"{r['n']} {r['m2']}" for r in p['telpas']))
     for r in rej:
         print('  noraidīts:', r)

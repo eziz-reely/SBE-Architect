@@ -195,8 +195,9 @@ LAYOUT_KEYS = ('rooms', 'doors', 'windows', 'furniture', 'stampAt', 'stampScale'
                'ceiling', 'ceilingNote', 'winOk', 'entryInChain', 'loft', 'planNotes')
 
 
-def replan_variants(cur, skip=0, n=3):
-    """Plānotājs ar mājas gabarītiem; no katra varianta pārņem tikai izkārtojumu, pārējais paliek no pašreizējā modeļa."""
+def replan_variants(cur, skip=0, n=3, rezims=None):
+    """Plānotājs ar mājas gabarītiem; no katra varianta pārņem tikai izkārtojumu, pārējais paliek no pašreizējā modeļa.
+    rezims: taupiba | standarts | komforts (eksperts.REZIMI); None = projekts.plan_rezims vai standarts."""
     import copy
     sys.path.insert(0, HERE)
     import planner, generate
@@ -210,7 +211,8 @@ def replan_variants(cur, skip=0, n=3):
     for b in [b0, b0 - 1, b0 + 1]:
         if b < 1:
             continue
-        vs, rej, _k = planner.plan(W, D, H, b, v0, ('II', 'L', 'T'), 'only' if loft else False, want + 2, griesti)
+        vs, rej, _k = planner.plan(W, D, H, b, v0, ('II', 'L', 'T'), 'only' if loft else False, want + 2, griesti, None,
+                                   rezims or (cur.get('projekts') or {}).get('plan_rezims') or 'standarts')
         why += rej or []
         if vs:
             break
@@ -594,11 +596,17 @@ def new_project(b):
         args.insert(5, pid)
     if safe_name(b.get('nosaukums')): args += ['--nosaukums', safe_name(b.get('nosaukums'))]
     if b.get('mansards') in ('ja', 'ne'): args += ['--mansards', b['mansards']]
+    if b.get('rezims') in ('taupiba', 'standarts', 'komforts'): args += ['--rezims', b['rezims']]
     if b.get('pamati') in ('stabveida', 'platne'): args += ['--pamati', b['pamati']]
     if b.get('tonis') in ('peleks', 'koks', 'sarkans', 'zals', 'balts'): args += ['--tonis', b['tonis']]
-    r = subprocess.run(args, cwd=HERE, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=900,
-                       env=dict(os.environ, PYTHONIOENCODING='utf-8', **({'SBE_P1_MM': f'{p1:g}'} if p1 else {})), creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    run = lambda a_: subprocess.run(a_, cwd=HERE, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=900,
+                                    env=dict(os.environ, PYTHONIOENCODING='utf-8', **({'SBE_P1_MM': f'{p1:g}'} if p1 else {})), creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    ekspl = not Lsp and b.get('rezims') in ('taupiba', 'komforts')   # režīms: eksperta plānotāja varianti (V1 = labākais režīmā)
+    r = run(args + (['--varianti', '3'] if ekspl else []))
     mps = [ln.strip() for ln in r.stdout.splitlines() if ln.strip().endswith('model.json') and os.path.exists(ln.strip())]
+    if ekspl and not mps:   # plānotājs šiem gabarītiem neko neatrada: parastais MM modelis
+        r = run(args)
+        mps = [ln.strip() for ln in r.stdout.splitlines() if ln.strip().endswith('model.json') and os.path.exists(ln.strip())]
     if not mps:
         raise ValueError('Modeli neizdevās uzģenerēt: ' + (r.stderr.strip().splitlines() or ['?'])[-1])
     src = os.path.dirname(mps[0])
@@ -622,6 +630,8 @@ def new_project(b):
         except OSError: pass
     mp0 = os.path.join(dest, 'model.json'); mj0 = json.load(open(mp0, encoding='utf-8'))   # uzņēmuma nosaukums AR rakstlaukumam
     mj0.setdefault('projekts', {})['uznemums'] = co
+    if b.get('rezims') in ('taupiba', 'komforts'):   # redaktora eksperta panelis un "Mainīt plānojumu" turpina šajā režīmā
+        mj0['projekts']['plan_rezims'] = b['rezims']
     if mono:   # jumta forma no projekta lapas (jumts.forma, krit, h_zema, h_augsta, dz); kores augstums = jumta augšas atzīme
         par = b['jumta_forma'] == 'parapets'; fall = b.get('krit') if b.get('krit') in ('north', 'south', 'east', 'west') else 'south'
         lo = round(float(b.get('h_zema') or 2600)); hi = round(float(b.get('h_augsta') or lo + (700 if par else 900))); run = B if fall in ('north', 'south') else L
@@ -892,6 +902,21 @@ class H(BaseHTTPRequestHandler):
                     nm = f"{stem}_{time.strftime('%Y-%m-%d_%H%M')}{ext}"; fp = os.path.join(ed, nm)
                 open(fp, 'w', encoding='utf-8', newline='\n').write(txt)
                 return self.send(200, {'ok': True, 'name': nm, 'path': fp, 'info': info})
+            if p == '/api/eksperts' or p.startswith('/api/eksperts/'):   # eksperta analīze; body {model, rezims}; neko neraksta
+                b = self.body()
+                m = b.get('model') if isinstance(b, dict) else None
+                if not isinstance(m, dict) or 'rooms' not in m:
+                    return self.send(400, 'Nederīgs modelis', 'text/plain; charset=utf-8')
+                import eksperts, importlib
+                _f = getattr(eksperts, '__file__', None)
+                if _f and os.path.getmtime(_f) > MOD_T.get(eksperts.__name__, _MOD_START):
+                    importlib.reload(eksperts)
+                MOD_T[eksperts.__name__] = time.time()
+                rz = eksperts.rezims_of(b.get('rezims'))
+                out = eksperts.analize(m, rz)
+                out['visi'] = {k: (out['punkti'] if k == rz else eksperts.analize(m, k)['punkti']) for k in eksperts.REZIMI}
+                out['rezimi'] = {k: {'n': v['n'], 'apraksts': v['apraksts']} for k, v in eksperts.REZIMI.items()}
+                return self.send(200, out)
             if p.startswith('/api/karkass3d/'):   # ražošanas karkass 3D skatam (body = model.json no redaktora): paneļu detaļas un spāres
                 d = path_for(p[15:]); b = self.body()
                 if not d or not isinstance(b, dict) or 'W' not in b:
@@ -978,7 +1003,7 @@ class H(BaseHTTPRequestHandler):
                     return self.send(400, 'Nederīgs modelis', 'text/plain; charset=utf-8')
                 have = var_list(d)
                 try:
-                    new, why = replan_variants(cur, int(b.get('skip') or 0), 3)
+                    new, why = replan_variants(cur, int(b.get('skip') or 0), 3, b.get('rezims'))
                 except SystemExit as e:
                     return self.send(400, str(e), 'text/plain; charset=utf-8')
                 res = []
@@ -991,7 +1016,7 @@ class H(BaseHTTPRequestHandler):
                 if not d or not isinstance(cur, dict) or 'W' not in cur:
                     return self.send(400, 'Nederīgs modelis', 'text/plain; charset=utf-8')
                 try:
-                    new, why = replan_variants(cur, int(b.get('skip') or 0), 3)
+                    new, why = replan_variants(cur, int(b.get('skip') or 0), 3, b.get('rezims'))
                 except SystemExit as e:
                     return self.send(400, str(e), 'text/plain; charset=utf-8')
                 return self.send(200, {'variants': [{'model': m} for m in new], 'why': why[:6]})

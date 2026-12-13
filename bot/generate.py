@@ -253,7 +253,7 @@ def auto_telpas(A):
     return beds, (2 if A >= 100 else 1)
 
 
-def variants(L, B, H, n, mansards, projekts, beds=None, baths=None, formas=('II', 'L', 'T'), mid=None, L_fix=None):
+def variants(L, B, H, n, mansards, projekts, beds=None, baths=None, formas=('II', 'L', 'T'), mid=None, L_fix=None, rezims='standarts'):
     """Plānotāja varianti -> model.json katram (tas pats formāts kā model()), atgriež ceļus."""
     import planner
     A = L * B / 1e6
@@ -265,7 +265,7 @@ def variants(L, B, H, n, mansards, projekts, beds=None, baths=None, formas=('II'
     tries = [beds] if beds else [b for b in (b0, b0 - 1, b0 + 1) if b >= 1]
     vs = rej = None
     for b in tries:
-        vs, rej, klase = planner.plan(L, B, H, b, baths or v0, formas, 'only' if mansards else False, n, griesti, L_fix)
+        vs, rej, klase = planner.plan(L, B, H, b, baths or v0, formas, 'only' if mansards else False, n, griesti, L_fix, rezims)
         if vs:
             break
     if not vs:
@@ -292,6 +292,7 @@ def variants(L, B, H, n, mansards, projekts, beds=None, baths=None, formas=('II'
         cards.append(f"<div class=c><h3>{vid}: {pm['forma']} {pm['tips']}{' + mansards' if pm['mansards'] else ''}</h3>"
                      f"{planner.svg(m)}<table>{rows}<tr><td><b>Apbūve</b></td><td><b>{pm['apbuve_m2']}</b></td></tr></table>"
                      f"<p><b>{'Optimālais' if i == 1 else 'Alternatīva'}.</b> {pm.get('pamatojums', '')}</p>"
+                     f"<p>Eksperts: {(pm.get('eksperts') or {}).get('kopsavilkums', '')}</p>"
                      f"<p>rules_check: 0 kļūdu, 0 brīdinājumu · vērtējums {pm.get('vertejums')} (mazāks = labāks) · rasējumi: {links}</p></div>")
         print(f"{vid} {'OPTIMĀLAIS' if i == 1 else 'alternatīva'}: {pm['forma']} {pm['tips']}. {pm.get('pamatojums', '')}")
     open(os.path.join(root, 'varianti.html'), 'w', encoding='utf-8').write(
@@ -334,6 +335,7 @@ if __name__ == '__main__':
     ap.add_argument('--gulamistabas', type=int, help='variantiem: guļamistabu skaits (noklusējums pēc laukuma)')
     ap.add_argument('--vannas', type=int, help='variantiem: vannasistabu skaits (noklusējums pēc laukuma)')
     ap.add_argument('--forma', default='II,L,T', help='variantiem: formas II, L, T (komatiem)')
+    ap.add_argument('--rezims', default='standarts', choices=['taupiba', 'standarts', 'komforts'], help='variantiem: plānošanas režīms (taupiba = moduļu mājas, katrs m²; komforts = ergonomika, plašums)')
     ap.add_argument('--L', dest='Lspar', help='L māja no diviem spārniem "garums x platums, garums x platums" (mm, garums pa visu ārmalu), '
                     'piem. 15000x7000,12000x6500; platākais ir galvenais, kore garenvirzienā. Garums/platums tad = L gabarīti; ieslēdz --varianti 4, ja nav dots')
     a = ap.parse_args()
@@ -370,7 +372,7 @@ if __name__ == '__main__':
     H0 = math.ceil(a.augstums - flT)   # 4000 - 275,5 = +3,725 (veselā mm)
     if a.varianti > 0:
         ps = variants(a.garums, a.platums, H0, a.varianti, a.mansards == 'ja', pr, a.gulamistabas, a.vannas,
-                      tuple(f.strip().upper() for f in a.forma.split(',')), a.id, L_fix)
+                      tuple(f.strip().upper() for f in a.forma.split(',')), a.id, L_fix, a.rezims)
     else:
         p = model(a.garums, a.platums, H0, a.id, pr)
         ps = [bez_mansarda(p) if a.mansards == 'ne' else p]
