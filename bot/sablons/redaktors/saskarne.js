@@ -18,12 +18,13 @@ header .tag#hTag { display: none !important; }
 #toolOpt .thint kbd, .k5 { display: inline-block; padding: 2px 5px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 4px; font: 600 10.5px/1 var(--f-ui); color: var(--ink); background: var(--field); }
 #toolOpt .thint .hk { color: var(--muted); }
 /* Noformējums: kompakta peldoša 3 kolonnu karte (nevis pilna ekrāna lente) */
-#ribbon.r5 { width: fit-content; max-width: calc(100vw - 24px); margin: 0 auto; border: 1px solid var(--line2); border-top: 0; border-radius: 0 0 12px 12px; box-shadow: var(--sh2); grid-template-columns: repeat(3, minmax(230px, 270px)) !important; gap: 0 22px !important; padding: 12px 18px 10px !important; }
+#ribbon.r5 { width: fit-content; max-width: calc(100vw - 24px); margin: 0 auto; border: 1px solid var(--line2); border-top: 0; border-radius: 0 0 12px 12px; box-shadow: var(--sh2); grid-template-columns: repeat(3, auto) !important; gap: 0 28px !important; padding: 12px 20px 10px !important; }
 #ribbon.r5 .rsec { display: grid; gap: 6px; align-content: start; }
 #ribbon.r5 .rsec > h4 { margin: 0 0 2px; font: 700 13px/1.2 var(--f-ui); color: var(--ink); }
-#ribbon.r5 .rg { flex-direction: row !important; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; }
+#ribbon.r5 .rg { flex-direction: row !important; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
 #ribbon.r5 .rg > .rl { order: -1; text-transform: none !important; letter-spacing: 0 !important; font: 400 12px/1.2 var(--f-ui) !important; color: var(--muted); min-width: 82px; white-space: nowrap; }
-#ribbon.r5 .rc button { height: 26px !important; padding: 0 8px !important; font-size: 11.5px !important; border-radius: 6px; }
+#ribbon.r5 .rc { flex-wrap: nowrap !important; }
+#ribbon.r5 .rc button { height: 26px !important; padding: 0 8px !important; font-size: 11.5px !important; border-radius: 6px; white-space: nowrap; }
 #ribbon.r5 .rc select { max-width: 156px; height: 28px; }
 #ribbon.r5 .rc input[type=number] { width: 50px !important; height: 26px !important; }
 #ribbon.r5 .rfoot { grid-column: 1 / -1; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; }

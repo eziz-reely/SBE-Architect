@@ -4090,7 +4090,7 @@
       post({ t: "ask", id: "wsize", text: `${rooms}: santehnika ar ${CLR} mm brīvu vietu priekšā pie ${nmG} ${tgt} mm nesaiet.` + (pendSize.ok ? ` Tuvākais ${nm}, kur saiet: ${ok} mm.` : tgt > cur ? ` Santehnika šajā telpā jau tagad neatbilst likumam (tagad ${cur} mm): sakārto to vai maini telpu.` : ` Mazāku ${nmG} ar šo santehniku nevar (tagad ${cur} mm).`), opts });
       return;
     }
-    if (m && "mmMove" in m) { moveMode = !!m.mmMove; document.body.style.cursor = moveMode ? MVC : ""; return; }
+    if (m && "mmMove" in m) { moveMode = !!m.mmMove; document.body.style.cursor = moveMode ? MVC : (place ? toolCur(place) : pickMode ? INJ : SELC); return; }
     if (m && "mmGhost" in m) { loftGhost = !!m.mmGhost; drawGhost(); return; }
     if (m && "mmKarGhost" in m) { karGhost = !!m.mmKarGhost; if ("karData" in m) karData = m.karData; drawKarGhost(); return; }
     if (m && "mmPickOff" in m) { pickMode = false; document.body.style.cursor = ""; post({ t: "pick", pick, on: false }); return; }

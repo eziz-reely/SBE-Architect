@@ -1045,13 +1045,13 @@ header .tb > #bTray[aria-pressed="true"]:hover { background: color-mix(in srgb, 
 #propBar #panel::-webkit-scrollbar, #propBar #toolOpt::-webkit-scrollbar { display: none; }
 #propBar #panel:has(> p.empty) { flex-wrap: wrap; overflow-x: visible; }
 @media (max-width: 760px) { #propBar #panel { flex-wrap: wrap; } }
-#propBar .sel-hd { display: flex; flex-direction: column; justify-content: center; gap: 1px; padding-right: 9px; border-right: 1px solid var(--line2); flex: none; max-width: 148px; min-width: 68px; align-self: stretch; }
-#propBar .sel-hd > .sel-name, #propBar #panel > .sel-name { margin: 0; font-size: 12.5px; font-weight: 600; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#propBar .sel-hd { display: flex; flex-direction: column; justify-content: center; gap: 1px; padding-right: 7px; border-right: 1px solid var(--line2); flex: none; max-width: 118px; min-width: 58px; align-self: stretch; }
+#propBar .sel-hd > .sel-name, #propBar #panel > .sel-name { margin: 0; font-size: 12px; font-weight: 600; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #propBar .sel-hd > .sel-name::before { display: none; }
-#propBar .sel-hd > .sel-sub, #propBar #panel > .sel-sub { margin: 0; font-size: 10px; line-height: 1.15; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 148px; }
+#propBar .sel-hd > .sel-sub, #propBar #panel > .sel-sub { margin: 0; font-size: 9.5px; line-height: 1.15; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 118px; }
 #propBar #panel p.empty { font-size: 12px; color: var(--muted); }
-#propBar #panel .grid { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px 6px; flex: 0 0 auto; min-width: 0; }
-#propBar .pgrp { display: inline-flex; flex-wrap: nowrap; align-items: flex-end; gap: 4px 6px; padding: 3px 6px 4px; border-radius: 7px; background: color-mix(in srgb, var(--ink) 3.5%, transparent); border: 1px solid var(--line); flex: none; }
+#propBar #panel .grid { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px 5px; flex: 0 0 auto; min-width: 0; }
+#propBar .pgrp { display: inline-flex; flex-wrap: nowrap; align-items: flex-end; gap: 3px 5px; padding: 2px 5px 3px; border-radius: 7px; background: color-mix(in srgb, var(--ink) 3.5%, transparent); border: 1px solid var(--line); flex: none; }
 #propBar .pgrp.mid { align-items: center; padding: 3px 6px; }
 #propBar #panel .grid label:not(.shseg):not(.pchk), #propBar .pgrp > label:not(.shseg):not(.pchk) { width: auto; white-space: nowrap; display: flex; flex-direction: column; gap: 2px; font-size: 10px; color: var(--muted); }
 #propBar #panel .grid label.shseg, #propBar .pgrp > label.shseg { width: auto; display: flex; flex-direction: column; gap: 2px; font-size: 10px; color: var(--muted); }
@@ -1073,8 +1073,8 @@ header .tb > #bTray[aria-pressed="true"]:hover { background: color-mix(in srgb, 
 .stepw .stepb:disabled { opacity: .35; cursor: default; }
 .stepw:focus-within { border-color: var(--accent, #2266d8); box-shadow: 0 0 0 2px var(--acc-soft, #e4edfc); }
 #panel .stepw { width: auto; height: 24px; border-radius: 5px; }
-#panel .stepw input[type=number], #panel .stepw input.numin { width: 46px !important; flex: none; height: 22px; font-size: 12px; padding: 0 3px !important; }
-#panel .stepw .stepb { width: 18px; min-height: 22px; height: 22px; font-size: 13px; }
+#panel .stepw input[type=number], #panel .stepw input.numin { width: 40px !important; flex: none; height: 22px; font-size: 11.5px; padding: 0 2px !important; }
+#panel .stepw .stepb { width: 16px; min-height: 22px; height: 22px; font-size: 12.5px; }
 .step-pick { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; margin: 2px 0 4px; font-size: 11px; color: var(--muted); }
 .step-pick button { height: 22px; min-height: 22px; padding: 0 6px; font-size: 11px; border-radius: 5px; border: 1px solid var(--line2); background: var(--field); color: var(--ink); cursor: pointer; }
 .step-pick button.on, #mats .step-pick button.on { background: var(--accent) !important; color: var(--acc-ink, #fff) !important; border-color: var(--accent) !important; }
@@ -1091,11 +1091,11 @@ header .tb > #bTray[aria-pressed="true"]:hover { background: color-mix(in srgb, 
 #propBar .sgc > b { font-weight: 600; color: var(--muted); }
 #propBar .sgc > .sgv { color: var(--ink); font-weight: 500; opacity: .78; max-width: 124px; overflow: hidden; text-overflow: ellipsis; }
 #propBar .seg { border-radius: 6px; padding: 2px; gap: 1px; }
-#propBar .seg button { height: 22px; min-height: 22px; padding: 0 7px; font-size: 11px; border-radius: 4.5px; }
-#propBar .seg button.ib { width: 26px; height: 22px; }
-#propBar .seg button.ib svg { width: 16px; height: 16px; }
+#propBar .seg button { height: 22px; min-height: 22px; padding: 0 6px; font-size: 11px; border-radius: 4.5px; }
+#propBar .seg button.ib { width: 23px; height: 22px; }
+#propBar .seg button.ib svg { width: 15px; height: 15px; }
 #propBar .seg button .dth { width: 14px; height: 21px; }
-#propBar #panel > .row, #propBar #toolOpt > .row { align-self: center; margin: 0 0 0 auto; padding-left: 8px; border-left: 1px solid var(--line2); display: inline-flex; gap: 4px; flex: none; flex-wrap: nowrap; }
+#propBar #panel > .row, #propBar #toolOpt > .row { position: sticky; right: 0; z-index: 2; background: color-mix(in srgb, var(--paper) 94%, transparent); align-self: center; margin: 0 0 0 auto; padding-left: 8px; border-left: 1px solid var(--line2); display: inline-flex; gap: 4px; flex: none; flex-wrap: nowrap; }
 #propBar button.ninfo, #propBar #panel > .row button, #propBar #toolOpt > .row button, #propBar .pgrp > button:not(.cswb):not(.ib) { height: 24px; padding: 0 8px; font-size: 11px; border-radius: 6px; white-space: nowrap; }
 #propBar .pgrp > button.on, #propBar button.ptog.on { background: var(--acc-soft); color: var(--accent); }
 #propBar .cswb { width: auto !important; flex: none; min-height: 24px; height: 24px; padding: 2px 7px 2px 3px; border-radius: 6px; gap: 5px; box-shadow: none; border: 1px solid var(--line2); }
@@ -1176,6 +1176,8 @@ label.frow > small { display: none; }
 #keysPane .ksrch button.on { background: var(--acc-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
 #keysPane .ksec { margin: 8px 0 3px; font: 600 11.5px/1.2 var(--f-ui); color: var(--muted); }
 #keysPane .ksec:first-of-type { margin-top: 2px; }
+#keysPane .kr { min-height: 26px; gap: 8px; }
+#keysPane .kr > span { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
 #keysPane .ft { margin-top: 8px; }
 #tray details.helpfold { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
 #tray details.helpfold > summary { cursor: pointer; list-style: none; display: flex; align-items: center; font: 600 12px/1.3 var(--f-ui); color: var(--muted); padding: 2px 0; }
@@ -2052,7 +2054,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     { const sw = WS.swing === "dash" ? "dash" : "solid", dsh = d => `<svg viewBox="0 0 28 14"><path d="M2 12 A10 10 0 0 1 12 2" fill="none" stroke="currentColor" stroke-width="1.6"${d ? ' stroke-dasharray="2.6 1.8"' : ""}/><path d="M12 2 V12 H2" fill="none" stroke="currentColor" stroke-width="1"/></svg>`;
       const set = v => { const n = clone(model); wsSet(n, "swing", v === "dash" ? "dash" : null); commit(n); };
       grp("Durvju un logu vēršanās", btn(dsh(false) + " Pilna", "Vēršanās loks ar pilnu līniju", sw === "solid", () => set("solid")), btn(dsh(true) + " Raustīta", "Vēršanās loks ar raustītu līniju", sw === "dash", () => set("dash"))); }
-    const sel = document.createElement("select"); [["", "Barlow (parasts)"], ["Arial", "Arial"], ["Calibri", "Calibri"], ["Segoe UI", "Segoe UI"], ["Verdana", "Verdana"], ["Times New Roman", "Times New Roman"], ["Courier New", "Courier New"], ["ISOCPEUR", "ISOCPEUR"]].forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); });
+    const sel = document.createElement("select"); sel.setAttribute("aria-label", "Teksta fonts"); [["", "Barlow (parasts)"], ["Arial", "Arial"], ["Calibri", "Calibri"], ["Segoe UI", "Segoe UI"], ["Verdana", "Verdana"], ["Times New Roman", "Times New Roman"], ["Courier New", "Courier New"], ["ISOCPEUR", "ISOCPEUR"]].forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); });
     sel.value = P.fonts || ""; sel.onchange = () => { const n = clone(model); n.projekts = n.projekts || {}; if (sel.value) n.projekts.fonts = sel.value; else delete n.projekts.fonts; commit(n); };
     grp("Teksta fonts", sel);
     { const c = document.createElement("input"); c.type = "color"; c.value = WS.dim || "#000000"; c.title = "Mēru ķēžu krāsa";
@@ -2064,10 +2066,10 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       const fr = btn("Melna", "Atgriezt standarta krāsu", !WS.fdim, () => { const n = clone(model); wsSet(n, "fdim", null); commit(n); });
       grp("Fasāžu lineārie mēri", fr, fc); }
     { const cur = P.asu_piesaiste || "c24", setA = v => { const n = clone(model); n.projekts = n.projekts || {}; n.projekts.asu_piesaiste = v; snapAxes(n, v); commit(n); };   // būvasu piesaiste: visas ārējās asis un spārnu asis uz izvēlēto malu
-      grp("Būvasu izvietojums", ...[["c24", "C24 ārmala", "Asis uz C24 karkasa ārmalas"], ["fasade", "Fasāde", "Asis uz fasādes ārmalas"], ["centrs", "Sienas centrs", "Asis uz sienas centra"]].map(([v, t, tt]) => btn(t, tt, cur === v, () => setA(v)))); }
+      grp("Būvasu izvietojums", ...[["c24", "C24", "Asis uz C24 karkasa ārmalas"], ["fasade", "Fasāde", "Asis uz fasādes ārmalas"], ["centrs", "Centrs", "Asis uz sienas centra"]].map(([v, t, tt]) => btn(t, tt, cur === v, () => setA(v)))); }
     { const sv = +(WS.section) || 1, sk = n => `<svg viewBox="0 0 30 14"><path d="M1 7h28" stroke="currentColor" stroke-width="1.2"${n === 2 ? "" : ' stroke-dasharray="5 1.5 1 1.5"'}/>${n === 3 ? '<path d="M15 3 L11 -0 H19Z" fill="#aaa" stroke="currentColor" stroke-width=".8" transform="translate(0 4)"/>' : '<path d="M1 3v8M29 3v8" stroke="currentColor" stroke-width="2.4"/>'}</svg>`;
       const setS = v => { const n = clone(model); wsSet(n, "section", v === 1 ? null : v); commit(n); };
-      grp("Griezuma līnija", ...[1, 2, 3].map(v => btn(["Bultiņas", "Melna zīme", "Pelēka zīme"][v - 1], ["Raustīta ar bultiņām", "Melns trijstūris ar apli", "Pelēks trijstūris ar apli un lapas numuru"][v - 1], sv === v, () => setS(v)))); }
+      grp("Griezuma līnija", ...[1, 2, 3].map(v => btn(["Bultiņas", "Melna", "Pelēka"][v - 1], ["Raustīta ar bultiņām", "Melns trijstūris ar apli", "Pelēks trijstūris ar apli un lapas numuru"][v - 1], sv === v, () => setS(v)))); }
     // [MM] izmēru (procentos) lauks: − / skaitlis / + ; 100 % = standarta, glabā projekts[key]
     const pctCtl = (key, title, min, max, step) => {
       const cur = +P[key] > 0 ? +P[key] : 100;
@@ -3023,7 +3025,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       ACTIONS.forEach(a => {
         if (isDead(a)) return;
         const kl = keyLbl(keyMap[a.id]), hasK = !!keyMap[a.id];
-        if (!q && !keyAll && !hasK && !railCat[a.id]) return;
+        if (!q && !keyAll && !hasK) return;
         if (q && !a.n.toLowerCase().includes(q) && !kl.toLowerCase().includes(q)) return;
         (byName[railCat[a.id] || "Citi"]).push(a);
       });
@@ -3032,7 +3034,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         const hd = document.createElement("p"); hd.className = "ksec"; hd.textContent = gn; list.appendChild(hd);
         arr.forEach(a => {
           const r = document.createElement("div"); r.className = "kr";
-          const sp = document.createElement("span"); sp.textContent = a.n; sp.title = a.n; r.appendChild(sp);
+          const sp = document.createElement("span"); sp.textContent = a.n.split(/[:(]/)[0].trim(); sp.title = a.n; r.appendChild(sp);
           const b = document.createElement("button"); b.type = "button";
           b.textContent = keyCap === a.id ? "spied…" : keyLbl(keyMap[a.id]);
           b.title = keyCap === a.id ? "Nospied jauno taustiņu (Backspace noņem, Esc atceļ)" : "Klikšķini, lai mainītu taustiņu (Backspace noņem)";
@@ -5396,9 +5398,10 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       const kd = two ? pt.kind : it.kind === "parts" ? "tilt" : it.kind;
       const hv = two ? (pt.hinge || "l") : ((it.hinge === "e") === sl ? "r" : "l");
       const flipWBtn = (two || ["turn", "tilt"].includes(kd)) ? (() => {
-        const b = document.createElement("button"); b.type = "button"; b.style.cssText = "display:inline-flex;align-items:center;gap:4px";
+        const b = document.createElement("button"); b.type = "button"; b.className = "ib"; b.style.cssText = "width:26px;height:24px;padding:0;display:inline-grid;place-items:center";
         b.title = two ? "Spogulis (F): apmaina loga daļu secību, platumus un eņģu pusi" : "Spogulis (F): apmaina eņģu pusi";
-        b.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/></svg><span>Spogulis</span>';
+        b.setAttribute("aria-label", "Spogulis");
+        b.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/></svg>';
         b.onclick = () => {
           const n = clone(model), w = S(n);
           if (w.parts && w.parts.length >= 2) {
@@ -6163,6 +6166,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     document.querySelectorAll("#topLang button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.lg === lg)));
     { const sp = document.querySelector("#bTbMode span"); if (sp) sp.textContent = ar ? "AR režīms" : "Skices režīms"; }
   }
+  topSync();
   function syncTb() {
     $("tbName").value = tbName(model);
     { const A = (model.projekts || {}).adrese, def = (() => { try { return FR[live].contentWindow.AR.projekts.adrese || []; } catch (_) { return []; } })(); $("tbAdr").value = (Array.isArray(A) ? A : def).join("\n"); }
