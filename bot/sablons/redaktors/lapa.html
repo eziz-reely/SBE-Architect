@@ -1008,6 +1008,7 @@ header .tb > .modes { margin: 0 4px; padding: 2px; border-radius: 8px; backgroun
 .modes > .expw { border-radius: 6px; }
 .modes > .expw > button { height: 24px; padding: 0 8px; gap: 5px; font-size: 12px; border-radius: 6px; }
 .modes > .expw > button.gear { padding: 0 5px; margin-left: -3px; }
+.modes > .expw > button.gear:first-child { margin-left: 0; }
 .modes > .expw > button.gear svg { width: 13.5px; height: 13.5px; }
 header .tb > button.pri { height: 28px; padding: 0 12px; font-size: 12px; margin-left: 4px; }
 header .tb > #bTray { margin-left: 4px; border-left: 0; color: var(--chrome-mut); }
@@ -1293,7 +1294,9 @@ label.frow > small { display: none; }
     <button id="bRepl" type="button" title="Mainīt plānojumu: jauni telpu, starpsienu, logu un mēbeļu varianti, mājas iestatījumi nemainās" hidden><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1.5"/><path d="M3 12h9M12 3v9M12 15v6M16 12h5"/></svg><span>Mainīt plānojumu</span></button>
     <button id="bRib" type="button" aria-expanded="false" title="Sienu, līniju un teksta noformējums"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span>Noformējums</span></button>
     <span class="modes" role="group" aria-label="Režīms">
-    <span class="expw modegrp"><button id="bTbMode" type="button" aria-pressed="true" title="Skices režīms: skice vai AR projekts, lapu izkārtojums un rakstlaukums"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M14 4v16M14 9.5h7M14 14.5h7"/></svg><span>Skices režīms</span></button><button id="bTb" class="gear" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Skices režīma iestatījumi" title="Skices režīma iestatījumi"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+    <span class="expw modegrp"><button id="bTbMode" type="button" aria-pressed="true" title="Skices režīms (1 lapa)"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M14 4v16M14 9.5h7M14 14.5h7"/></svg><span>Skice</span></button></span>
+    <span class="expw modegrp"><button id="bArMode" type="button" aria-pressed="false" title="AR projekts (visas lapas)"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="14" height="15" rx="1.5"/><path d="M7 5V3.5A1.5 1.5 0 0 1 8.5 2h11A1.5 1.5 0 0 1 21 3.5v13a1.5 1.5 0 0 1-1.5 1.5H17"/></svg><span>AR</span></button></span>
+    <span class="expw"><button id="bTb" class="gear" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Skices un AR lapas iestatījumi" title="Skices un AR lapas iestatījumi"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
       <div id="tbp" class="pop" hidden role="dialog" aria-label="Rakstlaukums">
         <p class="pcap" hidden>Lapas</p>
         <div class="seg seg2 modeseg" id="tbMode" role="radiogroup" aria-label="Lapas" hidden><button type="button" data-m="skice" role="radio">Skice<small>1 lapa</small></button><button type="button" data-m="ar" role="radio">AR projekts<small>visas lapas</small></button></div>
@@ -2440,7 +2443,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   $("gClr").onclick = () => $("bGuideClr").click();
   $("bTop3d").onclick = () => $("b3d").click();
   $("bTopRaz").onclick = () => { if ($("razView").hidden) $("bKarkass").click(); };   // režīmu poga: ieslēdz ražošanu
-  $("bTbMode").onclick = () => { if (!$("razView").hidden) $("razX").click(); };   // režīmu poga: atpakaļ uz skici   // ražošanas režīms (karkass un tāme) augšējā joslā   // 3D skats arī augšējā joslā blakus rakstlaukumam
+  $("bTbMode").onclick = () => setSheetMode(false);   // režīmu poga: Skice (1 lapa)
+  if ($("bArMode")) $("bArMode").onclick = () => setSheetMode(true);   // režīmu poga: AR projekts (visas lapas)
   function startGuide(o) { const b = [...document.querySelectorAll("#libOpen button")].find(x => x.textContent.startsWith(o === "h" ? "Horiz." : "Vert.")); if (b && onBtn !== b) b.click(); }
   { const GR = [["Guļamistaba", ["bed", "bed1", "ns", "wr"]], ["Dzīvojamā", ["sofa", "sofaL", "arm", "tbl", "ci", "ch", "desk", "tv"]], ["Virtuve un vannas istaba", ["kit", "kitL", "ctr", "ksink", "bas", "wc", "wck", "sh", "sht", "wm"]], ["Kāpnes", ["st", "stL", "stR"]], ["Glabāšana un priekšnams", "fx1"], ["Dzīvojamā, kabinets", "fx2"], ["Tehnika un vannas istaba", "fx3"], ["Apkure", "fx4"]], host = $("libFurn");
     const normQ = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -6162,9 +6166,21 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   const tbName = m => { const P = m.projekts || {}; return "modela_nosaukums" in P ? P.modela_nosaukums : (m.nosaukums || ""); };
   function topSync() {
     const P = model.projekts || {}, ar = !!(P.ar && P.ar.on), lg = P.lang === "en" ? "en" : "lv";
+    const raz = !$("razView").hidden;
     document.querySelectorAll(".modeseg button").forEach(b => b.setAttribute("aria-checked", String((b.dataset.m === "ar") === ar)));
     document.querySelectorAll("#topLang button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.lg === lg)));
-    { const sp = document.querySelector("#bTbMode span"); if (sp) sp.textContent = ar ? "AR režīms" : "Skices režīms"; }
+    $("bTbMode").setAttribute("aria-pressed", String(!raz && !ar));
+    if ($("bArMode")) $("bArMode").setAttribute("aria-pressed", String(!raz && ar));
+    $("bTopRaz").setAttribute("aria-pressed", String(raz));
+  }
+  function setSheetMode(arOn) {
+    if (!$("razView").hidden) razClose();
+    const cur = !!((model.projekts || {}).ar && model.projekts.ar.on);
+    if (cur === arOn) { topSync(); return; }
+    const n = clone(model); n.projekts = n.projekts || {};
+    if (arOn) n.projekts.ar = Object.assign(n.projekts.ar || arDefaults(n), { on: true });
+    else if (n.projekts.ar) n.projekts.ar.on = false;
+    view = null; commit(n); syncTb();
   }
   topSync();
   function syncTb() {
@@ -6529,11 +6545,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       arLogoSet(c.toDataURL("image/png"));
     } catch (e) { alert("Logo neizdevās: " + (e.message || e)); }
   };
-  document.querySelectorAll(".modeseg button").forEach(b => b.onclick = () => {
-    const n = clone(model); n.projekts = n.projekts || {};
-    if (b.dataset.m === "ar") n.projekts.ar = Object.assign(n.projekts.ar || arDefaults(n), { on: true }); else if (n.projekts.ar) n.projekts.ar.on = false;
-    view = null; commit(n); syncTb();
-  });
+  document.querySelectorAll(".modeseg button").forEach(b => b.onclick = () => setSheetMode(b.dataset.m === "ar"));
   document.querySelectorAll("#topLang button").forEach(b => b.onclick = () => { const n = clone(model); n.projekts = n.projekts || {}; n.projekts.lang = b.dataset.lg; view = null; commit(n); syncTb(); });
   $("tbAdr").onchange = () => { const n = clone(model); n.projekts = n.projekts || {}; n.projekts.adrese = $("tbAdr").value.split("\n").map(x => x.trim()).filter(Boolean); commit(n); syncTb(); };   // objekta adrese Skices rakstlaukumā; tukšs = bez adreses
   $("tbName").onchange = () => { const n = clone(model); n.projekts = n.projekts || {}; n.projekts.modela_nosaukums = $("tbName").value.trim(); commit(n); syncTb(); };
@@ -6981,10 +6993,10 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   function razOpen() {
     $("razFont").value = ((model.projekts || {}).razosanas_fonts) || "Barlow";
     if (!(window.MM_LOCAL || {}).key) { status("Ražošanas lapas ir pieejamas programmā „SBE projekti”."); return; }
-    $("razView").hidden = false; $("bTopRaz").setAttribute("aria-pressed", "true"); $("bTbMode").setAttribute("aria-pressed", "false");
+    $("razView").hidden = false; topSync();
     if (!razAt || razAt !== razMode + JSON.stringify(model)) razBuild();
   }
-  function razClose() { $("razView").hidden = true; $("bTopRaz").setAttribute("aria-pressed", "false"); $("bTbMode").setAttribute("aria-pressed", "true"); }
+  function razClose() { $("razView").hidden = true; topSync(); }
   $("bKarkass").onclick = () => { razMode = ""; razOpen(); }; 
   const razFit = () => { const f = $("fRaz"), d = f.contentDocument; if (!d || !d.body) return; d.body.style.zoom = Math.min(1, Math.max(.2, (f.clientWidth - 40) / 1588)).toFixed(3); };   // lapas pa visu skata platumu (kā AR lapas)
   $("fRaz").addEventListener("load", razFit); addEventListener("resize", () => { if (!$("razView").hidden) razFit(); });

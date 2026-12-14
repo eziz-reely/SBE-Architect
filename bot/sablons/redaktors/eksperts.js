@@ -281,7 +281,7 @@ p.ngrp { display: none !important; }
         add("Rīki", "a:" + a.id, a.n, () => a.run(), { ic: a.ic, k: keyMap[a.id] ? keyLbl(keyMap[a.id]) : "" });
       });
       [["bSave", "Saglabāt", "Ctrl+S"], ["bUndo", "Atsaukt", "Ctrl+Z"], ["bRedo", "Atkārtot", "Ctrl+Y"], ["bFit", "Ietilpināt lapu ekrānā", ""], ["bRepl", "Mainīt plānojumu (plānotāja alternatīvas)", ""], ["bRib", "Noformējums (lapas lente)", ""],
-        ["bTbMode", "Skices režīms", ""], ["bTopRaz", "Ražošanas režīms (karkass un tāme)", ""], ["bTop3d", "3D skats", ""], ["bTopCen", "Cenas", ""], ["bTopExp", "Eksportēt (PDF, SVG, DXF, SketchUp…)", ""], ["bTray", "Paslēpt / parādīt labo paneli", ""]]
+        ["bTbMode", "Skices režīms", ""], ["bArMode", "AR režīms (visas lapas)", ""], ["bTopRaz", "Ražošanas režīms (karkass un tāme)", ""], ["bTop3d", "3D skats", ""], ["bTopCen", "Cenas", ""], ["bTopExp", "Eksportēt (PDF, SVG, DXF, SketchUp…)", ""], ["bTray", "Paslēpt / parādīt labo paneli", ""]]
         .forEach(([id, n, k]) => { const b = $(id); if (b && !b.hidden && !b.disabled) add("Darbības", "b:" + id, n, () => b.click(), { ic: "cmdGo", k }); });
       [["bTopCen", "Cenas un cenu profili (tāmei)"], ["bAcClaude", "Nodot Claude: ArchiCAD skripts"], ["bTheme", "Krāsu režīms: gaišs / tumšs / auto"], ["bPdf", "Lejupielādēt PDF"], ["bSkp", "Lejupielādēt SketchUp"], ["bDxf", "Lejupielādēt DXF"], ["bRazos", "Ražošanas pakete"]]
         .forEach(([id, n]) => { const b = $(id); if (b && !out.some(x => x.id === "b:" + id)) add("Darbības", "b:" + id, n, () => b.click(), { ic: "cmdGo" }); });   // paslēptās vai dziļās pogas
