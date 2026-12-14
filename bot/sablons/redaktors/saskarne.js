@@ -121,7 +121,12 @@ header #bCmd span { display: none; }
       const t = TABS.find(x => x[0] === id); if (!t) return; trCur = id; try { localStorage.setItem("mmTrTab", id); } catch (_) {}
       nav.querySelectorAll("[data-tt]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tt === id)));
       const ds = $$("details.tr", tray).filter(d => d.dataset.pane !== "tool");
-      ds.forEach(d => { const on = t[3].includes(d.dataset.pane); d.hidden = !on; d.classList.toggle("solo", on && t[3].length === 1); if (on && t[3].length === 1) d.open = true; });
+      ds.forEach(d => {
+        const on = t[3].includes(d.dataset.pane), main = d.dataset.pane === "house" || d.dataset.pane === "sheet";
+        d.hidden = !on;
+        d.classList.toggle("solo", on && (t[3].length === 1 || main));
+        if (on && (t[3].length === 1 || main)) d.open = true;
+      });
       const vis = ds.filter(d => !d.hidden).sort((a, b) => t[3].indexOf(a.dataset.pane) - t[3].indexOf(b.dataset.pane)); if (vis.length > 1 && !vis.some(d => d.open)) vis[0].open = true;
       if (user && id === "parb") { const e = vis.find(d => d.dataset.pane === "eksperts"); if (e && !e.open) e.open = true; }
       if (user) tray.scrollTop = 0;
@@ -194,9 +199,9 @@ header #bCmd span { display: none; }
     expTidy();
     { const d = $("dExpAll"); if (d) new MutationObserver(() => { if (d.open) expTidy(); }).observe(d, { attributes: true, attributeFilter: ["open"] }); }
 
-    // ---- 5. gari paskaidrojumi arī 3D panelī, dialogos un uznirstošajos logos ----
+    // ---- 5. paskaidrojumi 3D panelī, dialogos un uznirstošajos logos → ⓘ ----
     { let q = 0; new MutationObserver(() => { if (q) return; q = requestAnimationFrame(() => { q = 0;
-        $$("#v3side p.pnote, dialog p.note, dialog p.pnote, .pop p.pnote, #tray p.pnote").forEach(p => { if (p.id === "v3expMsg" || p.id === "expNo" || p.id === "v3kMsg") return; window.MMNOTE && window.MMNOTE(p); }); }); })
+        $$("#v3side p.pnote, #v3side p.note, dialog p.note, dialog p.pnote, .pop p.pnote, .pop p.note, #tray p.pnote, #tray p.note").forEach(p => { if (p.id === "v3expMsg" || p.id === "expNo" || p.id === "v3kMsg" || p.id === "furnEmpty") return; window.MMNOTE && window.MMNOTE(p); }); }); })
         .observe(document.body, { childList: true, subtree: true }); }
     // ---- 6. [UI5] rīka padoms: pirmā doma + taustiņi (pilns teksts uznirst) ----
     const KEYRX = /\b(Shift|Alt|Ctrl|Enter|Esc|Tab|Del|Space)\b\s*[=:+]?\s*([^;,().]{2,28})/g;
