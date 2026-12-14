@@ -10,10 +10,9 @@ header .tag#hTag { display: none !important; }
 /* izvēles rūtiņa vienmēr blakus savam tekstam */
 #tray label:has(> input[type=checkbox]), #propBar label:has(> input[type=checkbox]), #v3side label:has(> input[type=checkbox]), .pop label:has(> input[type=checkbox]) { display: flex !important; flex-direction: row !important; align-items: center !important; gap: 8px !important; text-align: left !important; cursor: pointer; }
 #tray label > input[type=checkbox], #propBar label > input[type=checkbox], #v3side label > input[type=checkbox], .pop label > input[type=checkbox] { width: 16px !important; height: 16px !important; margin: 0 !important; flex: none; accent-color: #2266d8; }
-#tray .grid > div.full:not(.step-pick):has(> button) { display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px !important; }
-#tray .grid > div.full:not(.step-pick):has(> button) > span, #tray .grid > div.full:not(.step-pick):has(> button) > label { grid-column: 1 / -1; }
-#mats .grid, #lapaSets .grid { align-items: end; }
-#tray .grid > div.full:not(.step-pick) > button { min-height: 30px; font-size: 12px !important; padding: 4px 8px; line-height: 1.15; }
+#mats .grid, #lapaSets .grid { align-items: stretch; }
+#tray .grid > div.full:not(.step-pick):not(.frow):has(> button) { display: flex !important; flex-wrap: wrap; gap: 6px !important; }
+#tray .grid > div.full:not(.step-pick):not(.frow) > button { height: 28px; min-height: 28px; font-size: 12px !important; padding: 0 10px; line-height: 1; flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
 /* rīka padoms: īss teksts + taustiņi */
 #toolOpt .thint { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #toolOpt .thint kbd, .k5 { display: inline-block; padding: 2px 5px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 4px; font: 600 10.5px/1 var(--f-ui); color: var(--ink); background: var(--field); }
@@ -38,12 +37,8 @@ header .tag#hTag { display: none !important; }
 #razView .rzb button { display: inline-flex !important; align-items: center; gap: 6px; white-space: nowrap; }
 #razView .rzb button svg { width: 16px; height: 16px; }
 #razView .rzb button.ico { width: 32px; padding: 0 !important; justify-content: center; }
-/* Lapa cilne: eksporta dublikāti prom (ir augšējā joslā), retās grupas sakļautas */
+/* Lapa cilne: eksporta dublikāti prom (ir augšējā joslā) */
 details.tr[data-pane="sheet"] .lpExp { display: none !important; }
-#lapaSets .group > .cap.gtg { cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
-#lapaSets .group > .cap.gtg::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); margin: 0 4px 3px 0; opacity: .55; transition: transform .15s; }
-#lapaSets .group.gcl > .cap.gtg::after { transform: rotate(-45deg); margin-bottom: 0; }
-#lapaSets .group.gcl > :not(.cap) { display: none !important; }
 header #bTheme, header #bTopCen { display: none !important; }
 header a.mark.back.icoonly { font-size: 0; gap: 0; padding-left: 8px; padding-right: 8px; }
 header a.mark.back.icoonly svg { width: 17px; height: 17px; }
@@ -180,19 +175,6 @@ header #bCmd span { display: none; }
       const be = $("bExpSide"); if (be) { be.classList.add("lpExp"); const c = be.previousElementSibling; if (c && c.matches("p.cap") && c.textContent.trim() === "Eksports") c.classList.add("lpExp"); }
       const bk = $("bKarkass"); if (bk && ps && ps.contains(bk)) bk.classList.add("lpExp");   // tas pats ir augšā (Ražošana) un eksportā
     }
-    const LP_CL = ["Fasādes lapā", "Vizualizāciju lapas", "Specifikācijas noformējums"];
-    let lpSt = {}; try { lpSt = JSON.parse(localStorage.getItem("mmLapaGr") || "{}") || {}; } catch (_) {}
-    function lapaGroups() {
-      const h = $("lapaSets"); if (!h) return;
-      $$(".group", h).forEach(g => {
-        const cap = g.querySelector(":scope > .cap"); if (!cap || cap.classList.contains("gtg")) return;
-        const n = cap.textContent.trim(); if (!LP_CL.includes(n)) return;
-        cap.classList.add("gtg"); cap.title = "Sakļaut / izvērst"; g.classList.toggle("gcl", n in lpSt ? !!lpSt[n] : true);
-        cap.addEventListener("click", () => { const c = g.classList.toggle("gcl"); lpSt[n] = c; try { localStorage.setItem("mmLapaGr", JSON.stringify(lpSt)); } catch (_) {} });
-      });
-    }
-    lapaGroups();
-    { const h = $("lapaSets"); if (h) new MutationObserver(lapaGroups).observe(h, { childList: true }); }
 
     // ---- 4. eksports: ikonas, apraksts uznirst, reti formāti paletē ----
     const XI = { bPdf: "xPdf", bSvg: "xVec", bDxf: "xVec", bSkp: "xCube", bAc: "xBox", bAcClaude: "xCode", bHtml: "xCode", bJson: "xCode", bRazos: "xFrame", bRazPdfX: "xFrame", bTamePdfX: "xEur", bCenX: "xEur" };

@@ -202,12 +202,13 @@
           const gr = g.querySelector(":scope > .grid");
           if (gr && c[3]) c[3].forEach(n => { const f = host.querySelector(`[data-lab="${n}"]`), l = f && f.closest("label"); if (l && !g.contains(l)) gr.appendChild(l); }); const nav = host.querySelector(":scope > .mseg"); if (nav) nav.after(box); else host.prepend(box);
         }
-        g.hidden = false; g.classList.add("ctxhl");
+        g.hidden = false; g.classList.remove("gcl"); g.classList.add("ctxhl");
+        const gc = g.querySelector(":scope > .cap"); if (gc) gc.setAttribute("aria-expanded", "true");
         const pane = document.querySelector('details.tr[data-pane="house"]'); if (pane && !pane.open) pane.open = true;
         if (jump) { try { $("ctxPin").scrollIntoView({ block: "start" }); } catch (_) {} }
       } else {
         ctxUnpin(); tab("sheet");
-        g.classList.add("ctxhl"); const cap = g.querySelector(":scope > .cap"); if (cap) { const ch = document.createElement("span"); ch.className = "ctxchip"; ch.textContent = "Globāli: " + c[2]; cap.appendChild(ch); }
+        g.classList.remove("gcl"); g.classList.add("ctxhl"); const cap = g.querySelector(":scope > .cap"); if (cap) { cap.setAttribute("aria-expanded", "true"); const ch = document.createElement("span"); ch.className = "ctxchip"; ch.textContent = "Globāli: " + c[2]; cap.appendChild(ch); }
         try { g.scrollIntoView({ block: "start", behavior: "smooth" }); } catch (_) { try { g.scrollIntoView(); } catch (__) {} }
       }
       return true;
@@ -263,8 +264,8 @@
       const secN = { izmeri: "Izmēri", jumts: "Jumts", fasade: "Fasāde", konstr: "Konstrukcijas" };
       document.querySelectorAll("#mats .group").forEach(g => { const cap = ((g.querySelector(":scope > .cap") || {}).firstChild || {}).textContent; if (!cap) return;
         const sec = (MAJA_SEC.find(x => x[2].includes(cap.trim())) || [])[0];
-        add("Māja · globālie iestatījumi", "m:" + cap, (secN[sec] && !cap.trim().startsWith(secN[sec]) ? secN[sec] + " › " : "") + cap.trim(), () => { tab("house"); const nb = $("mats").querySelector(`.mseg [data-sec="${sec}"]`); if (nb) nb.click(); setTimeout(() => { g.classList.add("ctxhl"); try { g.scrollIntoView({ block: "start" }); } catch (_) {} setTimeout(() => g.classList.remove("ctxhl"), 2500); }, 30); }, { ic: "cmdSet" }); });
-      document.querySelectorAll("#lapaSets .group").forEach(g => { const cap = ((g.querySelector(":scope > .cap") || {}).firstChild || {}).textContent; if (cap) add("Lapa", "l:" + cap, "Lapa › " + cap.trim(), () => { tab("sheet"); try { g.scrollIntoView({ block: "start" }); } catch (_) {} }, { ic: "cmdSet" }); });
+        add("Māja · globālie iestatījumi", "m:" + cap, (secN[sec] && !cap.trim().startsWith(secN[sec]) ? secN[sec] + " › " : "") + cap.trim(), () => { tab("house"); const nb = $("mats").querySelector(`.mseg [data-sec="${sec}"]`); if (nb) nb.click(); g.classList.remove("gcl"); setTimeout(() => { g.classList.add("ctxhl"); try { g.scrollIntoView({ block: "start" }); } catch (_) {} setTimeout(() => g.classList.remove("ctxhl"), 2500); }, 30); }, { ic: "cmdSet" }); });
+      document.querySelectorAll("#lapaSets .group").forEach(g => { const cap = ((g.querySelector(":scope > .cap") || {}).firstChild || {}).textContent; if (cap) add("Lapa", "l:" + cap, "Lapa › " + cap.trim(), () => { tab("sheet"); g.classList.remove("gcl"); try { g.scrollIntoView({ block: "start" }); } catch (_) {} }, { ic: "cmdSet" }); });
       REZ.forEach(([id, nm, ic]) => add("Eksperts", "r:" + id, "Plānošanas režīms: " + nm, () => { eksSetRz(id); tab("eksperts"); eksTick(true); }, { ic, sub: REZ_D[id] }));
       add("Iestatījumi", "s:ctx", (ctxOn ? "Izslēgt" : "Ieslēgt") + ": atlasot elementu, rādīt tā globālos iestatījumus", () => { ctxOn = !ctxOn; try { localStorage.setItem("mmCtxFollow", ctxOn ? "1" : "0"); } catch (_) {} status("Globālo iestatījumu sekošana atlasei " + (ctxOn ? "ieslēgta." : "izslēgta.")); }, { ic: "cmdSet" });
       add("Iestatījumi", "s:keys", "Pielāgot īsceļus (taustiņus)", () => { tab("help"); }, { ic: "cmdSet" });

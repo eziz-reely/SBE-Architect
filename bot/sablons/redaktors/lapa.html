@@ -8,8 +8,8 @@
 /* Layout: darba galds. Rasējums aizņem visu kreiso laukumu, labajā pusē šaura īpašību josla kā CAD programmā. */
 :root {
   --ink: #1d2125;          /* teksts */
-  --brand: #2a2e33;        /* MM tumši brūnais */
-  --gold: #2266d8;         /* MM akcents */
+  --brand: #2a2e33;        /* tumšs grafīts */
+  --accent: #2266d8;       /* MM akcents */
   --paper: #f4f5f7;        /* panelis */
   --desk: #c3c8ce;         /* galds aiz lapas */
   --line: #d5d9de;
@@ -31,16 +31,16 @@ html, body { height: 100%; }
 body { background: var(--desk); color: var(--ink); font: 14px/1.4 var(--f-ui); display: flex; flex-direction: column; overflow: hidden; }
 header { background: var(--brand); color: #f2f4f6; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
   padding-block: 8px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-header .mark { font: 600 13px/1 var(--f-cap); letter-spacing: .22em; color: var(--gold); }
+header .mark { font: 600 13px/1 var(--f-cap); letter-spacing: .22em; color: var(--accent); }
 header h1 { font: 600 17px/1.1 var(--f-ui); margin: 0; letter-spacing: .02em; }
 header .tag { font-size: 12px; color: #aab1b9; border: 1px solid #50565d; border-radius: 99px; padding: 2px 9px; }
 header .sp { flex: 1; }
 header .tseg { display: inline-flex; background: #202327; border: 1px solid #4a5057; border-radius: 9px; padding: 2px; gap: 2px; }
 header .tseg button { background: transparent; border: 0; padding: 5px 10px; border-radius: 7px; font-weight: 600; }
-header .tseg button[aria-checked="true"] { background: var(--gold); color: #ffffff; }
+header .tseg button[aria-checked="true"] { background: var(--accent); color: #ffffff; }
 .tb { display: flex; gap: 6px; flex-wrap: wrap; }
 button { font: 500 13px/1 var(--f-ui); border-radius: 6px; padding: 8px 11px; cursor: pointer; border: 1px solid transparent; }
-button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .expw { position: relative; }
 .pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 50; width: 290px; max-width: calc(100vw - 32px); background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 40px rgba(0,0,0,.28); padding: 12px; display: grid; gap: 8px; }
 .pop[hidden] { display: none; }
@@ -84,9 +84,9 @@ header .tb > .modes { display: inline-flex; align-items: center; gap: 2px; paddi
 .pop .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--field); border: 1px solid var(--line); border-radius: 9px; padding: 3px; }
 .pop .seg button { background: transparent; color: var(--ink); border: 0; padding: 7px 4px; display: grid; gap: 3px; justify-items: center; font-weight: 600; }
 .pop .seg button small { font-weight: 400; font-size: 10.5px; color: var(--muted); }
-.pop .seg button[aria-checked="true"] { background: var(--gold); color: #ffffff; }
+.pop .seg button[aria-checked="true"] { background: var(--accent); color: #ffffff; }
 .pop .seg button[aria-checked="true"] small { color: #dce7fb; }
-.pop button.wide { width: 100%; padding: 10px; background: var(--gold); color: #ffffff; border-color: var(--gold); font-weight: 600; }
+.pop button.wide { width: 100%; padding: 10px; background: var(--accent); color: #ffffff; border-color: var(--accent); font-weight: 600; }
 .pop button.it { background: transparent; color: var(--ink); border: 1px solid var(--line); text-align: left; display: grid; gap: 3px; padding: 9px 10px; }
 .pop button.it:hover { background: var(--field); }
 .pop button.it small { color: var(--muted); font-size: 11.5px; font-weight: 400; }
@@ -95,7 +95,7 @@ header .tb > .modes { display: inline-flex; align-items: center; gap: 2px; paddi
 .pick input[type=text] { flex: 1; min-width: 0; font-family: ui-monospace, monospace; }
 header button { background: #3a3f45; color: #f2f4f6; border-color: #4a5057; }
 header button:hover:not(:disabled) { background: #454b52; }
-header button.pri { background: var(--gold); color: #ffffff; border-color: var(--gold); font-weight: 600; }
+header button.pri { background: var(--accent); color: #ffffff; border-color: var(--accent); font-weight: 600; }
 button:disabled { opacity: .45; cursor: default; }
 main { flex: 1; display: grid; grid-template-columns: 1fr 300px; min-height: 0; }
 #stage { position: relative; min-width: 0; min-height: 0; }
@@ -124,7 +124,7 @@ main { flex: 1; display: grid; grid-template-columns: 1fr 300px; min-height: 0; 
 #ribbon .rc button:hover { background: #fff; }
 #ribbon .rc button.on { background: var(--brand); color: #f2f4f6; border-color: var(--brand); z-index: 1; position: relative; }
 #ribbon .rc button svg { width: 34px; height: 16px; flex: none; }
-#ribbon .rc button.sv { background: var(--gold); border-color: var(--gold); color: #ffffff; padding: 0 20px; border-radius: 7px; }
+#ribbon .rc button.sv { background: var(--accent); border-color: var(--accent); color: #ffffff; padding: 0 20px; border-radius: 7px; }
 #ribbon .rc button.ca { margin-left: 8px; border-radius: 7px; }
 #ribbon .fdl { display: flex; flex-wrap: wrap; gap: 8px 14px; }
 #ribbon .fdi { display: inline-flex; align-items: center; gap: 6px; background: var(--field); border: 1px solid var(--line); border-radius: 7px; padding: 3px 4px 3px 10px; font: 600 12px/1 var(--f-ui); }
@@ -132,7 +132,7 @@ main { flex: 1; display: grid; grid-template-columns: 1fr 300px; min-height: 0; 
 #ribbon .fdi button { height: 24px; width: 24px; border: 0; background: transparent; color: var(--muted); font-size: 16px; }
 #ribbon .rfoot { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 2px; }
 #ribbon .rfoot button { height: 34px; padding: 0 22px; border-radius: 7px; font: 600 13px/1 var(--f-ui); border: 1px solid var(--line); background: var(--field); color: var(--ink); }
-#ribbon .rfoot button.sv { background: var(--gold); border-color: var(--gold); color: #ffffff; }
+#ribbon .rfoot button.sv { background: var(--accent); border-color: var(--accent); color: #ffffff; }
 #ribbon select, #ribbon input[type=color] { height: 32px; background: var(--field); color: var(--ink); border: 1px solid var(--line); border-radius: 7px; font: 600 12.5px/1 var(--f-ui); padding: 0 8px; }
 #ribbon input[type=color] { width: 40px; padding: 2px; margin-left: 8px; }
 #ribbon input[type=color] { width: 30px; padding: 1px; }
@@ -149,7 +149,7 @@ main { flex: 1; display: grid; grid-template-columns: 1fr 300px; min-height: 0; 
 #busy { position: absolute; left: 12px; bottom: 12px; font-size: 12px; color: var(--muted); background: var(--paper); border: 1px solid var(--line); border-radius: 99px; padding: 3px 10px; }
 aside { background: var(--paper); border-left: 1px solid var(--line); overflow-y: auto; display: flex; flex-direction: column; gap: 18px;
   padding-block: 16px; padding-left: 16px; padding-right: max(16px, env(safe-area-inset-right, 0px)); min-width: 0; }
-.cap { font: 600 12px/1 var(--f-cap); letter-spacing: .16em; text-transform: uppercase; color: var(--gold); margin: 0 0 8px; }
+.cap { font: 600 12px/1 var(--f-ui); color: var(--muted); margin: 0 0 8px; }
 .sel-name { font-size: 18px; font-weight: 600; margin: 0 0 2px; }
 .sel-sub { color: var(--muted); font-size: 12.5px; margin: 0 0 10px; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
@@ -200,7 +200,7 @@ aside > * { padding-left: 16px; padding-right: max(16px, env(safe-area-inset-rig
 .tabs { display: flex; gap: 2px; position: sticky; top: 0; z-index: 2; background: var(--paper); border-bottom: 1px solid var(--line); padding-top: 8px; }
 .tabs button { flex: 1; background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); padding: 10px 4px 9px; font-weight: 600; font-size: 13px; }
 .tabs button[data-tab="help"] { flex: 0 0 38px; }
-.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--gold); }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
 .tabs button:hover { color: var(--ink); }
 .badge { display: inline-block; min-width: 18px; padding: 1px 5px; border-radius: 99px; background: var(--bad); color: #fff; font-size: 11px; line-height: 16px; margin-left: 3px; }
 .tabpanes { flex: 1; padding-top: 14px; padding-bottom: 14px; }
@@ -213,7 +213,7 @@ aside > * { padding-left: 16px; padding-right: max(16px, env(safe-area-inset-rig
 .savebar { position: sticky; bottom: 0; background: var(--paper); border-top: 1px solid var(--line); padding-top: 10px; padding-bottom: 10px; }
 .savebar .row { margin-top: 6px; }
 .lib button { transition: border-color .12s, background .12s; }
-.lib button:hover { border-color: var(--gold); }
+.lib button:hover { border-color: var(--accent); }
 @media (max-width: 760px) {
   body { overflow: auto; }
   main { grid-template-columns: 1fr; grid-template-rows: 62vh auto; }
@@ -238,8 +238,8 @@ aside > * { padding-left: 16px; padding-right: max(16px, env(safe-area-inset-rig
 #v3tones button[aria-pressed="true"] { border-color: #2266d8; box-shadow: 0 0 0 1px #2266d8; font-weight: 600; }
 #v3views { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 #v3views button, #v3side .v3b { border: 1px solid var(--line); background: #fff; border-radius: 7px; padding: 6px 4px; cursor: pointer; font: inherit; font-size: 12px; }
-#v3views button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #1f1b17; font-weight: 600; }
-#v3side .v3b.pri { background: var(--gold); border-color: var(--gold); font-weight: 600; }
+#v3views button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #ffffff; font-weight: 600; }
+#v3side .v3b.pri { background: var(--accent); border-color: var(--accent); color: #ffffff; font-weight: 600; }
 #v3side label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
 #v3side label.v3chk { display: flex; flex-direction: row; gap: 6px; align-items: center; color: var(--ink); }
 #v3side select, #v3side input[type=number] { padding: 6px; border: 1px solid var(--line); border-radius: 7px; background: #fff; font: inherit; }
@@ -258,8 +258,7 @@ aside > * { padding-left: 16px; padding-right: max(16px, env(safe-area-inset-rig
    nevis ēnas un apaļi stūri; mazi stūru rādiusi (3 px); ciparu tabulārā līdzināšana. */
 :root {
   --r: 3px;
-  --gold: #2266d8;           /* tumšāks, lai teksts uz tā un uz papīra ir lasāms */
-  --accent: #2a2e33;
+  --accent: #2266d8;
   --paper: #f4f5f7; --desk: #c3c8ce; --line: #d5d9de; --field: #fff;
 }
 body { font-size: 13px; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
@@ -314,7 +313,7 @@ kbd { border-radius: 2px; border-bottom-width: 1px; background: var(--field); }
 #v3side .v3b, #v3views button, #v3side select, #v3side input[type=number], #v3prompt { border-radius: var(--r); }
 #v3views button[aria-pressed="true"], #v3side .v3b.pri { background: var(--accent); border-color: var(--accent); color: #f4efe6; }
 #v3canvas { box-shadow: none; outline: 1px solid #4a433d; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --accent: #cfd5dc; --paper: #23262a; --desk: #141619; --line: #383d43; --field: #2c3035; --gold: #5b9bf8; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --accent: #3b7ddd; --paper: #23262a; --desk: #141619; --line: #383d43; --field: #2c3035; }
   :root:not([data-theme="light"]) .pop .seg button[aria-checked="true"], :root:not([data-theme="light"]) .pop button.wide, :root:not([data-theme="light"]) .seg button[aria-pressed="true"] { color: #ffffff } }
 @media (max-width: 760px) { main { grid-template-columns: 1fr; } header { flex-wrap: wrap; } .tb { flex-wrap: wrap; } }
 .hconf { display: grid; gap: 6px; margin-top: 4px; }
@@ -437,16 +436,16 @@ details.fold > .spec { margin: 0; padding: 4px 10px 10px; border-top: 1px solid 
    Brūnais/zelta tonis noņemts no saskarnes: tas konkurēja ar MM rakstlaukumu pašā rasējumā.
    Zils = aktīvais rīks, izvēle saskarnē, galvenā darbība. Oranžs (--mark) = izvēlētais elements rasējumā. */
 :root {
-  --brand: #2a2e33; --accent: #2266d8; --gold: #2266d8; --acc-ink: #ffffff;
+  --brand: #2a2e33; --accent: #2266d8; --acc-ink: #ffffff;
   --acc-soft: #e4edfc; --acc-line: #9dbcf0;
   --paper: #f4f5f7; --desk: #c3c8ce; --line: #d9dde2; --line2: #bcc2c9; --field: #ffffff;
   --ink: #1d2125; --muted: #646b73; --hover: #eceef1;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --brand: #1b1e21; --accent: #3b7ddd; --gold: #3b7ddd; --acc-ink: #ffffff; --acc-soft: #1f3354; --acc-line: #3b5f99;
+  --brand: #1b1e21; --accent: #3b7ddd; --acc-ink: #ffffff; --acc-soft: #1f3354; --acc-line: #3b5f99;
   --paper: #23262a; --desk: #141619; --line: #353a40; --line2: #454b52; --field: #2c3035; --ink: #e6e9ec; --muted: #9aa1a9; --hover: #30353b; } }
 :root[data-theme="dark"] {
-  --brand: #1b1e21; --accent: #3b7ddd; --gold: #3b7ddd; --acc-ink: #ffffff; --acc-soft: #1f3354; --acc-line: #3b5f99;
+  --brand: #1b1e21; --accent: #3b7ddd; --acc-ink: #ffffff; --acc-soft: #1f3354; --acc-line: #3b5f99;
   --paper: #23262a; --desk: #141619; --line: #353a40; --line2: #454b52; --field: #2c3035; --ink: #e6e9ec; --muted: #9aa1a9; --hover: #30353b; }
 html, body { margin: 0; }
 :root { accent-color: var(--accent); }
@@ -837,30 +836,34 @@ header .tseg button[aria-checked="true"] { background: var(--seg-on); color: var
 #rail button.on kbd { color: rgba(255,255,255,.8); }
 #rail hr { border-top-color: var(--line2); }
 
-/* labā josla: iOS "grupētais saraksts" */
+/* labā josla: tīrs CAD inspektors (ArchiCAD / SketchUp līmenis) — 2 virsrakstu līmeņi, 4/8 px režģis, 28 px īpašību rindas */
 aside, aside#tray { background: var(--paper); border-left: 1px solid var(--line); }
-details.tr { border-bottom: 0; margin: 10px 10px 0; border-radius: var(--r-lg); background: var(--field); box-shadow: var(--sh1); overflow: hidden; }
-details.tr:last-of-type { margin-bottom: 12px; }
-details.tr > summary { background: transparent; text-transform: none; letter-spacing: -.01em; font: 600 14px/1.2 var(--f-ui); padding: 13px 14px; color: var(--ink); }
-details.tr > summary { background: #e3e8f0; color: #3b4656; box-shadow: inset 3px 0 0 #9fb2cf; }
-details.tr[open] > summary { box-shadow: inset 3px 0 0 #2266d8; background: #dbe3ee; }
-details.tr > summary:hover { background: #d3dce9; }
-details.tr > summary::before { order: 2; width: 7px; height: 7px; border-color: var(--muted); border-width: 0 2px 2px 0; border-style: solid; margin: 0 2px 0 0; transform: rotate(-45deg); }
+details.tr { border: 0; border-bottom: 1px solid var(--line); margin: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
+details.tr:last-of-type { margin-bottom: 0; }
+details.tr > summary { background: transparent; text-transform: none; letter-spacing: -.01em; font: 600 13px/1.25 var(--f-ui); padding: 10px 12px; color: var(--ink); box-shadow: none; border-bottom: 0; }
+details.tr[open] > summary { background: transparent; box-shadow: none; border-bottom: 1px solid var(--line); }
+details.tr > summary:hover { background: var(--hover); }
+details.tr > summary::before { order: 2; width: 6px; height: 6px; border-color: var(--muted); border-width: 0 1.6px 1.6px 0; border-style: solid; margin: 0 2px 0 0; transform: rotate(-45deg); }
 details.tr[open] > summary::before { transform: rotate(45deg); }
-details.tr[open] > summary { border-bottom: 1px solid var(--line); }
-details.tr > .trb { padding: 12px 14px 14px; background: transparent; }
-details.tr .trb .cap { background: #e9edf4; color: #3f4b5e; border: 0; border-left: 3px solid #9fb2cf; border-radius: 4px; padding: 6px 8px; margin-bottom: 8px; }
-details.tr .trb .group > .cap { margin-bottom: 10px; }
-.group { background: transparent; border: 0; border-radius: 0; padding: 0; margin: 0 0 16px; }
-.group > .cap, .cap, p.cap { text-transform: none; letter-spacing: 0; font: 600 12px/1.3 var(--f-ui); color: var(--muted); border-bottom: 0; margin-bottom: 8px; }
-#mats .group + .group, #lapaSets .group + .group { border-top: 1px solid var(--line); padding-top: 14px; }
+details.tr > .trb { padding: 10px 12px 12px; background: transparent; display: flex; flex-direction: column; gap: 12px; }
+.group { background: transparent; border: 0; border-radius: 0; padding: 0; margin: 0; }
+#mats, #lapaSets { display: flex; flex-direction: column; gap: 12px; }
+#mats .group + .group, #lapaSets .group + .group { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 0; }
+.group > .cap, details.tr .trb .cap, .cap, p.cap { background: transparent; border: 0; border-radius: 0; padding: 2px 0; margin: 0 0 6px; text-transform: none; letter-spacing: 0; font: 600 12px/1.3 var(--f-ui); color: var(--muted); display: flex; align-items: center; gap: 4px; user-select: none; }
+.group > .cap.gtg { cursor: pointer; }
+.group > .cap.gtg:hover { color: var(--ink); }
+.group > .cap.gtg::after { content: ""; margin-left: auto; width: 5.5px; height: 5.5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); opacity: .6; transition: transform .12s; flex: none; }
+.group.gcl > .cap.gtg { margin-bottom: 0; }
+.group.gcl > .cap.gtg::after { transform: rotate(-45deg); }
+.group.gcl > :not(.cap) { display: none !important; }
+.group > .grid { display: flex; flex-direction: column; gap: 6px; }
 
-/* iOS segmentētās vadīklas */
-.mseg, .seg, #tray .tseg { background: var(--well); border: 0; border-radius: 9px; padding: 2px; gap: 2px; box-shadow: none; margin: 0 0 14px; overflow: visible; }
+/* segmentētās vadīklas un cilnes: vienmēr vienā rindā */
+.mseg, .seg, #tray .tseg { background: var(--well); border: 0; border-radius: 7px; padding: 2px; gap: 2px; box-shadow: none; margin: 0; overflow: hidden; }
 .mseg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
-.mseg button, .seg button, #tray .tseg button { background: transparent; border: 0 !important; border-radius: 7px; color: var(--ink); font: 500 12.5px/1.15 var(--f-ui); height: auto; min-height: 28px; padding: 5px 6px; white-space: normal; }
-.mseg button:hover, .seg button:hover, #tray .tseg button:hover { background: transparent; color: var(--ink); opacity: .8; }
-.mseg button[aria-selected="true"], .seg button[aria-pressed="true"], .seg button[aria-checked="true"], #tray .tseg button[aria-checked="true"] { background: var(--seg-on); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.14), 0 0 0 .5px rgba(0,0,0,.04); opacity: 1; }
+.mseg button, .seg button, #tray .tseg button { background: transparent; border: 0 !important; border-radius: 5px; color: var(--muted); font: 500 11.5px/1 var(--f-ui); height: 26px; min-height: 26px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mseg button:hover, .seg button:hover, #tray .tseg button:hover { background: transparent; color: var(--ink); opacity: 1; }
+.mseg button[aria-selected="true"], .seg button[aria-pressed="true"], .seg button[aria-checked="true"], #tray .tseg button[aria-checked="true"] { background: var(--seg-on); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.04); opacity: 1; }
 
 /* lauki: bez rāmja, pelēks pamats, zils fokusa gredzens */
 input, select, textarea { background: var(--well); border: 1px solid transparent; border-radius: var(--r); color: var(--ink); font-size: 13px; }
@@ -1128,33 +1131,41 @@ header .tb > #bTray[aria-pressed="true"]:hover { background: color-mix(in srgb, 
 #kmLayTip span { flex: 1; }
 #kmLayTip button { padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; background: #1b7f48; color: #fff; border: none; flex: 0 0 auto; }
 
-/* 4. Labā īpašību josla: smalkākas kartītes, tumšā režīma virsraksti, vairāk mēbeļu vienā skatā */
-details.tr { margin: 6px 8px 0; border-radius: 9px; border: 1px solid var(--line); box-shadow: none; }
-details.tr:last-of-type { margin-bottom: 8px; }
-details.tr > summary { padding: 8px 11px; font: 600 12.5px/1.2 var(--f-ui); background: var(--tr-hd); color: var(--tr-hd-ink); box-shadow: inset 2.5px 0 0 var(--tr-hd-bar); }
-details.tr[open] > summary { background: var(--tr-hd-on); box-shadow: inset 2.5px 0 0 var(--accent); border-bottom: 1px solid var(--line); }
-details.tr > summary:hover { background: var(--tr-hd-hov); }
-details.tr > summary::before { width: 5.5px; height: 5.5px; border-width: 0 1.6px 1.6px 0; }
-details.tr > .trb { padding: 8px 10px 10px; gap: 6px; }
-details.tr .trb .cap { background: var(--tr-cap); color: var(--tr-hd-ink); border-left: 2.5px solid var(--tr-hd-bar); padding: 4px 7px; font-size: 11px; margin-bottom: 6px; }
-details.tr .trb .group > .cap { margin-bottom: 6px; }
-.group { margin: 0 0 10px; }
-#mats .group + .group, #lapaSets .group + .group { padding-top: 10px; }
-.mseg, .seg, #tray .tseg { border-radius: 7px; padding: 2px; margin: 0 0 8px; }
-.mseg button, .seg button, #tray .tseg button { min-height: 24px; padding: 3px 5px; font-size: 11.5px; border-radius: 5px; }
+/* 4. Labā īpašību josla: vienotas 28 px rindas (40 % nosaukums / 60 % vadīkla), 4/8 px režģis */
+@media (min-width: 761px) { main { grid-template-columns: 94px 1fr 296px; } }
+label.frow, .frow { display: grid !important; grid-template-columns: 40% minmax(0, 1fr); align-items: center; gap: 8px; min-height: 28px; margin: 0; width: 100%; }
+label.frow > .flab, .frow > .flab { font: 400 12px/28px var(--f-ui); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+label.frow > .fctl, .frow > .fctl { display: flex; align-items: center; gap: 6px; min-width: 0; width: 100%; height: 28px; }
+label.frow > .fctl > input, label.frow > .fctl > select, label.frow > .fctl > .stepw { flex: 1 1 0; min-width: 0; width: 100%; height: 28px !important; box-sizing: border-box; }
+label.frow > .fctl > .sw { flex: none; width: 18px; height: 18px; margin: 0; border-radius: 4px; border: 1px solid rgba(0,0,0,.18); }
+label.frow > small { display: none; }
+.stepw { height: 28px; align-items: center; border-radius: 6px; border: 1px solid var(--line2); background: var(--field); }
+.stepw input[type=number], .stepw input.numin { height: 26px !important; font-size: 12.5px; font-weight: 500; }
+.stepw:has(> .funit) input[type=number], .stepw:has(> .funit) input.numin { text-align: right; padding: 0 2px 0 6px !important; }
+.stepw .funit { flex: none; font: 400 11px/26px var(--f-ui); color: var(--muted); padding: 0 6px 0 2px; user-select: none; pointer-events: none; }
+.stepw .stepb { width: 24px; min-height: 26px; height: 26px; font-size: 13.5px; }
+.stepw .pmval { flex: 1; text-align: center; font: 600 12.5px/26px var(--f-ui); font-variant-numeric: tabular-nums; color: var(--ink); }
+#panel .stepw .funit { font-size: 10.5px; padding: 0 4px 0 1px; line-height: 22px; }
 #tray input, #tray select, #tray textarea { font-size: 12px; }
-#tray input:not([type=checkbox]):not([type=range]):not([type=color]), #tray select { height: 27px; padding: 0 8px; border-radius: 6px; }
+#tray input:not([type=checkbox]):not([type=range]):not([type=color]), #tray select { height: 28px; padding: 0 8px; border-radius: 6px; background: var(--field); border: 1px solid var(--line2); }
+#tray input:not([type=checkbox]):not([type=range]):not([type=color]):focus, #tray select:focus { border-color: var(--accent); }
+#tray .stepw input.numin, #tray .stepw input[type=number] { border: 0 !important; background: transparent !important; }
 #tray select { padding-right: 22px; background-position: right 6px center; background-size: 10px; }
-#tray #furnAll, #tray #bExpSide, #tray #bKarkass, #tray #bReset, #tray #bRazos { height: 28px; font-size: 12px; padding: 0 10px; border-radius: 7px; }
+#tray button.actb, #tray #furnAll, #tray #bExpSide, #tray #bKarkass, #tray #bReset, #tray #bRazos { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; min-height: 28px; font-size: 12px; font-weight: 500; padding: 0 10px; border-radius: 6px; background: var(--field); border: 1px solid var(--line2); color: var(--ink); width: 100%; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tray button.actb:hover, #tray #furnAll:hover, #tray #bReset:hover { border-color: var(--accent); color: var(--accent); background: var(--hover); }
+#tray button.actb.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+#tray button.actb.pri:hover { background: #1d5bc4; color: #fff; }
+#tray button.actb svg { width: 15px; height: 15px; flex: none; }
 #libFurn, #libOpenings, #libOpen { gap: 4px; }
-#libFurn button, #libOpenings button, #libOpen button { min-height: 52px; padding: 5px 4px 4px; gap: 2px; border-radius: 7px !important; font-size: 10.5px; overflow-wrap: break-word; border: 1px solid var(--line) !important; box-shadow: none !important; }
+#libFurn button, #libOpenings button, #libOpen button { height: 58px; min-height: 58px; max-height: 58px; padding: 5px 4px 4px; gap: 2px; border-radius: 7px !important; font-size: 10.5px; overflow: hidden; border: 1px solid var(--line) !important; box-shadow: none !important; align-content: center; }
 #libFurn button:hover, #libOpenings button:hover, #libOpen button:hover { border-color: var(--acc-line) !important; background: var(--hover) !important; box-shadow: none !important; }
 #libFurn button.on, #libOpenings button.on, #libOpen button.on { border-color: var(--accent) !important; background: var(--acc-soft) !important; box-shadow: inset 0 0 0 1px var(--accent) !important; }
-#libFurn button svg, #libOpenings button svg, #libOpen button svg { width: 21px; height: 21px; stroke-width: 1.45; }
-#libFurn button small { font-size: 9.5px; }
-#libFurn .grp { margin: 8px 0 0; padding-bottom: 3px; font-size: 11px; }
-.cswb { min-height: 29px; padding: 2px 7px 2px 3px; border-radius: 7px; gap: 6px; }
-.cswb .sw { width: 22px; height: 22px; border-radius: 5px; }
+#libFurn button svg, #libOpenings button svg, #libOpen button svg { width: 20px; height: 20px; stroke-width: 1.45; flex: none; }
+#libFurn button .lbn { display: block; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; line-height: 1.15; }
+#libFurn button small { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; line-height: 1.1; }
+#libFurn .grp { margin: 8px 0 2px; padding-bottom: 2px; font: 600 12px/1.2 var(--f-ui); color: var(--muted); border-bottom: 0; }
+.cswb { min-height: 28px; padding: 2px 7px 2px 3px; border-radius: 6px; gap: 6px; }
+.cswb .sw { width: 20px; height: 20px; border-radius: 4px; }
 
 /* 5. Apakšējā statusa josla un 3D skata sānu panelis */
 #sbar { min-height: 24px; padding: 1px 8px 1px 10px; gap: 10px; font-size: 11.5px; }
@@ -3239,7 +3250,59 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     if (/augst|dzeg|griest|parapet|pārkar|augša|apakš|stāv|līmen/i.test(lab || "")) return { step: 50, fine: 10, unit: " mm" };
     return { step: 10, fine: 1, unit: " mm" };
   }
-  function attachStepBtns(inp, lab, signed, customStep) {
+  const SHORT_LAB = {
+    "Izmērus ievada pēc": "Atskaite",
+    "Ārsienu augstums (dzega)": "Dzegas augstums",
+    "Mansarda paneļa augšas atzīme (virs starpsienām)": "Mansarda atzīme",
+    "Logu un durvju numuri fasādēs": "Ailu numuri",
+    "Fasādes dēļu virziens": "Dēļu virziens",
+    "Zonu teksta lielums": "Teksta izmērs",
+    "Visu zīmogu izmērs": "Zīmogu mērogs",
+    "Jumta seguma raksts": "Seguma raksts",
+    "Ailu odere (iekšpuse)": "Ailu odere",
+    "Palodzes profils (montāžas mezgls)": "Palodzes profils",
+    "Palodzes profila augstums": "Profila augstums",
+    "Dekoratīvie stūra dēļi": "Stūra dēļi",
+    "Logu augšmala visiem": "Logu augšmala",
+    "Ārsienas karkass C24": "Ārsiena C24",
+    "Jumta spāres C24": "Spāres C24",
+    "Klienta vārds (karkasa lapām)": "Klients",
+    "Garums gar sienu": "Garums",
+    "Platums gar sienu": "Platums",
+    "Nobīde no stūra": "Nobīde",
+    "Nobīde no kreisā stūra": "Nobīde",
+    "Nobīde no fasādes kreisā stūra": "Nobīde",
+    "Stabi zem jumta": "Stabi",
+    "Pārkare no sienas": "Pārkare",
+    "Ziemeļu mala": "Ziemeļi",
+    "Dienvidu mala": "Dienvidi",
+    "Austrumu gals": "Austrumi",
+    "Rietumu gals": "Rietumi",
+    "Teknes sienas augstums": "Teknes siena",
+    "Zemās sienas augstums": "Zemā siena",
+    "Parapeta augstums (pārējās 3 sienas)": "Parapets",
+    "Augstās sienas augstums": "Augstā siena",
+    "Jumta virsmas dziļums zem parapeta augšas": "Virsmas dziļums",
+    "Jumts L formas mājai": "L formas jumts",
+    "Cokola tonis (betons)": "Cokola tonis",
+    "Cokola augstums zem grīdas paneļa": "Cokola augstums",
+    "Rāmja atkāpe no augšas": "Atkāpe augšā",
+    "Tualetes Ø110 izvads": "WC Ø110 izvads",
+    "Sienas pīrāgs aiz C24 (raustīts)": "Pīrāgs aiz C24",
+    "C24 karkasa ārmala no fasādes": "C24 no fasādes",
+    "Papildu stabi perimetrā": "Papildu stabi",
+  };
+  function fmtLab(raw) {
+    let s = String(raw || "").trim(), unit = "";
+    const m = s.match(/,\s*(mm|°|m²|%)(?:\s*\([^)]*\))?$/i);
+    if (m) { unit = m[1]; s = s.slice(0, m.index).trim(); }
+    if (SHORT_LAB[s]) s = SHORT_LAB[s];
+    else if (/^(Garums|Platums) \((fasāde|karkass|būvasis)\)$/.test(s)) s = s.replace(" (fasāde)", "").replace("karkass", "C24").replace("būvasis", "asis");
+    else if (/ fasāde: bloka nobīde$/.test(s)) s = s.replace(" fasāde: bloka nobīde", " · bloks");
+    else if (/ fasāde: atzīmes tālāk no sienas$/.test(s)) s = s.replace(" fasāde: atzīmes tālāk no sienas", " · atzīmes");
+    return { disp: s, unit };
+  }
+  function attachStepBtns(inp, lab, signed, customStep, unit) {
     const existing = inp.closest(".stepw");
     if (existing) {
       if (customStep) existing.dataset.cstep = String(customStep);
@@ -3302,7 +3365,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       });
       return x;
     };
-    wrap.append(mkBtn("−", -1), inp, mkBtn("+", 1));
+    const uEl = unit ? (() => { const u = document.createElement("span"); u.className = "funit"; u.setAttribute("aria-hidden", "true"); u.textContent = unit; return u; })() : null;
+    wrap.append(mkBtn("−", -1), inp, ...(uEl ? [uEl] : []), mkBtn("+", 1));
     // peles ritenītis, kad lauks fokusēts: vienas rokas smalkā regulēšana bez lapas ritināšanas traucēšanas
     inp.addEventListener("wheel", e => {
       if (document.activeElement !== inp || inp.disabled) return;
@@ -3317,22 +3381,26 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   }
   function stepBtns(lbl, step) {
     const inp = lbl.querySelector("input[type=number], input.numin"); if (!inp) return lbl;
-    attachStepBtns(inp, inp.dataset.lab || "", false, step);
+    const fm = fmtLab(inp.dataset.lab || "");
+    attachStepBtns(inp, inp.dataset.lab || "", false, step, fm.unit);
     return lbl;
   }
   function field(lab, val, set, opts, cls) {
+    const fm = fmtLab(lab);
     if (segMode && opts && typeof opts === "object" && Object.keys(opts).length <= 4 && !Object.values(opts).some(t => String(t).length > 34))   // [UI3] īsa izvēle → pogas ar pilnu tekstu
-      return iconSeg(lab, val, Object.entries(opts).map(([v, t]) => [v, null, t]), set);
+      return iconSeg(fm.disp, val, Object.entries(opts).map(([v, t]) => [v, null, t]), set);
     const id = "fld-" + (++fid);
-    const l = document.createElement("label"); l.htmlFor = id; l.textContent = lab; if (cls) l.className = cls;
+    const l = document.createElement("label"); l.htmlFor = id; l.title = lab;
+    if (segMode) { l.textContent = fm.disp; if (cls) l.className = cls; }
+    else { l.className = "frow" + (cls ? " " + cls : ""); }
     let inp;
-    const signed = !opts && (/nobīd|pārbīd|atzīm|līmen/i.test(lab) || val < 0);
+    const signed = !opts && (/nobīd|pārbīd|atzīm|līmen|±/i.test(lab) || val < 0);
     if (opts === "text") { inp = document.createElement("input"); inp.type = "text"; inp.value = val; }
     else if (opts) { inp = document.createElement("select"); Object.entries(opts).forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; inp.appendChild(o); }); inp.value = String(val); }
     else {
       const v0 = Math.round(val * 10) / 10;
       inp = document.createElement("input"); inp.type = "text"; inp.className = "numin"; inp.inputMode = "decimal"; inp.value = String(v0); inp.dataset.val = String(v0);
-      inp.title = "Var ievadīt tiešu skaitli vai +500 / −200 (pieskaita vai atņem no esošā mēra)";
+      inp.title = (fm.unit ? lab + " · " : "") + "Var ievadīt skaitli vai +500 / −200";
       inp.addEventListener("focus", () => { const cur = parseFloat(inp.value); if (isFinite(cur)) inp.dataset.val = String(cur); });
       inp.addEventListener("keydown", e => {
         if (e.key === "Enter") { e.preventDefault(); inp.dispatchEvent(new Event("change")); inp.blur(); }
@@ -3357,8 +3425,15 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       inp.value = String(v); inp.dataset.val = String(v);
       const n = clone(model); try { set(n, v); } catch (e) { if (e === "async") return; throw e; } commit(n);
     });
-    l.appendChild(inp);
-    if (!opts) attachStepBtns(inp, lab, signed, 0);
+    if (segMode) {
+      l.appendChild(inp);
+      if (!opts) attachStepBtns(inp, lab, signed, 0, fm.unit && fm.unit !== "mm" ? fm.unit : "");
+    } else {
+      const sp = document.createElement("span"); sp.className = "flab"; sp.textContent = fm.disp;
+      const ct = document.createElement("span"); ct.className = "fctl"; ct.appendChild(inp);
+      if (!opts) attachStepBtns(inp, lab, signed, 0, fm.unit);
+      l.append(sp, ct);
+    }
     return l;
   }
   // ---- materiāli: aplodu tonis un notekas visai mājai ----
@@ -3554,7 +3629,9 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   }
   function colorField(lab, cur, hex, set, opts) {
     const f = field(lab, cur, set, opts, "full");
-    const sw = document.createElement("span"); sw.className = "sw"; sw.style.background = hex; const tx = document.createElement("span"); tx.append(sw, f.firstChild); f.prepend(tx);
+    const sw = document.createElement("span"); sw.className = "sw"; sw.style.background = hex;
+    const ct = f.querySelector(".fctl");
+    if (ct) ct.prepend(sw); else { const tx = document.createElement("span"); tx.append(sw, f.firstChild); f.prepend(tx); }
     return f;
   }
   const CORN = { nw: "ziemeļrietumu", ne: "ziemeļaustrumu", sw: "dienvidrietumu", se: "dienvidaustrumu" };
@@ -3562,7 +3639,23 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   const CAS = { 1: "Augšā un sānos", all: "Visapkārt (arī apakšā)", 0: "Bez aplodām" };
   const casOf = w => (w.casing === 0 ? "0" : w.casingAll ? "all" : "1");
   const setCas = (w, v) => { delete w.casing; delete w.casingAll; if (v === "0") w.casing = 0; if (v === "all") w.casingAll = true; };
-  function group(title, host) { const d = document.createElement("div"); d.className = "group"; const c = document.createElement("p"); c.className = "cap"; c.textContent = title; const g = document.createElement("div"); g.className = "grid"; d.append(c, g); host.appendChild(d); return g; }
+  const GRP_SHUT0 = new Set(["Piebūve", "Ieliekums", "Mēri un asis", "Fasādes lapā", "Vizualizāciju lapas", "Specifikācijas noformējums"]);
+  let grpSt = {}; try { grpSt = JSON.parse(localStorage.getItem("mmGrpSt") || "{}") || {}; } catch (_) {}
+  function group(title, host, defShut) {
+    const d = document.createElement("div"); d.className = "group";
+    const c = document.createElement("p"); c.className = "cap gtg"; c.textContent = title;
+    const shut = title in grpSt ? !!grpSt[title] : (defShut != null ? !!defShut : GRP_SHUT0.has(title));
+    d.classList.toggle("gcl", shut);
+    c.setAttribute("role", "button"); c.tabIndex = 0; c.setAttribute("aria-expanded", String(!shut));
+    const tog = e => {
+      if (e.target && e.target.closest && e.target.closest("button.capinfo")) return;
+      const cl = d.classList.toggle("gcl"); c.setAttribute("aria-expanded", String(!cl));
+      grpSt[title] = cl; try { localStorage.setItem("mmGrpSt", JSON.stringify(grpSt)); } catch (_) {}
+    };
+    c.addEventListener("click", tog);
+    c.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tog(e); } });
+    const g = document.createElement("div"); g.className = "grid"; d.append(c, g); host.appendChild(d); return g;
+  }
   const SPEC_OPEN = new Set();
   // ---- visas konstrukcijas vienā logā: sienas (ārsiena, starpsienas), jumts, grīda; nosaukumi un slāņi; saglabā vienā reizē ----
   const LKIND = { "": "Cits", h: "Apdare", a: "Latojums / sprauga", m: "Membrāna", i: "Izolācija / karkass", o: "OSB / plātne", k: "Ģipškartons", n: "Latojumā (neskaita biezumā)" };
@@ -4505,13 +4598,15 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   const pamParts = (n, Q) => { Q = Q || pamPP(n); if (!(Q.parts || []).length) Q.parts = [{ r: [0, 0, n.W, n.D] }]; return Q.parts; };
   // stabu atslēga ar kontūras priedēkli "n/": [kontūras iestatījumu objekts, atslēga bez priedēkļa]
   const pstPart = (Q, k) => { const m = /^(\d+)\/(.*)$/.exec(k || ""); return m ? [(Q.parts || [])[+m[1]] || {}, m[2], +m[1]] : [Q, k, 0]; };
-  function pamRow(lab, val, minus, plus, cls) {   // rinda ar − vērtība + pogām
-    const r = document.createElement("div"); r.className = "pmrow " + (cls || "");
-    const l = document.createElement("span"); l.textContent = lab;
-    const b1 = document.createElement("button"); b1.type = "button"; b1.textContent = "−"; b1.title = "Mazāk"; b1.onclick = minus;
-    const v = document.createElement("b"); v.textContent = val;
-    const b2 = document.createElement("button"); b2.type = "button"; b2.textContent = "+"; b2.title = "Vairāk"; b2.onclick = plus;
-    r.append(l, b1, v, b2); return r;
+  function pamRow(lab, val, minus, plus, cls) {   // rinda ar − vērtība + pogām (28 px īpašību rindas stilā)
+    const r = document.createElement("div"); r.className = "frow pmrow " + (cls || ""); r.title = lab;
+    const l = document.createElement("span"); l.className = "flab"; l.textContent = fmtLab(lab).disp;
+    const ct = document.createElement("span"); ct.className = "fctl";
+    const sw = document.createElement("span"); sw.className = "stepw";
+    const b1 = document.createElement("button"); b1.type = "button"; b1.className = "stepb"; b1.textContent = "−"; b1.title = "Mazāk"; b1.setAttribute("aria-label", "Mazāk " + lab); b1.onclick = minus;
+    const v = document.createElement("b"); v.className = "pmval"; v.textContent = val;
+    const b2 = document.createElement("button"); b2.type = "button"; b2.className = "stepb"; b2.textContent = "+"; b2.title = "Vairāk"; b2.setAttribute("aria-label", "Vairāk " + lab); b2.onclick = plus;
+    sw.append(b1, v, b2); ct.appendChild(sw); r.append(l, ct); return r;
   }
   const PAM_MODE_TXT = { poly: "Poligons: klikšķini taisnleņķa stūrus; Enter vai klikšķis pirmajā punktā noslēdz, Esc beidz.", rect: "Velc kontūru (paneli) stabu plānā: pielīp stūriem un malām. Esc beidz.", rect0: "Velc pirmo kontūru: tā aizstās visas esošās. Pēc tam velc nākamos paneļus. Esc beidz.",
     axx: "Klikšķini, kur likt vertikālu būvasi (pielīp kontūru malām un stabu līnijām). Esc atceļ.", axy: "Klikšķini, kur likt horizontālu būvasi (pielīp kontūru malām un stabu līnijām). Esc atceļ.",
