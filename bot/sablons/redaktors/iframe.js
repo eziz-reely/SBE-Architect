@@ -3493,7 +3493,7 @@
     if (place && (place.t === "zone" || place.t === "hpoly")) { zonePreview(e.clientX, e.clientY); return; }
     if (place && place.t === "decor") { decPreview(e.clientX, e.clientY); return; }
     if (place && place.t === "section") { place.lx = e.clientX; place.ly = e.clientY; secPreview(e.clientX, e.clientY); return; }
-    if (place && (place.t === "win" || place.t === "gwin" || place.t === "door")) { winPreview(e.clientX, e.clientY); hover(null); return; }
+    if (place && (place.t === "win" || place.t === "gwin" || place.t === "door")) { document.body.style.cursor = toolCur(place.t); winPreview(e.clientX, e.clientY); hover(null); return; }
     if (place && place.t === "guide") { document.body.style.cursor = GDC; drawGuides(guideNow(place, e.clientX, e.clientY, e.shiftKey)); return; }
     if (drag && drag.secd) {
       const m0 = drag.g.getScreenCTM(), sv = drag.g.ownerSVGElement, q0 = sv.createSVGPoint(); q0.x = e.clientX; q0.y = e.clientY; const a = (() => { const r = q0.matrixTransform(m0.inverse()); return [r.x, r.y]; })(), V = drag.o === "v", at = Math.round(a[V ? 0 : 1] / 10) * 10; drag.at = at;
@@ -4120,7 +4120,7 @@
     if (!m || !("mmPlace" in m)) return;
     document.querySelectorAll(".fdc").forEach(x => x.remove());
     document.querySelectorAll("g.mm-ov .gh").forEach(x => x.remove());   // iepriekšējā rīka priekšskatījums
-    place = m.mmPlace; d2Mode(false); document.body.style.cursor = place ? "crosshair" : ""; drawGuides();
+    place = m.mmPlace; d2Mode(false); document.body.style.cursor = place ? toolCur(place.t) : ""; drawGuides();
   });
   addEventListener("message", e => { if (e.data && e.data.mmD2Off && place && place.t === "d2paint") { place = null; d2Mode(false); document.body.style.cursor = ""; hover(null); post({ t: "hint", text: "" }); } });
   try { if (sessionStorage.getItem("mmD2Paint") && !place) place = { t: "d2paint" }; } catch (_) {}   // stila uzlikšana turpinās arī pēc lapas pārlādes
@@ -5068,7 +5068,7 @@
         [a0, a0 + len, a0 + len / 2].forEach(v => tg.forEach(t => { const df = t - v; if (Math.abs(df) <= rad && (!best || Math.abs(df) < Math.abs(best.df))) best = { df, t }; }));
         if (best) { a0 += best.df; snapAt = best.t; }
       }
-      document.body.style.cursor = "copy";
+      document.body.style.cursor = toolCur(P.t);
       if (snapAt != null) mk(g, "line", Object.assign(X ? { x1: w.lo - 250, y1: snapAt, x2: w.hi + 250, y2: snapAt } : { x1: snapAt, y1: w.lo - 250, x2: snapAt, y2: w.hi + 250 }, { stroke: "#2266d8", "stroke-width": 0.65 / k, "stroke-dasharray": `${2 / k} ${1.2 / k}` }));
       if (X) mk(g, "rect", Object.assign({ x: w.lo, y: a0, width: th, height: len }, GF)); else mk(g, "rect", Object.assign({ x: a0, y: w.lo, width: len, height: th }, GF));
       if (P.t === "door") {   // vērtnes līnija un vēršanās loks mājas iekšpusē
@@ -5085,7 +5085,7 @@
     let z0, z1;
     if (gable && (z > eave - 150 || P.t === "gwin")) { z0 = Math.max(eave - 400, z); z1 = z0 + (P.t === "gwin" ? 800 : 550); }
     else { const GH = +((M.projekts || {}).logu_augsa) || 2100; z0 = z > 0 && z < 2000 ? Math.max(0, Math.round(z - 600)) : 900; z1 = z > 0 && z < 2000 && z0 > 0 ? z0 + 1200 : GH; }
-    document.body.style.cursor = "copy";
+    document.body.style.cursor = toolCur(P.t);
     mk(g, "rect", Object.assign({ x: p[0] - 500, y: -z1, width: 1000, height: z1 - z0 }, GF));
     mk(g, "path", Object.assign({ d: `M${p[0] - 500},${-z0} L${p[0]},${-z1} L${p[0] + 500},${-z0}` }, LN));   // vēršanās zīme
     label(g, p[0] + 520, -z1 - 40, (P.t === "gwin" ? "Slīpais logs" : "Logs") + " 1000 × " + Math.round(z1 - z0), k);
@@ -5409,6 +5409,27 @@
   addEventListener("keyup", e => { if (e.key === "Alt") { altCur(false); } }, true);
   addEventListener("blur", () => altCur(false));
   if (pickMode) document.body.style.cursor = INJ;
+  // [UI5] rīka kursori (kā SketchUp/ArchiCAD): precīzs krustiņš + rīka zīme apakšā pa labi, lai vienmēr redzams, kas notiks pēc klikšķa
+  const TOOL_GLYPH = {
+    wall: "<path d='M19 21h11M19 27h11'/><path d='M19 21v6M30 21v6' stroke-width='1'/>", fwall: "<path d='M19 21h11M19 27h11'/>", cut: "<path d='M19 30l11-11M19 19l11 11'/>",
+    zone: "<rect x='19' y='19' width='11' height='11' stroke-dasharray='2.2 1.6'/>", hpoly: "<path d='M19 30v-11h7l4 4v7z'/>",
+    win: "<rect x='19' y='19' width='11' height='11'/><path d='M24.5 19v11M19 24.5h11'/>", gwin: "<path d='M19 30l5.5-11 5.5 11z'/><path d='M24.5 19v11'/>",
+    door: "<path d='M19 30h11M20 30v-10a10 10 0 0 1 10 10'/>", terrace: "<path d='M19 20h11M19 23.5h11M19 27h11M19 30h11'/>",
+    post: "<rect x='22' y='22' width='5' height='5' fill='#1d2733'/>", rail: "<path d='M19 22h11M20 22v8M24.5 22v8M29 22v8'/>",
+    decor: "<path d='M24.5 19l5.5 5.5-5.5 5.5-5.5-5.5z'/>", section: "<path d='M19 24.5h11M26 21l4 3.5-4 3.5'/>", axis: "<circle cx='24.5' cy='24.5' r='4.5'/><path d='M24.5 30v-1'/>",
+    apbuve: "<path d='M19 30l2-10 9 2-2 8z'/>", stair: "<path d='M19 30h4v-4h4v-4h3'/>", kap: "<path d='M19 30h4v-4h4v-4h3'/>"
+  };
+  const TOOL_CUR = {};
+  function toolCur(t) {
+    if (TOOL_CUR[t]) return TOOL_CUR[t];
+    const gl = TOOL_GLYPH[t]; if (!gl) return (TOOL_CUR[t] = "crosshair");
+    const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'>"
+      + "<g stroke='#fff' stroke-width='3.2' stroke-linecap='round'><path d='M10 1v7M10 12v7M1 10h7M12 10h7'/></g>"
+      + "<g stroke='#1d2733' stroke-width='1.3' stroke-linecap='round'><path d='M10 1v7M10 12v7M1 10h7M12 10h7'/></g>"
+      + "<rect x='16.5' y='16.5' width='15' height='15' rx='3' fill='#fff' stroke='#2266d8' stroke-width='1.2'/>"
+      + "<g fill='none' stroke='#1d2733' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'>" + gl + "</g></svg>";
+    return (TOOL_CUR[t] = svgCur(svg, 10, 10, "crosshair"));
+  }
   const DIMC = svgCur("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><g stroke='#fff' stroke-width='3.4' stroke-linecap='round' fill='none'><path d='M5 27l2-6 13-13 4 4-13 13z'/></g><g stroke='#1d2733' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'><path d='M5 27l2-6 13-13 4 4-13 13z' fill='#e0342a'/><path d='M5 27l2-6 4 4z' fill='#1d2733'/><path d='M4 5h9M5 3v4M12 3v4' fill='none'/></g></svg>", 5, 27, "crosshair");
   const CPC = svgCur("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><g stroke='#fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round' fill='none'><path d='M14 3v22M3 14h22M14 3l-3 3m3-3 3 3M14 25l-3-3m3 3 3-3M3 14l3-3m-3 3 3 3M25 14l-3-3m3 3-3 3'/><path d='M24 20v8M20 24h8'/></g><g stroke='#1d2733' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' fill='none'><path d='M14 3v22M3 14h22M14 3l-3 3m3-3 3 3M14 25l-3-3m3 3 3-3M3 14l3-3m-3 3 3 3M25 14l-3-3m3 3-3 3'/><path d='M24 20v8M20 24h8' stroke='#e0342a'/></g></svg>", 14, 14, "copy");
   const GDC = svgCur("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><g stroke='#fff' stroke-width='3.4' stroke-linejoin='round' fill='#fff'><rect x='8' y='5' width='17' height='14' rx='4'/></g><g stroke='#1d2733' stroke-width='1.4' stroke-linejoin='round'><rect x='8' y='5' width='17' height='14' rx='4' fill='#e9f1fb'/><circle cx='16' cy='11' r='3.2' fill='#e0342a' stroke='none'/><path d='M9 19l-3 7h6' fill='none'/></g><path d='M6 26l-.5.5' stroke='#1d2733' stroke-width='2' stroke-linecap='round'/></svg>", 5, 27, "crosshair");

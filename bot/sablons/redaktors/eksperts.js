@@ -59,6 +59,11 @@
 #bCmd { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--muted); font: 500 12.5px/1 var(--f-ui); cursor: pointer; }
 #bCmd svg { width: 15px; height: 15px; }
 #bCmd:hover { color: var(--ink); border-color: #2266d8; }
+.group > .cap > button.capinfo { all: unset; display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 6px; border-radius: 50%; color: var(--muted); cursor: help; vertical-align: -2px; font: 600 11px/1 var(--f-ui); text-transform: none; letter-spacing: 0; }
+.group > .cap > button.capinfo::before { content: "i"; display: grid; place-items: center; width: 14px; height: 14px; border: 1.2px solid currentColor; border-radius: 50%; font-size: 9.5px; font-style: normal; }
+.group > .cap > button.capinfo:hover, .group.shownotes > .cap > button.capinfo { color: #2266d8; }
+.group p.ngrp { display: none !important; }
+.group.shownotes p.ngrp { display: block !important; color: var(--muted); font-size: 11.5px; }
 #ctxPin { scroll-margin-top: 72px; margin: 0 0 12px; border-radius: 10px; box-shadow: 0 0 0 1.5px #2266d8; padding: 6px 8px 2px; }
 #ctxPin .ctxhd { display: flex; align-items: center; justify-content: space-between; margin: 0 0 4px; }
 #ctxPin .ctxx { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 14px; padding: 2px 6px; border-radius: 5px; } #ctxPin .ctxx:hover { background: var(--hover); color: var(--ink); }
@@ -217,10 +222,21 @@
     };
 
     // ---- gari paskaidrojumi labajā panelī: pirmais teikums + ⓘ (pilns teksts uznirst un atveras klikšķinot) ----
+    // [UI5] paskaidrojums grupā → tikai ⓘ grupas virsrakstā (teksts uznirst; klikšķis parāda visus grupas paskaidrojumus)
+    const isWarn = p => /warn|err|bad|alert/i.test(p.className) || !!p.style.background || !!p.style.backgroundColor || !!p.style.color;
+    const capInfo = p => {
+      const g = p.closest(".group"), cap = g && g.querySelector(":scope > .cap"); if (!cap || isWarn(p)) return false;
+      const full = p.textContent.replace(/\s+/g, " ").trim(); if (!full) return false;
+      let b = cap.querySelector(":scope > button.capinfo");
+      if (!b) { b = document.createElement("button"); b.type = "button"; b.className = "capinfo"; b.setAttribute("aria-label", "Paskaidrojums"); b.onclick = e => { e.stopPropagation(); g.classList.toggle("shownotes"); }; cap.appendChild(b); b.dataset.t = ""; }
+      b.dataset.t = (b.dataset.t ? b.dataset.t + "\n" : "") + full; b.title = b.dataset.t;
+      p.classList.add("ngrp"); return true;
+    };
     const cmpNote = p => {
       if (p.dataset.cmp) return; p.dataset.cmp = "1";
-      if ([...p.children].some(c => !/^(B|I|EM|STRONG|KBD|SPAN|BR)$/.test(c.tagName))) return;
-      const full = p.textContent.replace(/\s+/g, " ").trim(); if (full.length < 130) return;
+      if ([...p.children].some(c => !/^(B|I|EM|STRONG|KBD|SPAN|BR|A)$/.test(c.tagName))) return;
+      if (p.closest("#tray, #v3side") && capInfo(p)) return;
+      const full = p.textContent.replace(/\s+/g, " ").trim(); if (full.length < 80) return;
       const m = full.match(/^(.{20,110}?[.:;])\s/); const short = m ? m[1] : full.slice(0, 90).replace(/\s\S*$/, "") + "…";
       const html = p.innerHTML; p.textContent = short + " "; p.title = full; p.classList.add("ncmp");
       const b = document.createElement("button"); b.type = "button"; b.className = "nmore"; b.textContent = "ⓘ"; b.setAttribute("aria-label", "Rādīt visu paskaidrojumu"); b.setAttribute("aria-expanded", "false");
