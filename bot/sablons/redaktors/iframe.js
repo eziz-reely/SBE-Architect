@@ -3665,7 +3665,7 @@
     if (!drag && !place) { const zh = zoneHit(e); if (zh) { document.body.style.cursor = zh.h.ax === "x" ? "ew-resize" : "ns-resize"; hover(null); return; } }
     if (!drag && !place) { const gi = guideHit(e.clientX, e.clientY); if (gi >= 0) { document.body.style.cursor = GUIDES()[gi].o === "h" ? "ns-resize" : "ew-resize"; hover(null); return; } }
     if (place && place.t === "bucket") { document.body.style.cursor = e.altKey ? PIC : BKC; const t = bucketTarget(e.clientX, e.clientY); hover(t && !["fas", "ov", "roof"].includes(t.k) ? hit(e.clientX, e.clientY) : null); bktHover(t, e.clientX, e.clientY); return; }
-    if (place) { hover(null); return; }
+    if (place) { document.body.style.cursor = e.altKey ? PIC : toolCur(place); hover(null); return; }
     if (!drag) {
       if (window.MODEL_SHEET) {
         const vh_ = hitVizHandle(e.clientX, e.clientY);
@@ -4120,9 +4120,9 @@
     if (!m || !("mmPlace" in m)) return;
     document.querySelectorAll(".fdc").forEach(x => x.remove());
     document.querySelectorAll("g.mm-ov .gh").forEach(x => x.remove());   // iepriekšējā rīka priekšskatījums
-    place = m.mmPlace; d2Mode(false); document.body.style.cursor = place ? toolCur(place.t) : ""; drawGuides();
+    place = m.mmPlace; d2Mode(false); document.body.style.cursor = place ? toolCur(place) : (pickMode ? INJ : moveMode ? MVC : SELC); drawGuides();
   });
-  addEventListener("message", e => { if (e.data && e.data.mmD2Off && place && place.t === "d2paint") { place = null; d2Mode(false); document.body.style.cursor = ""; hover(null); post({ t: "hint", text: "" }); } });
+  addEventListener("message", e => { if (e.data && e.data.mmD2Off && place && place.t === "d2paint") { place = null; d2Mode(false); document.body.style.cursor = pickMode ? INJ : moveMode ? MVC : SELC; hover(null); post({ t: "hint", text: "" }); } });
   try { if (sessionStorage.getItem("mmD2Paint") && !place) place = { t: "d2paint" }; } catch (_) {}   // stila uzlikšana turpinās arī pēc lapas pārlādes
   const sideOfWall = w => (w.axis === "x" ? (w.lo <= 0 ? "west" : "east") : (w.lo <= 0 ? "north" : "south"));
   function newWin(N, side, a, z) {   // ordinary window in an outer wall, centred on a
@@ -5401,26 +5401,35 @@
   const PIC = svgCur("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><g stroke='#fff' stroke-width='3.4' stroke-linecap='round' fill='none'><path d='M6 26l3-1 12-12-3-3L6 22z'/><path d='M19 8l5-5 5 5-5 5'/></g><g stroke='#1d2733' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' fill='none'><path d='M6 26l3-1 12-12-3-3L6 22z' fill='#e9f1fb'/><path d='M19 8l5-5 5 5-5 5z' fill='#2266d8'/></g></svg>", 5, 27, "copy");
   // Alt kursors (pipete ↔ šļirce / spainis / atlase): mainās uzreiz, kad nospied vai atlaiž Alt
   const altCur = alt => {
-    if (place && place.t === "bucket") { document.body.style.cursor = alt ? PIC : BKC; return; }
-    if (drag || place) return;
+    if (drag) return;
+    if (place) { document.body.style.cursor = alt ? PIC : toolCur(place); return; }
     document.body.style.cursor = alt ? PIC : pickMode ? INJ : (moveMode ? MVC : SELC);
   };
   addEventListener("keydown", e => { if (e.key === "Alt") { if (!drag) e.preventDefault(); altCur(true); } }, true);
   addEventListener("keyup", e => { if (e.key === "Alt") { altCur(false); } }, true);
   addEventListener("blur", () => altCur(false));
-  if (pickMode) document.body.style.cursor = INJ;
+  document.body.style.cursor = place ? toolCur(place) : pickMode ? INJ : (moveMode ? MVC : SELC);
   // [UI5] rīka kursori (kā SketchUp/ArchiCAD): precīzs krustiņš + rīka zīme apakšā pa labi, lai vienmēr redzams, kas notiks pēc klikšķa
   const TOOL_GLYPH = {
     wall: "<path d='M19 21h11M19 27h11'/><path d='M19 21v6M30 21v6' stroke-width='1'/>", fwall: "<path d='M19 21h11M19 27h11'/>", cut: "<path d='M19 30l11-11M19 19l11 11'/>",
+    erase: "<path d='M21 29l-2-2 6-6 4 4-6 6z'/><path d='M19 29h11'/>",
     zone: "<rect x='19' y='19' width='11' height='11' stroke-dasharray='2.2 1.6'/>", hpoly: "<path d='M19 30v-11h7l4 4v7z'/>",
     win: "<rect x='19' y='19' width='11' height='11'/><path d='M24.5 19v11M19 24.5h11'/>", gwin: "<path d='M19 30l5.5-11 5.5 11z'/><path d='M24.5 19v11'/>",
     door: "<path d='M19 30h11M20 30v-10a10 10 0 0 1 10 10'/>", terrace: "<path d='M19 20h11M19 23.5h11M19 27h11M19 30h11'/>",
     post: "<rect x='22' y='22' width='5' height='5' fill='#1d2733'/>", rail: "<path d='M19 22h11M20 22v8M24.5 22v8M29 22v8'/>",
     decor: "<path d='M24.5 19l5.5 5.5-5.5 5.5-5.5-5.5z'/>", section: "<path d='M19 24.5h11M26 21l4 3.5-4 3.5'/>", axis: "<circle cx='24.5' cy='24.5' r='4.5'/><path d='M24.5 30v-1'/>",
-    apbuve: "<path d='M19 30l2-10 9 2-2 8z'/>", stair: "<path d='M19 30h4v-4h4v-4h3'/>", kap: "<path d='M19 30h4v-4h4v-4h3'/>"
+    apbuve: "<path d='M19 30l2-10 9 2-2 8z'/>", stair: "<path d='M19 30h4v-4h4v-4h3'/>", kap: "<path d='M19 30h4v-4h4v-4h3'/>",
+    furn: "<rect x='19.5' y='21' width='10' height='7' rx='1.2'/><path d='M21 28v2M28 28v2'/>",
+    d2: "<path d='M19 29l4-8 4 5 3-6'/>", d2_line: "<path d='M19 29l4-8 4 5 3-6'/>", d2_rect: "<rect x='19.5' y='20.5' width='10' height='8'/>",
+    d2_circle: "<circle cx='24.5' cy='24.5' r='4.8'/>", d2_area: "<rect x='19.5' y='20.5' width='10' height='8'/><path d='M20 28l8-7' stroke-width='1'/>"
   };
   const TOOL_CUR = {};
-  function toolCur(t) {
+  function toolCur(p) {
+    const t = typeof p === "object" && p ? (p.t === "d2" && p.s ? "d2_" + p.s : p.t === "furn" && /^(kapnes|trepes)/.test(String((p.entry || [])[0])) ? "stair" : p.t) : p;
+    if (t === "bucket") return BKC;
+    if (t === "dim") return DIMC;
+    if (t === "guide") return GDC;
+    if (t === "d2paint") return INJ;
     if (TOOL_CUR[t]) return TOOL_CUR[t];
     const gl = TOOL_GLYPH[t]; if (!gl) return (TOOL_CUR[t] = "crosshair");
     const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'>"

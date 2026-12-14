@@ -17,16 +17,26 @@ header .tag#hTag { display: none !important; }
 #toolOpt .thint { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #toolOpt .thint kbd, .k5 { display: inline-block; padding: 2px 5px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 4px; font: 600 10.5px/1 var(--f-ui); color: var(--ink); background: var(--field); }
 #toolOpt .thint .hk { color: var(--muted); }
-/* Noformējums: 3 kolonnas kā īpašību lapa */
-#ribbon.r5 { grid-template-columns: repeat(3, minmax(260px, 1fr)) !important; gap: 0 28px !important; padding: 14px 22px 10px !important; }
-#ribbon.r5 .rsec { display: grid; gap: 8px; align-content: start; }
+/* Noformējums: kompakta peldoša 3 kolonnu karte (nevis pilna ekrāna lente) */
+#ribbon.r5 { width: fit-content; max-width: calc(100vw - 24px); margin: 0 auto; border: 1px solid var(--line2); border-top: 0; border-radius: 0 0 12px 12px; box-shadow: var(--sh2); grid-template-columns: repeat(3, minmax(230px, 270px)) !important; gap: 0 22px !important; padding: 12px 18px 10px !important; }
+#ribbon.r5 .rsec { display: grid; gap: 6px; align-content: start; }
 #ribbon.r5 .rsec > h4 { margin: 0 0 2px; font: 700 13px/1.2 var(--f-ui); color: var(--ink); }
-#ribbon.r5 .rg { flex-direction: row !important; align-items: center; justify-content: space-between; gap: 10px; }
-#ribbon.r5 .rg > .rl { order: -1; text-transform: none !important; letter-spacing: 0 !important; font: 500 12px/1.2 var(--f-ui) !important; color: var(--muted); min-width: 92px; }
-#ribbon.r5 .rc button { height: 28px !important; padding: 0 9px !important; font-size: 12px !important; }
-#ribbon.r5 .rc select { max-width: 170px; height: 28px; }
-#ribbon.r5 .rc input[type=number] { width: 52px !important; height: 28px !important; }
-#ribbon.r5 .rfoot { grid-column: 1 / -1; margin-top: 10px; }
+#ribbon.r5 .rg { flex-direction: row !important; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; }
+#ribbon.r5 .rg > .rl { order: -1; text-transform: none !important; letter-spacing: 0 !important; font: 400 12px/1.2 var(--f-ui) !important; color: var(--muted); min-width: 82px; white-space: nowrap; }
+#ribbon.r5 .rc button { height: 26px !important; padding: 0 8px !important; font-size: 11.5px !important; border-radius: 6px; }
+#ribbon.r5 .rc select { max-width: 156px; height: 28px; }
+#ribbon.r5 .rc input[type=number] { width: 50px !important; height: 26px !important; }
+#ribbon.r5 .rfoot { grid-column: 1 / -1; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; }
+#ribbon.r5 .rfoot button { height: 28px; padding: 0 14px; border-radius: 6px; font-size: 12px; font-weight: 600; }
+#ribbon.r5 .rfoot button.sv { background: var(--accent); color: #fff; }
+/* uznirstošie logi un 3D panelis: 28 px rindas */
+#rzp .frow { margin-bottom: 4px; }
+#rzp #rzSet, #rzp #rzCen { height: 28px; font-size: 12px; border-radius: 6px; }
+#v3side details.v3sec > .v3in { display: grid; gap: 6px; padding: 0 0 10px; }
+#v3side label.v3chk { font-size: 12px; min-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#v3side .frow .funit { flex: none; font: 400 11px/26px var(--f-ui); color: var(--muted); padding: 0 2px; }
+#v3side .frow input[type=color] { width: 40px !important; flex: none !important; height: 26px !important; padding: 1px; }
+#v3side .frow input[type=range] { flex: 1 1 0; height: 20px !important; }
 /* Ražošanas josla: ikonas, fonts kompakti */
 #razView .rzb .rzi { display: block !important; }
 #keysPane .kr button.nk { border-style: dashed !important; color: var(--muted) !important; opacity: .55; font-weight: 400 !important; }
@@ -169,6 +179,22 @@ header #bCmd span { display: none; }
       // "Terase" un "Terases pie fasādēm" ir viena tēma
       const secs = $$("details.v3sec", side), t1 = secs.find(d => d.querySelector("summary").textContent === "Terase"), t2 = secs.find(d => d.querySelector("summary").textContent === "Terases pie fasādēm");
       if (t1 && t2) { const sub = t2.querySelector(".v3in"); [...sub.children].forEach(c => t1.querySelector(".v3in").appendChild(c)); t2.remove(); t1.querySelector("summary").textContent = "Terases"; }
+      // vienotas 28 px 40%/60% rindas visām 3D paneļa vadīklām
+      $$("label:not(.v3chk):not(.frow)", side).forEach(lb => {
+        const ctl = lb.querySelector("select, input"); if (!ctl || ctl.type === "checkbox") return;
+        const badge = lb.querySelector("b");
+        const raw = [...lb.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(" ").replace(/\s+/g, " ").trim();
+        if (!raw) return;
+        const fm = fmtLab(raw);
+        lb.classList.add("frow"); lb.title = raw;
+        [...lb.childNodes].forEach(n => { if (n.nodeType === 3) n.remove(); });
+        const sp = document.createElement("span"); sp.className = "flab"; sp.textContent = fm.disp;
+        const fc = document.createElement("span"); fc.className = "fctl";
+        fc.appendChild(ctl);
+        if (badge) fc.appendChild(badge);
+        if (fm.unit) { const u = document.createElement("span"); u.className = "funit"; u.textContent = fm.unit; fc.appendChild(u); }
+        lb.textContent = ""; lb.append(sp, fc);
+      });
     }
     v3sections();
 
@@ -219,10 +245,10 @@ header #bCmd span { display: none; }
     // ---- 7. [UI5] Noformējums: 3 kolonnas (Sienas · Mēri un teksts · Simboli), īsi nosaukumi ----
     const RIB_SEC = [["Sienas", ["Sienu aizpildījums", "Ārsienu kontūra", "Starpsienu kontūra"]],
       ["Mēri un teksts", ["Teksta fonts", "Mēru teksta izmērs, %", "Mēru ķēžu un atzīmju krāsa", "Fasāžu lineārie mēri", "Fasāžu mēri un atzīmes"]],
-      ["Simboli", ["Durvju un logu vēršanās", "Zonu zīmogi", "Zonu zīmogu izmērs, %", "Griezuma līnija", "Būvasu izvietojums"]]];
+      ["Simboli", ["Durvju un logu vēršanās", "Griezuma līnija", "Būvasu izvietojums"]]];
     const RIB_N = { "Sienu aizpildījums": "Aizpildījums", "Ārsienu kontūra": "Ārsienas", "Starpsienu kontūra": "Starpsienas", "Teksta fonts": "Fonts", "Mēru teksta izmērs, %": "Mēru teksts, %",
       "Mēru ķēžu un atzīmju krāsa": "Mēru krāsa", "Fasāžu lineārie mēri": "Fasāžu mēri", "Fasāžu mēri un atzīmes": "Fasāžu atzīmes", "Durvju un logu vēršanās": "Vēršanās loks",
-      "Zonu zīmogi": "Zonu zīmogi", "Zonu zīmogu izmērs, %": "Zīmogi, %", "Griezuma līnija": "Griezums", "Būvasu izvietojums": "Būvasis" };
+      "Griezuma līnija": "Griezums", "Būvasu izvietojums": "Būvasis" };
     const ribBase = ribbon;
     ribbon = function () {   // eslint-disable-line no-func-assign
       ribBase();
@@ -237,7 +263,11 @@ header #bCmd span { display: none; }
       Object.values(byL).forEach(g => { const last = R.querySelector(".rsec:last-of-type"); if (last) last.appendChild(g); });
       $$(".rc button", R).forEach(b => { if (b.textContent.trim() === "100 %") { b.textContent = "↺"; b.title = "Atgriezt 100 %"; } });
     };
-    document.addEventListener("keydown", e => { if (e.key === "Escape" && ribOpen && !e.defaultPrevented) { const ca = $("ribbon") && [...$("ribbon").querySelectorAll(".rfoot button")].find(b => /Atcelt/.test(b.textContent)); if (ca) ca.click(); } });
+    document.addEventListener("keydown", e => {
+      if (!ribOpen || e.defaultPrevented) return;
+      if (e.key === "Escape") { const ca = $("ribbon") && [...$("ribbon").querySelectorAll(".rfoot button")].find(b => /Atcelt/.test(b.textContent)); if (ca) ca.click(); }
+      else if (e.key === "Enter" && !(e.target && e.target.closest && e.target.closest("button,select"))) { const sv = $("ribbon") && $("ribbon").querySelector(".rfoot button.sv"); if (sv) sv.click(); }
+    });
 
     // ---- 8. [UI5] Ražošanas josla: ikonas, īsi nosaukumi ----
     { const RZ = { razSet: ["xSet", "Iestatījumi", 1], razUpd: ["xRef", "Atjaunot", 1], razPdf: ["xDl", "PDF", 0], razTab: ["xExt", "Jaunā cilnē", 1], razX: ["xX", "Aizvērt", 1] };

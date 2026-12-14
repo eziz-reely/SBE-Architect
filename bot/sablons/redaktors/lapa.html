@@ -1041,16 +1041,17 @@ header .tb > #bTray[aria-pressed="true"]:hover { background: color-mix(in srgb, 
 #propBar { box-sizing: border-box; min-height: 40px; padding: 4px 10px; flex-direction: column; align-items: stretch; justify-content: center; gap: 4px; }
 #propBar #toolOpt:not([hidden]) + .selcard:has(> p.empty) { display: none; }
 #propBar #toolOpt:not([hidden]) + .selcard:not(:has(> p.empty)) { padding-top: 4px; border-top: 1px solid var(--line); }
-#propBar #panel { display: flex; align-items: center; gap: 5px 8px; flex-wrap: nowrap; }
-#propBar #panel:has(> p.empty) { flex-wrap: wrap; }
-@media (max-width: 860px) { #propBar #panel { flex-wrap: wrap; } }
+#propBar #panel { display: flex; align-items: center; gap: 5px 8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+#propBar #panel::-webkit-scrollbar, #propBar #toolOpt::-webkit-scrollbar { display: none; }
+#propBar #panel:has(> p.empty) { flex-wrap: wrap; overflow-x: visible; }
+@media (max-width: 760px) { #propBar #panel { flex-wrap: wrap; } }
 #propBar .sel-hd { display: flex; flex-direction: column; justify-content: center; gap: 1px; padding-right: 9px; border-right: 1px solid var(--line2); flex: none; max-width: 148px; min-width: 68px; align-self: stretch; }
 #propBar .sel-hd > .sel-name, #propBar #panel > .sel-name { margin: 0; font-size: 12.5px; font-weight: 600; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #propBar .sel-hd > .sel-name::before { display: none; }
 #propBar .sel-hd > .sel-sub, #propBar #panel > .sel-sub { margin: 0; font-size: 10px; line-height: 1.15; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 148px; }
 #propBar #panel p.empty { font-size: 12px; color: var(--muted); }
-#propBar #panel .grid { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; flex: 0 1 auto; min-width: 0; }
-#propBar .pgrp { display: inline-flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 6px; padding: 3px 6px 4px; border-radius: 7px; background: color-mix(in srgb, var(--ink) 3.5%, transparent); border: 1px solid var(--line); }
+#propBar #panel .grid { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px 6px; flex: 0 0 auto; min-width: 0; }
+#propBar .pgrp { display: inline-flex; flex-wrap: nowrap; align-items: flex-end; gap: 4px 6px; padding: 3px 6px 4px; border-radius: 7px; background: color-mix(in srgb, var(--ink) 3.5%, transparent); border: 1px solid var(--line); flex: none; }
 #propBar .pgrp.mid { align-items: center; padding: 3px 6px; }
 #propBar #panel .grid label:not(.shseg):not(.pchk), #propBar .pgrp > label:not(.shseg):not(.pchk) { width: auto; white-space: nowrap; display: flex; flex-direction: column; gap: 2px; font-size: 10px; color: var(--muted); }
 #propBar #panel .grid label.shseg, #propBar .pgrp > label.shseg { width: auto; display: flex; flex-direction: column; gap: 2px; font-size: 10px; color: var(--muted); }
@@ -1059,6 +1060,7 @@ header .tb > #bTray[aria-pressed="true"]:hover { background: color-mix(in srgb, 
 #propBar button.ptog { height: 24px; padding: 0 8px; font-size: 11px; border-radius: 6px; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
 #propBar button.ptog.has::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; }
 #propBar .pbadge { display: inline-flex; align-items: center; height: 24px; padding: 0 7px; border-radius: 6px; font-size: 11px; font-weight: 500; background: var(--field); border: 1px solid var(--line2); color: var(--ink); white-space: nowrap; }
+#propBar .pbadge.warn { background: #fdecea; border-color: #f5c2c7; color: #8a1f11; }
 #propBar #panel .grid input[type=number], #propBar #panel .grid input.numin { width: 52px; -moz-appearance: textfield; }
 #mats .grid > label { min-width: 0; }
 .stepw { display: inline-flex; align-items: stretch; gap: 0; border: 1px solid var(--line2, #bcc2c9); border-radius: 6px; overflow: hidden; background: var(--field, #fff); width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
@@ -1093,7 +1095,7 @@ header .tb > #bTray[aria-pressed="true"]:hover { background: color-mix(in srgb, 
 #propBar .seg button.ib { width: 26px; height: 22px; }
 #propBar .seg button.ib svg { width: 16px; height: 16px; }
 #propBar .seg button .dth { width: 14px; height: 21px; }
-#propBar #panel > .row, #propBar #toolOpt > .row { align-self: center; margin: 0; padding-left: 8px; border-left: 1px solid var(--line2); display: inline-flex; gap: 4px; flex: none; flex-wrap: nowrap; }
+#propBar #panel > .row, #propBar #toolOpt > .row { align-self: center; margin: 0 0 0 auto; padding-left: 8px; border-left: 1px solid var(--line2); display: inline-flex; gap: 4px; flex: none; flex-wrap: nowrap; }
 #propBar button.ninfo, #propBar #panel > .row button, #propBar #toolOpt > .row button, #propBar .pgrp > button:not(.cswb):not(.ib) { height: 24px; padding: 0 8px; font-size: 11px; border-radius: 6px; white-space: nowrap; }
 #propBar .pgrp > button.on, #propBar button.ptog.on { background: var(--acc-soft); color: var(--accent); }
 #propBar .cswb { width: auto !important; flex: none; min-height: 24px; height: 24px; padding: 2px 7px 2px 3px; border-radius: 6px; gap: 5px; box-shadow: none; border: 1px solid var(--line2); }
@@ -1101,7 +1103,7 @@ header .tb > #bTray[aria-pressed="true"]:hover { background: color-mix(in srgb, 
 #propBar .cswb .cst { flex-direction: row; align-items: baseline; gap: 4px; }
 #propBar .cswb .csl { font-size: 11px; font-weight: 600; }
 #propBar .cswb small { font-size: 10px; max-width: 104px; overflow: hidden; text-overflow: ellipsis; }
-#toolOpt { padding: 0; gap: 5px 8px; flex-wrap: wrap; align-items: center; }
+#toolOpt { padding: 0; gap: 5px 8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; align-items: center; }
 #toolOpt .tn { font-size: 12.5px; font-weight: 600; margin-right: 4px; white-space: nowrap; }
 #toolOpt button:not(.ib):not(.cswb) { width: auto; height: 24px; padding: 0 8px; font-size: 11px; border-radius: 6px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
 #toolOpt .seg button.ib { width: 26px; height: 22px; padding: 0; }
@@ -1291,9 +1293,9 @@ label.frow > small { display: none; }
     <span class="modes" role="group" aria-label="Režīms">
     <span class="expw modegrp"><button id="bTbMode" type="button" aria-pressed="true" title="Skices režīms: skice vai AR projekts, lapu izkārtojums un rakstlaukums"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M14 4v16M14 9.5h7M14 14.5h7"/></svg><span>Skices režīms</span></button><button id="bTb" class="gear" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Skices režīma iestatījumi" title="Skices režīma iestatījumi"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
       <div id="tbp" class="pop" hidden role="dialog" aria-label="Rakstlaukums">
-        <p class="pcap">Lapas</p>
-        <div class="seg seg2 modeseg" id="tbMode" role="radiogroup" aria-label="Lapas"><button type="button" data-m="skice" role="radio">Skice<small>1 lapa</small></button><button type="button" data-m="ar" role="radio">AR projekts<small>visas lapas</small></button></div>
-        <div class="chk"><label title="Plānā paliek tikai ārējie gabarīti, būvasis pievelkas tuvāk fasādei (mājaslapai). Katram variantam savs."><input type="checkbox" id="kmGab"><span>Izmēri tikai gabarītiem (mājaslapai)</span></label></div>
+        <p class="pcap" hidden>Lapas</p>
+        <div class="seg seg2 modeseg" id="tbMode" role="radiogroup" aria-label="Lapas" hidden><button type="button" data-m="skice" role="radio">Skice<small>1 lapa</small></button><button type="button" data-m="ar" role="radio">AR projekts<small>visas lapas</small></button></div>
+        <div class="chk"><label title="Plānā paliek tikai ārējie gabarīti, būvasis pievelkas tuvāk fasādei (mājaslapai). Katram variantam savs."><input type="checkbox" id="kmGab"><span>Gabarītu mēri (mājaslapai)</span></label></div>
         <div id="kmBox" class="arbox">
           <p class="pcap">Lapas izkārtojums</p>
           <div class="seg lay4" id="kmLay4" role="radiogroup" aria-label="Lapas izkārtojums">
@@ -1329,9 +1331,9 @@ label.frow > small { display: none; }
           <div class="fg" id="arForm"></div>
         </div>
         <p class="pcap">Modeļa nosaukums</p>
-        <input id="tbName" type="text" autocomplete="off" placeholder="Tukšs: lapā nav ne vārda, ne „Modelis”">
+        <input id="tbName" type="text" autocomplete="off" aria-label="Modeļa nosaukums" placeholder="Tukšs: bez nosaukuma">
         <p class="pcap">Objekta adrese</p>
-        <textarea id="tbAdr" rows="3" autocomplete="off" placeholder="Viena rinda = viena adreses rinda. Tukšs: lapā nav adreses"></textarea>
+        <textarea id="tbAdr" rows="2" autocomplete="off" aria-label="Objekta adrese" placeholder="Viena rinda = viena adreses rinda"></textarea>
         <p class="pcap">Logo</p>
         <div class="seg" id="tbLogo" role="radiogroup" aria-label="Logo"><button type="button" data-l="mm" role="radio">MM logo</button><button type="button" data-l="own" role="radio">Savs…</button><button type="button" data-l="none" role="radio">Bez logo</button></div>
         <input id="tbFile" type="file" accept="image/png,image/jpeg,image/svg+xml" hidden><input id="arFile" type="file" accept="image/png,image/jpeg,image/svg+xml" hidden>
@@ -1339,14 +1341,14 @@ label.frow > small { display: none; }
       </div></span>
     <span class="expw modegrp"><button id="bTopRaz" type="button" title="Ražošanas režīms: karkasa A3 lapas (1. lapa skice, sienas, starpsienas, jumts, detaļas) un materiālu tāme konkrētajam projektam" aria-label="Ražošana"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V9l8-6 8 6v12"/><path d="M8 21V11M12 21V11M16 21V11M4 15h16"/></svg><span>Ražošanas režīms</span></button><button id="bRzS" class="gear" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Ražošanas režīma iestatījumi" title="Ražošanas režīma iestatījumi"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
       <div id="rzp" class="pop" hidden role="dialog" aria-label="Ražošanas režīma iestatījumi">
-        <p class="pcap">Rakstlaukums (kopīgs ar skici)</p>
-        <p class="pcap">Modeļa nosaukums</p><input id="rzName" type="text" autocomplete="off" placeholder="Tukšs: bez nosaukuma">
-        <p class="pcap">Klienta vārds</p><input id="rzCli" type="text" autocomplete="off" placeholder="Tukšs: —">
-        <p class="pcap">Datums</p><input id="rzDat" type="text" autocomplete="off" placeholder="Tukšs: šodienas datums">
-        <p class="pcap">Logo</p><div class="seg" id="rzLogo" role="radiogroup" aria-label="Logo"><button type="button" data-l="mm" role="radio">MM logo</button><button type="button" data-l="own" role="radio">Savs…</button><button type="button" data-l="none" role="radio">Bez logo</button></div>
+        <p class="pcap">Rakstlaukums</p>
+        <label class="frow"><span class="flab">Modelis</span><span class="fctl"><input id="rzName" type="text" autocomplete="off" aria-label="Modeļa nosaukums" placeholder="Bez nosaukuma"></span></label>
+        <label class="frow"><span class="flab">Klients</span><span class="fctl"><input id="rzCli" type="text" autocomplete="off" aria-label="Klienta vārds" placeholder="—"></span></label>
+        <label class="frow"><span class="flab">Datums</span><span class="fctl"><input id="rzDat" type="text" autocomplete="off" aria-label="Datums" placeholder="Šodien"></span></label>
+        <div class="frow"><span class="flab">Logo</span><span class="fctl"><div class="seg" id="rzLogo" role="radiogroup" aria-label="Logo"><button type="button" data-l="mm" role="radio">MM</button><button type="button" data-l="own" role="radio">Savs…</button><button type="button" data-l="none" role="radio">Nav</button></div></span></div>
         <p class="pcap">Karkass un tāme</p>
-        <button type="button" id="rzSet" class="wide" style="width:100%">Karkasa iestatījumi…</button>
-        <button type="button" id="rzCen" class="wide" style="width:100%;margin-top:6px">Cenas un cenu profils tāmei…</button>
+        <button type="button" id="rzSet" class="wide" style="width:100%">Karkasa mezgli…</button>
+        <button type="button" id="rzCen" class="wide" style="width:100%;margin-top:6px">Cenu profili…</button>
         <p class="pnote">Nosaukums, klients, datums un logo ir kopīgi: mainot šeit, mainās arī skices režīmā.</p>
       </div></span>
     </span>
@@ -1475,13 +1477,13 @@ label.frow > small { display: none; }
     <p class="pcap">Skats (fotogrāfa kadrs)</p>
     <div id="v3views"></div>
     <label>Objektīvs<select id="v3lens"><option value="35">35 mm (plats, spēcīga perspektīva)</option><option value="50">50 mm</option><option value="85">85 mm (ieteicams)</option><option value="135">135 mm (saplacināts)</option></select></label>
-    <label class="v3chk"><input type="checkbox" id="v3free"> Brīvā kamera (orbīta bez ierobežojumiem)</label>
-    <label class="v3chk"><input type="checkbox" id="v3ortho"> Paralēlā projekcija (bez perspektīvas)</label>
+    <label class="v3chk" title="Brīvā kamera (orbīta bez ierobežojumiem)"><input type="checkbox" id="v3free"><span>Brīvā kamera</span></label>
+    <label class="v3chk" title="Paralēlā projekcija (bez perspektīvas)"><input type="checkbox" id="v3ortho"><span>Paralēlā projekcija</span></label>
     <div class="row2"><button id="v3iso" type="button" class="v3b">Izometrija</button><button id="v3top" type="button" class="v3b">No augšas</button></div>
-    <label class="v3chk"><input type="checkbox" id="v3noroof"> Bez jumta (iekšskats)</label>
+    <label class="v3chk" title="Bez jumta (iekšskats)"><input type="checkbox" id="v3noroof"><span>Bez jumta</span></label>
     <button id="v3reset" type="button" class="v3b">Atiestatīt kadru</button>
     <p class="pcap">Terase</p>
-    <label class="v3chk"><input type="checkbox" id="v3tOn"> Rādīt terasi</label>
+    <label class="v3chk"><input type="checkbox" id="v3tOn"><span>Rādīt terasi</span></label>
     <div id="v3tBox" hidden>
       <label>Fasāde<select id="v3tSide"><option value="south">Dienvidi (ieeja)</option><option value="north">Ziemeļi</option><option value="east">Austrumi</option><option value="west">Rietumi</option></select></label>
       <label>Dziļums, mm<input id="v3tDepth" type="number" step="50" min="300"></label>
@@ -1493,24 +1495,24 @@ label.frow > small { display: none; }
       <p class="pnote">Klikšķis uz fasādes 3D skatā piesprauž terasi pie tās.</p>
     </div>
     <p class="pcap">Terases pie fasādēm</p>
-    <label class="v3chk"><input type="checkbox" id="v3add"> Pievienot terasi ar klikšķi uz fasādes</label>
+    <label class="v3chk" title="Pievienot terasi ar klikšķi uz fasādes"><input type="checkbox" id="v3add"><span>Pievienot ar klikšķi</span></label>
     <label>Jaunās terases dziļums, mm<input id="v3addDep" type="number" step="100" min="300" value="2000"></label>
     <div id="v3tList"></div>
     <p class="pnote">Klikšķis uz sienas pieliek terasi. Klikšķini uz jebkuras terases 3D skatā un velc zilos malu rokturus, lai reāllaikā brīvi mainītu dziļumu un garumu uz vienu vai otru pusi (Alt atslēdz pielipšanu).</p>
     <p class="pcap">Krāsas spainis</p>
-    <label class="v3chk"><input type="checkbox" id="v3bk"> Krāsot ar klikšķi</label>
+    <label class="v3chk"><input type="checkbox" id="v3bk"><span>Krāsot ar klikšķi</span></label>
     <div id="v3bkBox" hidden>
       <label>RAL tonis<select id="v3bkRal"></select></label>
       <label>Brīva krāsa<input type="color" id="v3bkCol"></label>
-      <div class="v3row"><button id="v3bkTex" type="button" class="v3b">Tekstūra no faila</button><button id="v3bkNoTex" type="button" class="v3b" hidden>Bez tekstūras</button></div><input id="v3bkFile" type="file" accept="image/*" hidden>
+      <div class="v3row"><button id="v3bkTex" type="button" class="v3b">Tekstūra…</button><button id="v3bkNoTex" type="button" class="v3b" hidden>Bez tekstūras</button></div><input id="v3bkFile" type="file" accept="image/*" hidden>
       <p class="pnote">Klikšķis krāso vienu fasādi, jumta pārkari, stabu, terasi vai lieveni. Shift+klikšķis uz fasādes: visa māja. Alt+klikšķis paņem krāsu. Tekstūra der stabam, terasei un lievenim.</p>
     </div>
     <p class="pcap">Prompts Gemini</p>
     <label>Fasādes tonis<select id="v3tone"></select></label>
-    <label class="v3chk"><input type="checkbox" id="v3shad"> Ēnas</label>
+    <label class="v3chk"><input type="checkbox" id="v3shad"><span>Ēnas</span></label>
     <label>Ailu odere<select id="v3odere"><option value="aplodas">Aplodu tonī</option><option value="fasade">Fasādes dēļi (vagondēlis)</option></select></label>
     <label>Apkārtne<select id="v3atm"></select></label>
-    <textarea id="v3prompt" rows="9" spellcheck="false"></textarea>
+    <textarea id="v3prompt" rows="7" spellcheck="false" aria-label="Prompts Gemini"></textarea>
     <div class="v3row"><button id="v3copy" type="button" class="v3b pri">Kopēt promptu</button><button id="v3png" type="button" class="v3b">Lejupielādēt PNG</button></div>
     <p class="pnote">Gemini: pievieno lejupielādēto PNG kā bildi un ielīmē promptu. PNG ir 2400×1600, 3:2.</p>
   </aside>
@@ -2076,9 +2078,6 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       return [btn("−", "Mazāks", false, () => set(cur - step)), inp, btn("+", "Lielāks", false, () => set(cur + step)), btn("100 %", "Atgriezt standarta izmēru", cur === 100, () => set(100))];
     };
     grp("Mēru teksta izmērs, %", ...pctCtl("dimMul", "Mēru ķēžu skaitļu izmērs", 40, 300, 10));
-    { const sm = P.stampMode || "all", setM = v => { const n = clone(model); n.projekts = n.projekts || {}; if (v === "all") delete n.projekts.stampMode; else n.projekts.stampMode = v; commit(n); };
-      grp("Zonu zīmogi", ...[["all", "Pilns", "Nosaukums, Nr. un m²"], ["nonam", "Nr. un m²", "Bez nosaukuma: numurs un laukums"], ["num", "Tikai Nr.", "Tikai zonas numurs"], ["off", "Nerādīt", "Zonu zīmogus nerāda"]].map(([v, t, tt]) => btn(t, tt, sm === v, () => setM(v)))); }
-    grp("Zonu zīmogu izmērs, %", ...pctCtl("stampMul", "Visu zonu zīmogu izmērs", 30, 250, 10));
     { const FD = P.fdims || [];
       if (FD.length) {
         const SN = { south: "Dienvidu", north: "Ziemeļu", east: "Austrumu", west: "Rietumu" }, zt = z => (z > 0 ? "+" : z < 0 ? "−" : "±") + (Math.abs(z) / 1000).toFixed(3).replace(".", ",");
@@ -2093,7 +2092,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         });
         const l = document.createElement("span"); l.className = "rl"; l.textContent = "Fasāžu mēri un atzīmes"; g.append(rows, l); R.appendChild(g);
       } }
-    { const ft = document.createElement("div"); ft.className = "rfoot"; const ca = document.createElement("button"); ca.type = "button"; ca.textContent = "Atcelt"; ca.title = "Atcelt izmaiņas, kas veiktas šajā panelī"; ca.onclick = ribCancel; const sv = document.createElement("button"); sv.type = "button"; sv.className = "sv"; sv.textContent = "Saglabāt noformējumu"; sv.onclick = () => ribToggle(false); ft.append(ca, sv); R.appendChild(ft); }
+    { const ft = document.createElement("div"); ft.className = "rfoot"; const ca = document.createElement("button"); ca.type = "button"; ca.textContent = "Atcelt"; ca.title = "Atcelt izmaiņas, kas veiktas šajā panelī"; ca.onclick = ribCancel; const sv = document.createElement("button"); sv.type = "button"; sv.className = "sv"; sv.textContent = "Saglabāt"; sv.onclick = () => ribToggle(false); ft.append(ca, sv); R.appendChild(ft); }
   }
   function buttons() { try { varHead(); } catch (e) { console.error("varHead", e.message); } ribbon(); try { matsPane(); } catch (e) { console.error("matsPane", e.message); } try { topSync(); } catch (e) {} gClrSync(); $("bUndo").disabled = !undo.length; $("bRedo").disabled = !redo.length; if (window.MM_PREFLIGHT) MM_PREFLIGHT.syncHistoryTitles(); const nm = (() => { const P = model.projekts || {}; return "modela_nosaukums" in P ? P.modela_nosaukums : (model.nosaukums || ""); })(); $("hName").textContent = nm || "Bez nosaukuma"; document.title = (nm || "Bez nosaukuma") + " rasējuma redaktors"; const A = (model.projekts || {}).ar; $("hTag").textContent = A && A.on ? `AR projekts · ${AR_ALL.length - (A.off || []).length} lapas` : "Skices labošana"; }
   $("bRib").onclick = e => { e.stopPropagation(); ribToggle(!ribOpen); };
@@ -2904,8 +2903,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
             mkBtn("Dzēst visas", () => $("bGuideClr").click(), "Dzēst visas palīglīnijas", "del")
           ));
         }
-        if (g.id === "win") winGlobal(box);
-        if (g.id !== "win" || !winGlobOpen) box.appendChild(mkHint(OPEN[cur].s));
+        box.appendChild(mkHint(OPEN[cur].s));
         return;
       } }
     if (kapOn()) {   // kāpnes: veids augšējā joslā (taisnas, L, redeļu)
@@ -3311,7 +3309,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const c = document.createElement("input"); c.type = "checkbox"; c.checked = !!checked; c.onchange = () => onChange(c.checked);
     l.append(c, document.createTextNode(label)); return l;
   }
-  let doorRecOpen = false, winStyleOpen = false, terOptOpen = false, winGlobOpen = false, furnPosOpen = false, wallToneOpen = false;
+  let doorRecOpen = false, doorColOpen = false, winStyleOpen = false, terOptOpen = false, winGlobOpen = false, furnPosOpen = false, wallToneOpen = false;
   // [MM] vienas rokas režīms: visiem skaitļu laukiem − / + klikšķa pogas (kreisais = solis, labais = smalkais solis, turēšana = atkārtojas, Shift = ×5)
   let clickStepPref = "auto";
   try { const sp0 = localStorage.getItem("mmClickStep"); if (["auto", "10", "50", "100", "500"].includes(sp0)) clickStepPref = sp0; } catch (_) {}
@@ -3368,6 +3366,11 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     "Sienas pīrāgs aiz C24 (raustīts)": "Pīrāgs aiz C24",
     "C24 karkasa ārmala no fasādes": "C24 no fasādes",
     "Papildu stabi perimetrā": "Papildu stabi",
+    "Pagarinājums sākumā": "Sākumā ±",
+    "Pagarinājums beigās": "Beigās ±",
+    "Augstums pie sienas": "Pie sienas",
+    "Jaunās terases dziļums": "Dziļums",
+    "Apvalka redzamība": "Apvalks",
   };
   function fmtLab(raw) {
     let s = String(raw || "").trim(), unit = "";
@@ -3746,7 +3749,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     let d = document.getElementById("dCen");
     if (!d) {
       d = document.createElement("dialog"); d.id = "dCen"; document.body.appendChild(d);
-      const st = document.createElement("style"); st.textContent = `#dCen{width:min(820px,calc(100vw - 32px));max-height:calc(100vh - 40px);overflow:hidden;border:1px solid var(--line2);border-radius:4px;padding:0;background:var(--paper);color:var(--ink);box-shadow:0 10px 40px rgba(0,0,0,.3)}#dCen::backdrop{background:rgba(20,22,25,.45)}#dCen form{display:flex;flex-direction:column;max-height:calc(100vh - 42px)}#dCen .hd{padding:16px 18px 8px}#dCen h3{margin:0 0 4px;font-size:16px}#dCen .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}#dCen .bar select{min-width:200px}#dCen .bar button{height:28px;padding:0 10px;border:1px solid var(--line2);border-radius:3px;background:var(--field);color:var(--ink);font-size:12.5px;cursor:pointer}#dCen .bd{overflow:auto;padding:0 18px 8px}#dCen table{width:100%;border-collapse:collapse;font-size:12.5px}#dCen th{font:600 11.5px var(--f-ui);color:var(--muted);text-align:left;padding:6px 4px;border-bottom:1px solid var(--line2);position:sticky;top:0;background:var(--paper)}#dCen td{padding:3px 4px;border-bottom:1px solid var(--line)}#dCen td.n{text-align:right;white-space:nowrap;color:var(--muted)}#dCen td.p{text-align:right}#dCen td.s{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}#dCen td input{width:90px;height:26px;padding:0 6px;text-align:right;font-size:12.5px}#dCen tr.miss td input{border-color:var(--accent)}#dCen .tot{font-weight:700;font-size:13px;padding:8px 4px;text-align:right}#dCen input,#dCen select{height:28px;padding:0 6px;font-size:12.5px}#dCen .ft{display:flex;gap:8px;justify-content:flex-end;align-items:center;padding:10px 18px 14px;border-top:1px solid var(--line)}#dCen .ft .note{margin:0 auto 0 0}#dCen .ft button{height:32px;padding:0 16px;border-radius:3px;border:1px solid var(--line2);background:var(--field);color:var(--ink);font-weight:600}#dCen .ft .pri{background:var(--accent);border-color:var(--accent);color:#fff}`;
+      const st = document.createElement("style"); st.textContent = `#dCen{width:min(820px,calc(100vw - 32px));max-height:calc(100vh - 40px);overflow:hidden;border:1px solid var(--line2);border-radius:12px;padding:0;background:var(--paper);color:var(--ink);box-shadow:var(--sh2)}#dCen::backdrop{background:rgba(20,22,25,.45)}#dCen form{display:flex;flex-direction:column;max-height:calc(100vh - 42px)}#dCen .hd{padding:16px 18px 8px}#dCen h3{margin:0 0 4px;font-size:15px}#dCen .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}#dCen .bar select{min-width:200px}#dCen .bar button{height:28px;padding:0 10px;border:1px solid var(--line2);border-radius:6px;background:var(--field);color:var(--ink);font-size:12px;cursor:pointer}#dCen .bd{overflow:auto;padding:0 18px 8px}#dCen table{width:100%;border-collapse:collapse;font-size:12px}#dCen th{font:600 11.5px var(--f-ui);color:var(--muted);text-align:left;padding:6px 4px;border-bottom:1px solid var(--line2);position:sticky;top:0;background:var(--paper)}#dCen td{padding:3px 4px;border-bottom:1px solid var(--line)}#dCen td.n{text-align:right;white-space:nowrap;color:var(--muted)}#dCen td.p{text-align:right}#dCen td.s{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}#dCen td input{width:90px;height:28px;padding:0 6px;text-align:right;font-size:12px;border-radius:6px}#dCen tr.miss td input{border-color:var(--accent)}#dCen .tot{font-weight:700;font-size:13px;padding:8px 4px;text-align:right}#dCen input,#dCen select{height:28px;padding:0 8px;font-size:12px;border-radius:6px}#dCen .ft{display:flex;gap:8px;justify-content:flex-end;align-items:center;padding:10px 18px 14px;border-top:1px solid var(--line)}#dCen .ft .note{margin:0 auto 0 0}#dCen .ft button{height:28px;padding:0 14px;border-radius:6px;border:1px solid var(--line2);background:var(--field);color:var(--ink);font-weight:600;font-size:12px}#dCen .ft .pri{background:var(--accent);border-color:var(--accent);color:#fff}`;
       document.head.appendChild(st);
     }
     const PR = (J.profili || []).map(x => ({ ...x, cenas: { ...(x.cenas || {}) } }));
@@ -3800,7 +3803,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     let d = document.getElementById("dCon");
     if (!d) {
       d = document.createElement("dialog"); d.id = "dCon"; document.body.appendChild(d);
-      const st = document.createElement("style"); st.textContent = `#dCon{width:min(760px,calc(100vw - 32px));max-height:calc(100vh - 40px);overflow:hidden;border:1px solid var(--line2);border-radius:4px;padding:0;background:var(--paper);color:var(--ink);box-shadow:0 10px 40px rgba(0,0,0,.3)}#dCon::backdrop{background:rgba(20,22,25,.45)}#dCon form{display:flex;flex-direction:column;max-height:calc(100vh - 42px)}#dCon .hd{padding:16px 18px 8px}#dCon h3{margin:0 0 4px;font-size:16px}#dCon .bd{overflow:auto;padding:0 18px 8px}#dCon .sec{font:600 12px var(--f-ui);color:var(--muted);letter-spacing:.04em;text-transform:uppercase;margin:14px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--line2)}#dCon .cn{border:1px solid var(--line);border-radius:3px;background:var(--field);padding:8px 10px;margin-bottom:8px}#dCon .nm{display:flex;gap:8px;align-items:center;margin-bottom:6px}#dCon .nm input{flex:1;font-weight:600}#dCon .nm .sm{color:var(--muted);font-size:12px;white-space:nowrap}#dCon .wx{border:0;background:none;color:var(--bad);font-size:18px;cursor:pointer;padding:0 4px}#dCon .rw{display:grid;grid-template-columns:1fr 70px 150px 26px;gap:5px;margin-bottom:4px}#dCon .rw button,#dCon .ad{background:none;border:0;color:var(--muted);cursor:pointer;padding:0}#dCon .rw button:hover{color:var(--bad)}#dCon .ad{font-weight:600;font-size:12px;padding:2px 0}#dCon .ad:hover{color:var(--accent)}#dCon input,#dCon select{height:28px;padding:0 6px;font-size:12.5px}#dCon .ft{display:flex;gap:8px;justify-content:flex-end;padding:10px 18px 14px;border-top:1px solid var(--line)}#dCon .ft button{height:32px;padding:0 16px;border-radius:3px;border:1px solid var(--line2);background:var(--field);color:var(--ink);font-weight:600}#dCon .ft .pri{background:var(--accent);border-color:var(--accent);color:#fff}`;
+      const st = document.createElement("style"); st.textContent = `#dCon{width:min(760px,calc(100vw - 32px));max-height:calc(100vh - 40px);overflow:hidden;border:1px solid var(--line2);border-radius:12px;padding:0;background:var(--paper);color:var(--ink);box-shadow:var(--sh2)}#dCon::backdrop{background:rgba(20,22,25,.45)}#dCon form{display:flex;flex-direction:column;max-height:calc(100vh - 42px)}#dCon .hd{padding:16px 18px 8px}#dCon h3{margin:0 0 4px;font-size:15px}#dCon .bd{overflow:auto;padding:0 18px 8px}#dCon .sec{font:600 12px var(--f-ui);color:var(--muted);margin:12px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--line)}#dCon .cn{border:1px solid var(--line);border-radius:8px;background:var(--field);padding:8px 10px;margin-bottom:8px}#dCon .nm{display:flex;gap:8px;align-items:center;margin-bottom:6px}#dCon .nm input{flex:1;font-weight:600}#dCon .nm .sm{color:var(--muted);font-size:12px;white-space:nowrap}#dCon .wx{border:0;background:none;color:var(--bad);font-size:18px;cursor:pointer;padding:0 4px}#dCon .rw{display:grid;grid-template-columns:1fr 70px 150px 26px;gap:6px;margin-bottom:4px}#dCon .rw button,#dCon .ad{background:none;border:0;color:var(--muted);cursor:pointer;padding:0}#dCon .rw button:hover{color:var(--bad)}#dCon .ad{font-weight:600;font-size:12px;padding:2px 0}#dCon .ad:hover{color:var(--accent)}#dCon input,#dCon select{height:28px;padding:0 8px;font-size:12px;border-radius:6px}#dCon .ft{display:flex;gap:8px;justify-content:flex-end;padding:10px 18px 14px;border-top:1px solid var(--line)}#dCon .ft button{height:28px;padding:0 14px;border-radius:6px;border:1px solid var(--line2);background:var(--field);color:var(--ink);font-weight:600;font-size:12px}#dCon .ft .pri{background:var(--accent);border-color:var(--accent);color:#fff}`;
       document.head.appendChild(st);
     }
     const P = model.projekts || {}, PL = P.piragi_layers || {}, PN = P.piragi_names || {}, WT = (P.wall_types || []).map(w => ({ ...w, layers: w.layers.map(l => l.slice()) }));
@@ -3814,7 +3817,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         SEC.map(([sn, ks]) => `<div class="sec">${sn}</div>` + ks.filter(k => C[k] && !C[k].gone).map(k => `<div class="cn" data-k="${k}"><div class="nm"><input name="nm" value="${esc(C[k].name)}" aria-label="Nosaukums"><span class="sm">${k} · ${sum(C[k].layers)} mm</span>${C[k].wt ? `<button type="button" class="wx" data-wdel title="Dzēst šo starpsienas veidu" aria-label="Dzēst starpsienas veidu">×</button>` : ""}</div>` +
           C[k].layers.map((l, i) => `<div class="rw" data-i="${i}"><input name="n" value="${esc(l[0])}" aria-label="Slānis"><input name="t" type="number" step="0.5" min="0" value="${l[1]}" aria-label="Biezums, mm"><select name="c" aria-label="Veids">${Object.entries(LKIND).map(([c, t]) => `<option value="${c}"${c === (l[2] || "") ? " selected" : ""}>${t}</option>`).join("")}</select><button type="button" data-del title="Dzēst slāni" aria-label="Dzēst slāni">×</button></div>`).join("") +
           `<button type="button" class="ad" data-add>+ slānis</button></div>`).join("") + (sn === "Sienas" ? `<button type="button" class="ad" data-wadd>+ Pievienot starpsienas veidu</button>` : "")).join("") +
-        `</div><div class="ft"><button type="button" data-x>Atcelt</button><button type="submit" class="pri">Saglabāt visu</button></div></form>`;
+        `</div><div class="ft"><button type="button" data-x>Atcelt</button><button type="submit" class="pri">Saglabāt</button></div></form>`;
     };
     const read = () => d.querySelectorAll(".cn").forEach(cn => { const c = C[cn.dataset.k]; c.name = cn.querySelector("[name=nm]").value.trim() || c.name; c.layers = [...cn.querySelectorAll(".rw")].map(r => [r.querySelector("[name=n]").value.trim(), +r.querySelector("[name=t]").value || 0, r.querySelector("[name=c]").value]).filter(l => l[0]); });
     draw();
@@ -4639,12 +4642,11 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
           (model.terraces || []).length > 1 ? btn("Visām terasēm", "Uzlikt šo izskatu visām terasēm", () => { const n = clone(model), s = n.terraces[sel.i];
             n.terraces.forEach((q, k) => { if (k === sel.i) return; ["col", "ral", "tex", "texW", "texRot"].forEach(f => { if (s[f] != null) q[f] = s[f]; else delete q[f]; }); }); commit(n); status("Terašu izskats vienāds visām."); }) : null
         ] : [])); }
-    grp("Darbības",
-      btn("+ Pakāpiens", "Jauna terase virs šīs (+150 mm)", () => { terKeys = true; toFrame({ mmPlace: { t: "terrace", step: sel.i } }); status("Pakāpiens: Tab maina asi, ieraksti mm un Enter; vai klikšķi stūros."); }),
-      btn("Apvienot", "Apvienot ar blakus terasi (līdz 1 m, tajā pašā augstumā)", terMerge));
     p.append(pHd(h, sub), g);
     const r = document.createElement("div"); r.className = "row";
     r.append(
+      btn("+ Pakāpiens", "Jauna terase virs šīs (+150 mm)", () => { terKeys = true; toFrame({ mmPlace: { t: "terrace", step: sel.i } }); status("Pakāpiens: Tab maina asi, ieraksti mm un Enter; vai klikšķi stūros."); }),
+      btn("Apvienot", "Apvienot ar blakus terasi (līdz 1 m, tajā pašā augstumā)", terMerge),
       btn("Tikai 3D", "Paslēpt terasi 2D plānā un fasādēs, atstāt 3D skatā", () => { const n = clone(model); n.terraces[sel.i].hidePlan = true; sel = null; commit(n, "Terase"); status("Terase noņemta no plāna — tā paliek 3D skatā."); }),
       btn("Dzēst", "Dzēst terasi gan no plāna, gan no 3D", del, "del"));
     p.appendChild(r);
@@ -4952,12 +4954,20 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   }
   function panel() {
     segMode = true; try { panel0(); } finally { segMode = false; }
-    // [UI3] garie paskaidrojumi joslā: īsa poga (ⓘ vai stāvoklis), pilns teksts uznirst un, uzklikšķinot, ir statusa rindā
+    // paskaidrojumi joslā: nekādu teksta "ⓘ Info" pogu — piezīmes ieliek galvenes title, brīdinājumi kā kompakta nozīmīte pirms darbību grupas
+    const hd = document.querySelector("#propBar #panel .sel-hd"), actRow = document.querySelector("#propBar #panel > .row");
     document.querySelectorAll("#propBar #panel p.note").forEach(p => {
-      const t = p.textContent.trim(); if (!t) return;
-      const b = document.createElement("button"); b.type = "button"; b.className = "ninfo"; b.title = t; b.setAttribute("aria-label", t);
-      b.textContent = p.dataset.short || "ⓘ"; if (p.style.background) { b.style.background = p.style.background; b.style.color = p.style.color; }
-      b.onclick = () => status(t); p.replaceWith(b);
+      const t = p.textContent.trim();
+      const warn = /warn|bad/i.test(p.className) || /⚠/.test(p.dataset.short || "") || /#c92a2a|#fdecea/.test(p.getAttribute("style") || "");
+      if (warn && t) {
+        const bd = document.createElement("span"); bd.className = "pbadge warn"; bd.title = t;
+        bd.textContent = p.dataset.short || "⚠ Pārbaudi";
+        if (actRow && p.parentElement === actRow.parentElement) actRow.before(bd); else p.replaceWith(bd);
+        if (p.isConnected) p.remove();
+        return;
+      }
+      if (t && hd) hd.title = hd.title ? hd.title + "\n" + t : t;
+      p.remove();
     });
     try { vcbSync(); } catch (_) {}
   }
@@ -5225,9 +5235,9 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       h.textContent = "Palīglīnija"; sub.textContent = it.o === "v" ? "vertikāla" : it.o === "h" ? "horizontāla" : `slīpa, ${Math.round(Math.abs(it.a || 0))}°`;
       p.append(pHd(h, sub));
       const r0 = document.createElement("div"); r0.className = "row";
+      const b1 = document.createElement("button"); b1.type = "button"; b1.textContent = "Dzēst visas"; b1.onclick = () => $("bGuideClr").click();
       const b0 = document.createElement("button"); b0.type = "button"; b0.className = "del"; b0.textContent = "Dzēst"; b0.onclick = del;
-      const b1 = document.createElement("button"); b1.type = "button"; b1.className = "del"; b1.textContent = "Dzēst visas"; b1.onclick = () => $("bGuideClr").click();
-      r0.append(b0, b1); p.appendChild(r0);
+      r0.append(b1, b0); p.appendChild(r0);
       const nt = document.createElement("p"); nt.className = "note"; nt.textContent = "Velc palīglīniju, lai pārbīdītu; tā pielīp elementiem. Lapā un eksportā palīglīnijas neparādās."; p.appendChild(nt);
       return;
     }
@@ -5339,7 +5349,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     if (sel.k === "d2") { d2Panel(p, h, sub, g, it, where); return; }
     if (sel.k === "sdim") {
       h.textContent = "Slīps mērs"; sub.textContent = where + ` · ${Math.round(Math.hypot(it[2] - it[0], it[3] - it[1]))} mm`;
-      p.append(h, sub);
+      p.append(pHd(h, sub));
       const r0 = document.createElement("div"); r0.className = "row"; const b0 = document.createElement("button"); b0.type = "button"; b0.className = "del"; b0.textContent = "Dzēst"; b0.onclick = del; r0.appendChild(b0); p.appendChild(r0);
       return;
     }
@@ -5427,17 +5437,17 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       const csNow = it.casStyle != null ? (it.casStyle || "std") : "auto", spNow = it.sprosi != null ? String(+it.sprosi || 1) : "auto";
       const effCs = it.casStyle != null ? (it.casStyle || "") : (PJ.win_cas_style || ""), effSp = it.sprosi != null ? (+it.sprosi || 0) : (+PJ.win_sprosi || 0);
       const svNow = it.sprosiV != null ? String(+it.sprosiV || 1) : "auto", effSv = it.sprosiV != null ? (+it.sprosiV || 0) : (+PJ.win_sprosiV || 0);
-      const hasSt = csNow !== "auto" || spNow !== "auto" || svNow !== "auto";
+      const hasSt = csNow !== "auto" || spNow !== "auto" || svNow !== "auto" || !!(it.col || it.cascol);
       const gTrim = pGrp(
         iconSeg("Aplodas", it.casing === 0 ? "0" : it.casingAll ? "all" : "1", [["1", icon("wc_1"), "Augšā un sānos"], ["all", icon("wc_all"), "Visapkārt"], ["0", icon("wc_0"), "Bez aplodām"]],
           (n, v) => { const w = S(n); delete w.casing; delete w.casingAll; if (v === "0") w.casing = 0; if (v === "all") w.casingAll = true; }, { short: { 1: "3 puses", all: "Visapkārt", 0: "Nav" } }),
-        CF("Rāmis", "Rāmja krāsa tikai šim logam (RAL / NCS)", "col", "colral", defWHex),
-        CF("Aplodas", "Aplodu krāsa tikai šim logam (RAL / NCS)", "cascol", "casral", defCHex),
-        pTog("Šprosi / stils", winStyleOpen, () => { winStyleOpen = !winStyleOpen; panel(); }, "Aplodu stils un šprosi (rūtis)", hasSt)
+        pTog("Stils", winStyleOpen, () => { winStyleOpen = !winStyleOpen; panel(); }, "Šī loga krāsa, aplodu stils un šprosi (rūtis)", hasSt)
       );
       g.append(gDim, gSash, gTrim);
       if (winStyleOpen) {
         const gStyle = pGrp(
+          CF("Rāmis", "Rāmja krāsa tikai šim logam (RAL / NCS)", "col", "colral", defWHex),
+          CF("Aplodas", "Aplodu krāsa tikai šim logam (RAL / NCS)", "cascol", "casral", defCHex),
           iconSeg("Stils", csNow, [["auto", null, "Kā visiem"], ["std", icon("wcs_std"), "Standarta"], ["scand", icon("wcs_scand"), "Skandināvu (galvas dēlis)"]],
             (n, v) => { const w = S(n); if (v === "auto") delete w.casStyle; else w.casStyle = v === "scand" ? "scand" : ""; }, { short: { auto: "Visiem", std: "Stand.", scand: "Skand." } }),
           iconSeg("Šprosi H", spNow, [["auto", null, "Kā visiem"], ["1", icon("wsp_1"), "Nav"], ["2", icon("wsp_2"), "2 rūtis uz augšu"], ["3", icon("wsp_3"), "3 rūtis uz augšu"]],
@@ -5533,9 +5543,13 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
             { ral: it[kr], ncs: true, tones: false, onPick: m => set(d => { d[kc] = m.col; if (m.ral) d[kr] = m.ral; else delete d[kr]; }), onClear: it[kc] ? () => set(d => { delete d[kc]; delete d[kr]; }) : null, clearLab: "Kā logiem" });
           b.title = ttl; return b;
         };
-        const colNodes = [dCF("Krāsa", "Ārdurvju krāsa (RAL / NCS)", "col", "colral", defDHex)];
-        if (it.stils !== "bezramis") colNodes.push(dCF("Aplodas", "Ārdurvju aplodu krāsa (RAL / NCS)", "cascol", "casral", defCHex));
-        colGrp = pGrp(...colNodes);
+        const hasDCol = !!(it.col || it.cascol);
+        const colNodes = [pTog("Krāsa", doorColOpen, () => { doorColOpen = !doorColOpen; panel(); }, "Ārdurvju un aplodu krāsa tikai šīm durvīm", hasDCol)];
+        if (doorColOpen) {
+          colNodes.push(dCF("Krāsa", "Ārdurvju krāsa (RAL / NCS)", "col", "colral", defDHex));
+          if (it.stils !== "bezramis") colNodes.push(dCF("Aplodas", "Ārdurvju aplodu krāsa (RAL / NCS)", "cascol", "casral", defCHex));
+        }
+        colGrp = pGrpM(...colNodes);
       }
       let recGrp = null;
       { // ārsienas durvis: centrēt ārsienas posmā; ieejas robs ap durvīm (sakļaujams)
@@ -5547,20 +5561,19 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
           const sd = hz ? (eA ? "north" : "south") : (eA ? "west" : "east"), e0 = Math.min(e[0][1 - k], e[1][1 - k]), e1 = Math.max(e[0][1 - k], e[1][1 - k]);
           const cb = document.createElement("button"); cb.type = "button"; cb.textContent = "Centrēt"; cb.title = `Centrēt durvis ārsienas posma vidū (${Math.round(e1 - e0)} mm)`;
           cb.onclick = () => { const n = clone(model); S(n)[key] = Math.round(((e0 + e1) / 2 - it.w / 2) * 10) / 10; commit(n); status("Durvis centrētas ārsienā."); };
-          dimNodes.push(cb);
-          const tb = pTog("Ieejas robs", doorRecOpen, () => { doorRecOpen = !doorRecOpen; panel(); }, "Izgriezt ieejas robu ārsienā ap šīm durvīm");
-          const rNodes = [tb];
+          const tb = pTog("Robs", doorRecOpen, () => { doorRecOpen = !doorRecOpen; panel(); }, "Izgriezt ieejas robu ārsienā ap šīm durvīm");
+          const rNodes = [cb, tb];
           if (doorRecOpen) {
             if (!DREC.len) DREC.len = Math.max(2400, Math.round(it.w + 1600));
             const rw = (lab, kk, opts) => field(lab, DREC[kk], (n, v) => { DREC[kk] = opts ? v : Math.round(+v); throw "async"; }, opts || null);
-            const rb = document.createElement("button"); rb.type = "button"; rb.textContent = "Izgriezt robu";
+            const rb = document.createElement("button"); rb.type = "button"; rb.textContent = "Izgriezt";
             rb.title = "Robs centrēts pret durvīm; durvis paliek roba aizmugures sienā";
             rb.onclick = () => { const bx = kBox(P), L = hz ? bx[2] - bx[0] : bx[3] - bx[1], a0 = hz ? bx[0] : bx[1], ln = DREC.len, st = c - ln / 2 - a0;
               const off = sd === "north" || sd === "east" ? L - st - ln : st;
               addRecess({ side: sd, len: ln, dep: DREC.dep, off: Math.round(off), ter: DREC.ter, stabi: "0" }, it.w); };
             rNodes.push(rw("Roba plat.", "len"), rw("Roba dziļ.", "dep"), rw("Robā", "ter", { lv: "Lievenis", 1: "Terase", 0: "Tukšs" }), rb);
           }
-          recGrp = pGrp(...rNodes);
+          recGrp = pGrpM(...rNodes);
         }
       }
       g.append(pGrp(...dimNodes), pGrp(...sashNodes));
@@ -6885,7 +6898,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     let d = document.getElementById("dRazSet");
     if (!d) {
       d = document.createElement("dialog"); d.id = "dRazSet"; document.body.appendChild(d);
-      const st = document.createElement("style"); st.textContent = "#dRazSet{width:min(440px,calc(100vw - 32px));border:1px solid var(--line2);border-radius:4px;padding:0;background:var(--paper);color:var(--ink);box-shadow:0 10px 40px rgba(0,0,0,.3)}#dRazSet::backdrop{background:rgba(20,22,25,.45)}#dRazSet form{padding:16px 18px;display:grid;gap:12px}#dRazSet h3{margin:0;font-size:15px}#dRazSet label{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px}#dRazSet input[type=number],#dRazSet select{width:96px;height:30px;border:1px solid var(--line2);border-radius:3px;background:var(--field);color:var(--ink);padding:0 6px}#dRazSet .btns{display:flex;justify-content:flex-end;gap:8px}#dRazSet button{height:30px;padding:0 14px;border-radius:3px;border:1px solid var(--line2);background:var(--field);color:var(--ink);font-weight:600;cursor:pointer}#dRazSet button.pri{background:var(--accent);border-color:var(--accent);color:#fff}#dRazSet form.pf5{display:grid;grid-template-columns:1fr 170px;gap:8px 14px;align-items:center;text-align:left}#dRazSet form.pf5>h3,#dRazSet form.pf5>h4,#dRazSet form.pf5>small,#dRazSet form.pf5>.ksc,#dRazSet form.pf5>.btns{grid-column:1/-1}#dRazSet form.pf5>h4{margin:8px 0 0;font:700 12.5px/1.2 var(--f-ui);color:var(--ink);border-top:1px solid var(--line);padding-top:10px}#dRazSet form.pf5>label{display:contents!important;font-size:13px;color:var(--ink)}#dRazSet form.pf5>label>input,#dRazSet form.pf5>label>select{width:100%!important;height:30px;margin:0;text-align:left}#dRazSet form.pf5>small{margin:-4px 0 0!important;font-size:11.5px}#dRazSet form.pf5 #ksC label{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:5px}#dRazSet form.pf5 #ksC input{width:16px!important;height:16px;margin:0}";
+      const st = document.createElement("style"); st.textContent = "#dRazSet{width:min(440px,calc(100vw - 32px));border:1px solid var(--line2);border-radius:12px;padding:0;background:var(--paper);color:var(--ink);box-shadow:var(--sh2)}#dRazSet::backdrop{background:rgba(20,22,25,.45)}#dRazSet form{padding:16px 18px;display:grid;gap:10px}#dRazSet h3{margin:0;font-size:15px}#dRazSet label{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12px}#dRazSet input[type=number],#dRazSet select{width:96px;height:28px;border:1px solid var(--line2);border-radius:6px;background:var(--field);color:var(--ink);padding:0 8px;font-size:12px}#dRazSet .btns{display:flex;justify-content:flex-end;gap:8px;padding-top:6px;border-top:1px solid var(--line)}#dRazSet button{height:28px;padding:0 14px;border-radius:6px;border:1px solid var(--line2);background:var(--field);color:var(--ink);font-weight:600;font-size:12px;cursor:pointer}#dRazSet button.pri{background:var(--accent);border-color:var(--accent);color:#fff}#dRazSet form.pf5{display:grid;grid-template-columns:42% minmax(0,1fr);gap:6px 10px;align-items:center;text-align:left}#dRazSet form.pf5>h3,#dRazSet form.pf5>h4,#dRazSet form.pf5>small,#dRazSet form.pf5>.ksc,#dRazSet form.pf5>.btns{grid-column:1/-1}#dRazSet form.pf5>h4{margin:6px 0 0;font:600 12px/1.2 var(--f-ui);color:var(--muted);border-top:1px solid var(--line);padding-top:8px}#dRazSet form.pf5>label{display:contents!important;font-size:12px;color:var(--muted)}#dRazSet form.pf5>label>input,#dRazSet form.pf5>label>select{width:100%!important;height:28px;margin:0;text-align:left}#dRazSet form.pf5>small{margin:-2px 0 0!important;font-size:11px}#dRazSet form.pf5 #ksC label{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:5px;color:var(--ink)}#dRazSet form.pf5 #ksC input{width:16px!important;height:16px;margin:0}";
       document.head.appendChild(st);
     }
     const S = (model.projekts || {}).karkass_iest || {};
@@ -6907,7 +6920,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       <small id="ksJI" style="color:var(--muted);margin-top:-6px;line-height:1.45">No 3 paneļiem: vidējie apaļā platumā, malējie = atlikums / 2.</small>
       <h4>Tāme</h4>
       <div class="ksc" style="display:grid;gap:6px;font-size:13px" title="Neatzīmēts nekas = visi garumi">C24 pirkšanas garumi<div id="ksC" style="display:flex;flex-wrap:wrap;gap:4px 12px">${[3000, 3600, 4200, 4800, 5400, 6000].map(L => `<label style="gap:4px"><input type="checkbox" value="${L}"${(S.c24_garumi || []).includes(L) ? " checked" : ""}>${(L / 1000).toFixed(1).replace(".", ",")} m</label>`).join("")}</div></div>
-      <div class="btns"><button type="button" id="ksX">Atcelt</button><button type="submit" class="pri">Saglabāt un pārbūvēt</button></div></form>`;
+      <div class="btns"><button type="button" id="ksX">Atcelt</button><button type="submit" class="pri">Saglabāt</button></div></form>`;
     d.querySelector("#ksB").value = S.apaksgulsni === 1 ? "1" : S.apaksgulsni === 2 ? "2" : "0";   // 0: plātnei 2, stabveida 1
     d.querySelector("#ksD").value = S.logu_dubulti === false ? "0" : "1";
     d.querySelector("#ksP").value = S.logu_pastiprinajums === false ? "0" : "1";
@@ -7451,9 +7464,9 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     try {
       const cur = clone(model); delete cur._planner;
       const j = await varPost("/api/replan-alts/" + VK(), { model: cur, skip: ALTS.length });
-      if (!j.variants.length) varNote("Citu plānojumu šiem gabarītiem plānotājs neatrada" + (ALTS.length ? " (esošie ir pa labi)." : ".") + (j.why && j.why.length ? " Iemesls: " + j.why[0] : ""));
-      else { ALTS = ALTS.concat(j.variants.map(v => v.model)); altsRender(); varNote(j.variants.length + " plānojuma alternatīvas " + planLbl(model) + " variantam pa labi. Izvēlies vienu vai aizver ar ×."); }
-    } catch (e) { varNote("Plānojumus neizdevās izveidot: " + (e.message || e) + " (pārstartē programmu, ja tā nav atjaunināta).", true); }
+      if (!j.variants.length) varNote("Citu plānojumu šiem gabarītiem nav." + (j.why && j.why.length ? " (" + j.why[0] + ")" : ""));
+      else { ALTS = ALTS.concat(j.variants.map(v => v.model)); altsRender(); varNote(j.variants.length + " alternatīvas pa labi."); }
+    } catch (e) { varNote("Neizdevās: " + (e.message || e), true); }
     b.disabled = false; varBusy = false;
   };
   varsLoad();
