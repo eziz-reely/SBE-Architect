@@ -1038,19 +1038,19 @@ header .tb > #bTray[aria-pressed="true"]:hover { background: color-mix(in srgb, 
 
 /* 3. Augšējā īpašību josla virs rasējuma: kompakta (40 px bāze), vienotas grupas (Nosaukums | Mēri | Iestatījumi | Darbības) */
 #stage { --pb: 40px; }
-#propBar { box-sizing: border-box; min-height: 40px; padding: 4px 10px; flex-direction: column; align-items: stretch; justify-content: center; gap: 4px; }
+#propBar { box-sizing: border-box; min-height: 40px; padding: 4px 10px !important; flex-direction: column; align-items: stretch; justify-content: center; gap: 4px; }
 #propBar #toolOpt:not([hidden]) + .selcard:has(> p.empty) { display: none; }
 #propBar #toolOpt:not([hidden]) + .selcard:not(:has(> p.empty)) { padding-top: 4px; border-top: 1px solid var(--line); }
-#propBar #panel { display: flex; align-items: center; gap: 5px 8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-#propBar #panel::-webkit-scrollbar, #propBar #toolOpt::-webkit-scrollbar { display: none; }
-#propBar #panel:has(> p.empty) { flex-wrap: wrap; overflow-x: visible; }
+#propBar #panel { display: flex; align-items: center; gap: 4px 6px; flex-wrap: nowrap; overflow: hidden; }
+#propBar #panel .grid::-webkit-scrollbar, #propBar #toolOpt::-webkit-scrollbar { display: none; }
+#propBar #panel:has(> p.empty) { flex-wrap: wrap; overflow: visible; }
 @media (max-width: 760px) { #propBar #panel { flex-wrap: wrap; } }
-#propBar .sel-hd { display: flex; flex-direction: column; justify-content: center; gap: 1px; padding-right: 7px; border-right: 1px solid var(--line2); flex: none; max-width: 118px; min-width: 58px; align-self: stretch; }
+#propBar .sel-hd { display: flex; flex-direction: column; justify-content: center; gap: 1px; padding-right: 7px; border-right: 1px solid var(--line2); flex: none; max-width: 112px; min-width: 56px; align-self: stretch; }
 #propBar .sel-hd > .sel-name, #propBar #panel > .sel-name { margin: 0; font-size: 12px; font-weight: 600; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #propBar .sel-hd > .sel-name::before { display: none; }
-#propBar .sel-hd > .sel-sub, #propBar #panel > .sel-sub { margin: 0; font-size: 9.5px; line-height: 1.15; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 118px; }
+#propBar .sel-hd > .sel-sub, #propBar #panel > .sel-sub { margin: 0; font-size: 9.5px; line-height: 1.15; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 112px; }
 #propBar #panel p.empty { font-size: 12px; color: var(--muted); }
-#propBar #panel .grid { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px 5px; flex: 0 0 auto; min-width: 0; }
+#propBar #panel .grid { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px 5px; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 #propBar .pgrp { display: inline-flex; flex-wrap: nowrap; align-items: flex-end; gap: 3px 5px; padding: 2px 5px 3px; border-radius: 7px; background: color-mix(in srgb, var(--ink) 3.5%, transparent); border: 1px solid var(--line); flex: none; }
 #propBar .pgrp.mid { align-items: center; padding: 3px 6px; }
 #propBar #panel .grid label:not(.shseg):not(.pchk), #propBar .pgrp > label:not(.shseg):not(.pchk) { width: auto; white-space: nowrap; display: flex; flex-direction: column; gap: 2px; font-size: 10px; color: var(--muted); }
@@ -1083,7 +1083,7 @@ header .tb > #bTray[aria-pressed="true"]:hover { background: color-mix(in srgb, 
 #propBar #panel .grid input, #propBar #panel .grid select { height: 24px; font-size: 12px; padding: 0 6px; border-radius: 5px; font-variant-numeric: tabular-nums; }
 #propBar #panel .grid select { padding-right: 20px; background-position: right 5px center; background-size: 10px; }
 #propBar .hlock { display: inline-flex; align-items: center; gap: 2px; }
-#propBar .hlock > input[type=number], #propBar .hlock > input.numin { width: 56px !important; padding: 0 5px; }
+#propBar .hlock > input[type=number], #propBar .hlock > input.numin { width: 44px !important; padding: 0 4px; }
 #propBar .hlock > button { width: 23px; height: 24px; padding: 0; display: inline-grid; place-items: center; border-radius: 5px; background: var(--well); color: var(--muted); flex: none; }
 #propBar .hlock > button:hover { background: var(--acc-soft); color: var(--accent); }
 #propBar .hlock > button svg { width: 13px; height: 13px; }
@@ -1092,10 +1092,10 @@ header .tb > #bTray[aria-pressed="true"]:hover { background: color-mix(in srgb, 
 #propBar .sgc > .sgv { color: var(--ink); font-weight: 500; opacity: .78; max-width: 124px; overflow: hidden; text-overflow: ellipsis; }
 #propBar .seg { border-radius: 6px; padding: 2px; gap: 1px; }
 #propBar .seg button { height: 22px; min-height: 22px; padding: 0 6px; font-size: 11px; border-radius: 4.5px; }
-#propBar .seg button.ib { width: 23px; height: 22px; }
+#propBar .seg button.ib { width: 21px; height: 22px; }
 #propBar .seg button.ib svg { width: 15px; height: 15px; }
 #propBar .seg button .dth { width: 14px; height: 21px; }
-#propBar #panel > .row, #propBar #toolOpt > .row { position: sticky; right: 0; z-index: 2; background: color-mix(in srgb, var(--paper) 94%, transparent); align-self: center; margin: 0 0 0 auto; padding-left: 8px; border-left: 1px solid var(--line2); display: inline-flex; gap: 4px; flex: none; flex-wrap: nowrap; }
+#propBar #panel > .row, #propBar #toolOpt > .row { align-self: center; margin: 0 0 0 auto; padding-left: 8px; border-left: 1px solid var(--line2); display: inline-flex; gap: 4px; flex: none; flex-wrap: nowrap; }
 #propBar button.ninfo, #propBar #panel > .row button, #propBar #toolOpt > .row button, #propBar .pgrp > button:not(.cswb):not(.ib) { height: 24px; padding: 0 8px; font-size: 11px; border-radius: 6px; white-space: nowrap; }
 #propBar .pgrp > button.on, #propBar button.ptog.on { background: var(--acc-soft); color: var(--accent); }
 #propBar .cswb { width: auto !important; flex: none; min-height: 24px; height: 24px; padding: 2px 7px 2px 3px; border-radius: 6px; gap: 5px; box-shadow: none; border: 1px solid var(--line2); }
