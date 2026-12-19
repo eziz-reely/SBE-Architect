@@ -1268,40 +1268,78 @@
   // a drawn edge of a turned piece is another edge of the piece itself (rotate about cx cy is rigid)
   const EDGE = { 0: { r: ["x", "hi"], l: ["x", "lo"], b: ["y", "hi"], t: ["y", "lo"] }, 90: { b: ["x", "hi"], t: ["x", "lo"], l: ["y", "hi"], r: ["y", "lo"] },
     180: { l: ["x", "hi"], r: ["x", "lo"], t: ["y", "hi"], b: ["y", "lo"] }, 270: { t: ["x", "hi"], b: ["x", "lo"], r: ["y", "hi"], l: ["y", "lo"] } };
-  // telpas mēbelēm: katras īstās (ne void) telpas taisnstūru apvienojums [x0, y0, x1, y1], lai L formas, mansarda telpas un ar wallCuts apvienotas telpas redz īstās sienas bez nodzēstās starpsienas šuves
+  // taisnstūru starpība (izgriež brīvās starpsienas no telpas laukuma) un sadalīšana savienotajās telpās
+  function subBox(B, W) {
+    const out = [];
+    for (const q of B) {
+      if (W[2] <= q[0] + 0.5 || W[0] >= q[2] - 0.5 || W[3] <= q[1] + 0.5 || W[1] >= q[3] - 0.5) { out.push(q); continue; }
+      if (W[0] > q[0] + 1) out.push([q[0], q[1], W[0], q[3]]);
+      if (q[2] > W[2] + 1) out.push([W[2], q[1], q[2], q[3]]);
+      const x0 = Math.max(q[0], W[0]), x1 = Math.min(q[2], W[2]);
+      if (x1 - x0 > 1) {
+        if (W[1] > q[1] + 1) out.push([x0, q[1], x1, W[1]]);
+        if (q[3] > W[3] + 1) out.push([x0, W[3], x1, q[3]]);
+      }
+    }
+    return out;
+  }
+  function splitConn(B) {
+    if (B.length <= 1) return B.length ? [B] : [];
+    const par = B.map((_, i) => i), find = i => (par[i] === i ? i : (par[i] = find(par[i])));
+    const touch = (a, b) => {
+      const ox = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), oy = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);
+      return (ox > 1 && oy >= -1) || (oy > 1 && ox >= -1);
+    };
+    for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) if (touch(B[i], B[j])) { const ri = find(i), rj = find(j); if (ri !== rj) par[rj] = ri; }
+    const mp = new Map();
+    B.forEach((q, i) => { const r = find(i); if (!mp.has(r)) mp.set(r, []); mp.get(r).push(q); });
+    return [...mp.values()].map(mergeBoxes);
+  }
+  // telpas mēbelēm: katras īstās (ne void) telpas taisnstūru apvienojums [x0, y0, x1, y1], lai L formas, mansarda telpas, brīvās starpsienas un ar wallCuts apvienotas telpas redz īstās sienas
   function furnRooms(l, X = M) {
     if (l === "main" && X.sienas_v2) { try { const C = fillComps(X).filter(R => R.length); if (C.length) return C.map(R => mergeBoxes(R.map(q => [q[0], q[1], q[0] + q[2], q[1] + q[3]]))); } catch (_) {} }   // [MM] V2: mēbele pielīp sienām (laukumi starp sienām), ne zonu malām
     const all = (lv(l, X).rooms || []).filter(rm => rm.r && rm.r.length), solid = all.filter(rm => !rm.void);
     const list = solid.length ? solid : all;
     const groups = list.map(rm => rm.r.map(q => [q[0], q[1], q[0] + q[2], q[1] + q[3]]));
     const cuts = l === "main" ? (X.wallCuts || []) : [];
-    if (!cuts.length || groups.length < 2) return groups.map(mergeBoxes);
-    const par = groups.map((_, i) => i);
-    const find = i => (par[i] === i ? i : (par[i] = find(par[i])));
-    const uni = (i, j) => { i = find(i); j = find(j); if (i !== j) par[j] = i; };
-    const bridges = [];
-    for (const cut of cuts) {
-      const [o, c, a, b] = cut;
-      if ((o !== "h" && o !== "v") || b - a < 10) continue;
-      const hz = o === "h", s1 = [], s2 = [];
-      groups.forEach((B, ri) => B.forEach(q => {
-        const qLo = hz ? q[0] : q[1], qHi = hz ? q[2] : q[3];
-        if (Math.min(qHi, b) - Math.max(qLo, a) <= 10) return;
-        const hiE = hz ? q[3] : q[2], loE = hz ? q[1] : q[0];
-        if (hiE <= c + 5 && c - hiE <= 180) s1.push({ ri, q, qLo, qHi, edge: hiE });
-        if (loE >= c - 5 && loE - c <= 180) s2.push({ ri, q, qLo, qHi, edge: loE });
-      }));
-      for (const p1 of s1) for (const p2 of s2) {
-        const lo = Math.max(a, p1.qLo, p2.qLo), hi = Math.min(b, p1.qHi, p2.qHi);
-        if (hi - lo <= 10 || p2.edge < p1.edge - 1) continue;
-        uni(p1.ri, p2.ri);
-        if (p2.edge > p1.edge + 0.5) bridges.push({ ri: p1.ri, box: hz ? [lo, p1.edge, hi, p2.edge] : [p1.edge, lo, p2.edge, hi] });
+    let merged;
+    if (!cuts.length || groups.length < 2) merged = groups.map(mergeBoxes);
+    else {
+      const par = groups.map((_, i) => i);
+      const find = i => (par[i] === i ? i : (par[i] = find(par[i])));
+      const uni = (i, j) => { i = find(i); j = find(j); if (i !== j) par[j] = i; };
+      const bridges = [];
+      for (const cut of cuts) {
+        const [o, c, a, b] = cut;
+        if ((o !== "h" && o !== "v") || b - a < 10) continue;
+        const hz = o === "h", s1 = [], s2 = [];
+        groups.forEach((B, ri) => B.forEach(q => {
+          const qLo = hz ? q[0] : q[1], qHi = hz ? q[2] : q[3];
+          if (Math.min(qHi, b) - Math.max(qLo, a) <= 10) return;
+          const hiE = hz ? q[3] : q[2], loE = hz ? q[1] : q[0];
+          if (hiE <= c + 5 && c - hiE <= 180) s1.push({ ri, q, qLo, qHi, edge: hiE });
+          if (loE >= c - 5 && loE - c <= 180) s2.push({ ri, q, qLo, qHi, edge: loE });
+        }));
+        for (const p1 of s1) for (const p2 of s2) {
+          const lo = Math.max(a, p1.qLo, p2.qLo), hi = Math.min(b, p1.qHi, p2.qHi);
+          if (hi - lo <= 10 || p2.edge < p1.edge - 1) continue;
+          uni(p1.ri, p2.ri);
+          if (p2.edge > p1.edge + 0.5) bridges.push({ ri: p1.ri, box: hz ? [lo, p1.edge, hi, p2.edge] : [p1.edge, lo, p2.edge, hi] });
+        }
       }
+      const comp = new Map();
+      groups.forEach((B, i) => { const r = find(i); if (!comp.has(r)) comp.set(r, []); comp.get(r).push(...B); });
+      bridges.forEach(br => { const r = find(br.ri); if (comp.has(r)) comp.get(r).push(br.box); });
+      merged = [...comp.values()].map(mergeBoxes);
     }
-    const comp = new Map();
-    groups.forEach((B, i) => { const r = find(i); if (!comp.has(r)) comp.set(r, []); comp.get(r).push(...B); });
-    bridges.forEach(br => { const r = find(br.ri); if (comp.has(r)) comp.get(r).push(br.box); });
-    return [...comp.values()].map(mergeBoxes);
+    const fw = l === "main" ? (X.freeWalls || []).filter(f => f && f[2] > 1 && f[3] > 1) : [];
+    if (!fw.length) return merged;
+    const out = [];
+    for (let B of merged) {
+      for (const f of fw) B = subBox(B, [f[0], f[1], f[0] + f[2], f[1] + f[3]]);
+      if (B.length) out.push(...splitConn(mergeBoxes(B)));
+    }
+    return out;
   }
   const ptInR = (p, q, tol = 0.5) => p[0] >= q[0] - tol && p[0] <= q[2] + tol && p[1] >= q[1] - tol && p[1] <= q[3] + tol;
   const distToR = (p, q) => Math.hypot(Math.max(q[0] - p[0], 0, p[0] - q[2]), Math.max(q[1] - p[1], 0, p[1] - q[3]));
@@ -1423,6 +1461,7 @@
     const t = q[0].replace(/[13]$/, ""); let s = null;
     if (t === "bed") s = q[5] || "w";
     else if (t === "sofa") s = q[5] || "n";
+    else if (t === "sofaL" || t === "kitchenL" || t === "nightstand") s = "n";
     else if (t === "toilet") s = q[4] || (q[3] < 0 ? "s" : "n");
     else if (t === "basin") s = q[5] || "n";
     else if (t === "wardrobe") s = OPP[q[5] || "s"];
@@ -1430,29 +1469,42 @@
     else if (t === "washer") s = "n";
     else if (t === "armchair") s = "e";
     else if (t === "tv" || t === "kitchen") s = "n";
+    else if (t === "mmF" && !["zgalds", "bkresls", "augs"].includes(q[5])) s = "n";
     else if (t === "shower") { const o = q[6] && typeof q[6] === "object" ? q[6] : {}, gl = q[4] || []; s = DIRS.includes(o.siena) ? o.siena : (["n", "w", "e", "s"].find(x => !gl.includes(x)) || "n"); }   // duša: puse ar galvu/maisītāju (vai pirmā bez stikla)
     if (!DIRS.includes(s)) return null;
     const deg = ((Math.round(totDeg(f) / 90) % 4) + 4) % 4;
     return DIRS[(DIRS.indexOf(s) + deg) % 4];
   }
-  // bīdot mēbeli ar aizmuguri: kursors pie telpas sienas -> mēbele pagriežas ar aizmuguri pret to un pielīp
-  const WALLR = 300;   // pagriešana pie sienas tikai tuvu sienai; Alt vilkšanas laikā to izslēdz, bultiņas pārvieto bez pielipšanas
+  // bīdot mēbeli ar aizmuguri: kursors vai mēbeles mala pie telpas sienas -> mēbele pagriežas ar aizmuguri pret to un pielīp
+  const WALLR = 300;   // pagriešana pie sienas tuvu sienai; Alt vilkšanas laikā to izslēdz, bultiņas pārvieto bez pielipšanas
   function wallSnap(N, l, it, d, dx, dy, grp) {
     if (!d.h.p || d.alt) return null;
     const SN = Math.max(SNAP, pxmm(l, 12, 400));   // [MM] pielipšana ekrāna pikseļos (12 px), ne mazāk par 60 mm
     const L = lv(l, N), f = L.furniture[it.i], cur = backOf(f); if (!cur) return null;
     const p = [d.h.p[0] + dx, d.h.p[1] + dy], rooms = furnRooms(l);
+    if (!rooms.length) return null;
     let RR = rooms.find(R => R.some(q => ptInR(p, q, 0)));
-    if (!RR) {   // kursors sienā vai ailā (piem. pie mansarda gala sienas loga): ņem tuvāko telpu WALLR attālumā un kursoru tajā
-      RR = rooms.filter(R => distToUnion(p, R) <= WALLR).sort((a, b2) => distToUnion(p, a) - distToUnion(p, b2))[0]; if (!RR) return null;
+    if (!RR) {   // kursors ārsienā, starpsienā vai aiz ārsienas: ņem tuvāko telpu un projicē kursoru uz tās iekšmalas
+      RR = rooms.slice().sort((a, b2) => distToUnion(p, a) - distToUnion(p, b2))[0]; if (!RR) return null;
       const cp = clampPtToUnion(p, RR); p[0] = cp[0]; p[1] = cp[1];
     }
-    const segDist = s => (s.side === "n" || s.side === "s")
+    const b = it.b, mb = [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy], mc = [(mb[0] + mb[2]) / 2, (mb[1] + mb[3]) / 2];
+    const inSide = (s, q) => s.side === "n" ? q[1] >= s.at - 2 : s.side === "s" ? q[1] <= s.at + 2 : s.side === "w" ? q[0] >= s.at - 2 : q[0] <= s.at + 2;
+    const segDist = s => !inSide(s, p) ? 1e9 : ((s.side === "n" || s.side === "s")
       ? Math.hypot(Math.max(s.lo - p[0], 0, p[0] - s.hi), Math.abs(p[1] - s.at))
-      : Math.hypot(Math.abs(p[0] - s.at), Math.max(s.lo - p[1], 0, p[1] - s.hi));
-    const cands = roomWallSegs(RR).map(s => ({ s, dist: segDist(s) })).filter(q => q.dist <= WALLR).sort((a, b2) => a.dist - b2.dist);
+      : Math.hypot(Math.abs(p[0] - s.at), Math.max(s.lo - p[1], 0, p[1] - s.hi)));
+    const edgeDist = s => {
+      if (!inSide(s, mc)) return 1e9;
+      const hz = s.side === "n" || s.side === "s";
+      const ov = hz ? Math.min(mb[2], s.hi) - Math.max(mb[0], s.lo) : Math.min(mb[3], s.hi) - Math.max(mb[1], s.lo);
+      if (ov <= 10) return 1e9;
+      const gap = s.side === "n" ? mb[1] - s.at : s.side === "s" ? s.at - mb[3] : s.side === "w" ? mb[0] - s.at : s.at - mb[2];
+      return gap <= 120 ? Math.max(0, gap) : 1e9;
+    };
+    const cands = roomWallSegs(RR).map(s => { const pd = segDist(s), ed = edgeDist(s); return { s, pd, ed, dist: Math.min(pd, ed + 100) }; })
+      .filter(q => q.pd <= WALLR || q.ed <= 120).sort((a, b2) => a.dist - b2.dist);
     if (!cands.length) return null;
-    const b = it.b, c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], cl = (v, a, z) => Math.max(a, Math.min(z, v));
+    const c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], cl = (v, a, z) => Math.max(a, Math.min(z, v));
     const others = Object.entries(d.boxes || {}).filter(([j]) => !grp.includes(+j) && !NOCOL.includes((baseF(L.furniture[+j]) || [""])[0])).flatMap(([j, o]) => furnParts(L.furniture[+j], o));
     for (const { s } of cands) {
       const side = s.side, hz = side === "n" || side === "s";
@@ -6372,10 +6424,15 @@
     drawSel();
     let out = [];
     try { out = window.MM_RUN_CHECK ? window.MM_RUN_CHECK().out : []; } catch (err) { out = ["Pārbaudi neizdevās palaist: " + err.message]; }
-    // a newly inserted piece of furniture is pushed into its room once it has been drawn
+    // a newly inserted piece of furniture is pushed into its room (and back-snapped to a nearby wall) once it has been drawn
     if (ED.place && sel && sel.k === "furn") {
       const bl = blocks().find(x => x.type === "plan" && x.lv === sel.lv), boxes = bl && furnBoxes(bl), b = boxes && boxes[sel.i];
-      if (b) { let [dx, dy, rm] = fit(sel.lv, b, 0, 0); [dx, dy] = collide(sel.lv, b, dx, dy, boxes, [sel.i], rm, true); if (dx || dy) { const N = clone(M); shiftF(lv(sel.lv, N).furniture[sel.i], dx, dy); post({ t: "replace", model: N, sel }); return; } }
+      if (b) {
+        const N = clone(M), ws = wallSnap(N, sel.lv, { i: sel.i, b }, { h: { p: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2] }, boxes }, 0, 0, [sel.i]);
+        if (ws) { post({ t: "replace", model: N, sel }); return; }
+        let [dx, dy, rm] = fit(sel.lv, b, 0, 0); [dx, dy] = collide(sel.lv, b, dx, dy, boxes, [sel.i], rm, true);
+        if (dx || dy) { shiftF(lv(sel.lv, N).furniture[sel.i], dx, dy); post({ t: "replace", model: N, sel }); return; }
+      }
     }
     const mmWarn = readMmWarn();
     drawVizHandles();
