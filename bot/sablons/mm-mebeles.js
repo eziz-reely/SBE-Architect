@@ -125,7 +125,7 @@
   const galds3 = (x, y, w, h) => galds(x, y, w, h, 3);
   const desk1 = (x, y, w, h) => { R(x, y, w, h, { rx: 10 }); };
   const desk3 = (x, y, w, h, side) => { desk(x, y, w, h, side); R(x + w * .3, side === "w" ? y + 40 : y + 40, w * .4, 60, { rx: 10, sw: 3 }); Ci(side === "w" ? x + w - 120 : x + 120, y + 120, 70, { sw: 3 }); };
-  // ---------- kāpnes: taisnas un L veida (v: 1 vienkāršas, 2 standarta ar kāpšanas bultu, 3 ar griezuma līniju un margu) ----------
+  // ---------- kāpnes: taisnas un L veida (v: 1 vienkāršas, 2 standarta ar kāpšanas bultu, 3 ar slīpu griezuma līniju) ----------
   const GO = 250;   // pakāpiena dziļums plānā, mm
   const stArrow = (pts, v) => {   // kāpšanas virziens: smalka pelēka līnija, mazs aplītis sākumā, atvērts šaivrons galā
     if (v < 2) return;
@@ -137,16 +137,35 @@
   };
   // taisnas: garums w (pa x), platums h; up "e" kāpj uz x + w, "w" uz x; o = { n: pacēlumu skaits } (redaktors pēc kāpņu formulas), bez o pakāpieni pa GO
   const kapnesD = v => (x, y, w, h, up = "e", o) => {
-    R(x, y, w, h);
-    const n = o && +o.n > 2 ? o.n - 1 : Math.max(2, Math.round(w / GO)), st = w / n, cut = v === 3 ? Math.floor(n * .55) : n;
-    for (let k = 1; k < n; k++) {
-      const xx = up === "w" ? x + w - k * st : x + k * st;
-      Ln(xx, y, xx, y + h, { sw: 3, ...(k > cut ? { dash: 1 } : {}) });
-    }
-    if (v === 3) {   // griezuma līnija ar lūzumu, marga gar vienu malu
-      const c = up === "w" ? x + w - (cut + .5) * st : x + (cut + .5) * st, d = up === "w" ? -1 : 1;
-      Pth(`M ${c - d * 120} ${y + h + 60} L ${c} ${y + h * .58} L ${c + d * 60} ${y + h * .42} L ${c + d * 120} ${y - 60}`, { sw: 4, fill: "none" });
-      Ln(x, y + 60, x + w, y + 60, { sw: 2 });
+    const n = o && +o.n > 2 ? o.n - 1 : Math.max(2, Math.round(w / GO)), st = w / n;
+    if (v === 3) {   // 1. stāva plāns: pilna apakšējā daļa, slīpa griezuma līnija, raustīta augšējā daļa
+      const cut = Math.floor(n * .55), d = up === "w" ? -1 : 1;
+      const c = up === "w" ? x + w - (cut + .5) * st : x + (cut + .5) * st;
+      const sl = Math.min(h * .18, st * .7, w * .22, 150);
+      const xTop = Math.max(x + 20, Math.min(x + w - 20, c + d * sl));
+      const xBot = Math.max(x + 20, Math.min(x + w - 20, c - d * sl));
+      const xStart = up === "w" ? x + w : x, xEnd = up === "w" ? x : x + w;
+      Pth(`M ${xStart} ${y} L ${xTop} ${y} L ${xBot} ${y + h} L ${xStart} ${y + h} Z`, {});
+      Pth(`M ${xTop} ${y} L ${xEnd} ${y} L ${xEnd} ${y + h} L ${xBot} ${y + h}`, { fill: "none", sw: 3.5, dash: 1 });
+      for (let k = 1; k < n; k++) {
+        const xx = up === "w" ? x + w - k * st : x + k * st;
+        const t = xTop === xBot ? -1 : (xx - xTop) / (xBot - xTop);
+        if (t > .001 && t < .999) {
+          const yc = y + t * h;
+          Ln(xx, y, xx, yc, { sw: 3 });
+          Ln(xx, yc, xx, y + h, { sw: 3, dash: 1 });
+        } else {
+          const above = d * (xx - (xTop + xBot) / 2) > 0;
+          Ln(xx, y, xx, y + h, { sw: 3, ...(above ? { dash: 1 } : {}) });
+        }
+      }
+      Ln(xBot, y + h, xTop, y, { sw: S });
+    } else {
+      R(x, y, w, h);
+      for (let k = 1; k < n; k++) {
+        const xx = up === "w" ? x + w - k * st : x + k * st;
+        Ln(xx, y, xx, y + h, { sw: 3 });
+      }
     }
     const a = up === "w" ? x + w - st / 2 : x + st / 2, b = up === "w" ? x + 80 : x + w - 80;
     stArrow([[a, y + h / 2], [b, y + h / 2]], v);
@@ -158,34 +177,77 @@
     b = Math.min(b, w - 300, h - 300);
     const X = u => (side === "l" ? 2 * x + w - u : u), P = pts => "M " + pts.map(([u, z]) => `${X(u)} ${z}`).join(" L ");
     const x1 = x + w - b, y1 = y + h - b;   // pagrieziena laukuma iekšējais stūris
-    Pth(P([[x, y1], [x1, y1], [x1, y], [x + w, y], [x + w, y + h], [x, y + h]]) + " Z", {});
     // 1. maršs gar apakšu (pa x), 2. maršs augšup (pa y)
     let n1 = Math.max(2, Math.round((x1 - x) / GO)), n2 = Math.max(2, Math.round((y1 - y) / GO));
     if (o && +o.n > 4 && +o.n1 > 0) { n1 = o.n1; n2 = Math.max(1, o.n - 1 - (turn === "vij" ? 4 : 1) - n1); }
     const s1 = (x1 - x) / n1, s2 = (y1 - y) / n2;
-    for (let k = 1; k <= n1; k++) Pth(P([[x + k * s1, y1], [x + k * s1, y + h]]), { sw: 3, fill: "none" });
-    for (let k = 0; k < n2; k++) Pth(P([[x1, y + k * s2], [x + w, y + k * s2]]), { sw: 3, fill: "none" });
-    if (turn === "vij") [[x1 + b * .5, y + h], [x + w, y + h], [x + w, y1 + b * .5]].forEach(p => Pth(P([[x1, y1], p]), { sw: 3, fill: "none" }));
     if (v === 3) {
-      Pth(P([[x + 60, y1 + 60], [x1 + 60, y1 + 60], [x1 + 60, y + 0]]), { sw: 2, fill: "none" });   // marga iekšējā malā
-      const c = x + (x1 - x) * .55;
-      Pth(P([[c - 120, y + h + 60], [c, y1 + b * .58], [c + 60, y1 + b * .42], [c + 120, y1 - 60]]), { sw: 4, fill: "none" });
+      if (!rev) {
+        const c = x + (x1 - x) * .6, sl = Math.min(b * .18, s1 * .7, (x1 - x) * .25, 150);
+        const xTop = Math.max(x + 20, Math.min(x1 - 20, c + sl)), xBot = Math.max(x + 20, Math.min(x1 - 20, c - sl));
+        Pth(P([[x, y1], [xTop, y1], [xBot, y + h], [x, y + h]]) + " Z", {});
+        Pth(P([[xTop, y1], [x1, y1], [x1, y], [x + w, y], [x + w, y + h], [xBot, y + h]]), { fill: "none", sw: 3.5, dash: 1 });
+        for (let k = 1; k <= n1; k++) {
+          const xx = x + k * s1;
+          if (xx <= xBot) Pth(P([[xx, y1], [xx, y + h]]), { sw: 3, fill: "none" });
+          else if (xx >= xTop) Pth(P([[xx, y1], [xx, y + h]]), { sw: 3, fill: "none", dash: 1 });
+          else {
+            const yc = y1 + ((xTop - xx) / (xTop - xBot)) * b;
+            Pth(P([[xx, y1], [xx, yc]]), { sw: 3, fill: "none" });
+            Pth(P([[xx, yc], [xx, y + h]]), { sw: 3, fill: "none", dash: 1 });
+          }
+        }
+        for (let k = 0; k < n2; k++) Pth(P([[x1, y + k * s2], [x + w, y + k * s2]]), { sw: 3, fill: "none", dash: 1 });
+        if (turn === "vij") [[x1 + b * .5, y + h], [x + w, y + h], [x + w, y1 + b * .5]].forEach(p => Pth(P([[x1, y1], p]), { sw: 3, fill: "none", dash: 1 }));
+        Pth(P([[xBot, y + h], [xTop, y1]]), { sw: S, fill: "none" });
+      } else {
+        const cy = y + (y1 - y) * .6, sl = Math.min(b * .18, s2 * .7, (y1 - y) * .25, 150);
+        const yL = Math.max(y + 20, Math.min(y1 - 20, cy + sl)), yR = Math.max(y + 20, Math.min(y1 - 20, cy - sl));
+        Pth(P([[x1, y], [x + w, y], [x + w, yR], [x1, yL]]) + " Z", {});
+        Pth(P([[x + w, yR], [x + w, y + h], [x, y + h], [x, y1], [x1, y1], [x1, yL]]), { fill: "none", sw: 3.5, dash: 1 });
+        for (let k = 1; k <= n1; k++) Pth(P([[x + k * s1, y1], [x + k * s1, y + h]]), { sw: 3, fill: "none", dash: 1 });
+        for (let k = 0; k < n2; k++) {
+          const yy = y + k * s2;
+          if (yy <= yR) Pth(P([[x1, yy], [x + w, yy]]), { sw: 3, fill: "none" });
+          else if (yy >= yL) Pth(P([[x1, yy], [x + w, yy]]), { sw: 3, fill: "none", dash: 1 });
+          else {
+            const xc = x1 + ((yL - yy) / (yL - yR)) * b;
+            Pth(P([[x1, yy], [xc, yy]]), { sw: 3, fill: "none" });
+            Pth(P([[xc, yy], [x + w, yy]]), { sw: 3, fill: "none", dash: 1 });
+          }
+        }
+        if (turn === "vij") [[x1 + b * .5, y + h], [x + w, y + h], [x + w, y1 + b * .5]].forEach(p => Pth(P([[x1, y1], p]), { sw: 3, fill: "none", dash: 1 }));
+        Pth(P([[x + w, yR], [x1, yL]]), { sw: S, fill: "none" });
+      }
+    } else {
+      Pth(P([[x, y1], [x1, y1], [x1, y], [x + w, y], [x + w, y + h], [x, y + h]]) + " Z", {});
+      for (let k = 1; k <= n1; k++) Pth(P([[x + k * s1, y1], [x + k * s1, y + h]]), { sw: 3, fill: "none" });
+      for (let k = 0; k < n2; k++) Pth(P([[x1, y + k * s2], [x + w, y + k * s2]]), { sw: 3, fill: "none" });
+      if (turn === "vij") [[x1 + b * .5, y + h], [x + w, y + h], [x + w, y1 + b * .5]].forEach(p => Pth(P([[x1, y1], p]), { sw: 3, fill: "none" }));
     }
     const pts = [[x + s1 / 2, y1 + b / 2], [x1 + b / 2, y1 + b / 2], [x1 + b / 2, y + 80]].map(([u, z]) => [X(u), z]);
     stArrow(rev ? [[pts[2][0], pts[2][1] + s2 / 2 - 80], pts[1], [X(x + 80), pts[0][1]]] : pts, v);
   };
   const kapnesL = kapnesLD(2), kapnesL1 = kapnesLD(1), kapnesL3 = kapnesLD(3);
   // redeļu kāpnes (trepes, piem. uz mansardu): garums plānā w (pa x), platums h; divas sānu sijas, pakāpieni (šķērslīstes), kāpšanas bulta; o = { n: pakāpienu skaits }
-  // v=3: 1. stāva plāns ar griezuma līniju, daļa virs griezuma raustīta
+  // v=3: 1. stāva plāns ar slīpu griezuma līniju, daļa virs griezuma raustīta
   const trepesD = v => (x, y, w, h, up = "e", o) => {
     const bw = Math.min(55, h / 6), n = o && +o.n > 1 ? +o.n : Math.max(2, Math.round(w / 230)), st = w / n, cut = v === 3 ? Math.max(1, Math.floor(n * .55)) : n;
     const xc = up === "w" ? x + w - cut * st : x + cut * st, d = up === "w" ? -1 : 1;
     if (v === 3) {
-      const a0 = up === "w" ? xc : x, a1 = up === "w" ? x + w : xc, b0 = up === "w" ? x : xc, b1 = up === "w" ? xc : x + w;
-      [y, y + h - bw].forEach(yy => { R(a0, yy, a1 - a0, bw, { sw: 4 }); R(b0, yy, b1 - b0, bw, { sw: 4, dash: 1 }); });
-    } else { R(x, y, w, bw, { sw: 4 }); R(x, y + h - bw, w, bw, { sw: 4 }); }
-    for (let k = 0; k < n; k++) { const c = up === "w" ? x + w - (k + .5) * st : x + (k + .5) * st; R(c - 22, y + bw, 44, h - 2 * bw, { sw: 3, ...(k >= cut ? { dash: 1 } : {}) }); }
-    if (v === 3) Pth(`M ${xc - d * 120} ${y + h + 60} L ${xc} ${y + h * .58} L ${xc + d * 60} ${y + h * .42} L ${xc + d * 120} ${y - 60}`, { sw: 4, fill: "none" });
+      const sl = Math.min(h * .18, st * .7, w * .22, 140);
+      const xTop = Math.max(x + 20, Math.min(x + w - 20, xc + d * sl));
+      const xBot = Math.max(x + 20, Math.min(x + w - 20, xc - d * sl));
+      [[y, xTop], [y + h - bw, xBot]].forEach(([yy, xp]) => {
+        const a0 = up === "w" ? xp : x, a1 = up === "w" ? x + w : xp, b0 = up === "w" ? x : xp, b1 = up === "w" ? xp : x + w;
+        R(a0, yy, a1 - a0, bw, { sw: 4 }); R(b0, yy, b1 - b0, bw, { sw: 4, dash: 1 });
+      });
+      for (let k = 0; k < n; k++) { const c = up === "w" ? x + w - (k + .5) * st : x + (k + .5) * st; R(c - 22, y + bw, 44, h - 2 * bw, { sw: 3, ...(k >= cut ? { dash: 1 } : {}) }); }
+      Ln(xBot, y + h, xTop, y, { sw: 4.5 });
+    } else {
+      R(x, y, w, bw, { sw: 4 }); R(x, y + h - bw, w, bw, { sw: 4 });
+      for (let k = 0; k < n; k++) { const c = up === "w" ? x + w - (k + .5) * st : x + (k + .5) * st; R(c - 22, y + bw, 44, h - 2 * bw, { sw: 3 }); }
+    }
     const a = up === "w" ? x + w - st / 2 : x + st / 2, b = up === "w" ? x + 60 : x + w - 60;
     stArrow([[a, y + h / 2], [b, y + h / 2]], 2);
   };
