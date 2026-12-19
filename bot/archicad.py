@@ -93,7 +93,7 @@ def _floor_data(m, pref="", fl=1):
             cur = max(cur, a1)
         if p1 > cur + 50:
             cut_raw.append([x, cur, w, p1 - cur, o] if vv else [cur, y, p1 - cur, h, o])
-    raw = cut_raw
+    raw = [] if (m.get('sienas_v2') and not pref) else cut_raw   # sienas v2: starpsienas tikai no freeWalls
     k_ = 0
     for x, y, w, h, o in raw:
         key = tuple(round(v, 1) if not isinstance(v, str) else v for v in (x, y, w, h, o))

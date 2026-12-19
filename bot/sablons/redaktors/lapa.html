@@ -1583,7 +1583,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   }
   let roomDir = "e";   // telpas platības maiņa: uz kuru pusi pabīda sienu
   let model = clone(BASE), undo = [], redo = [], clip = null, pick = null, pickOn = false, sel = null, view = null, dirty = false, placeNext = false, loftGhost = false, karGhost = false, karGhostData = null, karGhostSig = "", karGhostInfo = { boxes: 0, conflicts: 0 }, lvlAll = false, mmWarnDismissed = "", layAdvice = null;
-  try { mergeFree(model); } catch (_) {}
+  try { wallsV2(model); mergeFree(model); } catch (e) { console.error("wallsV2", e.message); }
   let pst = null, pamInfo = null, pamMode = null;   // pamMode: paliekošs pamatu plāna rīks (kontūra, stabs), ko jaunais rāmis turpina   // pamatu plāns: izvēlētais stabs, izkārtojuma dati no lapas
 
   // ---- the same model block build_model.py writes, plus a map from each furniture entry to its drawn shapes ----
@@ -2009,7 +2009,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   function commit(m, lbl) {
     try { if ((sg => sg(m.windows) !== sg(model.windows))(ws => JSON.stringify((ws || []).map(w => [w.x, w.y, w.len, w.o]))) && (m.dimOff || []).length) m.dimOff = m.dimOff.filter(k => !/:o$/.test(k)); } catch (_) {}   // logs pievienots/mainīts: atveru mēru ķēdes atkal ģenerējas automātiski
     stepUnfix(m);
-    try { mergeFree(m); } catch (e) { console.error("mergeFree", e.message); }
+    try { wallsV2(m); mergeFree(m); } catch (e) { console.error("mergeFree", e.message); }
     try { loftHeal(m); } catch (e) { console.error("loftHeal", e.message); } pamNorm(m); fdTag(m); try { padTypes(m); } catch (e) { console.error("padTypes", e.message); }
     try { const A0 = (m.projekts || {}).asu_piesaiste; if ((A0 === "c24" || A0 === "fasade") && m.axes && m.poly && !(m.projekts || {}).asisMan) snapAxes(m, A0); } catch (e) { console.error("snapAxes", e.message); }   // asis paliek uz izvēlētās malas pēc katras izmaiņas
     const P = m.projekts; if (P && !P.fasade_hex && (P.fasade_tex || P.fasade_texk)) { delete P.fasade_tex; delete P.fasade_texk; }
@@ -2173,6 +2173,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     { n: "2D taisnstūris", s: "divi klikšķi pretējos stūros; šrafējums un līnija panelī", p: { t: "d2", s: "rect" }, ic: "d2r" },
     { n: "2D aplis", s: "klikšķis centrā, otrs uz malas (vai ieraksti diametru un Enter)", p: { t: "d2", s: "circle" }, ic: "d2c" },
     { n: "2D laukums (šrafējums)", s: "klikšķi stūros; klikšķis pirmajā punktā, dubultklikšķis vai Enter noslēdz. Šrafējums, tonis un solis panelī", p: { t: "d2", s: "area" }, ic: "d2a" },
+    { n: "Zona ar klikšķi (aizpildīt)", s: "klikšķis vietā starp sienām: zona aizpilda laukumu, nosaukums pēc mēbelēm", p: { t: "zone", fill: true }, ic: "zFill" },
+    { n: "Aizpildīt visas zonas", s: "klikšķis plānā: visas vietas starp sienām kļūst par zonām, nosaukumi pēc mēbelēm", p: { t: "zone", fill: "all" }, ic: "zFillA" },
   ];
   // vy: mēbelei ir 3 detalizācijas varianti (bed1 / bed / bed3)
   const FURN_LIB = [
@@ -2330,7 +2332,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       endPlace(); if (moveOn) setMove(false); placing = clone(spec); onBtn = b; b.classList.add("on"); if (placing.t === "bucket") { placing.mat = clone(BMAT); bktSync(); }
       if (placing.vy && placing.entry) placing.entry[0] = typeV(placing.entry[0], detail);
       if (placing.entry && /^(kapnes|trepes)/.test(String(placing.entry[0]))) { stairFit(placing.entry, stairH()); placing.w = placing.entry[3]; placing.h = placing.entry[4]; spec = placing; }   // jaunās kāpnes pēc kāpņu formulas
-      $("hint").textContent = spec.t === "bucket" ? "Krāsas spainis: klikšķis uz stabu, terasi vai fasādi uzliek materiālu. Alt+klikšķis paņem materiālu no elementa. Materiālu izvēlies labajā joslā, sadaļā „Rīka opcijas”." : spec.t === "post" ? "Uzklikšķini plānā, kur likt stabu. Pēc tam: Ctrl+vilkt kopē, ieraksti /5 un Enter, lai attālumu sadalītu ar 5 stabiem (vai *3, lai atkārtotu)." : spec.t === "terrace" && spec.rect ? "Uzklikšķini terases pirmo stūri, tad pretējo stūri. Shift: brīvi, Esc atceļ." : spec.t === "terrace" ? "Uzklikšķini terases stūrus (Shift: brīvs leņķis, Backspace: atpakaļ). Dubultklikšķis, Enter vai klikšķis uz pirmā punkta noslēdz." : spec.t === "furn" ? "Uzklikšķini plānā, kur likt." : spec.t === "hpoly" ? "Uzklikšķini mājas ārsienu stūrus plānā (taisnleņķi). Klikšķis pirmajā punktā noslēdz. Telpas tiek apgrieztas pa jauno kontūru, tukšo vietu aizpildi ar zonām. Backspace atpakaļ, Esc atceļ." : spec.t === "fwall" ? "Uzklikšķini sienas sākumu un beigas (pielīp sienu virsmām un stūriem). Telpas nemainās. Esc beidz." : spec.t === "wall" ? "Uzklikšķini starpsienas sākumu pie ārsienas vai citas sienas, tad beigas. Siena pielīp citu sienu virsmām." : spec.t === "section" ? "Plānā pārvieto peli: rādās griezuma līnija. Tab (vai V / H) maina horizontālu un vertikālu. Klikšķis pievieno griezumu, to var pārbīdīt un noformēt labajā joslā sadaļā „Griezumi”. Esc beidz." : spec.t === "cut" ? "Uzklikšķini iekšējās sienas posma sākumu, tad beigas. Divi klikšķi vienā vietā izgriež visu posmu." : spec.t === "dim" ? "Plānā: uzklikšķini mēra pirmo galu (pielīp sienām); otrais klikšķis ar Shift = slīps mērs jebkurā leņķī. Fasādē: uzklikšķini punktu un izvēlies augstuma atzīmi vai lineāru mēru." : spec.t === "erase" ? "Klikšķis uz elementa dzēš to visu (siena: visa līnija). Esc beidz." : spec.t === "guide" ? "Uzklikšķini lapā: palīglīnija pielīp sienām, logiem, durvīm, mēbelēm un stūriem. Esc beidz." : spec.t === "zone" ? (spec.poly ? "Uzklikšķini telpas stūrus plānā (taisnleņķa kontūrs). Klikšķis pirmajā punktā noslēdz." : "Divi klikšķi plānā pretējos stūros: jauna telpa tiek nogriezta no esošās.") : spec.t === "decor" ? (spec.rect ? "Divi klikšķi fasādē pretējos stūros." : "Uzklikšķini stūrus fasādē. Klikšķis pirmajā punktā noslēdz."): spec.t === "door" ? "Uzklikšķini uz sienas plānā." : spec.t === "gwin" ? "Uzklikšķini gala fasādē virs dzegas." : "Uzklikšķini uz ārsienas plānā vai fasādē.";
+      $("hint").textContent = spec.t === "bucket" ? "Krāsas spainis: klikšķis uz stabu, terasi vai fasādi uzliek materiālu. Alt+klikšķis paņem materiālu no elementa. Materiālu izvēlies labajā joslā, sadaļā „Rīka opcijas”." : spec.t === "post" ? "Uzklikšķini plānā, kur likt stabu. Pēc tam: Ctrl+vilkt kopē, ieraksti /5 un Enter, lai attālumu sadalītu ar 5 stabiem (vai *3, lai atkārtotu)." : spec.t === "terrace" && spec.rect ? "Uzklikšķini terases pirmo stūri, tad pretējo stūri. Shift: brīvi, Esc atceļ." : spec.t === "terrace" ? "Uzklikšķini terases stūrus (Shift: brīvs leņķis, Backspace: atpakaļ). Dubultklikšķis, Enter vai klikšķis uz pirmā punkta noslēdz." : spec.t === "furn" ? "Uzklikšķini plānā, kur likt." : spec.t === "hpoly" ? "Uzklikšķini mājas ārsienu stūrus plānā (taisnleņķi). Klikšķis pirmajā punktā noslēdz. Telpas tiek apgrieztas pa jauno kontūru, tukšo vietu aizpildi ar zonām. Backspace atpakaļ, Esc atceļ." : spec.t === "fwall" ? "Uzklikšķini sienas sākumu un beigas (pielīp sienu virsmām un stūriem). Telpas nemainās. Esc beidz." : spec.t === "wall" ? "Uzklikšķini starpsienas sākumu pie ārsienas vai citas sienas, tad beigas. Siena pielīp citu sienu virsmām." : spec.t === "section" ? "Plānā pārvieto peli: rādās griezuma līnija. Tab (vai V / H) maina horizontālu un vertikālu. Klikšķis pievieno griezumu, to var pārbīdīt un noformēt labajā joslā sadaļā „Griezumi”. Esc beidz." : spec.t === "cut" ? "Uzklikšķini iekšējās sienas posma sākumu, tad beigas. Divi klikšķi vienā vietā izgriež visu posmu." : spec.t === "dim" ? "Plānā: uzklikšķini mēra pirmo galu (pielīp sienām); otrais klikšķis ar Shift = slīps mērs jebkurā leņķī. Fasādē: uzklikšķini punktu un izvēlies augstuma atzīmi vai lineāru mēru." : spec.t === "erase" ? "Klikšķis uz elementa dzēš to visu (siena: visa līnija). Esc beidz." : spec.t === "guide" ? "Uzklikšķini lapā: palīglīnija pielīp sienām, logiem, durvīm, mēbelēm un stūriem. Esc beidz." : spec.t === "zone" ? (spec.fill === "all" ? "Klikšķis plānā: visas vietas starp sienām kļūst par zonām. Nosaukumi pēc mēbelēm (pods → WC, virtuve → Virtuve…), esošie nosaukumi saglabājas." : spec.fill ? "Klikšķis vietā starp sienām: zona aizpilda laukumu, nosaukums pēc mēbelēm. Kontūru pēc tam var pielabot." : spec.poly ? "Uzklikšķini telpas stūrus plānā (taisnleņķa kontūrs). Klikšķis pirmajā punktā noslēdz." : "Divi klikšķi plānā pretējos stūros: jauna telpa tiek nogriezta no esošās.") : spec.t === "decor" ? (spec.rect ? "Divi klikšķi fasādē pretējos stūros." : "Uzklikšķini stūrus fasādē. Klikšķis pirmajā punktā noslēdz."): spec.t === "door" ? "Uzklikšķini uz sienas plānā." : spec.t === "gwin" ? "Uzklikšķini gala fasādē virs dzegas." : "Uzklikšķini uz ārsienas plānā vai fasādē.";
       toFrame({ mmPlace: spec }); railSync(); gClrSync();
     };
     b.title = item.n + " · " + item.s;
@@ -2495,7 +2497,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     { id: "door", n: "Durvis", ic: "door", m: [2] },
     { id: "wall", n: "Siena", ic: "gWall", m: [3, 19, 20], ml: ["Starpsiena", "Ārsiena (brīva)", "Mājas kontūra (ārsienu ķēde)"], mi: ["wall", "fwall", "hpoly"] },
     { id: "cut", n: "Izgriezt sienu", ic: "cut", m: [4] },
-    { id: "zone", n: "Zona (telpa)", ic: "gZone", m: [16, 17], ml: ["Taisnstūris", "Polilīnija"], mi: ["apbR", "apbP"] },
+    { id: "zone", n: "Zona (telpa)", ic: "gZone", m: [16, 17, 29, 30], ml: ["Taisnstūris", "Polilīnija", "Aizpildīt ar klikšķi", "Aizpildīt visas"], mi: ["apbR", "apbP", "zFill", "zFillA"] },
     { id: "ter", n: "Terase", ic: "gSlab", m: [11, 12], ml: ["Taisnstūris", "Polilīnija"], mi: ["apbR", "apbP"] },
     { id: "dec", n: "Fasādes elements", ic: "dec", m: [13, 14], ml: ["Taisnstūris", "Polilīnija"], mi: ["apbR", "apbP"] },
     { id: "post", n: "Stabs", ic: "gCol", m: [15] },
@@ -2575,6 +2577,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   IC.axis = '<path d="M12 3v18" stroke-dasharray="4 1.5 1 1.5"/><circle cx="12" cy="21" r="0"/><circle cx="18" cy="6" r="3"/>';
   IC.apb = '<rect x="4" y="6" width="16" height="12"/><path d="M4 6l16 12" stroke-dasharray="2 2"/>';
   IC.apbR = '<rect x="4" y="6" width="16" height="12"/><circle cx="4" cy="6" r="1.3"/><circle cx="20" cy="18" r="1.3"/>';
+  IC.zFill = '<path d="M4 4h16v16H4z"/><path d="M4 12l8-8M4 20 20 4M12 20l8-8" stroke-width=".9"/>';
+  IC.zFillA = '<path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/><path d="M3 11l8-8M13 11l8-8M3 21l8-8M13 21l8-8" stroke-width=".9"/>';
   IC.apbP = '<path d="M4 18V8l6-3 7 4 3 9z"/><circle cx="4" cy="18" r="1.3"/><circle cx="4" cy="8" r="1.3"/><circle cx="10" cy="5" r="1.3"/><circle cx="17" cy="9" r="1.3"/><circle cx="20" cy="18" r="1.3"/>';
   IC.sel = '<path d="M5 3.5 18.5 10l-6 1.8-2.6 5.7z"/><path d="m12.6 11.9 5 5"/>';
   IC.v3d = '<path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10"/>';
@@ -3858,6 +3862,47 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   }
   // [TRE] atbrīvotie taisnstūri pievienojas blakus telpai (ar kopīgāko malu); ja starp tiem ir starpsiena (sprauga ≤ 320), siena tiek izņemta
   // sprauga (100–200 mm) starp dzēšamo telpu un citām telpām → brīvā siena [x, y, w, h, o, "i"] (tāda pati kā plānā sprauga)
+  // [MM] sienas v2: spraugas starp telpām (100–200 mm), kuras vēl nesedz brīvā siena, → brīvās starpsienas [x, y, w, h, o, "i"], pagarinātas caur mezgliem (kā plānā)
+  function gapStrips(m, near) {
+    const R = (m.rooms || []).flatMap(r => r.r || []), F = m.freeWalls || [], P = m.poly && m.poly.length > 2 ? m.poly : [[0, 0], [m.W, 0], [m.W, m.D], [0, m.D]];
+    const Tw = (() => { const t = Math.min(...R.map(q => Math.min(q[0], q[1]))); return isFinite(t) && t > 50 && t < 600 ? t : 283.5; })();
+    const inP = (x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+    const sd = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L)); return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy); };
+    const inside = (x, y) => inP(x, y) && P.every((a, i) => sd(x, y, a, P[(i + 1) % P.length]) > Tw - 1);
+    const inRoom = (x, y) => R.some(q => x > q[0] && x < q[0] + q[2] && y > q[1] && y < q[1] + q[3]);
+    const reach = (x, y, dx, dy) => { for (let e = 0; e <= 260; e += 5) { const qx = x + dx * (e + 2.5), qy = y + dy * (e + 2.5); if (inRoom(qx, qy) || !inside(qx, qy)) return e; } return 0; };
+    const out = [];
+    R.forEach(a => R.forEach(b => { if (a === b) return;
+      const gx = b[0] - (a[0] + a[2]), gy = b[1] - (a[1] + a[3]);
+      let w = null;
+      if (gx >= 100 && gx <= 200) { const y0 = Math.max(a[1], b[1]), y1 = Math.min(a[1] + a[3], b[1] + b[3]); if (y1 - y0 > 50) w = [a[0] + a[2], y0, gx, y1 - y0, "v"]; }
+      if (gy >= 100 && gy <= 200) { const x0 = Math.max(a[0], b[0]), x1 = Math.min(a[0] + a[2], b[0] + b[2]); if (x1 - x0 > 50) w = [x0, a[1] + a[3], x1 - x0, gy, "h"]; }
+      if (!w) return;
+      const v = w[4] === "v", p = v ? 1 : 0, q = v ? 3 : 2, l = v ? 0 : 1, n = v ? 2 : 3;
+      // posmi, ko sedz telpa (dzēsta siena), izgrieztie posmi (wallCuts) un jau esošās brīvās sienas — nav jauna siena
+      const cov = R.filter(r => r[l] <= w[l] + 1 && r[l] + r[n] >= w[l] + w[n] - 1).map(r => [r[p], r[p] + r[q]])
+        .concat((m.wallCuts || []).filter(c => c[0] === w[4] && Math.abs(c[1] - (w[l] + w[n] / 2)) <= 3).map(c => [c[2], c[3]]))
+        .concat(F.filter(f => f[4] === w[4] && Math.min(f[l] + f[n], w[l] + w[n]) - Math.max(f[l], w[l]) > w[n] / 2).map(f => [f[p], f[p] + f[q]]))
+        .sort((s, t) => s[0] - t[0]);
+      let cur = w[p]; const e = w[p] + w[q], parts = [];
+      cov.forEach(([s, t]) => { if (t <= cur) return; if (s > cur + 50) parts.push([cur, Math.min(s, e)]); cur = Math.max(cur, t); });
+      if (e > cur + 50) parts.push([cur, e]);
+      parts.forEach(([s, t]) => { if (t - s < 50) return; const r = w.slice(); r[p] = s; r[q] = t - s;
+        if (near && !near(r)) return;
+        const ex0 = (s - w[p] < 1) ? (v ? reach(r[0] + r[2] / 2, r[1], 0, -1) : reach(r[0], r[1] + r[3] / 2, -1, 0)) : 0, ex1 = (e - t < 1) ? (v ? reach(r[0] + r[2] / 2, r[1] + r[3], 0, 1) : reach(r[0] + r[2], r[1] + r[3] / 2, 1, 0)) : 0;
+        r[p] -= ex0; r[q] += ex0 + ex1;
+        const k = r.map(z => typeof z === "number" ? Math.round(z) : z).join(); if (out.some(o => o.k === k)) return;
+        out.push({ k, f: r.map(z => typeof z === "number" ? +z.toFixed(1) : z).concat(["i"]) }); });
+    }));
+    const L = out.map(o => o.f);   // kolineāri posmi, kas satiekas mezglā (≤ 260 mm), ir viena siena — kā plānā
+    for (let i = 0; i < L.length; i++) for (let j = L.length - 1; j > i; j--) { const A = L[i], B = L[j]; if (A[4] !== B[4]) continue;
+      const v = A[4] === "v", p = v ? 1 : 0, q = v ? 3 : 2, l = v ? 0 : 1, n = v ? 2 : 3;
+      if (Math.abs(A[l] - B[l]) > 0.5 || Math.abs(A[n] - B[n]) > 0.5 || B[p] > A[p] + A[q] + 260 || A[p] > B[p] + B[q] + 260) continue;
+      const s0 = Math.min(A[p], B[p]), s1 = Math.max(A[p] + A[q], B[p] + B[q]); A[p] = +s0.toFixed(1); A[q] = +(s1 - s0).toFixed(1); L.splice(j, 1); j = L.length; }
+    return L;
+  }
+  // [MM] vecā modeļa starpsienas (spraugas starp zonām, wallCuts) → starpsienu objekti; pēc tam sienas un zonas ir neatkarīgas
+  function wallsV2(m) { if (!m || m.sienas_v2 || !(m.rooms || []).length) return; const s = gapStrips(m); if (s.length) m.freeWalls = (m.freeWalls || []).concat(s); delete m.wallCuts; m.sienas_v2 = true; }
   // [MM] brīvās sienas vienā līnijā (tā pati ass, biezums, veids), kas saskaras vai pārklājas, ir viena siena (arī karkasā viens panelis)
   function mergeFree(m) {
     const F = m && m.freeWalls; if (!F || F.length < 2) return;
@@ -5985,14 +6030,24 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       if (!L.rooms || !L.rooms[i]) return;   // arī pēdējo zonu drīkst dzēst (sienas paliek)
       // starpsienas ir patstāvīgas: zonas dzēšana tās neaiztiek (sprauga starp telpām kļūst par brīvo sienu), m² pārrēķinās tikai telpām
       const main = L === n;   // mansarda telpām brīvās sienas netiek glabātas
-      if (main) keepGapWalls(L, i);
+      if (main && !n.sienas_v2) keepGapWalls(L, i);
       absorbRects(L, L.rooms[i].r, i, main);   // atbrīvotā vieta, kas tieši pieskaras blakus telpai, pievienojas tai; siena netiek aprīta
       L.rooms.splice(i, 1);
       ["stampAt", "stampScale"].forEach(k => { const o = L[k] || {}, r = {}; Object.keys(o).forEach(j => { j = +j; if (j < i) r[j] = o[j]; else if (j > i) r[j - 1] = o[j]; }); L[k] = r; });
       sel = null; commit(n); return;
     }
     const it = itemOf(model, sel); if (!it) return;
-    if (sel.k === "wall" && sel.w.free != null) { const n = clone(model); (n.freeWalls || []).splice(sel.w.free, 1); sel = null; commit(n); return; }
+    if (sel.k === "wall" && sel.w.free != null) { const n = clone(model), F = n.freeWalls || [], f = F[sel.w.free];
+      // [MM] krustojumā dzēš tikai klikšķināto posmu līdz šķērssienai (otrpus krustojuma siena paliek)
+      if (f && f[5] === "i" && sel.at) { const V = f[4] === "v", s0 = V ? f[1] : f[0], s1 = s0 + (V ? f[3] : f[2]), c0 = V ? f[0] : f[1], c1 = c0 + (V ? f[2] : f[3]), u = V ? sel.at[1] : sel.at[0];
+        const X = F.filter(w => w !== f && w[4] !== f[4]).map(w => V ? [w[0], w[0] + w[2], w[1], w[1] + w[3]] : [w[1], w[1] + w[3], w[0], w[0] + w[2]])   // [šķērssienas c0, c1 (pāri f), a0, a1 (pa f)]
+          .filter(([p0, p1, a0, a1]) => p0 < c0 - 1 && p1 > c1 + 1 && a0 > s0 + 1 && a1 < s1 - 1);
+        const lo = X.filter(x => x[3] <= u).reduce((m, x) => Math.max(m, x[3]), -Infinity), hi = X.filter(x => x[2] >= u).reduce((m, x) => Math.min(m, x[2]), Infinity);
+        if (isFinite(lo) || isFinite(hi)) { const k = V ? 1 : 0, L = V ? 3 : 2, out = [];
+          if (isFinite(lo)) { const a = f.slice(); a[k] = s0; a[L] = +(lo - s0).toFixed(1); out.push(a); }
+          if (isFinite(hi)) { const b = f.slice(); b[k] = +hi.toFixed(1); b[L] = +(s1 - hi).toFixed(1); out.push(b); }
+          F.splice(sel.w.free, 1, ...out); sel = null; commit(n); return; } }
+      F.splice(sel.w.free, 1); sel = null; commit(n); return; }
     if (sel.k === "wall" && sel.w.ext) {   // izbīdījuma posms zem klikšķa: dzēš to (ārsiena paliek)
       const w = sel.w, X = w.axis === "x", side = X ? (w.lo <= 0 ? "west" : "east") : (w.lo <= 0 ? "north" : "south"), al = X ? sel.at[1] : sel.at[0], pi = (model.wallPad || []).findIndex(q => q.side === side && al >= q.a && al <= q.b);
       if (pi >= 0) { const n = clone(model); n.wallPad.splice(pi, 1); if (!n.wallPad.length) delete n.wallPad; commit(n); status("Izbīdījuma posms dzēsts."); return; }
@@ -6785,8 +6840,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       if (geo) drs.forEach(({ h, d, i }) => geo.push({ k: "d", pts: h.map(([x, y, z]) => [x + e.n[0] * T / 2, y + e.n[1] * T / 2, z]), hinge: d.hinge, n: e.n, ref: { k: "door", i } }));
     });
     // starpsienas starp telpām (sprauga 100..200 mm), pagarinātas caur mezgliem; durvju ailas 2100
-    const R = (m.rooms || []).flatMap(r => r.r), walls = [];
-    R.forEach(a => R.forEach(b => {
+    const R = (m.rooms || []).flatMap(r => r.r), walls = m.sienas_v2 ? (m.freeWalls || []).filter(f => f[5] === "i").map(f => f.slice(0, 5)) : [];   // sienas v2: starpsienas ir objekti
+    if (!m.sienas_v2) R.forEach(a => R.forEach(b => {
       if (a === b) return; const gx = b[0] - (a[0] + a[2]), gy = b[1] - (a[1] + a[3]);
       if (gx >= 100 && gx <= 200) { const y0 = Math.max(a[1], b[1]), y1 = Math.min(a[1] + a[3], b[1] + b[3]); if (y1 - y0 > 50) walls.push([a[0] + a[2], y0, gx, y1 - y0, "v"]); }
       if (gy >= 100 && gy <= 200) { const x0 = Math.max(a[0], b[0]), x1 = Math.min(a[0] + a[2], b[0] + b[2]); if (x1 - x0 > 50) walls.push([x0, a[1] + a[3], x1 - x0, gy, "h"]); }

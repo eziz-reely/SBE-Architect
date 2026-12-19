@@ -394,6 +394,7 @@ def _mm_extra(cad):
          '  try { (window.__mmWalls = window.__mmWalls || {})[cid] = { walls: walls.map(w => w.slice(0, 5)), cuts: cutBoxes.map(c => c.slice(0, 4)), inner, R: R.map(r => r.slice()) }; } catch (e) {}\n  // ArchiCAD-style clean-up: cores merge at junctions'),
         # [MM] spraugu starp telpām, ko jau aizpilda telpas taisnstūris (izdzēsts starpsienas posms), par sienu nezīmē: citādi pie ārsienas paliek balts robs
         ('  (v.freeWalls || []).forEach(f => walls.push([f[0], f[1], f[2], f[3], f[4]]));',
+         '  if (v.sienas_v2) walls.length = 0;   // [MM] sienas v2: starpsienas ir tikai objekti (freeWalls), spraugas starp zonām nav sienas\n'
          '  for (let i = walls.length - 1; i >= 0; i--) {\n'
          '    const wl = walls[i], vv = wl[4] === "v", p = vv ? 1 : 0, q = vv ? 3 : 2, l = vv ? 0 : 1, m = vv ? 2 : 3;\n'
          '    const cov = R.filter(r => r[l] <= wl[l] + 1 && r[l] + r[m] >= wl[l] + wl[m] - 1).map(r => [Math.max(wl[p], r[p]), Math.min(wl[p] + wl[q], r[p] + r[q])]).filter(c => c[1] - c[0] > 1).sort((a, b) => a[0] - b[0]);\n'

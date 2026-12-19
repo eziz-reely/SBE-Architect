@@ -54,8 +54,8 @@ const R = (m, n) => m.rooms.find(r => r.n === n).r;
     const o = await openRooms([{ n: 'KA', r: [[272.5, 272.5, 4727.5, 2727.5]] }, { n: 'KL', r: [[272.5, 3128, 4727.5, 3635.5]] },
       { n: 'LA', r: [[5128, 272.5, 7672.5, 2727.5]] }, { n: 'LL', r: [[5128, 3128, 7672.5, 3635.5]] }]);
     await T.click(o.page, 'plan', 9000, 3064); await T.ready(o.page); await o.page.keyboard.press('Delete'); await T.ready(o.page);
-    const m = await T.model(o.page), c = m.wallCuts || [];
-    T.ok(c.length === 1 && c[0][0] === 'h' && c[0][2] >= 5127 && c[0][3] > 12000, 'dzēsta tikai labā puse', c);
+    const m = await T.model(o.page), h = (m.freeWalls || []).filter(f => f[4] === 'h');   // V2: starpsienas ir brīvās sienas
+    T.ok(h.length === 1 && h[0][0] < 300 && h[0][0] + h[0][2] >= 5127 && h[0][0] + h[0][2] <= 5130, 'dzēsta tikai labā puse', m.freeWalls);
     errs.push(...o.errs); await o.browser.close();
   }
   { // 5b) siena turpinās abpus T mezgla: klikšķis uz apakšējās daļas atlasa visu līniju, pārbīde pārbīda abas daļas (viena siena)

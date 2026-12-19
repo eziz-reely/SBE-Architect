@@ -160,7 +160,7 @@
       const vs = wallSegs(w); if (!vs.some(q => u > q[0] - 20 && u < q[1] + 20)) return null;   // dzēsts posms (spraugu aizpilda telpa): tur sienas nav
       const ch = wallChains(linePairs(w.axis, w.lo, w.hi), true).find(s => u >= s[0] - 20 && u <= s[1] + 20);   // atlase un pārbīde: visa līnija pāri T/X mezgliem (savienotas sienas = viena siena); dzēšana — tikai līdz mezglam
       return ch ? Object.assign({}, w, { v0: ch[0], v1: ch[1] }) : w; };
-    for (const a of R) for (const b of R) {
+    if (!M.sienas_v2) for (const a of R) for (const b of R) {
       if (b[0] - a[2] > 0 && b[0] - a[2] <= 300 && x >= a[2] - 20 && x <= b[0] + 20 && y >= Math.max(a[1], b[1]) && y <= Math.min(a[3], b[3])) { const r = cl({ axis: "x", lo: a[2], hi: b[0], v0: Math.max(a[1], b[1]), v1: Math.min(a[3], b[3]) }); if (r) return r; }
       if (b[1] - a[3] > 0 && b[1] - a[3] <= 300 && y >= a[3] - 20 && y <= b[1] + 20 && x >= Math.max(a[0], b[0]) && x <= Math.min(a[2], b[2])) { const r = cl({ axis: "y", lo: a[3], hi: b[1], v0: Math.max(a[0], b[0]), v1: Math.min(a[2], b[2]) }); if (r) return r; }
     }
@@ -778,7 +778,7 @@
       if (seen.has(k)) return; seen.add(k);
       out.push({ axis, lo: +lo.toFixed(1), hi: +hi.toFixed(1), mid: +((lo + hi) / 2).toFixed(1), a: +a.toFixed(1), b: +b.toFixed(1) });
     };
-    R.forEach(p => R.forEach(q => {
+    if (!X.sienas_v2) R.forEach(p => R.forEach(q => {
       if (p === q) return;
       const gx = q[0] - (p[0] + p[2]), gy = q[1] - (p[1] + p[3]);
       if (gx >= 80 && gx <= 260) { const y0 = Math.max(p[1], q[1]), y1 = Math.min(p[1] + p[3], q[1] + q[3]); if (y1 - y0 > 50) add("x", p[0] + p[2], q[0], y0, y1); }
@@ -3217,10 +3217,36 @@
       const k = g.v ? 1 : 0, L = g.v ? 3 : 2; if (near0) { const e1 = f[k] + f[L]; f[k] = +t.toFixed(1); f[L] = +(e1 - t).toFixed(1); } else f[L] = +(t - f[k]).toFixed(1);
       return f[L] > 50; };
     const ok1 = fit(A, ga, gb), ok2 = fit(B, gb, ga); if (!ok1 && !ok2) return false;
-    post({ t: "edit", model: N, sel: null, resized: 1 }); post({ t: "hint", text: "Sienas savienotas." }); sel = null; return true;
+    let msg = "Sienas savienotas.";
+    { // X mezgls: ja otrpus šķērssienas ir paralēla siena ar nelielu nobīdi (≤ 150 mm), pagarināto izlīdzina ar to
+      for (const [f, q] of [ok1 ? [A, gb] : null, ok2 ? [B, ga] : null].filter(Boolean)) { const g = geo(f), k = g.v ? 0 : 1, th = g.v ? f[2] : f[3];
+        const o = F.find(w => w !== f && w[4] === f[4] && Math.abs((g.v ? w[2] : w[3]) - th) < 2 && (() => { const h = geo(w), d = Math.abs(h.c - g.c); const band = v => v >= q.c - q.h - 3 && v <= q.c + q.h + 3, hl = (h.s0 + h.s1) / 2 < q.c, gl = (g.s0 + g.s1) / 2 < q.c;
+          return d >= .5 && d <= 150 && hl !== gl && (hl ? band(h.s1) : band(h.s0)); })());
+        if (o) { const d = +(geo(o).c - g.c).toFixed(1); f[k] = +(f[k] + d).toFixed(1); msg = "Sienas savienotas krustā (siena izlīdzināta par " + Math.abs(Math.round(d)) + " mm)."; break; } }
+    }
+    refitZones(N, M);
+    post({ t: "edit", model: N, sel: null, resized: 1 }); post({ t: "hint", text: msg }); sel = null; return true;
+  }
+  // [MM] V2: pēc sienu savienošanas zona, kuras laukums mainījies, pielāgojas jaunajai kontūrai (ja laukumā ir tikai viena zona)
+  function refitZones(N, B) {
+    if (!N.sienas_v2 || !(N.rooms || []).length) return;
+    let ca, cb; try { ca = fillComps(N); cb = fillComps(B); } catch (_) { return; }
+    const key = R => R.map(q => q.map(v => Math.round(v)).join(",")).sort().join(";"), old = new Set(cb.map(key));
+    const inR = (R, x, y) => R.some(q => x >= q[0] - 1 && x <= q[0] + q[2] + 1 && y >= q[1] - 1 && y <= q[1] + q[3] + 1);
+    const ctr = rm => { const q = (rm.r || []).slice().sort((a, b) => b[2] * b[3] - a[2] * a[3])[0]; return q ? [q[0] + q[2] / 2, q[1] + q[3] / 2] : null; };
+    ca.filter(R => !old.has(key(R))).forEach(R => {
+      const hit = N.rooms.map((rm, i) => i).filter(i => { const c = ctr(N.rooms[i]); return c && inR(R, c[0], c[1]); });
+      if (hit.length !== 1) return; const i = hit[0]; N.rooms[i].r = R.map(q => q.slice());
+      const sa = (N.stampAt || {})[i]; if (sa && !inR(R, sa[0], sa[1])) delete N.stampAt[i];
+    });
   }
   function wallJoin() {   // [MM] Savienot sienas: siena + Shift+klikšķis uz otras, labais klikšķis
     if (sel && sel.k === "wall" && sel.w2 && sel.w.free != null && sel.w2.w.free != null && sel.w.axis !== sel.w2.w.axis && freeJoin(sel.w.free, sel.w2.w.free)) return;
+    if (sel && sel.k === "wall" && sel.w2 && sel.w.free != null && sel.w2.w.free != null && sel.w.axis === sel.w2.w.axis) {   // [MM] V2: paralēlas brīvās sienas ar nobīdi → otrā izlīdzinās pret pirmo (zonas seko)
+      const F = M.freeWalls || [], fa = F[sel.w.free], fb = F[sel.w2.w.free], X = sel.w.axis === "x", c = f => X ? f[0] + f[2] / 2 : f[1] + f[3] / 2;
+      if (fa && fb) { const d = +(c(fa) - c(fb)).toFixed(1); if (Math.abs(d) < 0.5) { post({ t: "hint", text: "Sienas jau vienā līnijā." }); return; }
+        const N = moveWall(sel.w2.w, d); if (N) { refitZones(N, M); sel = null; post({ t: "edit", model: N, sel: null, resized: 1 }); post({ t: "hint", text: "Sienas izlīdzinātas vienā līnijā (" + Math.abs(Math.round(d)) + " mm)." }); return; } }
+    }
     const A = lineSpan(sel && sel.k === "wall" && sel.w), B = lineSpan(sel && sel.w2 && sel.w2.w); if (!A || !B) return;
     if (A.axis === B.axis) { wallAlign(A, B); return; }
     const ja = joinExt(A, B), jb = joinExt(B, A); if (!ja && !jb) { post({ t: "hint", text: "Sienas jau savienotas." }); return; }
@@ -4305,6 +4331,45 @@
     return { N };
   }
   // [MM] starpsiena vietā, kur nav nevienas zonas (piem. visas zonas dzēstas): brīvā siena [x, y, w, h, o, "i"], zonas nemainās
+  // [MM] sienas v2: spraugas starp telpām (100–200 mm), kuras vēl nesedz brīvā siena, → brīvās starpsienas [x, y, w, h, o, "i"], pagarinātas caur mezgliem (kā plānā)
+  function gapStrips(m, near) {
+    const R = (m.rooms || []).flatMap(r => r.r || []), F = m.freeWalls || [], P = m.poly && m.poly.length > 2 ? m.poly : [[0, 0], [m.W, 0], [m.W, m.D], [0, m.D]];
+    const Tw = (() => { const t = Math.min(...R.map(q => Math.min(q[0], q[1]))); return isFinite(t) && t > 50 && t < 600 ? t : 283.5; })();
+    const inP = (x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+    const sd = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L)); return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy); };
+    const inside = (x, y) => inP(x, y) && P.every((a, i) => sd(x, y, a, P[(i + 1) % P.length]) > Tw - 1);
+    const inRoom = (x, y) => R.some(q => x > q[0] && x < q[0] + q[2] && y > q[1] && y < q[1] + q[3]);
+    const reach = (x, y, dx, dy) => { for (let e = 0; e <= 260; e += 5) { const qx = x + dx * (e + 2.5), qy = y + dy * (e + 2.5); if (inRoom(qx, qy) || !inside(qx, qy)) return e; } return 0; };
+    const out = [];
+    R.forEach(a => R.forEach(b => { if (a === b) return;
+      const gx = b[0] - (a[0] + a[2]), gy = b[1] - (a[1] + a[3]);
+      let w = null;
+      if (gx >= 100 && gx <= 200) { const y0 = Math.max(a[1], b[1]), y1 = Math.min(a[1] + a[3], b[1] + b[3]); if (y1 - y0 > 50) w = [a[0] + a[2], y0, gx, y1 - y0, "v"]; }
+      if (gy >= 100 && gy <= 200) { const x0 = Math.max(a[0], b[0]), x1 = Math.min(a[0] + a[2], b[0] + b[2]); if (x1 - x0 > 50) w = [x0, a[1] + a[3], x1 - x0, gy, "h"]; }
+      if (!w) return;
+      const v = w[4] === "v", p = v ? 1 : 0, q = v ? 3 : 2, l = v ? 0 : 1, n = v ? 2 : 3;
+      // posmi, ko sedz telpa (dzēsta siena), izgrieztie posmi (wallCuts) un jau esošās brīvās sienas — nav jauna siena
+      const cov = R.filter(r => r[l] <= w[l] + 1 && r[l] + r[n] >= w[l] + w[n] - 1).map(r => [r[p], r[p] + r[q]])
+        .concat((m.wallCuts || []).filter(c => c[0] === w[4] && Math.abs(c[1] - (w[l] + w[n] / 2)) <= 3).map(c => [c[2], c[3]]))
+        .concat(F.filter(f => f[4] === w[4] && Math.min(f[l] + f[n], w[l] + w[n]) - Math.max(f[l], w[l]) > w[n] / 2).map(f => [f[p], f[p] + f[q]]))
+        .sort((s, t) => s[0] - t[0]);
+      let cur = w[p]; const e = w[p] + w[q], parts = [];
+      cov.forEach(([s, t]) => { if (t <= cur) return; if (s > cur + 50) parts.push([cur, Math.min(s, e)]); cur = Math.max(cur, t); });
+      if (e > cur + 50) parts.push([cur, e]);
+      parts.forEach(([s, t]) => { if (t - s < 50) return; const r = w.slice(); r[p] = s; r[q] = t - s;
+        if (near && !near(r)) return;
+        const ex0 = (s - w[p] < 1) ? (v ? reach(r[0] + r[2] / 2, r[1], 0, -1) : reach(r[0], r[1] + r[3] / 2, -1, 0)) : 0, ex1 = (e - t < 1) ? (v ? reach(r[0] + r[2] / 2, r[1] + r[3], 0, 1) : reach(r[0] + r[2], r[1] + r[3] / 2, 1, 0)) : 0;
+        r[p] -= ex0; r[q] += ex0 + ex1;
+        const k = r.map(z => typeof z === "number" ? Math.round(z) : z).join(); if (out.some(o => o.k === k)) return;
+        out.push({ k, f: r.map(z => typeof z === "number" ? +z.toFixed(1) : z).concat(["i"]) }); });
+    }));
+    const L = out.map(o => o.f);   // kolineāri posmi, kas satiekas mezglā (≤ 260 mm), ir viena siena — kā plānā
+    for (let i = 0; i < L.length; i++) for (let j = L.length - 1; j > i; j--) { const A = L[i], B = L[j]; if (A[4] !== B[4]) continue;
+      const v = A[4] === "v", p = v ? 1 : 0, q = v ? 3 : 2, l = v ? 0 : 1, n = v ? 2 : 3;
+      if (Math.abs(A[l] - B[l]) > 0.5 || Math.abs(A[n] - B[n]) > 0.5 || B[p] > A[p] + A[q] + 260 || A[p] > B[p] + B[q] + 260) continue;
+      const s0 = Math.min(A[p], B[p]), s1 = Math.max(A[p] + A[q], B[p] + B[q]); A[p] = +s0.toFixed(1); A[q] = +(s1 - s0).toFixed(1); L.splice(j, 1); j = L.length; }
+    return L;
+  }
   // [MM] kā ArchiCAD: starpsienas gals pielīp pie citas brīvās sienas gala (ass punkts); perpendikulāri: jaunās sienas ass iet caur galu un tā pārklāj stūri (L noslēdzas), paralēli: turpinājums
   function jSnap(X, vertical, c, v0, v1, pa, pb, er) {
     const ends = [];
@@ -4331,7 +4396,13 @@
     const f = vertical ? [c - sp.h, sp.a, 2 * sp.h, sp.b - sp.a, "v", "i"] : [sp.a, c - sp.h, sp.b - sp.a, 2 * sp.h, "h", "i"];
     (N.freeWalls = N.freeWalls || []).push(f.map(v => typeof v === "number" ? +v.toFixed(1) : v)); return { N };
   }
-  function addPartitionAcross(N, vertical, c, a, b, th) {
+  function addPartitionAcross(N, vertical, c, a, b, th) {   // sienas v2: jaunā sprauga starp zonām uzreiz kļūst par starpsienas objektu
+    const r = addPartitionAcross0(N, vertical, c, a, b, th); if (r && r.N && r.N.sienas_v2) { const lo = Math.min(a, b) - 300, hi = Math.max(a, b) + 300;
+      const s = gapStrips(r.N, f => (f[4] === "v") === !!vertical && Math.abs((vertical ? f[0] + f[2] / 2 : f[1] + f[3] / 2) - c) < 5 && (vertical ? f[1] : f[0]) < hi && (vertical ? f[1] + f[3] : f[0] + f[2]) > lo);
+      if (s.length) r.N.freeWalls = (r.N.freeWalls || []).concat(s); }
+    return r;
+  }
+  function addPartitionAcross0(N, vertical, c, a, b, th) {
     { const u = uncutWall(N, vertical, c, a, b); if (u) return u; }
     { const t = trimAcross(N, vertical, c, a, b, th); if (t) return t; }
     const pl = acrossPlan(N, vertical, c, a, b, th); if (pl.err) { const f = addFree(N, vertical, c, a, b, th); return f || pl; }
@@ -4339,6 +4410,12 @@
     return { N };
   }
   // sienas posms starp divām telpām: [ass, lo, hi, v0, v1, istaba]
+  function cutFree(N, w, a, b) {   // sienas v2: starpsienas objekta posma izgriešana (atvere bez durvīm)
+    const f = (N.freeWalls || [])[w.free]; if (!f) return { err: "Siena nav atrasta." }; if (b < a) [a, b] = [b, a];
+    const v = f[4] === "v", p = v ? 1 : 0, q = v ? 3 : 2, s0 = f[p], s1 = f[p] + f[q]; a = Math.max(a, s0); b = Math.min(b, s1); if (b - a < 20) return { err: "Posms par īsu." };
+    const parts = [[s0, a], [b, s1]].filter(([u, t]) => t - u >= 50).map(([u, t]) => { const g = f.slice(); g[p] = +u.toFixed(1); g[q] = +(t - u).toFixed(1); return g; });
+    N.freeWalls.splice(w.free, 1, ...parts); if (!N.freeWalls.length) delete N.freeWalls; return { N };
+  }
   function wallPair(p) {
     const R = roomRects(M), [x, y] = p;
     for (const a of R) for (const b of R) {
@@ -4817,6 +4894,74 @@
     if (all.length > 2) { const ar = Math.abs(all.reduce((a_, c, i) => a_ + c[0] * all[(i + 1) % all.length][1] - all[(i + 1) % all.length][0] * c[1], 0)) / 2e6; t = ar.toFixed(2).replace(".", ",") + " m²" + (place.mode === "rect" ? "" : "  · klikšķis pirmajā punktā noslēdz"); }
     label(g, q[0] + 3 / k, q[1] - 3 / k, t);
   }
+  const T0 = T;
+  // [MM] zonas aizpildīšana kā ArchiCAD: klikšķis vietā starp sienām → zona aizpilda visu norobežoto laukumu; nosaukums pēc mēbelēm
+  function fillComps(N) {
+    const T = window.__TGEO || T0;   // ārsienas biezums no pīrāga (T no zonām pēc dzēšanas var būt nepareizs)
+    const W = N.W, D = N.D, P = N.poly && N.poly.length > 2 ? N.poly : [[0, 0], [W, 0], [W, D], [0, D]];
+    const B = (N.freeWalls || []).map(f => [f[0], f[1], f[0] + f[2], f[1] + f[3]]);
+    const inP = (x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+    const sd = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L)); return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy); };
+    const free = (x, y) => inP(x, y) && P.every((a, i) => sd(x, y, a, P[(i + 1) % P.length]) > T - 0.5) && !B.some(b => x > b[0] && x < b[2] && y > b[1] && y < b[3]);
+    const us = v => [...new Set(v.map(z => +(+z).toFixed(1)))].sort((a, b) => a - b);
+    const xs = us([...P.flatMap(q => [q[0] - T, q[0] + T]), ...B.flatMap(b => [b[0], b[2]])].filter(x => x >= T - 0.5 && x <= W - T + 0.5));
+    const ys = us([...P.flatMap(q => [q[1] - T, q[1] + T]), ...B.flatMap(b => [b[1], b[3]])].filter(y => y >= T - 0.5 && y <= D - T + 0.5));
+    const nx = xs.length - 1, ny = ys.length - 1, ok = [], lab = new Int32Array(Math.max(0, nx * ny)).fill(-1);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) ok[j * nx + i] = xs[i + 1] - xs[i] > 0.05 && ys[j + 1] - ys[j] > 0.05 && free((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2);
+    const comps = [];
+    for (let s = 0; s < nx * ny; s++) { if (!ok[s] || lab[s] >= 0) continue;
+      const id = comps.length, st = [s], cells = []; lab[s] = id;
+      while (st.length) { const c = st.pop(), i = c % nx, j = (c - i) / nx; cells.push(c);
+        [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]].forEach(([a, b]) => { if (a < 0 || b < 0 || a >= nx || b >= ny) return; const q = b * nx + a; if (ok[q] && lab[q] < 0) { lab[q] = id; st.push(q); } }); }
+      // šūnas → taisnstūri: rindās nepārtraukti posmi, tad vienādi posmi blakus rindās apvienojas
+      const rows = {}; cells.forEach(c => { const i = c % nx, j = (c - i) / nx; (rows[j] = rows[j] || []).push(i); });
+      let open = [], R = [];
+      Object.keys(rows).map(Number).sort((a, b) => a - b).forEach(j => { const I = rows[j].sort((a, b) => a - b), segs = [];
+        I.forEach(i => { const l = segs[segs.length - 1]; if (l && l[1] === i) l[1] = i + 1; else segs.push([i, i + 1]); });
+        const nxt = []; segs.forEach(sg => { const o = open.find(q => q.a === sg[0] && q.b === sg[1] && q.j1 === j); if (o) { o.j1 = j + 1; nxt.push(o); } else nxt.push({ a: sg[0], b: sg[1], j0: j, j1: j + 1 }); });
+        open.filter(o => !nxt.includes(o)).forEach(o => R.push(o)); open = nxt; });
+      R = R.concat(open).map(o => [xs[o.a], ys[o.j0], +(xs[o.b] - xs[o.a]).toFixed(1), +(ys[o.j1] - ys[o.j0]).toFixed(1)]);
+      comps.push(R); }
+    return comps;
+  }
+  const ZNAMES = { wc: ["WC", "WC"], bath: ["Vannas istaba", "Bathroom"], kitliv: ["Virtuve + dzīvojamā", "Kitchen + living"], kit: ["Virtuve", "Kitchen"], liv: ["Dzīvojamā istaba", "Living room"], bed: ["Guļamistaba", "Bedroom"], wr: ["Garderobe", "Wardrobe"], hall: ["Gaitenis", "Hall"], room: ["Telpa", "Room"] };
+  function zoneName(R, kinds) {
+    const has = re => kinds.some(k => re.test(k)), A = R.reduce((s, q) => s + q[2] * q[3], 0) / 1e6;
+    if (has(/shower|bath|tub/)) return ZNAMES.bath;
+    if (has(/toilet|basin/)) return ZNAMES.wc;
+    if (has(/kitchen|hob|fridge|sink/)) return ZNAMES[has(/sofa|galds|arm|tv/) || A > 12 ? "kitliv" : "kit"];
+    if (has(/sofa|galds|arm|tv/)) return ZNAMES.liv;
+    if (has(/bed/)) return ZNAMES.bed;
+    if (has(/wardrobe/)) return ZNAMES[A < 4 ? "wr" : "room"];
+    if (has(/trepes|kapnes/)) return ZNAMES.hall;
+    return ZNAMES.room;
+  }
+  function zoneFill(N, p, all, bl) {
+    const comps = fillComps(N).filter(R => R.reduce((s, q) => s + q[2] * q[3], 0) > 0.3e6);
+    const inR = (R, x, y) => R.some(q => x >= q[0] - 1 && x <= q[0] + q[2] + 1 && y >= q[1] - 1 && y <= q[1] + q[3] + 1);
+    const nNamed = R => (N.rooms || []).filter(rm => rm.n && rm.n !== "Telpa" && (rm.r || []).some(q => inR(R, q[0] + q[2] / 2, q[1] + q[3] / 2))).length;
+    let pick = all ? comps : comps.filter(R => inR(R, p[0], p[1]));
+    if (!pick.length) return { miss: "Šeit nav brīvas vietas starp sienām." };
+    pick = pick.filter(R => nNamed(R) <= 1);   // laukumā vairākas nosauktas zonas (sienās atveres): neaiztiek
+    if (!pick.length) return { miss: "Šajā laukumā jau ir vairākas zonas (starp tām sienās ir atveres). Aizver kontūru ar sienu vai zīmē zonu ar rokām." };
+    const fb = (() => { try { return furnBoxes(bl); } catch (_) { return {}; } })(), kindsIn = R => Object.keys(fb).filter(i => { const b = fb[i]; return inR(R, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2); }).map(i => { let f = (N.furniture || [])[+i]; while (f && f[0] === "_rot") f = f[4]; return f ? String(f[0]) : ""; });
+    const cen = r => [r[0] + r[2] / 2, r[1] + r[3] / 2];
+    N.rooms = N.rooms || []; N.stampAt = N.stampAt || {}; N.stampScale = N.stampScale || {};
+    const old = N.rooms.map((rm, i) => ({ rm, i, sa: N.stampAt[i], ss: N.stampScale[i] }));
+    let keep = old, sel1 = null;
+    const made = pick.map(R => {   // esošās zonas, kuru centrs ir šajā laukumā, aizstāj; nosaukumu paņem no tām (ja nav "Telpa"), citādi pēc mēbelēm
+      const ov = old.filter(o => (o.rm.r || []).some(q => inR(R, ...cen(q))));
+      keep = keep.filter(o => !ov.includes(o));
+      const named = ov.filter(o => o.rm.n && o.rm.n !== "Telpa").sort((a, b) => b.rm.r.reduce((s, q) => s + q[2] * q[3], 0) - a.rm.r.reduce((s, q) => s + q[2] * q[3], 0))[0];
+      const nm = named ? [named.rm.n, named.rm.en || named.rm.n] : zoneName(R, kindsIn(R)), big = R.slice().sort((a, b) => b[2] * b[3] - a[2] * a[3])[0];
+      return { rm: { n: nm[0], en: nm[1], r: R }, sa: named && named.sa && inR(R, named.sa[0], named.sa[1]) ? named.sa : cen(big).map(v => +v.toFixed(1)), ss: named ? named.ss : 0.7 };
+    });
+    const list = keep.map(o => ({ rm: o.rm, sa: o.sa, ss: o.ss })).concat(made);
+    N.rooms = list.map(o => o.rm); N.stampAt = {}; N.stampScale = {};
+    list.forEach((o, i) => { if (o.sa) N.stampAt[i] = o.sa; if (o.ss != null) N.stampScale[i] = o.ss; });
+    if (!all) sel1 = { k: "stamp", i: N.rooms.length - 1, lv: "main" };
+    return { N, sel: sel1 };
+  }
   function zonePreview(cx, cy) {
     const bl = place.lv ? blocks().find(b => b.type === "plan" && b.lv === place.lv)
       : blocks().find(b => { if (b.type !== "plan") return false; const r = b.g.getBoundingClientRect(); return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom; }) || terBlock();
@@ -4824,6 +4969,16 @@
     const zlv = bl.lv === "loft" ? "loft" : "main", p = toLocal(bl.g, cx, cy);
     document.querySelectorAll("g.mm-ov .gh").forEach(e => e.remove());
     const o = overlay(bl.g), k = ek(bl), g = mk(o, "g", { class: "gh" });
+    if (place.t === "zone" && place.fill) {   // aizpildīšana: iekrāso laukumu zem kursora (vai visus)
+      if (zlv === "loft") { label(g, p[0] + 3 / k, p[1] - 3 / k, "Aizpildīšana tikai 1. stāvā", k); return; }
+      const inR = (R, x, y) => R.some(q => x >= q[0] && x <= q[0] + q[2] && y >= q[1] && y <= q[1] + q[3]);
+      let cs = []; try { cs = fillComps(M).filter(R => R.reduce((s, q) => s + q[2] * q[3], 0) > 0.3e6); } catch (_) {}
+      const sh = place.fill === "all" ? cs : cs.filter(R => inR(R, p[0], p[1]));
+      sh.forEach(R => R.forEach(q => mk(g, "rect", { x: q[0], y: q[1], width: q[2], height: q[3], fill: "rgba(34,102,216,.16)", stroke: "none" })));
+      const A = sh.reduce((s, R) => s + R.reduce((t, q) => t + q[2] * q[3], 0), 0) / 1e6;
+      label(g, p[0] + 3 / k, p[1] - 3 / k, sh.length ? (place.fill === "all" ? `${sh.length} zonas · ` : "") + A.toFixed(2).replace(".", ",") + " m²" : "Klikšķini vietā starp sienām", k);
+      return;
+    }
     if (place.t === "zone" && !place.poly) {
       const q = [snapWallPt(zlv, "x", p[0], 200), snapWallPt(zlv, "y", p[1], 200)], a = place.p0;
       if (a) {
@@ -5645,9 +5800,9 @@
         if (P.t === "wall" || P.t === "cut") {
           if (bl.lv !== "main") return { miss: "Sienas var likt 1. stāva plānā." };
           if (P.t === "cut") {
-            if (!P.w) { const w = wallPair(p); if (!w) return { miss: "Uzklikšķini uz iekšējās sienas (starp divām telpām)." }; P.w = w; P.u0 = snapAx("main", w.axis === "x" ? "y" : "x", w.axis === "x" ? p[1] : p[0], 150); return { pending: "Tagad uzklikšķini posma otru galu. Klikšķis tajā pašā vietā izgriež visu sienas posmu." }; }
+            if (!P.w) { const w = M.sienas_v2 ? (q => q && q.free != null ? q : null)(wallAt("main", p)) : wallPair(p); if (!w) return { miss: "Uzklikšķini uz iekšējās sienas (starp divām telpām)." }; P.w = w; P.u0 = snapAx("main", w.axis === "x" ? "y" : "x", w.axis === "x" ? p[1] : p[0], 150); return { pending: "Tagad uzklikšķini posma otru galu. Klikšķis tajā pašā vietā izgriež visu sienas posmu." }; }
             const X = P.w.axis === "x", u1 = snapAx("main", X ? "y" : "x", X ? p[1] : p[0], 150);
-            const r = Math.abs(u1 - P.u0) < 150 ? cutWall(N, P.w, P.w.v0, P.w.v1) : cutWall(N, P.w, P.u0, u1);
+            const r = P.w.free != null ? cutFree(N, P.w, Math.abs(u1 - P.u0) < 150 ? P.w.v0 : P.u0, Math.abs(u1 - P.u0) < 150 ? P.w.v1 : u1) : Math.abs(u1 - P.u0) < 150 ? cutWall(N, P.w, P.w.v0, P.w.v1) : cutWall(N, P.w, P.u0, u1);
             if (r.err) { P.w = null; return { miss: r.err }; }
             return { N, sel: null };
           }
@@ -5688,6 +5843,7 @@
           if (pts.length && Math.hypot(q[0] - pts[pts.length - 1][0], q[1] - pts[pts.length - 1][1]) < 50) return { pending: "Uzklikšķini nākamo stūri." };
           pts.push(q); return { pending: pts.length < 3 ? "Turpini likt ārsienu stūrus." : "Turpini vai uzklikšķini pirmajā punktā, lai noslēgtu māju." };
         }
+        if (P.t === "zone" && P.fill && bl.lv !== "loft") return zoneFill(N, p, P.fill === "all", bl);
         if (P.t === "zone") {   // [TRE] jauna zona (1. stāvā vai mansarda panelis): divi klikšķi vai polilīnija; vieta tiek nogriezta no esošajām telpām
           if (P.lv && bl.lv !== P.lv) return { miss: P.lv === "loft" ? "Mansarda paneli zīmē mansarda plānā." : "Zonas var likt 1. stāva plānā." };
           const zl = bl.lv === "loft" ? "loft" : "main";

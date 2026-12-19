@@ -27,7 +27,7 @@ const T = require('./lib'); const path = require('path');
   await T.click(page, 'plan', 600, 120); await T.ready(page);
   let s0 = await T.sel(page); T.ok(s0 && s0.k === 'wall' && s0.w.ext, 'ziemeļu ārsiena atlasīta pie rietumu gala', s0 && s0.k);
   await T.drag(page, 'plan', 0, 120 + 0, -800, 120); await T.ready(page);
-  let m3 = await T.model(page), fw = (m3.freeWalls || []).find(q => q[4] === 'h');
+  let m3 = await T.model(page), fw = (m3.freeWalls || []).find(q => q[4] === 'h' && q[5] !== 'i');
   T.ok(fw && fw[0] <= -700 && m3.W === W0 && m3.D === D0, 'gala vilkšana uz rietumiem pievieno gabalu, māja nemainās', { fw, W: m3.W });
   await T.click(page, 'plan', 3000, 120); await T.ready(page);
   const [ex, ey] = await T.pt(page, 'plan', 0, 120); await page.mouse.click(ex, ey); await page.waitForTimeout(150);
