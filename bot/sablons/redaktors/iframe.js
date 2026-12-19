@@ -245,7 +245,7 @@
       const fb = X === M ? furnBoxes(bl) : {};
       Object.entries(fb).forEach(([i, b]) => out.push({ k: "furn", i: +i, lv: bl.lv, b, pad: 40 }));
       (idims(bl.lv, X) || []).forEach((d, i) => out.push({ k: "idim", i, lv: bl.lv, b: d[0] === "x" ? [0, d[1] - 160, M.W, d[1] + 160] : [d[1] - 160, 0, d[1] + 160, M.D], pad: 60 }));
-      (X.railings || []).forEach((r, i) => { if ((r.lv || "main") !== bl.lv) return; r.pts.forEach((a, j) => { const c = r.pts[j + 1]; if (!c) return; out.push({ k: "rail", i, j, lv: bl.lv, b: [Math.min(a[0], c[0]) - 25, Math.min(a[1], c[1]) - 25, Math.max(a[0], c[0]) + 25, Math.max(a[1], c[1]) + 25], pad: 50 }); }); });   // margas: katrs posms atlasāms, atlasa visu margu
+      (X.railings || []).forEach((r, i) => { if ((r.lv || "main") !== bl.lv) return; r.pts.forEach((a, j) => { const c = r.pts[j + 1]; if (!c) return; out.push({ k: "rail", i, j, lv: bl.lv, b: [Math.min(a[0], c[0]) - 25, Math.min(a[1], c[1]) - 25, Math.max(a[0], c[0]) + 25, Math.max(a[1], c[1]) + 25], pad: 50 }); }); if (sel && sel.k === "rail" && sel.i === i) { const m0 = bl.g.getScreenCTM(), ep = m0 && m0.a ? Math.max(40, 8 / Math.abs(m0.a)) : 90; r.pts.forEach((q, j) => out.push({ k: "rvert", i: i * 100 + j, lv: bl.lv, b: [q[0] - ep, q[1] - ep, q[0] + ep, q[1] + ep], pad: 0 })); } });   // [MM] atlasītajai margai galu/stūru rokturi: velkot maina garumu   // margas: katrs posms atlasāms, atlasa visu margu
       (X.draw2d || []).forEach((d, i) => { if ((d.lv || "main") !== bl.lv) return;   // 2D zīmējumi: līnijas posmi (tuvu līnijai) un laukums (iekšpusē, zemākā prioritāte)
         const P = d2Pts(d);
         if (d.t === "circle") { const r = +d.r || 0; out.push({ k: "d2", i, lv: bl.lv, b: [d.c[0] - r, d.c[1] - r, d.c[0] + r, d.c[1] + r], pad: 60, circ: true, fill: !!d.hp }); return; }
@@ -456,7 +456,7 @@
         }
         if (it.k === "porch" && !inPoly(p, X0.porch.poly)) return;
         if (it.k === "ter" && X0.terraces && X0.terraces[it.i] && !inPoly(p, X0.terraces[it.i].poly)) return;   // terase atlasāma tikai savā kontūrā (L formas terase neaizsedz sienu, kas ir tās ierobežojošā taisnstūrī)
-        const a = (it.bubs && it.bubs.length ? -2e7 : area(it.b)) + (it.k === "ter" || it.k === "porch" ? 2e9 : 0) - (it.k === "tvert" ? 1e10 : 0) - (it.k === "alvl" ? 1e7 : 0) - (it.k === "decor" && sel && sel.k === "decor" && sel.i === it.i ? 1e10 : 0) + (it.k === "furn" ? 1e8 : it.k === "stamp" ? 5e7 : it.k === "gut" ? 1e9 : it.k === "idim" ? 2e8 : it.k === "fblk" ? 4e8 : 0);   // logi, durvis un augstuma atzīmes pirms mēbelēm un fasādes bloka
+        const a = (it.bubs && it.bubs.length ? -2e7 : area(it.b)) + (it.k === "ter" || it.k === "porch" ? 2e9 : 0) - (it.k === "tvert" || it.k === "rvert" ? 1e10 : 0) - (it.k === "alvl" ? 1e7 : 0) - (it.k === "decor" && sel && sel.k === "decor" && sel.i === it.i ? 1e10 : 0) + (it.k === "furn" ? 1e8 : it.k === "stamp" ? 5e7 : it.k === "gut" ? 1e9 : it.k === "idim" ? 2e8 : it.k === "fblk" ? 4e8 : 0);   // logi, durvis un augstuma atzīmes pirms mēbelēm un fasādes bloka
         if (!best || a < best.a) best = { a, it, bl, p };
       });
     });
@@ -485,6 +485,7 @@
     if (h.del) return "del";
     if (h.rz) return h.rz;
     if (h.it.k === "tvert") return "tc";
+    if (h.it.k === "rvert") { const r = (M.railings || [])[Math.floor(h.it.i / 100)], j = h.it.i % 100, q = r && r.pts[j], n = r && (r.pts[j + 1] || r.pts[j - 1]); return !q || !n ? "tc" : Math.abs(q[1] - n[1]) < 1 ? "l" : Math.abs(q[0] - n[0]) < 1 ? "t" : "tc"; }
     if (h.it.k === "axo" || h.it.k === "chn") return h.it.i === "n" || h.it.i === "s" ? "t" : "l";
     if (h.it.k === "tedge") { const t = M.terraces[Math.floor(h.it.i / 100)], j = h.it.i % 100, a = t.poly[j], b = t.poly[(j + 1) % t.poly.length]; return Math.abs(a[1] - b[1]) < 1 ? "t" : Math.abs(a[0] - b[0]) < 1 ? "l" : "move"; }
     if (h.it.k === "gut" || h.it.k === "idim") return "move";
@@ -2264,6 +2265,16 @@
         t.poly = t.poly.map(q => [q[0] + sx, q[1] + sy]); if (t.posts) t.posts = t.posts.map(q => [q[0] + sx, q[1] + sy, q[2]]);
         d.fdx = sx; d.fdy = sy; return N;
       }
+      if (it.k === "rvert") {   // [MM] margas gals vai stūris: velkot maina garumu; blakus posmi paliek taisni (pa asīm)
+        const r = N.railings[Math.floor(it.i / 100)], j = it.i % 100, v = r.pts[j], pv = r.pts[j - 1], nx = r.pts[j + 1], o = [v[0], v[1]];
+        const segH = q => q && Math.abs(q[1] - v[1]) < 1, segV = q => q && Math.abs(q[0] - v[0]) < 1;
+        const only = (pv ? 1 : 0) + (nx ? 1 : 0) === 1 ? (pv || nx) : null;   // gals: bīdās tikai pa sava posma asi
+        let tx = v[0] + dx, ty = v[1] + dy;
+        if (only && segH(only)) ty = v[1]; else if (only && segV(only)) tx = v[0]; else if (d.shift) { if (Math.abs(dx) > Math.abs(dy)) ty = v[1]; else tx = v[0]; }
+        const ix = +snapWallFirst(it.lv, "x", tx).toFixed(1), iy = +snapWallFirst(it.lv, "y", ty).toFixed(1);
+        [pv, nx].forEach(q => { if (!q || q === only) return; if (segH(q)) q[1] = iy; else if (segV(q)) q[0] = ix; });
+        v[0] = ix; v[1] = iy; d.fdx = ix - o[0]; d.fdy = iy - o[1]; return N;
+      }
       if (it.k === "tvert") {   // stūris: kaimiņu malas paliek paralēlas asīm
         const t = N.terraces[Math.floor(it.i / 100)], n = t.poly.length, j = it.i % 100, v = t.poly[j], pv = t.poly[(j + n - 1) % n], nx = t.poly[(j + 1) % n];
         const hp = Math.abs(pv[1] - v[1]) < 1, vp = Math.abs(pv[0] - v[0]) < 1, hn = Math.abs(nx[1] - v[1]) < 1, vn = Math.abs(nx[0] - v[0]) < 1;
@@ -3256,7 +3267,7 @@
     }
     const inGrp = grpOk && sel && sel.more && sel.more.length && (same(h.it, sel) || sel.more.some(m => same(m, h.it)));
     const inGrpP = grpP && sel.more && sel.more.some(m => same(m, h.it));   // klikšķis uz jau atlasīta grupas stabs neatceļ grupu
-    if (!h.wall && !inGrp && !inGrpP) { sel = h.it.k === "tedge" || h.it.k === "tvert" ? { k: "ter", i: Math.floor(h.it.i / 100), lv: "main" } : { k: h.it.k, i: h.it.i, lv: h.it.lv }; selPt = { g: h.bl.g, p: h.p }; if (sel.k === "idim") { sel.seg = h.seg || idimSegAt(sel.lv, sel.i, h.p); sel.walls = sel.seg ? idimSides(sel.lv, sel.i, sel.seg) : null; sel.side = sel.seg ? idimDefSide(sel.walls) : "hi"; } drawSel(); post({ t: "sel", sel }); }
+    if (!h.wall && !inGrp && !inGrpP) { sel = h.it.k === "tedge" || h.it.k === "tvert" ? { k: "ter", i: Math.floor(h.it.i / 100), lv: "main" } : h.it.k === "rvert" ? { k: "rail", i: Math.floor(h.it.i / 100), lv: h.it.lv } : { k: h.it.k, i: h.it.i, lv: h.it.lv }; selPt = { g: h.bl.g, p: h.p }; if (sel.k === "idim") { sel.seg = h.seg || idimSegAt(sel.lv, sel.i, h.p); sel.walls = sel.seg ? idimSides(sel.lv, sel.i, sel.seg) : null; sel.side = sel.seg ? idimDefSide(sel.walls) : "hi"; } drawSel(); post({ t: "sel", sel }); }
     drag = { h, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, zone: inGrp ? "move" : zone(h), boxes: h.bl.type === "plan" ? furnBoxes(h.bl) : null, moved: false, copy: (e.ctrlKey || e.metaKey) && ["furn", "win", "door", "post", "decor"].includes(h.it.k), grp: inGrp ? [sel, ...sel.more] : null };
     if (h.it.k === "post" && drag.zone === "move") { const pq = M.posts[h.it.i]; drag.gp0 = nearestGrab([pq.x, pq.y, pq.x + pq.w, pq.y + pq.d], h.p); drag.refs = []; }
     if (h.it.k === "fdim") {   // fasādes mērs: atlasa (Delete dzēš); lineāro mēru var vilkt, lai pārbīdītu līniju (spoks)
