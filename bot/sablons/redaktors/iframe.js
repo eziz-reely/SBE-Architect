@@ -209,6 +209,13 @@
     });
     return out;
   }
+  function chainReach(k) {   // [MM] cik tālu no fasādes (mm) sniedzas plāna ārējās mēru ķēdes pusē k (n/s/w/e)
+    const bl = blocks().find(b => b.type === "plan" && b.lv === "main"); if (!bl) return 0;
+    const inv = bl.g.getCTM().inverse(); let r = 0;
+    bl.g.querySelectorAll("[data-dimrow]").forEach(e => { let bb; try { bb = e.getBBox(); } catch (_) { return; } const m = inv.multiply(e.getCTM()), P = [[bb.x, bb.y], [bb.x + bb.width, bb.y + bb.height]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(m)), x0 = Math.min(P[0].x, P[1].x), x1 = Math.max(P[0].x, P[1].x), y0 = Math.min(P[0].y, P[1].y), y1 = Math.max(P[0].y, P[1].y);
+      const d = k === "e" ? (x0 >= M.W - 1 ? x1 - M.W : 0) : k === "w" ? (x1 <= 1 ? -x0 : 0) : k === "s" ? (y0 >= M.D - 1 ? y1 - M.D : 0) : (y1 <= 1 ? -y0 : 0); if (d > r) r = d; });
+    return Math.round(r);
+  }
   function axO(X) {   // asu galu attālums katrā pusē (kā build_model: ārpus mērķēdēm un ārtelpām), X.axOff to pārraksta
     const pts = [].concat(X.porch ? [X.porch.poly] : [], (X.terraces || []).map(t => t.poly)).flat();
     const ex = { n: Math.max(0, ...pts.map(q => -q[1])), s: Math.max(0, ...pts.map(q => q[1] - X.D)), w: Math.max(0, ...pts.map(q => -q[0])), e: Math.max(0, ...pts.map(q => q[0] - X.W)) }, r = {};
@@ -2227,7 +2234,7 @@
       }
       if (it.k === "axo") {
         const o = N.axOff = Object.assign({}, axO(M)), sg = it.i === "n" || it.i === "w" ? -1 : 1, dv = it.i === "n" || it.i === "s" ? dy : dx;
-        o[it.i] = Math.max(400, r10(o[it.i] + sg * dv)); d.fdx = r10(dx); d.fdy = r10(dy); return N;   // [MM] ass var iet arī pāri mēru ķēdēm
+        o[it.i] = Math.max(400, chainReach(it.i) + 100, r10(o[it.i] + sg * dv)); d.fdx = r10(dx); d.fdy = r10(dy); return N;   // [MM] ass pievelkama līdz mēru ķēdei, bet ne tai virsū
       }
       if (it.k === "stamp") {
         const L2 = lv(it.lv, N), s0 = (L2.stampAt = L2.stampAt || {})[it.i];
