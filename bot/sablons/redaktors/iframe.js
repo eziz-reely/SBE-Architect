@@ -1879,9 +1879,121 @@
     mergeRects((N.rooms || []).filter(rm => rm.r && rm.r.every(q => q && q.length === 4)));   // gabali, kas atkal veido taisnstūri, apvienojas
     return N;
   }
+  let wallPushInfo = null;
+  function pushFurnByWall(N, B, X, lo, hi, s0, s1, d, freeIdx) {
+    wallPushInfo = { boxes: [], blocked: false };
+    const fl = N.furniture || [], flB = B.furniture || [];
+    if (!fl.length) return true;
+    const bl = blocks().find(q => q.type === "plan" && q.lv === "main");
+    if (!bl) return true;
+    let rawBoxes; try { rawBoxes = furnBoxes(bl); } catch (_) { return true; }
+    const fPt = f => { while (f && f[0] === "_rot") f = f[4]; return f ? [+f[1] || 0, +f[2] || 0] : null; };
+    const b0 = {}, parts0 = {}, cont = {}, sh = {}, idxs = [];
+    for (let i = 0; i < fl.length; i++) {
+      const rb = rawBoxes[i]; if (!rb) continue;
+      let bx = rb.slice();
+      if (B !== M && M.furniture && M.furniture[i] && flB[i]) {
+        const p0 = fPt(M.furniture[i]), p1 = fPt(flB[i]);
+        if (p0 && p1) { const ox = p1[0] - p0[0], oy = p1[1] - p0[1]; bx = [bx[0] + ox, bx[1] + oy, bx[2] + ox, bx[3] + oy]; }
+      }
+      b0[i] = bx; parts0[i] = furnParts(flB[i] || fl[i], bx); sh[i] = 0; idxs.push(i);
+    }
+    if (!idxs.length) return true;
+    for (const i of idxs) cont[i] = contained(b0, i, flB);
+    const dir = Math.sign(d), nlo = lo + d, nhi = hi + d, mid = (lo + hi) / 2;
+    const shiftBox = (r, s) => X ? [r[0] + s, r[1], r[2] + s, r[3]] : [r[0], r[1] + s, r[2], r[3] + s];
+    const partsOf = i => sh[i] ? parts0[i].map(p => shiftBox(p, sh[i])) : parts0[i];
+    const pushItem = (i, target) => {
+      const t = +target.toFixed(1);
+      if (dir > 0 ? t <= sh[i] + 0.05 : t >= sh[i] - 0.05) return false;
+      sh[i] = t;
+      for (const c of cont[i] || []) if (sh[c] != null && (dir > 0 ? t > sh[c] + 0.05 : t < sh[c] - 0.05)) sh[c] = t;
+      return true;
+    };
+    // 1. Starpsiena stumj mēbeles, kurām tā uzbrauc
+    for (const i of idxs) {
+      for (const p of parts0[i]) {
+        const pu0 = X ? p[1] : p[0], pu1 = X ? p[3] : p[2];
+        if (Math.min(pu1, s1) - Math.max(pu0, s0) <= 1) continue;
+        const pk0 = X ? p[0] : p[1], pk1 = X ? p[2] : p[3];
+        if (dir > 0) {
+          if ((pk0 + pk1) / 2 >= mid && pk0 + sh[i] < nhi - 0.5) pushItem(i, nhi - pk0);
+        } else {
+          if ((pk0 + pk1) / 2 <= mid && pk1 + sh[i] > nlo + 0.5) pushItem(i, nlo - pk1);
+        }
+      }
+    }
+    // 2. Ķēdes stumšana: pabīdīta mēbele stumj tālāk blakus esošās mēbeles
+    const isNoCol = i => NOCOL.includes((baseF(flB[i] || fl[i]) || [""])[0]);
+    for (let pass = 0; pass < Math.min(20, idxs.length + 2); pass++) {
+      let ch = false;
+      for (const i of idxs) {
+        if (!sh[i] || isNoCol(i)) continue;
+        const piList = partsOf(i), pi0List = parts0[i];
+        for (const j of idxs) {
+          if (j === i || isNoCol(j) || (cont[i] && cont[i].includes(j)) || (cont[j] && cont[j].includes(i))) continue;
+          const pjList = partsOf(j), pj0List = parts0[j];
+          for (let a = 0; a < piList.length; a++) {
+            const pi = piList[a], pi0 = pi0List[a];
+            const piu0 = X ? pi[1] : pi[0], piu1 = X ? pi[3] : pi[2];
+            const pik0 = X ? pi[0] : pi[1], pik1 = X ? pi[2] : pi[3];
+            const pi0k0 = X ? pi0[0] : pi0[1], pi0k1 = X ? pi0[2] : pi0[3], pi0Mid = (pi0k0 + pi0k1) / 2;
+            for (let b = 0; b < pjList.length; b++) {
+              const pj = pjList[b], pj0 = pj0List[b];
+              const pju0 = X ? pj[1] : pj[0], pju1 = X ? pj[3] : pj[2];
+              if (Math.min(piu1, pju1) - Math.max(piu0, pju0) <= 1) continue;
+              const pjk0 = X ? pj[0] : pj[1], pjk1 = X ? pj[2] : pj[3];
+              const pj0k0 = X ? pj0[0] : pj0[1], pj0k1 = X ? pj0[2] : pj0[3];
+              const pj0Mid = (pj0k0 + pj0k1) / 2;
+              if (dir > 0) {
+                if (pj0Mid >= pi0Mid - 1 && pjk0 < pik1 - 0.5 && pjk1 > pi0k0 + 0.5) {
+                  if (pushItem(j, pik1 - pj0k0)) ch = true;
+                }
+              } else {
+                if (pj0Mid <= pi0Mid + 1 && pjk1 > pik0 + 0.5 && pjk0 < pi0k1 - 0.5) {
+                  if (pushItem(j, pik0 - pj0k1)) ch = true;
+                }
+              }
+            }
+          }
+        }
+      }
+      if (!ch) break;
+    }
+    // 3. Pārbaude: pabīdīta mēbele nedrīkst ielīst ārsienā vai citā starpsienā
+    const otherWalls = (N.freeWalls || []).map((fw, fi) => fi !== freeIdx && fw && fw[2] > 1 && fw[3] > 1 ? [fw[0], fw[1], fw[0] + fw[2], fw[1] + fw[3]] : null).filter(Boolean);
+    const limMin = T, limMax = (X ? N.W : N.D) - T;
+    const ovBox = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1;
+    for (const i of idxs) {
+      if (!sh[i]) continue;
+      const pList = partsOf(i), p0List = parts0[i];
+      for (let a = 0; a < pList.length; a++) {
+        const p = pList[a], p0 = p0List[a];
+        const pk0 = X ? p[0] : p[1], pk1 = X ? p[2] : p[3];
+        const p0k0 = X ? p0[0] : p0[1], p0k1 = X ? p0[2] : p0[3];
+        if ((dir > 0 && pk1 > limMax + 1 && p0k1 <= limMax + 2) || (dir < 0 && pk0 < limMin - 1 && p0k0 >= limMin - 2)) {
+          wallPushInfo = { boxes: [], blocked: true }; return false;
+        }
+        const swept = X ? [Math.min(p0[0], p[0]), p[1], Math.max(p0[2], p[2]), p[3]] : [p[0], Math.min(p0[1], p[1]), p[2], Math.max(p0[3], p[3])];
+        for (const wb of otherWalls) {
+          if (ovBox(swept, wb) && !ovBox(p0, wb)) { wallPushInfo = { boxes: [], blocked: true }; return false; }
+        }
+      }
+    }
+    // 4. Pielieto nobīdes modelim
+    const pushedBoxes = [];
+    for (const i of idxs) {
+      if (!sh[i]) continue;
+      shiftF(fl[i], X ? sh[i] : 0, X ? 0 : sh[i]);
+      pushedBoxes.push(shiftBox(b0[i], sh[i]));
+    }
+    wallPushInfo = { boxes: pushedBoxes, blocked: false };
+    return true;
+  }
   function moveWall(w, d, B = M, loose = false) {   // loose: sienu biezumus salīdzina kā kopu (telpas platības maiņā siena var iegūt lūzumu)   // B: modelis, no kura sāk (vairākas pārbīdes pēc kārtas)
+    wallPushInfo = null;
     d = +(+d).toFixed(1); if (!d) return null;
-    if (w.free != null) { const N = clone(B), f = N.freeWalls && N.freeWalls[w.free]; if (!f) return null; const X = w.axis === "x", k = X ? 0 : 1, lo = f[k], hi = f[k] + f[X ? 2 : 3], s0 = f[X ? 1 : 0], s1 = s0 + f[X ? 3 : 2]; f[k] = +(f[k] + d).toFixed(1); if (f[5] === "i") for (const rm of N.rooms || []) for (const q of rm.r || []) {   /* [MM] zonas, kas pieskaras starpsienai, seko tai (m² pārrēķinās) */ const u0 = q[X ? 1 : 0], u1 = u0 + q[X ? 3 : 2]; if (Math.min(u1, s1) - Math.max(u0, s0) < 50) continue; const wi = X ? 2 : 3; if (Math.abs(q[k] + q[wi] - lo) < 1.5) q[wi] = +(q[wi] + d).toFixed(1); else if (Math.abs(q[k] - hi) < 1.5) { q[k] = +(q[k] + d).toFixed(1); q[wi] = +(q[wi] - d).toFixed(1); } else continue; if (q[wi] < MINR) return null; } return N; }   // brīva siena: pārbīda tikai pati
+    if (w.free != null) { const N = clone(B), f = N.freeWalls && N.freeWalls[w.free]; if (!f) return null; const X = w.axis === "x", k = X ? 0 : 1, lo = f[k], hi = f[k] + f[X ? 2 : 3], s0 = f[X ? 1 : 0], s1 = s0 + f[X ? 3 : 2]; f[k] = +(f[k] + d).toFixed(1); if (f[5] === "i") for (const rm of N.rooms || []) for (const q of rm.r || []) {   /* [MM] zonas, kas pieskaras starpsienai, seko tai (m² pārrēķinās) */ const u0 = q[X ? 1 : 0], u1 = u0 + q[X ? 3 : 2]; if (Math.min(u1, s1) - Math.max(u0, s0) < 50) continue; const wi = X ? 2 : 3; if (Math.abs(q[k] + q[wi] - lo) < 1.5) q[wi] = +(q[wi] + d).toFixed(1); else if (Math.abs(q[k] - hi) < 1.5) { q[k] = +(q[k] + d).toFixed(1); q[wi] = +(q[wi] - d).toFixed(1); } else continue; if (q[wi] < MINR) return null; } if (!pushFurnByWall(N, B, X, lo, hi, s0, s1, d, w.free)) return null; return N; }   // brīva siena: pārbīda pati, stumj mēbeles līdzi
     // izsaucēji jau noapaļo; pielipinot citai sienai jāpaliek precīzi
     const N = clone(B), X = w.axis === "x", inW = v => v >= w.lo - 1 && v <= w.hi + 1, origin = w.lo <= 0;
     const f = origin ? (v => (inW(v) ? v : v - d)) : (v => (inW(v) ? v + d : v));
@@ -2047,19 +2159,20 @@
       if (sn) q = +(q + sn.df).toFixed(1);
       d.wd = q; d.snapLine = sn ? [ax === "x" ? "y" : "x", sn.at] : null;
       const wArg = w.ext ? Object.assign({}, w, { world: true }) : w;
-      d.clamped = false;
+      d.clamped = false; d.clampWhy = null;
       let res = moveWall(wArg, q);
       if (!res && q) {
-        let lo = 0, hi = Math.abs(q), best = null, bestD = 0;
+        const why = wallPushInfo && wallPushInfo.blocked ? "furn" : "room";
+        let lo = 0, hi = Math.abs(q), best = null, bestD = 0, bestPush = null;
         const sg = Math.sign(q);
         for (let i = 0; i < 16; i++) {
           const mid = +((lo + hi) / 2).toFixed(1);
           if (!mid) { lo = mid; continue; }
           const cand = moveWall(wArg, sg * mid);
-          if (cand) { best = cand; bestD = sg * mid; lo = mid; }
+          if (cand) { best = cand; bestD = sg * mid; bestPush = wallPushInfo; lo = mid; }
           else hi = mid;
         }
-        if (best) { d.wd = bestD; d.clamped = true; res = best; }
+        if (best) { d.wd = bestD; d.clamped = true; d.clampWhy = why; wallPushInfo = bestPush; res = best; }
       }
       return res;
     }
@@ -2497,7 +2610,9 @@
       const w = it.w, dd = d.wd != null ? d.wd : r10(d.zone === "wx" ? d.dx : d.dy), X = w.axis === "x";
       const b = X ? [w.lo + dd, 0, w.hi + dd, M.D] : [0, w.lo + dd, M.W, w.hi + dd];
       rect(g, b, true, k);
-      label(g, X ? b[2] + 1.5 / k : b[0] + 1.5 / k, X ? M.D / 2 : b[1] - 1.5 / k, (dd > 0 ? "+" : "") + dd + " mm" + (N ? (d.clamped ? "  · par šauru (min " + MIN_ROOM_WIDTH_MM + " mm)" : "") : "  · nevar pārbīdīt"), k);
+      if (N && wallPushInfo && wallPushInfo.boxes.length) wallPushInfo.boxes.forEach(gb => rect(g, gb, true, k, 0));
+      const clTxt = d.clampWhy === "furn" ? "  · atduras pret mēbeli" : "  · par šauru (min " + MIN_ROOM_WIDTH_MM + " mm)";
+      label(g, X ? b[2] + 1.5 / k : b[0] + 1.5 / k, X ? M.D / 2 : b[1] - 1.5 / k, (dd > 0 ? "+" : "") + dd + " mm" + (N ? (d.clamped ? clTxt : "") : (wallPushInfo && wallPushInfo.blocked ? "  · atduras pret mēbeli" : "  · nevar pārbīdīt")), k);
       return;
     }
     if (!N) return;
@@ -3160,7 +3275,7 @@
   // ---- izvēlēta siena: ierakstīts skaitlis + Enter. Ārsiena: garuma izmaiņa (kustas gals, kuram tuvāk uzklikšķināts); starpsiena: pārbīde. Bultiņas: pārbīde pa 1 / 10 mm
   let wBuf = "";
   function wallDone(N, nsel) {
-    if (!N) { post({ t: "hint", text: "Tā nevar: kāda telpa kļūtu šaurāka par 600 mm vai mainītos citas sienas biezums." }); return; }
+    if (!N) { post({ t: "hint", text: wallPushInfo && wallPushInfo.blocked ? "Tā nevar: mēbele atduras pret pretējo sienu." : "Tā nevar: kāda telpa kļūtu šaurāka par 600 mm vai mainītos citas sienas biezums." }); return; }
     if (bathFix(N)) { post({ t: "hint", text: (bathBad.length ? [...new Set(bathBad)].join(", ") + ": " : "") + BATHMSG }); return; }
     const w0 = sel && sel.k === "wall" && sel.w, g = (N.W || 0) - (M.W || 0), g2 = (N.D || 0) - (M.D || 0);
     sel = nsel || sel; post({ t: "edit", model: N, sel, resized: 1 });
