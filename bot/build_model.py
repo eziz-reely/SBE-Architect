@@ -754,13 +754,24 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
          '    el("path", { d: "M-100000 -100000H100000V100000H-100000Z" + inner.map((p, i) => (i ? "L" : "M") + p[0] + " " + p[1]).join("") + "Z", "clip-rule": "evenodd" }, cp);\n'
          '    walls.forEach(([x, y, w, h]) => el("rect", { x: x - 2, y: y - 2, width: w + 4, height: h + 4 }, cp));\n'
          '    const og = el("g", { "clip-path": `url(#${cid}-ol)` }, g);\n'
-         '    R.forEach(([x, y, w, h]) => el("rect", { x, y, width: w, height: h, fill: "none", stroke: C.line, "stroke-width": 2 * 14 * WL("inner") }, og)); }'),
+         '    R.forEach(([x, y, w, h]) => el("rect", { x, y, width: w, height: h, fill: "none", stroke: C.line, "stroke-width": 2 * 14 * WL("inner") }, og));\n'
+         '    el("polygon", { points: inner.map(p => p.join(",")).join(" "), fill: "none", stroke: C.line, "stroke-width": 2 * 14 * WL("inner") }, og); }'),   # [MM] ārsienas iekšmala vienmēr tikpat bieza kā pie zonas (arī vietā, kur zonas nav)
         ('R.forEach(([x, y, w, h]) => el("rect", { x: x - 8, y: y - 8, width: w + 16, height: h + 16, fill: "#fff" }, g));',
          'v.rooms.forEach(rm => rm.r.forEach(([x, y, w, h]) => { const nb = (f) => v.rooms.some(r2 => r2.r.some(q => !(q[0] === x && q[1] === y && q[2] === w && q[3] === h) && f(q))) ? 8 : 0,   /* [MM] arī blakus zonai bez sienas: baltais laukums pārklājas, nav pelēkas šuves */ oy = q => q[1] < y + h && q[1] + q[3] > y, ox = q => q[0] < x + w && q[0] + q[2] > x;\n    const l = nb(q => Math.abs(q[0] + q[2] - x) < 1 && oy(q)), r = nb(q => Math.abs(q[0] - x - w) < 1 && oy(q)), t = nb(q => Math.abs(q[1] + q[3] - y) < 1 && ox(q)), b = nb(q => Math.abs(q[1] - y - h) < 1 && ox(q));\n    el("rect", { x: x - l, y: y - t, width: w + l + r, height: h + t + b, fill: "#fff" }, g); }));'),
-        ('line(w.x - 40, oy, w.x + L + 40, oy, 10); line(w.x, iy, w.x + L, iy, 5); }', 'line(w.x, oy, w.x + L, oy, 10); { const q = iy + (so ? -2.5 : 2.5); line(w.x, q, w.x + L, q, 5); } }'),
-        ('line(ox, w.y - 40, ox, w.y + L + 40, 10); line(ix, w.y, ix, w.y + L, 5); }', 'line(ox, w.y, ox, w.y + L, 10); { const q = ix + (so ? -2.5 : 2.5); line(q, w.y, q, w.y + L, 5); } }'),
+        ('line(w.x - 40, oy, w.x + L + 40, oy, 10); line(w.x, iy, w.x + L, iy, 5); }', 'line(w.x, oy, w.x + L, oy, 5); { const q = iy + (so ? -2.5 : 2.5); line(w.x, q, w.x + L, q, 5); } }'),
+        ('line(ox, w.y - 40, ox, w.y + L + 40, 10); line(ix, w.y, ix, w.y + L, 5); }', 'line(ox, w.y, ox, w.y + L, 5); { const q = ix + (so ? -2.5 : 2.5); line(q, w.y, q, w.y + L, 5); } }'),
         # [MM] loga dziļums = faktiskais sienas biezums (ārsienas slāņu summa), lai rāmja līnijas neiziet telpā
         ('  v.windows.forEach(w => {\n    const th = T, L = w.len;', '  v.windows.forEach(w => {\n    const th = window.__TGEO || T, L = w.len;'),
+        # [MM] logs plānā: visas loga un ailas līnijas smalkas (5); baltais izgriezums nosedz arī ārsienas kontūru (citādi virs loga paliek lieka līnija)
+        ('gap(w.x, w.y - 14, L, th + 28);', 'gap(w.x, w.y - Math.max(14, 8 * WL("outer") + 6), L, th + 2 * Math.max(14, 8 * WL("outer") + 6));'),
+        ('gap(w.x - 14, w.y, th + 28, L);', 'gap(w.x - Math.max(14, 8 * WL("outer") + 6), w.y, th + 2 * Math.max(14, 8 * WL("outer") + 6), L);'),
+        ('el("rect", { x: w.x, y: w.y + th * .36, width: L, height: th * .28, fill: "#fff", stroke: C.line, "stroke-width": 10 }, g);', 'el("rect", { x: w.x, y: w.y + th * .36, width: L, height: th * .28, fill: "#fff", stroke: C.line, "stroke-width": 5 }, g);'),
+        ('el("rect", { x: w.x + th * .36, y: w.y, width: th * .28, height: L, fill: "#fff", stroke: C.line, "stroke-width": 10 }, g);', 'el("rect", { x: w.x + th * .36, y: w.y, width: th * .28, height: L, fill: "#fff", stroke: C.line, "stroke-width": 5 }, g);'),
+        ('line(w.x, w.y + th / 2, w.x + L, w.y + th / 2, 6);', 'line(w.x, w.y + th / 2, w.x + L, w.y + th / 2, 5);'),
+        ('line(w.x + th / 2, w.y, w.x + th / 2, w.y + L, 6);', 'line(w.x + th / 2, w.y, w.x + th / 2, w.y + L, 5);'),
+        ('[w.x + th * .36, m, w.x + th * .64, m]; line(...q, 10); }', '[w.x + th * .36, m, w.x + th * .64, m]; line(...q, 5); }'),
+        ('else { line(w.x, w.y + 6, w.x + L, w.y + 6, 8); line(w.x, w.y + th - 6, w.x + L, w.y + th - 6, 8); }', 'else { line(w.x, w.y + 6, w.x + L, w.y + 6, 5); line(w.x, w.y + th - 6, w.x + L, w.y + th - 6, 5); }'),
+        ('else { line(w.x + 6, w.y, w.x + 6, w.y + L, 8); line(w.x + th - 6, w.y, w.x + th - 6, w.y + L, 8); }', 'else { line(w.x + 6, w.y, w.x + 6, w.y + L, 5); line(w.x + th - 6, w.y, w.x + th - 6, w.y + L, 5); }'),
         # [MM] ja apakšā ir aploda, palodze paliek ailas apakšā
         ('    if (true) {\n      z0 -= CB;\n', '    if (!NS) {\n'),   # [MM] terase līdz loga apakšai: palodze smalka (sliekšņa plāksne), bez ēnas
         # [MM] palodzes tonis var atšķirties no aplodām (AR.win.sillColor)
@@ -816,9 +827,9 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
          '  walls.sort((a, b) => Math.max(a[2], a[3]) - Math.max(b[2], b[3]));\n  if (!SOLID) walls.forEach(wl => {'),
         # [MM] durvju kārba tieši starp sienas virsmu līnijām (neizlien ne telpā, ne ārā)
         ('frm(x - KB, y, KB, th); frm(x + w, y, KB, th);',
-         '{ const a0 = y <= 1 ? 8 : 16, a1 = y + th >= v.D - 1 ? 8 : 16; frm(x - KB, y + a0, KB, th - a0 - a1); frm(x + w, y + a0, KB, th - a0 - a1); }'),
+         '{ const LO_ = 8 * WL("outer"), LI_ = 14 * WL("inner"), a0 = y <= 1 ? LO_ : LI_, a1 = y + th >= v.D - 1 ? LO_ : LI_; frm(x - KB, y + a0, KB, th - a0 - a1); frm(x + w, y + a0, KB, th - a0 - a1); }'),
         ('frm(x, y - KB, th, KB); frm(x, y + w, th, KB);',
-         '{ const a0 = x <= 1 ? 8 : 16, a1 = x + th >= v.W - 1 ? 8 : 16; frm(x + a0, y - KB, th - a0 - a1, KB); frm(x + a0, y + w, th - a0 - a1, KB); }'),
+         '{ const LO_ = 8 * WL("outer"), LI_ = 14 * WL("inner"), a0 = x <= 1 ? LO_ : LI_, a1 = x + th >= v.W - 1 ? LO_ : LI_; frm(x + a0, y - KB, th - a0 - a1, KB); frm(x + a0, y + w, th - a0 - a1, KB); }'),
         # [MM] notekcaurule ar lauzienu: lielai pārkarei caurule zem pārkares 45° atgriežas pie sienas
         ('      const zEnd = 50 - ROOF.plinth, d = `M ${uc} ${-(zt - 40)} L ${uc} ${-zEnd}`;',
          '      const zEnd = 50 - ROOF.plinth, gn = Math.abs(uc - uw) > 160, zk = Math.min(zt - 260, eEdge - 160), px = gn ? uw : uc;\n'
