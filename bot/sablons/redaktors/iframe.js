@@ -1804,6 +1804,10 @@
     if (!span && N.axes && N.axes[axis]) N.axes[axis].forEach(a => { a[0] = +f(a[0]).toFixed(1); });
     if (!span) (N.innerDims || []).forEach(d => { if (d[0] !== axis) d[1] = +f(d[1]).toFixed(1); });
     (N.wallCuts || []).forEach(c => { if ((c[0] === "v") === X) { if (inS(c[2], c[3])) c[1] = +f(c[1]).toFixed(1); } else if (!span) { c[2] = +f(c[2]).toFixed(1); c[3] = +f(c[3]).toFixed(1); } });
+    if (!span) (N.freeWalls || []).forEach(fw => {
+      if ((fw[4] === "v") === X) { fw[X ? 0 : 1] = +f(fw[X ? 0 : 1]).toFixed(1); }
+      else { const a = X ? 0 : 1, s = X ? 2 : 3, v0 = f(fw[a]), v1 = f(fw[a] + fw[s]); fw[a] = +v0.toFixed(1); fw[s] = +(v1 - v0).toFixed(1); }
+    });
     if (!X && !span) (N.gableWins || []).forEach(g => { g.u0 = +f(g.u0).toFixed(1); g.u1 = +f(g.u1).toFixed(1); });
   }
   function stamps(N0, N) {   // room names follow their room's centre
@@ -2022,15 +2026,30 @@
         const wc = wn[pk] + (+wn.th || T) / 2, a0 = wn[ak], a1 = a0 + (wn.len || 0);
         if ((Math.abs(wn[pk] - lo) <= 5 || Math.abs(wc - mid) <= 25) && Math.min(a1, s1) - Math.max(a0, s0) > 10) wn[pk] = +(wn[pk] + d).toFixed(1);
       });
-      if (f[5] === "i") for (const rm of N.rooms || []) for (const q of rm.r || []) {   /* [MM] zonas, kas pieskaras starpsienai, seko tai (m² pārrēķinās) */
-        const u0 = q[X ? 1 : 0], u1 = u0 + q[X ? 3 : 2]; if (Math.min(u1, s1) - Math.max(u0, s0) < 50) continue;
-        const wi = X ? 2 : 3;
-        if (Math.abs(q[k] + q[wi] - lo) < 1.5) q[wi] = +(q[wi] + d).toFixed(1);
-        else if (Math.abs(q[k] - hi) < 1.5) { q[k] = +(q[k] + d).toFixed(1); q[wi] = +(q[wi] - d).toFixed(1); }
-        else continue;
-        if (q[wi] < MINR) return null;
+      if (f[5] === "i") {   /* [MM] zonas, kas pieskaras starpsienai, seko tai (m² pārrēķinās); garākas blakus telpas sadalās sienas galos */
+        const cut = splitAtSpan(N, { axis: w.axis, lo, hi }, { v0: s0, v1: s1 });
+        for (const rm of N.rooms || []) for (const q of rm.r || []) {
+          const u0 = q[X ? 1 : 0], u1 = u0 + q[X ? 3 : 2]; if (Math.min(u1, s1) - Math.max(u0, s0) < 50) continue;
+          const wi = X ? 2 : 3;
+          if (Math.abs(q[k] + q[wi] - lo) < 1.5) q[wi] = +(q[wi] + d).toFixed(1);
+          else if (Math.abs(q[k] - hi) < 1.5) { q[k] = +(q[k] + d).toFixed(1); q[wi] = +(q[wi] - d).toFixed(1); }
+          else continue;
+          if (q[wi] < MINR) return null;
+        }
+        if (cut.length) mergeRects(cut);
+        if (roomsTooNarrow(N, B)) return null;
       }
       if (!pushFurnByWall(N, B, X, lo, hi, s0, s1, d, w.free)) return null;
+      for (let gi = 0; gi < (N.freeWalls || []).length; gi++) {   // perpendikulārās starpsienas, kuru gals atduras pret šo sienu, seko līdzi
+        if (gi === w.free) continue;
+        const g = N.freeWalls[gi]; if (!g || g[4] === f[4]) continue;
+        const sk = X ? 2 : 3, ak2 = X ? 1 : 0, ask2 = X ? 3 : 2;
+        const ga = g[k], gb = ga + g[sk], gc = g[ak2], gd = gc + g[ask2];
+        if (gd < s0 - 5 || gc > s1 + 5) continue;
+        if (gb >= lo - 5 && gb <= hi + 5 && ga < lo - 5) { if (g[sk] + d < 50) return null; g[sk] = +(g[sk] + d).toFixed(1); }
+        else if (ga >= lo - 5 && ga <= hi + 5 && gb > hi + 5) { if (g[sk] - d < 50) return null; g[k] = +(g[k] + d).toFixed(1); g[sk] = +(g[sk] - d).toFixed(1); }
+      }
+      stamps(B, N);
       return N;
     }   // brīva siena: pārbīda pati, durvis/logi un mēbeles seko līdzi
     // izsaucēji jau noapaļo; pielipinot citai sienai jāpaliek precīzi
@@ -3592,13 +3611,23 @@
   function idimWall(axis, edge, side, at, Mm = M) {
     const M = Mm, X = axis === "x", S = X ? M.W : M.D;
     const R = rects("main", M); let fb = null;
-    for (const r1 of R) for (const r2 of R) {
+    if (!M.sienas_v2) for (const r1 of R) for (const r2 of R) {
       const g0 = X ? r1[2] : r1[3], g1 = X ? r2[0] : r2[1];
       if (g1 - g0 < 50 || g1 - g0 > 320) continue;
       if (side === "lo" ? Math.abs(g1 - edge) > 4 : Math.abs(g0 - edge) > 4) continue;
       const v0 = X ? Math.max(r1[1], r2[1]) : Math.max(r1[0], r2[0]), v1 = X ? Math.min(r1[3], r2[3]) : Math.min(r1[2], r2[2]);
       if (v1 - v0 < 50) continue;
       const cand = { axis, lo: +g0.toFixed(1), hi: +g1.toFixed(1), v0: +v0.toFixed(1), v1: +v1.toFixed(1) };
+      if (at >= v0 - 60 && at <= v1 + 60) return cand;
+      if (!fb) fb = cand;
+    }
+    for (let fi = 0; fi < (M.freeWalls || []).length; fi++) {
+      const f = M.freeWalls[fi]; if (!f || f[4] !== (X ? "v" : "h")) continue;
+      const lo = X ? f[0] : f[1], hi = lo + (X ? f[2] : f[3]);
+      if (side === "lo" ? Math.abs(hi - edge) > 4 : Math.abs(lo - edge) > 4) continue;
+      const v0 = X ? f[1] : f[0], v1 = v0 + (X ? f[3] : f[2]);
+      if (v1 - v0 < 50) continue;
+      const cand = { axis, lo: +lo.toFixed(1), hi: +hi.toFixed(1), v0: +v0.toFixed(1), v1: +v1.toFixed(1), free: fi };
       if (at >= v0 - 60 && at <= v1 + 60) return cand;
       if (!fb) fb = cand;
     }
@@ -3660,12 +3689,12 @@
     ER.forEach(([a, b]) => { for (let at = a + 25; at < b; at += 50) {
       const w = idimWall(axis, edge, hi ? "hi" : "lo", at, B); if (!w) continue;
       if (!w.ext && (at < w.v0 - 1 || at > w.v1 + 1)) continue;
-      if (!ws.some(q => Math.abs(q.lo - w.lo) < 1 && q.v0 === w.v0)) ws.push(w); } });
+      if (!ws.some(q => Math.abs(q.lo - w.lo) < 1 && q.v0 === w.v0 && q.free === w.free)) ws.push(w); } });
     if (!ws.length) return null;
     {   // vienas līnijas posmi (piem. pret divām telpām) = viens posms, apgriezts līdz šīs telpas malai: aug tikai šī telpa, kaimiņš kļūst L formas
       const e0 = Math.min(...ER.map(q => q[0])), e1 = Math.max(...ER.map(q => q[1])), by = {};
-      ws.forEach(w => { const k = w.ext ? "ext" + w.lo : String(Math.round(w.lo)); if (!by[k]) by[k] = Object.assign({}, w); else if (!w.ext) { by[k].v0 = Math.min(by[k].v0, w.v0); by[k].v1 = Math.max(by[k].v1, w.v1); } });
-      ws.length = 0; Object.values(by).forEach(w => { if (!w.ext) { w.v0 = Math.max(w.v0, e0); w.v1 = Math.min(w.v1, e1); } ws.push(w); });
+      ws.forEach(w => { const k = w.free != null ? "f" + w.free : w.ext ? "ext" + w.lo : String(Math.round(w.lo)); if (!by[k]) by[k] = Object.assign({}, w); else if (!w.ext && w.free == null) { by[k].v0 = Math.min(by[k].v0, w.v0); by[k].v1 = Math.max(by[k].v1, w.v1); } });
+      ws.length = 0; Object.values(by).forEach(w => { if (!w.ext && w.free == null) { w.v0 = Math.max(w.v0, e0); w.v1 = Math.min(w.v1, e1); } ws.push(w); });
     }
     const ov = w => ER.reduce((s_, [a, b]) => s_ + Math.max(0, Math.min(b, w.ext || w.v1 == null ? b : w.v1) - Math.max(a, w.ext || w.v0 == null ? a : w.v0)), 0);
     if (noExt && ws.some(w => w.ext)) return null;
