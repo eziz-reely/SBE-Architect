@@ -4683,7 +4683,25 @@
     }
     L.furniture = keep;
   }
-  function zoneAdd(N0, R, redo, lvn) {   // lvn = "loft": mansarda telpas kontūra maiņa (eksplikācija seko, jo laukums rēķinās no kontūra)
+  // [MM] jaunā zona nepārklāj sienas: no tās izgriež ārsienu, brīvās sienas un starpsienas (spraugas starp citām telpām); paliek gabals, kas saistīts ar lielāko
+  function zoneClip(N, R, redo) {
+    const sub = (L, w) => L.flatMap(q => { const [x0, y0, x1, y1] = [q[0], q[1], q[0] + q[2], q[1] + q[3]], [a0, b0, a1, b1] = w;
+      if (a1 <= x0 + 0.5 || a0 >= x1 - 0.5 || b1 <= y0 + 0.5 || b0 >= y1 - 0.5) return [q];
+      const o = [], A = (u0, v0, u1, v1) => { if (u1 - u0 > 1 && v1 - v0 > 1) o.push([u0, v0, +(u1 - u0).toFixed(1), +(v1 - v0).toFixed(1)]); }, ix0 = Math.max(x0, a0), ix1 = Math.min(x1, a1);
+      A(x0, y0, x1, Math.max(y0, b0)); A(x0, Math.min(y1, b1), x1, y1); A(x0, Math.max(y0, b0), ix0, Math.min(y1, b1)); A(ix1, Math.max(y0, b0), x1, Math.min(y1, b1)); return o; });
+    let L = R.map(q => { const x0 = Math.max(q[0], T), y0 = Math.max(q[1], T), x1 = Math.min(q[0] + q[2], N.W - T), y1 = Math.min(q[1] + q[3], N.D - T); return [x0, y0, +(x1 - x0).toFixed(1), +(y1 - y0).toFixed(1)]; }).filter(q => q[2] > 1 && q[3] > 1);
+    const W = (N.freeWalls || []).map(f => [f[0], f[1], f[0] + f[2], f[1] + f[3]]), RR = (N.rooms || []).filter((rm, ri) => ri !== redo).flatMap(rm => rm.r || []);
+    RR.forEach(p => RR.forEach(q => { if (p === q) return; const gx = q[0] - (p[0] + p[2]), gy = q[1] - (p[1] + p[3]);
+      if (gx >= 100 && gx <= 200) { const y0 = Math.max(p[1], q[1]), y1 = Math.min(p[1] + p[3], q[1] + q[3]); if (y1 - y0 > 50) W.push([p[0] + p[2], y0, q[0], y1]); }
+      if (gy >= 100 && gy <= 200) { const x0 = Math.max(p[0], q[0]), x1 = Math.min(p[0] + p[2], q[0] + q[2]); if (x1 - x0 > 50) W.push([x0, p[1] + p[3], x1, q[1]]); } }));
+    W.forEach(w => { L = sub(L, w); });
+    if (L.length < 2) return L;
+    const big = L.slice().sort((a, b) => b[2] * b[3] - a[2] * a[3])[0], keep = [big], tch = (a, b) => Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0]) >= -0.5 && Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]) >= -0.5 && (Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0]) > 1 || Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]) > 1);
+    for (let ch = true; ch;) { ch = false; L.forEach(q => { if (!keep.includes(q) && keep.some(k => tch(k, q))) { keep.push(q); ch = true; } }); }
+    return keep;
+  }
+  function zoneAdd(N0, R, redo, lvn) {
+    if (lvn !== "loft") { R = zoneClip(N0, R, redo); if (!R.length) return { miss: "Šeit ir siena: zonu liek telpas iekšpusē." }; }   // lvn = "loft": mansarda telpas kontūra maiņa (eksplikācija seko, jo laukums rēķinās no kontūra)
     const N = lvn === "loft" && N0.loft ? N0.loft : N0;
     const hasR = redo != null && N.rooms[redo], old = hasR ? N.rooms[redo].r : null;
     if (hasR) N.rooms[redo].r = [];
