@@ -2227,7 +2227,7 @@
       }
       if (it.k === "axo") {
         const o = N.axOff = Object.assign({}, axO(M)), sg = it.i === "n" || it.i === "w" ? -1 : 1, dv = it.i === "n" || it.i === "s" ? dy : dx;
-        o[it.i] = Math.max(1200, r10(o[it.i] + sg * dv)); d.fdx = r10(dx); d.fdy = r10(dy); return N;
+        o[it.i] = Math.max(400, r10(o[it.i] + sg * dv)); d.fdx = r10(dx); d.fdy = r10(dy); return N;   // [MM] ass var iet arī pāri mēru ķēdēm
       }
       if (it.k === "stamp") {
         const L2 = lv(it.lv, N), s0 = (L2.stampAt = L2.stampAt || {})[it.i];

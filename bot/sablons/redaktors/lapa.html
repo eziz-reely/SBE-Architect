@@ -4746,7 +4746,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   function axoPanel(p, h, sub, g) {
     h.textContent = "Būvasis"; sub.textContent = "attālums no mājas · velc aplīšus";
     const A = axO(model), NM = { n: "Ziemeļi", s: "Dienvidi", w: "Rietumi", e: "Austrumi" };
-    g.append(pGrp(...Object.keys(NM).map(k => field(NM[k], A[k], (n, v) => { n.axOff = Object.assign({}, axO(n), { [k]: Math.max(1200, v) }); }))));
+    g.append(pGrp(...Object.keys(NM).map(k => field(NM[k], A[k], (n, v) => { n.axOff = Object.assign({}, axO(n), { [k]: Math.max(400, v) }); }))));
     p.append(pHd(h, sub), g);
     const r = document.createElement("div"); r.className = "row"; const b = document.createElement("button"); b.type = "button"; b.textContent = "Atiestatīt"; b.title = "Atiestatīt asu attālumu (ārpus mērķēdēm)"; b.onclick = () => { const n = clone(model); delete n.axOff; commit(n); }; r.appendChild(b); p.appendChild(r);
   }
