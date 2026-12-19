@@ -4290,6 +4290,18 @@
     return { N };
   }
   // [MM] starpsiena vietā, kur nav nevienas zonas (piem. visas zonas dzēstas): brīvā siena [x, y, w, h, o, "i"], zonas nemainās
+  // [MM] kā ArchiCAD: starpsienas gals pielīp pie citas brīvās sienas gala (ass punkts); perpendikulāri: jaunās sienas ass iet caur galu un tā pārklāj stūri (L noslēdzas), paralēli: turpinājums
+  function jSnap(X, vertical, c, v0, v1, pa, pb, er) {
+    const ends = [];
+    (X.freeWalls || []).forEach(f => { const fv = f[4] === "v", cx = f[0] + f[2] / 2, cy = f[1] + f[3] / 2, hf = (fv ? f[2] : f[3]) / 2;
+      if (fv) ends.push({ fv, x: cx, y: f[1], hf }, { fv, x: cx, y: f[1] + f[3], hf }); else ends.push({ fv, x: f[0], y: cy, hf }, { fv, x: f[0] + f[2], y: cy, hf }); });
+    const near = q => { let b = null, bd = Math.max(er, 120); ends.forEach(e => { const d = Math.hypot(e.x - q[0], e.y - q[1]); if (d < bd) { bd = d; b = e; } }); return b; };
+    const A = near(pa), B = near(pb);
+    const fix = (E, st) => { if (!E) return; const al = vertical ? E.y : E.x; if (st || !A) c = vertical ? E.x : E.y;
+      const v = E.fv === vertical ? al : al - (Math.sign((st ? v1 : v0) - al) || 1) * E.hf; if (st) v0 = +v.toFixed(1); else v1 = +v.toFixed(1); };
+    fix(A, true); fix(B, false);
+    return { c: +(+c).toFixed(1), v0, v1, hit: !!(A || B) };
+  }
   function freeSpec(X, vertical, c, a, b, th) {
     if (b < a) [a, b] = [b, a];
     const h = (th || PTv()) / 2, S = vertical ? X.D : X.W, lo = T, hi = S - T;
@@ -5321,7 +5333,7 @@
       const sx = place.p0 ? null : partC(bl.lv, "x", p[0]), sy = place.p0 ? null : partC(bl.lv, "y", p[1]);
       if (!place.p0) { snapMark(g, [sx.hit ? sx.v : p[0], sy.hit ? sy.v : p[1]], sx.hit || sy.hit, k); label(g, p[0], p[1] - 2.2 / k, (sx.mid || sy.mid ? "Sienas vidus · " : "") + "Starpsiena: uzklikšķini sākumu (pie sienas)", k); return; }
       const a = place.p0, vertical = Math.abs(p[1] - a[1]) >= Math.abs(p[0] - a[0]), h = PTv() / 2;
-      const er = pxmm(bl.lv, 12, 300), c = partC(bl.lv, vertical ? "x" : "y", vertical ? a[0] : a[1]).v, v0 = snapAx(bl.lv, vertical ? "y" : "x", vertical ? a[1] : a[0], er), v1 = snapAx(bl.lv, vertical ? "y" : "x", vertical ? p[1] : p[0], er);
+      const er = pxmm(bl.lv, 12, 300), c_ = partC(bl.lv, vertical ? "x" : "y", vertical ? a[0] : a[1]).v, v0_ = snapAx(bl.lv, vertical ? "y" : "x", vertical ? a[1] : a[0], er), v1_ = snapAx(bl.lv, vertical ? "y" : "x", vertical ? p[1] : p[0], er); const { c, v0, v1 } = jSnap(M, vertical, c_, v0_, v1_, a, p, er);
       let sp = uncutSpec(M, vertical, c, v0, v1) || acrossPlan(M, vertical, c, v0, v1); if (sp.err) { const t = trimAcross(clone(M), vertical, c, v0, v1); if (t && !t.err) sp = { a: Math.min(v0, v1), b: Math.max(v0, v1) }; } if (sp.err) { const fs = freeSpec(M, vertical, c, v0, v1); if (fs) sp = fs; }
       const A = sp.err ? Math.min(v0, v1) : sp.a, B = sp.err ? Math.max(v0, v1) : sp.b;
       const bb = vertical ? [c - h, A, c + h, B] : [A, c - h, B, c + h];
@@ -5626,7 +5638,7 @@
           }
           if (!P.p0) { P.p0 = [p[0], p[1]]; P.lv = bl.lv; P.dn = lastDn; return { pending: "Tagad uzklikšķini sienas otru galu (pie ārsienas vai citas sienas), vai velc." }; }
           const a = P.p0, vertical = Math.abs(p[1] - a[1]) >= Math.abs(p[0] - a[0]);
-          const er = pxmm("main", 12, 300), c = partC("main", vertical ? "x" : "y", vertical ? a[0] : a[1]).v, v0 = snapAx("main", vertical ? "y" : "x", vertical ? a[1] : a[0], er), v1 = snapAx("main", vertical ? "y" : "x", vertical ? p[1] : p[0], er);
+          const er = pxmm("main", 12, 300), c_ = partC("main", vertical ? "x" : "y", vertical ? a[0] : a[1]).v, v0_ = snapAx("main", vertical ? "y" : "x", vertical ? a[1] : a[0], er), v1_ = snapAx("main", vertical ? "y" : "x", vertical ? p[1] : p[0], er); const { c, v0, v1 } = jSnap(N, vertical, c_, v0_, v1_, a, p, er);
           const r = addPartitionAcross(N, vertical, c, v0, v1);
           if (r.err) { P.p0 = null; return { miss: r.err }; }
           return { N, sel: null };
