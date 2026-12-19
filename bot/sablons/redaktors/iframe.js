@@ -209,8 +209,13 @@
     });
     return out;
   }
-  function chainReach(k) {   // [MM] cik tālu no fasādes (mm) sniedzas plāna ārējās mēru ķēdes pusē k (n/s/w/e)
-    const bl = blocks().find(b => b.type === "plan" && b.lv === "main"); if (!bl) return 0;
+  function axOL(X) {   // [MM] mansarda asu galu attālums: loft.axOff, citādi pēc faktiskajiem mansarda plāna aplīšiem
+    const r = Object.assign({}, axO(X)), bl = blocks().find(b => b.type === "plan" && b.lv === "loft");
+    if (bl) { const B = axBubbles(bl, M); if (B.n.length) r.n = Math.round(Math.min(...B.n.map(c => -c.cy - c.r))); if (B.s.length) r.s = Math.round(Math.min(...B.s.map(c => c.cy - c.r - M.D))); if (B.w.length) r.w = Math.round(Math.min(...B.w.map(c => -c.cx - c.r))); if (B.e.length) r.e = Math.round(Math.min(...B.e.map(c => c.cx - c.r - M.W))); }
+    return Object.assign(r, (X.loft && X.loft.axOff) || {});
+  }
+  function chainReach(k, lvn = "main") {   // [MM] cik tālu no fasādes (mm) sniedzas plāna ārējās mēru ķēdes pusē k (n/s/w/e)
+    const bl = blocks().find(b => b.type === "plan" && b.lv === lvn); if (!bl) return 0;
     const inv = bl.g.getCTM().inverse(); let r = 0;
     bl.g.querySelectorAll("[data-dimrow]").forEach(e => { let bb; try { bb = e.getBBox(); } catch (_) { return; } const m = inv.multiply(e.getCTM()), P = [[bb.x, bb.y], [bb.x + bb.width, bb.y + bb.height]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(m)), x0 = Math.min(P[0].x, P[1].x), x1 = Math.max(P[0].x, P[1].x), y0 = Math.min(P[0].y, P[1].y), y1 = Math.max(P[0].y, P[1].y);
       const d = k === "e" ? (x0 >= M.W - 1 ? x1 - M.W : 0) : k === "w" ? (x1 <= 1 ? -x0 : 0) : k === "s" ? (y0 >= M.D - 1 ? y1 - M.D : 0) : (y1 <= 1 ? -y0 : 0); if (d > r) r = d; });
@@ -254,6 +259,11 @@
       });
       (L.slantDims || []).forEach((d, i) => { const mx = (d[0] + d[2]) / 2, my = (d[1] + d[3]) / 2; out.push({ k: "sdim", i, lv: bl.lv, b: [mx - 250, my - 250, mx + 250, my + 250], pad: 40 }); });   // slīps mērs: atlasāms pie vidus (teksta)
       (L.userDims || []).forEach((d, i) => out.push({ k: "dim", i, lv: bl.lv, b: d[0] === "x" ? [d[2], d[1] - 160, d[3], d[1] + 160] : [d[1] - 160, d[2], d[1] + 160, d[3]], pad: 60 }));
+      if (bl.lv === "loft" && X === M) {   // [MM] mansarda plāna būvasis: velkams atsevišķi (loft.axOff)
+        const AB = axBubbles(bl, X);
+        ["n", "s", "w", "e"].forEach(sd => { const bs = AB[sd] || []; if (!bs.length) return;
+          out.push({ k: "axo", i: sd, lv: "loft", b: [Math.min(...bs.map(c => c.cx - c.r)), Math.min(...bs.map(c => c.cy - c.r)), Math.max(...bs.map(c => c.cx + c.r)), Math.max(...bs.map(c => c.cy + c.r))], pad: 80, bubs: bs }); });
+      }
       if (bl.lv === "main") {
         const m0 = bl.g.getScreenCTM(), ep0 = m0 && m0.a ? Math.max(40, 7 / Math.abs(m0.a)) : 90;   // malas uztveršanas josla ≈ 7 px
         (X.terraces || []).forEach((t, i) => {   // terase: visa platība (zemākā prioritāte) un katra mala atsevišķi (velkama pa asi)
@@ -2295,8 +2305,8 @@
         o[it.i] = r10((o[it.i] || 0) + sg * dv); d.fdx = r10(dx); d.fdy = r10(dy); return N;
       }
       if (it.k === "axo") {
-        const o = N.axOff = Object.assign({}, axO(M)), sg = it.i === "n" || it.i === "w" ? -1 : 1, dv = it.i === "n" || it.i === "s" ? dy : dx;
-        o[it.i] = Math.max(400, chainReach(it.i) + 100, r10(o[it.i] + sg * dv)); d.fdx = r10(dx); d.fdy = r10(dy); return N;   // [MM] ass pievelkama līdz mēru ķēdei, bet ne tai virsū
+        const lf = it.lv === "loft" && N.loft, o = lf ? (N.loft.axOff = axOL(M)) : (N.axOff = Object.assign({}, axO(M))), sg = it.i === "n" || it.i === "w" ? -1 : 1, dv = it.i === "n" || it.i === "s" ? dy : dx;
+        o[it.i] = Math.max(400, chainReach(it.i, lf ? "loft" : "main") + 100, r10(o[it.i] + sg * dv)); d.fdx = r10(dx); d.fdy = r10(dy); return N;   // [MM] ass pievelkama līdz mēru ķēdei, bet ne tai virsū
       }
       if (it.k === "stamp") {
         const L2 = lv(it.lv, N), s0 = (L2.stampAt = L2.stampAt || {})[it.i];
@@ -2696,7 +2706,7 @@
   function ghostShift(it, N) {   // cik tālu zīmējums pārvietojas (mm plānā)
     const sd = it.i, v = sd === "n" || sd === "s", sg = sd === "n" || sd === "w" ? -1 : 1;
     if (it.k === "chn") { const a = ((M.projekts || {}).chainOff || {})[sd] || 0, b2 = ((N.projekts || {}).chainOff || {})[sd] || 0, q = sg * (b2 - a); return v ? [0, q] : [q, 0]; }
-    if (it.k === "axo") { const q = sg * (axO(N)[sd] - axO(M)[sd]); return v ? [0, q] : [q, 0]; }
+    if (it.k === "axo") { const q = it.lv === "loft" ? sg * (((N.loft || {}).axOff || {})[sd] - axOL(M)[sd] || 0) : sg * (axO(N)[sd] - axO(M)[sd]); return v ? [0, q] : [q, 0]; }
     const A = it.k === "dim" ? (lv(it.lv, M).userDims || [])[it.i] : (idims(it.lv, M) || [])[it.i], B2 = it.k === "dim" ? (lv(it.lv, N).userDims || [])[it.i] : (lv(it.lv, N).innerDims || idims(it.lv, N) || [])[it.i];
     if (!A || !B2) return [0, 0]; const q = B2[1] - A[1]; return A[0] === "x" ? [0, q] : [q, 0];
   }
