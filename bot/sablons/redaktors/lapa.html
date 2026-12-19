@@ -1583,6 +1583,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   }
   let roomDir = "e";   // telpas platības maiņa: uz kuru pusi pabīda sienu
   let model = clone(BASE), undo = [], redo = [], clip = null, pick = null, pickOn = false, sel = null, view = null, dirty = false, placeNext = false, loftGhost = false, karGhost = false, karGhostData = null, karGhostSig = "", karGhostInfo = { boxes: 0, conflicts: 0 }, lvlAll = false, mmWarnDismissed = "", layAdvice = null;
+  try { mergeFree(model); } catch (_) {}
   let pst = null, pamInfo = null, pamMode = null;   // pamMode: paliekošs pamatu plāna rīks (kontūra, stabs), ko jaunais rāmis turpina   // pamatu plāns: izvēlētais stabs, izkārtojuma dati no lapas
 
   // ---- the same model block build_model.py writes, plus a map from each furniture entry to its drawn shapes ----
@@ -2008,6 +2009,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   function commit(m, lbl) {
     try { if ((sg => sg(m.windows) !== sg(model.windows))(ws => JSON.stringify((ws || []).map(w => [w.x, w.y, w.len, w.o]))) && (m.dimOff || []).length) m.dimOff = m.dimOff.filter(k => !/:o$/.test(k)); } catch (_) {}   // logs pievienots/mainīts: atveru mēru ķēdes atkal ģenerējas automātiski
     stepUnfix(m);
+    try { mergeFree(m); } catch (e) { console.error("mergeFree", e.message); }
     try { loftHeal(m); } catch (e) { console.error("loftHeal", e.message); } pamNorm(m); fdTag(m); try { padTypes(m); } catch (e) { console.error("padTypes", e.message); }
     try { const A0 = (m.projekts || {}).asu_piesaiste; if ((A0 === "c24" || A0 === "fasade") && m.axes && m.poly && !(m.projekts || {}).asisMan) snapAxes(m, A0); } catch (e) { console.error("snapAxes", e.message); }   // asis paliek uz izvēlētās malas pēc katras izmaiņas
     const P = m.projekts; if (P && !P.fasade_hex && (P.fasade_tex || P.fasade_texk)) { delete P.fasade_tex; delete P.fasade_texk; }
@@ -3856,6 +3858,18 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   }
   // [TRE] atbrīvotie taisnstūri pievienojas blakus telpai (ar kopīgāko malu); ja starp tiem ir starpsiena (sprauga ≤ 320), siena tiek izņemta
   // sprauga (100–200 mm) starp dzēšamo telpu un citām telpām → brīvā siena [x, y, w, h, o, "i"] (tāda pati kā plānā sprauga)
+  // [MM] brīvās sienas vienā līnijā (tā pati ass, biezums, veids), kas saskaras vai pārklājas, ir viena siena (arī karkasā viens panelis)
+  function mergeFree(m) {
+    const F = m && m.freeWalls; if (!F || F.length < 2) return;
+    const out = [];
+    F.forEach(f0 => { const f = f0.slice(), v = f[4] === "v", [p, q, l, w] = v ? [1, 3, 0, 2] : [0, 2, 1, 3];
+      for (let i = 0; i < out.length; i++) { const g = out[i];
+        if (g[4] !== f[4] || g[5] !== f[5] || Math.abs(g[l] - f[l]) > 0.5 || Math.abs(g[w] - f[w]) > 0.5 || g.length !== f.length) continue;
+        if (f[p] > g[p] + g[q] + 1 || g[p] > f[p] + f[q] + 1) continue;
+        const s0 = Math.min(f[p], g[p]), s1 = Math.max(f[p] + f[q], g[p] + g[q]); f[p] = +s0.toFixed(1); f[q] = +(s1 - s0).toFixed(1); out.splice(i, 1); i = -1; }
+      out.push(f); });
+    if (out.length !== F.length) m.freeWalls = out;
+  }
   function keepGapWalls(L, di) {
     const ws = L.freeWalls = L.freeWalls || [], same = (f, w) => f[4] === w[4] && Math.abs(f[0] - w[0]) < 1 && Math.abs(f[1] - w[1]) < 1 && Math.abs(f[2] - w[2]) < 1 && Math.abs(f[3] - w[3]) < 1;
     L.rooms[di].r.forEach(a => L.rooms.forEach((rm, j) => { if (j === di) return; rm.r.forEach(b => [[a, b], [b, a]].forEach(([p, q]) => {
@@ -3865,7 +3879,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       else if (gy >= 100 && gy <= 200) { const x0 = Math.max(p[0], q[0]), x1 = Math.min(p[0] + p[2], q[0] + q[2]); if (x1 - x0 > 50) w = [x0, p[1] + p[3], x1 - x0, gy, "h", "i"]; }
       if (w && !ws.some(f => same(f, w))) ws.push(w.map(v => typeof v === "number" ? +v.toFixed(1) : v));
     })) }));
-    if (!ws.length) delete L.freeWalls;
+    mergeFree(L); if (!(L.freeWalls || []).length) delete L.freeWalls;
   }
   function absorbRects(L, dead, skip, noGap) {
     if (!dead.length) return;
