@@ -5968,7 +5968,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   function del() {
     if (sel.k === "stamp") {   // [TRE] telpas (zonas) dzēšana: noņem telpu, pārnumurē nosaukumu pozīcijas; eksplikācija atjaunojas pati
       const n = clone(model), L = lvOf(n, sel), i = sel.i;
-      if (!L.rooms || L.rooms.length < 2 || !L.rooms[i]) return;
+      if (!L.rooms || !L.rooms[i]) return;   // arī pēdējo zonu drīkst dzēst (sienas paliek)
       // starpsienas ir patstāvīgas: zonas dzēšana tās neaiztiek (sprauga starp telpām kļūst par brīvo sienu), m² pārrēķinās tikai telpām
       const main = L === n;   // mansarda telpām brīvās sienas netiek glabātas
       if (main) keepGapWalls(L, i);
