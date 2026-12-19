@@ -4849,7 +4849,8 @@
       if (a1 <= x0 + 0.5 || a0 >= x1 - 0.5 || b1 <= y0 + 0.5 || b0 >= y1 - 0.5) return [q];
       const o = [], A = (u0, v0, u1, v1) => { if (u1 - u0 > 1 && v1 - v0 > 1) o.push([u0, v0, +(u1 - u0).toFixed(1), +(v1 - v0).toFixed(1)]); }, ix0 = Math.max(x0, a0), ix1 = Math.min(x1, a1);
       A(x0, y0, x1, Math.max(y0, b0)); A(x0, Math.min(y1, b1), x1, y1); A(x0, Math.max(y0, b0), ix0, Math.min(y1, b1)); A(ix1, Math.max(y0, b0), x1, Math.min(y1, b1)); return o; });
-    let L = R.map(q => { const x0 = Math.max(q[0], T), y0 = Math.max(q[1], T), x1 = Math.min(q[0] + q[2], N.W - T), y1 = Math.min(q[1] + q[3], N.D - T); return [x0, y0, +(x1 - x0).toFixed(1), +(y1 - y0).toFixed(1)]; }).filter(q => q[2] > 1 && q[3] > 1);
+    const Tw = window.__TGEO || T;
+    let L = R.map(q => { const x0 = Math.max(q[0], Tw), y0 = Math.max(q[1], Tw), x1 = Math.min(q[0] + q[2], N.W - Tw), y1 = Math.min(q[1] + q[3], N.D - Tw); return [x0, y0, +(x1 - x0).toFixed(1), +(y1 - y0).toFixed(1)]; }).filter(q => q[2] > 1 && q[3] > 1);
     const W = (N.freeWalls || []).map(f => [f[0], f[1], f[0] + f[2], f[1] + f[3]]), RR = (N.rooms || []).filter((rm, ri) => ri !== redo).flatMap(rm => rm.r || []);
     RR.forEach(p => RR.forEach(q => { if (p === q) return; const gx = q[0] - (p[0] + p[2]), gy = q[1] - (p[1] + p[3]);
       if (gx >= 100 && gx <= 200) { const y0 = Math.max(p[1], q[1]), y1 = Math.min(p[1] + p[3], q[1] + q[3]); if (y1 - y0 > 50) W.push([p[0] + p[2], y0, q[0], y1]); }
@@ -4863,6 +4864,7 @@
   function zoneAdd(N0, R, redo, lvn) {
     if (lvn !== "loft") { R = zoneClip(N0, R, redo); if (!R.length) return { miss: "Šeit ir siena: zonu liek telpas iekšpusē." }; }   // lvn = "loft": mansarda telpas kontūra maiņa (eksplikācija seko, jo laukums rēķinās no kontūra)
     const N = lvn === "loft" && N0.loft ? N0.loft : N0;
+    N.rooms = N.rooms || [];
     const hasR = redo != null && N.rooms[redo], old = hasR ? N.rooms[redo].r : null;
     if (hasR) N.rooms[redo].r = [];
     N.rooms.forEach((rm, ri) => { if (ri === redo) return; R.forEach(([x0, y0, w, h]) => { const x1 = x0 + w, y1 = y0 + h, out = []; rm.r.forEach(q => {
@@ -4873,6 +4875,7 @@
     if (N.rooms.some((rm, ri) => ri !== redo && !rm.r.length)) return { miss: "Zona pilnībā aizsedz citu telpu. Zīmē mazāku." };
     const big = R.slice().sort((a, b) => b[2] * b[3] - a[2] * a[3])[0], ctr = [+(big[0] + big[2] / 2).toFixed(1), +(big[1] + big[3] / 2).toFixed(1)];
     N.stampAt = N.stampAt || {}; N.stampScale = N.stampScale || {};
+    N.rooms.forEach((rm, ri) => { if (ri === redo) return; const sa = N.stampAt[ri]; if (sa && !rm.r.some(q => sa[0] >= q[0] && sa[0] <= q[0] + q[2] && sa[1] >= q[1] && sa[1] <= q[1] + q[3])) { const b = rm.r.slice().sort((a, b) => b[2] * b[3] - a[2] * a[3])[0]; if (b) N.stampAt[ri] = [+(b[0] + b[2] / 2).toFixed(1), +(b[1] + b[3] / 2).toFixed(1)]; } });
     if (hasR) {   // esošas telpas kontūra maiņa: vecais laukums, kas vairs nav telpā, pievienojas blakus telpai (mansardā: atvērtajai zonai)
       N.rooms[redo].r = R.map(q => q.slice());
       let rest = old.map(q => q.slice());
@@ -5005,12 +5008,26 @@
     N.rooms = N.rooms || []; N.stampAt = N.stampAt || {}; N.stampScale = N.stampScale || {};
     const old = N.rooms.map((rm, i) => ({ rm, i, sa: N.stampAt[i], ss: N.stampScale[i] }));
     let keep = old, sel1 = null;
-    const made = pick.map(R => {   // esošās zonas, kuru centrs ir šajā laukumā, aizstāj; nosaukumu paņem no tām (ja nav "Telpa"), citādi pēc mēbelēm
+    const subR = (L, [x0, y0, w, h]) => { const x1 = x0 + w, y1 = y0 + h; return L.flatMap(q => { const qx1 = q[0] + q[2], qy1 = q[1] + q[3];
+      if (x1 <= q[0] + 0.5 || x0 >= qx1 - 0.5 || y1 <= q[1] + 0.5 || y0 >= qy1 - 0.5) return [q];
+      const o = [], ix0 = Math.max(x0, q[0]), ix1 = Math.min(x1, qx1), iy0 = Math.max(y0, q[1]), iy1 = Math.min(y1, qy1), A = (a, b, c, d) => c - a > 1 && d - b > 1 && o.push([a, b, +(c - a).toFixed(1), +(d - b).toFixed(1)]);
+      A(q[0], q[1], qx1, iy0); A(q[0], iy1, qx1, qy1); A(q[0], iy0, ix0, iy1); A(ix1, iy0, qx1, iy1); return o; }); };
+    const fwR = (N.freeWalls || []).map(f => [f[0], f[1], f[2], f[3]]);
+    const made = pick.map(R => {   // esošās zonas, kuru centrs ir šajā laukumā, aizstāj; pārējām pārklātajām zonām nogriež aizpildīto daļu
       const ov = old.filter(o => (o.rm.r || []).some(q => inR(R, ...cen(q))));
       keep = keep.filter(o => !ov.includes(o));
       const named = ov.filter(o => o.rm.n && o.rm.n !== "Telpa").sort((a, b) => b.rm.r.reduce((s, q) => s + q[2] * q[3], 0) - a.rm.r.reduce((s, q) => s + q[2] * q[3], 0))[0];
       const nm = named ? [named.rm.n, named.rm.en || named.rm.n] : zoneName(R, kindsIn(R)), big = R.slice().sort((a, b) => b[2] * b[3] - a[2] * a[3])[0];
       return { rm: { n: nm[0], en: nm[1], r: R }, sa: named && named.sa && inR(R, named.sa[0], named.sa[1]) ? named.sa : cen(big).map(v => +v.toFixed(1)), ss: named ? named.ss : 0.7 };
+    });
+    const cutBox = pick.flat();
+    keep = keep.filter(o => {
+      const ovl = (o.rm.r || []).some(q => cutBox.some(c => Math.min(q[0] + q[2], c[0] + c[2]) - Math.max(q[0], c[0]) > 1 && Math.min(q[1] + q[3], c[1] + c[3]) - Math.max(q[1], c[1]) > 1));
+      if (!ovl) return true;
+      let rr = o.rm.r; cutBox.forEach(c => { rr = subR(rr, c); }); fwR.forEach(c => { rr = subR(rr, c); });
+      o.rm.r = rr; if (!rr.length) return false;
+      if (o.sa && !inR(rr, o.sa[0], o.sa[1])) { const bg = rr.slice().sort((a, b) => b[2] * b[3] - a[2] * a[3])[0]; o.sa = cen(bg).map(v => +v.toFixed(1)); }
+      return true;
     });
     const list = keep.map(o => ({ rm: o.rm, sa: o.sa, ss: o.ss })).concat(made);
     N.rooms = list.map(o => o.rm); N.stampAt = {}; N.stampScale = {};

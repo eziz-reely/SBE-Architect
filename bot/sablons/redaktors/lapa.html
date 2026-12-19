@@ -2481,7 +2481,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     { id: "sel", n: "Atlasīt", k: "a", ic: "sel", run: () => { endPlace(); toFrame({ mmPlace: null }); setMove(false); railSync(); } },
     ...OPEN.slice(0, 7).map((o, i) => ({ id: "t" + i, n: o.n, k: ["w", "q", "o", "s", "e", "d", "g"][i], ic: o.ic || (o.p.t === "win" ? "win" : o.p.t === "gwin" ? "gwin" : "door"), run: () => { const b = OPENB[i]; if (b) b.click(); railSync(); } })),
     { id: "er", n: "Dzēšgumija", k: "x", ic: "er", oi: 10, run: () => { const b = OPENB[10]; if (b) b.click(); railSync(); } },
-    ...[[7, "gv", "", "gv"], [8, "gh", "", "gh"], [9, "gs", "", "gs"], [11, "ter", "t", "ter"], [12, "terp", "", "terp"], [13, "dec", "", "dec"], [14, "decp", "", "decp"], [15, "post", "", "post"], [16, "zone", "", "zone"], [17, "zonep", "", "zonep"], [18, "bk", "b", "bucket"], [19, "fwall", "", "wall"], [20, "hpoly", "", "ter"]]
+    ...[[7, "gv", "", "gv"], [8, "gh", "", "gh"], [9, "gs", "", "gs"], [11, "ter", "t", "ter"], [12, "terp", "", "terp"], [13, "dec", "", "dec"], [14, "decp", "", "decp"], [15, "post", "", "post"], [16, "zone", "z", "zone"], [17, "zonep", "", "zonep"], [18, "bk", "b", "bucket"], [19, "fwall", "", "wall"], [20, "hpoly", "", "ter"]]
       .map(([i, id, k, ic]) => ({ id, n: OPEN[i].n, k, ic, oi: i, run: () => { const b = OPENB[i]; if (b) b.click(); railSync(); } })),
     { id: "sec", n: "Griezums", k: "", ic: "sec", oi: 21, run: () => { const b = OPENB[21]; if (b) b.click(); railSync(); } },
     { id: "bva", n: "Būvasis", k: "", ic: "axis", oi: 23, run: () => { const b = OPENB[23]; if (b) b.click(); railSync(); } },
@@ -2604,7 +2604,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   const saveKeys = () => { try { localStorage.setItem("mmKeys", JSON.stringify(keyMap)); } catch (_) {} };
   const comboOf = e => (e.shiftKey ? "shift+" : "") + e.key.toLowerCase().replace(/^shift\+/, "");
   const keyLbl = k => k ? k.replace("shift+", "⇧").toUpperCase() : "—";
-  const RLBL = { sel: "Atlase", G_er: "Dzēst", G_wall: "Siena", G_cut: "Izgriezt", G_win: "Logs", G_door: "Durvis", G_zone: "Telpa", G_ter: "Terase", G_dec: "Elements", G_post: "Stabs", G_rail: "Margas", G_kap: "Kāpnes", G_bk: "Krāsot", G_sec: "Griezums", v3d: "3D", viso: "Izolēt", vghost: "Ghost", vkghost: "Karkass", G_dim: "Mērs", G_guide: "Palīglīn.", G_bva: "Būvasis", G_apb: "Apbūve" };   // īsie nosaukumi zem rīku ikonām
+  const RLBL = { sel: "Atlase", G_er: "Dzēst", G_wall: "Siena", G_cut: "Izgriezt", G_win: "Logs", G_door: "Durvis", G_zone: "Zona", G_ter: "Terase", G_dec: "Elements", G_post: "Stabs", G_rail: "Margas", G_kap: "Kāpnes", G_bk: "Krāsot", G_sec: "Griezums", v3d: "3D", viso: "Izolēt", vghost: "Ghost", vkghost: "Karkass", G_dim: "Mērs", G_guide: "Palīglīn.", G_bva: "Būvasis", G_apb: "Apbūve" };   // īsie nosaukumi zem rīku ikonām
   function railBuild() {
     const r = $("railT"); r.innerHTML = "";
     let first = true, sec = "";
