@@ -14,6 +14,7 @@ un fonā pārbūvē LV/EN lapas. Eksporti (PDF, DXF, …) lejupielādējas kā p
 import hashlib, html, json, math, os, re, shutil, subprocess, sys, threading, time, urllib.parse, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from apbuve import apb_m2
+import web_eksports
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PORT = int(os.environ.get("SBE_PORT") or 8737)
@@ -76,6 +77,7 @@ def key_of(path):
 
 def scan():
     c = load_cfg(); out = []
+    pub = web_eksports.list_published(web_eksports.default_web_dir())
     for co, base in companies(c).items():
         key_of(base)
         for dp, dn, fn in os.walk(base):
@@ -92,7 +94,9 @@ def scan():
                 continue
             P = m.get('projekts') or {}
             rooms = [[round(v) for v in r[:4]] for rm in (m.get('rooms') or []) for r in (rm.get('r') or []) if r]   # r[4:] = sienu pielaides
+            wid = web_eksports.slug_of(m.get('id', os.path.basename(dp)))
             out.append({'key': key_of(dp), 'company': co, 'ckey': key_of(base), 'id': m.get('id', os.path.basename(dp)),
+                        'webId': wid, 'onWeb': wid in pub,
                         'folder': os.path.basename(dp),
                         'name': P.get('modela_nosaukums') or m.get('nosaukums') or m.get('id'),
                         'W': m.get('W', 0), 'D': m.get('D', 0), 'area': round(apb_m2(m)), 'apb': round(apb_m2(m), 2),   # kartiņā apbūves laukums (ne modeļa grupa)
@@ -745,7 +749,7 @@ class H(BaseHTTPRequestHandler):
                 cos = [{'name': n, 'key': key_of(d), 'path': d, 'n': sum(1 for x in pr if x['company'] == n),
                         'spec': bool(company_spec(d).get('specifikacija_apstiprinata')),
                         'komplekti': [{'id': k['id'], 'nosaukums': k['nosaukums'], 'auto': not company_spec(d).get('komplekti') and k['id'] == 'classic'} for k in spec_sets(company_spec(d))[0]], 'aktivs': spec_sets(company_spec(d))[1]} for n, d in companies(c).items()]
-                return self.send(200, {'projects': pr, 'companies': cos, 'root': c['root']})
+                return self.send(200, {'projects': pr, 'companies': cos, 'root': c['root'], 'webDir': web_eksports.default_web_dir()})
             if p.startswith('/api/variants/'):
                 d = path_for(p[14:])
                 return self.send(200, {'variants': var_list(d)}) if d else self.send(404, 'Nav projekta', 'text/plain; charset=utf-8')
@@ -1151,6 +1155,39 @@ class H(BaseHTTPRequestHandler):
                 KEYS.clear(); scan(); k = key_of(nd)
                 threading.Thread(target=rebuild_pages, args=(os.path.join(nd, 'model.json'),), daemon=True).start()
                 return self.send(200, {'ok': True, 'key': k, 'name': disp, 'folder': fld, 'dir': nd})
+            if p.startswith('/api/web-publish/'):
+                d = path_for(p[17:])
+                if not d or not os.path.isfile(os.path.join(d, 'model.json')):
+                    return self.send(404, 'Projekts nav atrasts', 'text/plain; charset=utf-8')
+                wd = (b.get('web_dir') or '').strip() or web_eksports.default_web_dir()
+                if not wd or not os.path.isdir(wd):
+                    return self.send(400, 'Norādi mājaslapas mapi (kur atrodas projekti.html)', 'text/plain; charset=utf-8')
+                if (b.get('web_dir') or '').strip():
+                    c = load_cfg(); c['web_dir'] = wd; save_cfg(c)
+                with LOCK:
+                    e = web_eksports.export_project(d, wd)
+                return self.send(200, {'ok': True, 'id': e['id'], 'name': e['name'], 'variants': len(e['variants']), 'viz': len(e.get('viz') or {}), 'webDir': wd})
+            if p.startswith('/api/web-hide/'):
+                d = path_for(p[14:])
+                if not d or not os.path.isfile(os.path.join(d, 'model.json')):
+                    return self.send(404, 'Projekts nav atrasts', 'text/plain; charset=utf-8')
+                wd = (b.get('web_dir') or '').strip() or web_eksports.default_web_dir()
+                if not wd or not os.path.isdir(wd):
+                    return self.send(400, 'Nav atrasta mājaslapas mape', 'text/plain; charset=utf-8')
+                m = json.load(open(os.path.join(d, 'model.json'), encoding='utf-8'))
+                slug = web_eksports.slug_of(m.get('id', os.path.basename(d)))
+                with LOCK:
+                    web_eksports.set_hidden(slug, wd, True)
+                return self.send(200, {'ok': True, 'id': slug})
+            if p.startswith('/api/web-open'):
+                wd = (b.get('web_dir') or '').strip() or web_eksports.default_web_dir()
+                if not wd or not os.path.isdir(wd):
+                    return self.send(400, 'Nav atrasta mājaslapas mape', 'text/plain; charset=utf-8')
+                wid = (b.get('id') or '').strip()
+                target = os.path.join(wd, 'projekts.html' if wid else 'projekti.html')
+                url = 'file:///' + os.path.abspath(target).replace('\\', '/') + (f'?id={urllib.parse.quote(wid)}' if wid else '')
+                webbrowser.open(url)
+                return self.send(200, {'ok': True, 'url': url})
             if p.startswith('/api/delete/'):   # projektu pārvieto uz <uzņēmums>/_dzestie (var atgūt, pārvelkot mapi atpakaļ)
                 d = path_for(p[12:])
                 if not d or not (os.path.isfile(os.path.join(d, 'model.json')) or os.path.isfile(os.path.join(d, 'lapa.html'))):
