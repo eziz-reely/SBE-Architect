@@ -1297,7 +1297,7 @@
   }
   // telpas mēbelēm: katras īstās (ne void) telpas taisnstūru apvienojums [x0, y0, x1, y1], lai L formas, mansarda telpas, brīvās starpsienas un ar wallCuts apvienotas telpas redz īstās sienas
   function furnRooms(l, X = M) {
-    if (l === "main" && X.sienas_v2) { try { const C = fillComps(X).filter(R => R.length); if (C.length) return C.map(R => mergeBoxes(R.map(q => [q[0], q[1], q[0] + q[2], q[1] + q[3]]))); } catch (_) {} }   // [MM] V2: mēbele pielīp sienām (laukumi starp sienām), ne zonu malām
+    if (l === "main" && (X.sienas_v2 || !(lv(l, X).rooms || []).some(rm => rm.r && rm.r.length))) { try { const C = fillComps(X).filter(R => R.length); if (C.length) return C.map(R => mergeBoxes(R.map(q => [q[0], q[1], q[0] + q[2], q[1] + q[3]]))); } catch (_) {} }   // [MM] V2 vai bez zonām: mēbele pielīp sienām (laukumi starp sienām), ne zonu malām
     const all = (lv(l, X).rooms || []).filter(rm => rm.r && rm.r.length), solid = all.filter(rm => !rm.void);
     const list = solid.length ? solid : all;
     const groups = list.map(rm => rm.r.map(q => [q[0], q[1], q[0] + q[2], q[1] + q[3]]));

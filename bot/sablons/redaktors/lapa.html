@@ -3902,7 +3902,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     return L;
   }
   // [MM] vecā modeļa starpsienas (spraugas starp zonām, wallCuts) → starpsienu objekti; pēc tam sienas un zonas ir neatkarīgas
-  function wallsV2(m) { if (!m || m.sienas_v2 || !(m.rooms || []).length) return; const s = gapStrips(m); if (s.length) m.freeWalls = (m.freeWalls || []).concat(s); delete m.wallCuts; m.sienas_v2 = true; }
+  function wallsV2(m) { if (!m || m.sienas_v2 || !(m.W > 0 && m.D > 0)) return; const s = (m.rooms || []).length ? gapStrips(m) : []; if (s.length) m.freeWalls = (m.freeWalls || []).concat(s); delete m.wallCuts; m.sienas_v2 = true; }
   // [MM] brīvās sienas vienā līnijā (tā pati ass, biezums, veids), kas saskaras vai pārklājas, ir viena siena (arī karkasā viens panelis)
   function mergeFree(m) {
     const F = m && m.freeWalls; if (!F || F.length < 2) return;
