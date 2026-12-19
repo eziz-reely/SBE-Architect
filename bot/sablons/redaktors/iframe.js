@@ -536,6 +536,8 @@
   // virtuves tehnikas komponentes (taisnai un L-veida virtuvei): pārvilkšana ar spoka režīmu uz jebkuru virsmas vietu / otru spārnu
   const KMOD_I = { fridge: 600, sink: 800, sink1: 550, sink1w: 700, sink2: 850, sink15d: 950, sink2d: 1150, dish: 600, hob2: 450, hob4: 600 };
   const KNAME_I = { fridge: "Ledusskapis", sink: "Izlietne", sink1: "Izlietne", sink1w: "Izlietne", sink2: "Izlietne", sink15d: "Izlietne", sink2d: "Izlietne", dish: "Trauku mašīna", hob2: "Plīts (2)", hob4: "Plīts (4)", cab: "Skapītis" };
+  const isCabI = m => m === "cab" || /^cab:\d+(?:\.\d+)?$/.test(m);
+  const cabWI = m => m === "cab" ? 0 : /^cab:(\d+(?:\.\d+)?)$/.test(m) ? +m.slice(4) : -1;
   function kitEff(f) {
     const q = baseF(f); if (!q) return null;
     const t = String(q[0]).replace(/[13]$/, "");
@@ -543,11 +545,11 @@
     const isL = t === "kitchenL", mi = isL ? 7 : 5;
     const mods = Array.isArray(q[mi]) ? q[mi] : (isL ? ["fridge", "cab", "sink", "dish", "corner", "cab", "hob4", "cab"] : ["sink", "dish", "hob4", "fridge"]);
     if (isL) {
-      if (mods.includes("corner")) return mods.filter(m => m === "corner" || m === "cab" || KMOD_I[m]);
+      if (mods.includes("corner")) return mods.filter(m => m === "corner" || isCabI(m) || KMOD_I[m]);
       const hb = mods.find(m => /^hob/.test(m)), sk = mods.find(m => /^sink/.test(m));
       return [mods.includes("fridge") && "fridge", "cab", sk, mods.includes("dish") && "dish", "corner", "cab", hb, "cab"].filter(Boolean);
     }
-    if (mods.includes("cab")) return mods.filter(m => m === "cab" || KMOD_I[m]);
+    if (mods.some(isCabI)) return mods.filter(m => isCabI(m) || KMOD_I[m]);
     const hb = mods.find(m => /^hob/.test(m)), sk = mods.find(m => /^sink/.test(m));
     return ["fridge", "cab", "sink", "dish", "cab", "hob", "cab"].map(k => k === "hob" ? hb : k === "sink" ? sk : k).filter(k => k === "cab" || (k && mods.includes(k)));
   }
@@ -555,24 +557,29 @@
     const q = baseF(f); if (!q) return null;
     const t = String(q[0]).replace(/[13]$/, "");
     if (t !== "kitchen" && t !== "kitchenL") return null;
-    const isL = t === "kitchenL", mi = isL ? 7 : 5, eff = effOv || kitEff(f), items = [];
-    const layRun = (sub, rw, rh, wing, mapPt) => {
+    const isL = t === "kitchenL", mi = isL ? 7 : 5, eff = effOv || kitEff(f), items = [], runs = [];
+    const layRun = (sub, rw, rh, wing, mapPt, toU) => {
+      runs.push({ wing, rw, rh, mapPt, toU });
       if (rw < 1) return;
-      const list = sub.slice(), tot = list.reduce((a, q2) => a + (q2.m === "cab" ? 0 : KMOD_I[q2.m] || 0), 0);
-      if (!list.some(q2 => q2.m === "cab") && tot < rw - 1) list.push({ m: "cab", idx: -1 });
-      const sc = tot > rw ? rw / tot : 1, left = Math.max(0, rw - tot * sc), ncab = list.filter(q2 => q2.m === "cab").length || 1;
+      const list = sub.slice();
+      const appTot = list.reduce((a, q2) => a + (KMOD_I[q2.m] || 0), 0);
+      const fixTot = list.reduce((a, q2) => a + (cabWI(q2.m) > 0 ? cabWI(q2.m) : 0), 0);
+      if (!list.some(q2 => q2.m === "cab") && appTot + fixTot < rw - 1) list.push({ m: "cab", idx: -1 });
+      const sc = appTot > rw ? rw / appTot : 1, rem = Math.max(0, rw - appTot * sc), scFix = fixTot > rem ? (fixTot > 0 ? rem / fixTot : 0) : 1;
+      const left = Math.max(0, rem - fixTot * scFix), ncab = list.filter(q2 => q2.m === "cab").length || 1;
       let u = 0;
       list.forEach(q2 => {
-        const mw = q2.m === "cab" ? left / ncab : (KMOD_I[q2.m] || 0) * sc; if (mw < 1) return;
+        const cw = cabWI(q2.m);
+        const mw = cw === 0 ? left / ncab : cw > 0 ? cw * scFix : (KMOD_I[q2.m] || 0) * sc; if (mw < 1) return;
         const pts = [[u, 0], [u + mw, 0], [u + mw, rh], [u, rh]].map(([a, b]) => shToWorld(f, mapPt(a, b)));
         const c = shToWorld(f, mapPt(u + mw / 2, rh / 2));
-        items.push({ idx: q2.idx, m: q2.m, wing, u0: u, u1: u + mw, len: mw, rh, pts, c, mapPt, isApp: q2.idx >= 0 && q2.m !== "cab" && q2.m !== "corner" });
+        items.push({ idx: q2.idx, m: q2.m, wing, u0: u, u1: u + mw, len: mw, rh, pts, c, mapPt, isApp: q2.idx >= 0 && !isCabI(q2.m) && q2.m !== "corner" });
         u += mw;
       });
     };
     if (!isL) {
       const [, x, y, w = 2600, h = 600] = q;
-      layRun(eff.map((m, idx) => ({ m, idx })), w, h, "", (u, v) => [x + u, y + v]);
+      layRun(eff.map((m, idx) => ({ m, idx })), w, h, "", (u, v) => [x + u, y + v], lp => { const u = lp[0] - x; return [u, Math.hypot(Math.max(0, -u, u - w), lp[1] - (y + h / 2))]; });
     } else {
       const [, x, y, w = 2600, h = 600, L = 1800, side = "r"] = q;
       const d = Math.min(h, w - 100, L - 100), lenA = Math.max(0, w - d), lenB = Math.max(0, L - d), left = side === "l";
@@ -580,14 +587,14 @@
       const subA = (ci >= 0 ? eff.slice(0, ci) : eff).map((m, i) => ({ m, idx: i }));
       const subB = (ci >= 0 ? eff.slice(ci + 1) : []).map((m, i) => ({ m, idx: ci + 1 + i }));
       if (left) {
-        layRun(subA, lenA, d, "A", (u, v) => [x + w - u, y + v]);
-        layRun(subB, lenB, d, "B", (u, v) => [x + v, y + d + u]);
+        layRun(subA, lenA, d, "A", (u, v) => [x + w - u, y + v], lp => { const u = (x + w) - lp[0]; return [u, Math.hypot(Math.max(0, -u, u - lenA), lp[1] - (y + d / 2))]; });
+        layRun(subB, lenB, d, "B", (u, v) => [x + v, y + d + u], lp => { const u = lp[1] - (y + d); return [u, Math.hypot(Math.max(0, -u, u - lenB), lp[0] - (x + d / 2))]; });
       } else {
-        layRun(subA, lenA, d, "A", (u, v) => [x + u, y + v]);
-        layRun(subB, lenB, d, "B", (u, v) => [x + w - v, y + d + u]);
+        layRun(subA, lenA, d, "A", (u, v) => [x + u, y + v], lp => { const u = lp[0] - x; return [u, Math.hypot(Math.max(0, -u, u - lenA), lp[1] - (y + d / 2))]; });
+        layRun(subB, lenB, d, "B", (u, v) => [x + w - v, y + d + u], lp => { const u = lp[1] - (y + d); return [u, Math.hypot(Math.max(0, -u, u - lenB), lp[0] - (x + w - d / 2))]; });
       }
     }
-    return { isL, mi, eff, items };
+    return { isL, mi, eff, items, runs };
   }
   function kitHandleHit(f, p, k) {
     const lay = kitLayout(f); if (!lay) return null;
@@ -2490,18 +2497,64 @@
   }
   function kitPick(f, srcIdx, pt) {
     const lay0 = kitLayout(f); if (!lay0) return null;
-    const eff0 = lay0.eff, mod = eff0[srcIdx]; if (!mod || mod === "cab" || mod === "corner") return null;
-    const rest = eff0.filter((_, i) => i !== srcIdx);
-    let best = null;
-    for (let ins = 0; ins <= rest.length; ins++) {
-      const cand = [...rest.slice(0, ins), mod, ...rest.slice(ins)];
-      const lay = kitLayout(f, cand);
-      const tgt = lay && lay.items.find(q => q.idx === ins);
-      if (!tgt) continue;
-      const dist = Math.hypot(pt[0] - tgt.c[0], pt[1] - tgt.c[1]);
-      if (!best || dist < best.dist) best = { ins, cand, lay, tgt, dist, mod, srcIdx, src: lay0.items.find(q => q.idx === srcIdx) };
+    const eff0 = lay0.eff, mod = eff0[srcIdx]; if (!mod || isCabI(mod) || mod === "corner") return null;
+    const lp = shToLocal(f, pt);
+    let run = null, uTarget = 0, bestD = Infinity;
+    for (const r of lay0.runs) {
+      if (r.rw < 1) continue;
+      const [u, d] = r.toU(lp);
+      if (d < bestD) { bestD = d; run = r; uTarget = u; }
     }
-    return best;
+    if (!run) return null;
+    const mw = KMOD_I[mod] || 600;
+    const others = lay0.items.filter(it => it.wing === run.wing && it.isApp && it.idx !== srcIdx).map(it => ({ m: it.m, u0: it.u0, w: KMOD_I[it.m] || it.len }));
+    const allW = others.reduce((s, a) => s + a.w, mw);
+    const sc = allW > run.rw ? run.rw / allW : 1, mwEff = mw * sc;
+    let u0 = r10(uTarget - mwEff / 2);
+    // pielīp virsmas galiem un blakus esošajai tehnikai 35 mm attālumā, citādi brīva pozīcija pa 10 mm
+    const snaps = [0, run.rw - mwEff];
+    others.forEach(a => snaps.push(a.u0 + a.w * sc, a.u0 - mwEff));
+    let bSnap = null, bErr = 35;
+    for (const s of snaps) { const e = Math.abs(u0 - s); if (e < bErr) { bErr = e; bSnap = s; } }
+    if (bSnap != null) u0 = bSnap;
+    const leftApps = others.filter(a => a.u0 + a.w * sc / 2 < uTarget).sort((a, b) => a.u0 - b.u0);
+    const rightApps = others.filter(a => a.u0 + a.w * sc / 2 >= uTarget).sort((a, b) => a.u0 - b.u0);
+    const minL = leftApps.reduce((s, a) => s + a.w * sc, 0);
+    const minR = rightApps.reduce((s, a) => s + a.w * sc, 0);
+    u0 = Math.max(minL, Math.min(run.rw - minR - mwEff, u0));
+    const L = leftApps.map(a => ({ m: a.m, u0: a.u0, w: a.w * sc }));
+    for (let i = L.length - 1; i >= 0; i--) { const mx = i === L.length - 1 ? u0 : L[i + 1].u0; if (L[i].u0 + L[i].w > mx) L[i].u0 = mx - L[i].w; }
+    for (let i = 0; i < L.length; i++) { const mn = i === 0 ? 0 : L[i - 1].u0 + L[i - 1].w; if (L[i].u0 < mn) L[i].u0 = mn; }
+    const R = rightApps.map(a => ({ m: a.m, u0: a.u0, w: a.w * sc }));
+    for (let i = 0; i < R.length; i++) { const mn = i === 0 ? u0 + mwEff : R[i - 1].u0 + R[i - 1].w; if (R[i].u0 < mn) R[i].u0 = mn; }
+    for (let i = R.length - 1; i >= 0; i--) { const mx = i === R.length - 1 ? run.rw : R[i + 1].u0; if (R[i].u0 + R[i].w > mx) R[i].u0 = mx - R[i].w; }
+    const seq = [...L, { m: mod, u0, w: mwEff, dragged: true }, ...R];
+    const runMods = [];
+    let cur = 0, insIdx = 0;
+    for (const a of seq) {
+      const gap = Math.round(a.u0 - cur);
+      if (gap >= 5) runMods.push("cab:" + gap);
+      if (a.dragged) insIdx = runMods.length;
+      runMods.push(a.m);
+      cur = a.u0 + a.w;
+    }
+    const tail = Math.round(run.rw - cur);
+    if (tail >= 5) runMods.push("cab:" + tail);
+    if (!runMods.some(isCabI)) runMods.push("cab");
+    let cand, ins;
+    if (!lay0.isL) {
+      cand = runMods; ins = insIdx;
+    } else {
+      const ci = eff0.indexOf("corner");
+      const rawA = (ci >= 0 ? eff0.slice(0, ci) : eff0).filter((_, i) => i !== srcIdx);
+      const rawB = (ci >= 0 ? eff0.slice(ci + 1) : []).filter((_, i) => ci + 1 + i !== srcIdx);
+      if (run.wing === "A") { cand = [...runMods, "corner", ...(rawB.length ? rawB : ["cab"])]; ins = insIdx; }
+      else { const wA = rawA.length ? rawA : ["cab"]; cand = [...wA, "corner", ...runMods]; ins = wA.length + 1 + insIdx; }
+    }
+    const lay = kitLayout(f, cand);
+    const tgt = lay && lay.items.find(q => q.idx === ins);
+    if (!tgt) return null;
+    return { ins, cand, lay, tgt, dist: bestD, mod, srcIdx, src: lay0.items.find(q => q.idx === srcIdx) };
   }
   function kitGhost(d) {
     const bl = d.h.bl, k = ek(bl), o = overlay(bl.g), f = lv(d.h.it.lv).furniture[d.h.it.i], r = d.km;
@@ -2549,7 +2602,7 @@
     }
     mk(g, "circle", { cx: t.c[0], cy: t.c[1], r: Math.min(75, 1.1 / k), fill: "#2266d8", stroke: "#fff", "stroke-width": sw1 });
     const nm = KNAME_I[r.mod] || r.mod;
-    const posTxt = r.lay.isL ? `→ ${t.wing} spārns` : `→ #${r.cand.slice(0, r.ins + 1).filter(q => q !== "corner").length}`;
+    const posTxt = r.lay.isL ? `· ${t.wing} spārns · ${Math.round(t.u0)} mm` : `· ${Math.round(t.u0)} mm`;
     label(g, t.c[0] + 3 / k, t.c[1] - 4 / k, `${nm} ${posTxt}`, k);
   }
   // [MM] fasādes bloka nobīde pa lapu (projekts.fasOff, lapas mm): bultas ← → un redaktora paneļa pogas

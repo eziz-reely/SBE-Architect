@@ -265,6 +265,8 @@
   const ksink = (x, y, w = 800, h = 520, kind = "sink", o) => drawKSink(x, y, w, h, kind, o, false);
   // ---------- virtuves virsma ar tehniku: moduļi pa kreisi uz labi (ledusskapis, izlietne, trauku mašīna, plīts virsma 2/4 riņķi), pārējais ir skapīši; aizmugure pret sienu ("n") ----------
   const KMOD = { fridge: 600, sink: 800, sink1: 550, sink1w: 700, sink2: 850, sink15d: 950, sink2d: 1150, dish: 600, hob2: 450, hob4: 600 };
+  const isCab = k => k === "cab" || /^cab:\d+(?:\.\d+)?$/.test(k);
+  const cabW = k => k === "cab" ? 0 : /^cab:(\d+(?:\.\d+)?)$/.test(k) ? +k.slice(4) : -1;
   // Tehniska sešu staru sniegpārsliņa ledusskapim (ArchiCAD tipa plāna apzīmējums).
   const mmSnowflake = (cx, cy, size) => {
     const r = size * 0.34, branch = r * 0.28;
@@ -284,15 +286,15 @@
   const kRun = (x, y, w, h, order0, o, tr, noDash) => {
     if (w < 1) return;
     const i0 = F.length;
-    const list = order0.filter(k => k === "cab" || KMOD[k]);
-    const tot = list.reduce((a, k) => a + (k === "cab" ? 0 : KMOD[k]), 0);
-    if (!list.includes("cab") && tot < w - 1) list.push("cab");
-    const k = tot > w ? w / tot : 1, left = Math.max(0, w - tot * k), ncab = list.filter(q => q === "cab").length || 1;
+    const list = order0.filter(k => isCab(k) || KMOD[k]);
+    const appTot = list.reduce((a, k) => a + (KMOD[k] || 0), 0), fixTot = list.reduce((a, k) => a + (cabW(k) > 0 ? cabW(k) : 0), 0);
+    if (!list.includes("cab") && appTot + fixTot < w - 1) list.push("cab");
+    const k = appTot > w ? w / appTot : 1, rem = Math.max(0, w - appTot * k), kFix = fixTot > rem ? (fixTot > 0 ? rem / fixTot : 0) : 1, left = Math.max(0, rem - fixTot * kFix), ncab = list.filter(q => q === "cab").length || 1;
     let cx = x;
     list.forEach(m => {
-      const mw = m === "cab" ? left / ncab : KMOD[m] * k;
+      const cw = cabW(m), mw = cw === 0 ? left / ncab : cw > 0 ? cw * kFix : KMOD[m] * k;
       if (mw < 1) return;
-      if (m === "cab") { R(cx, y, mw, h, { sw: 3 }); if (!noDash) Ln(cx, y + h - 30, cx + mw, y + h - 30, { dash: 1, sw: 2 }); }
+      if (cw >= 0) { R(cx, y, mw, h, { sw: 3 }); if (!noDash) Ln(cx, y + h - 30, cx + mw, y + h - 30, { dash: 1, sw: 2 }); }
       else if (m === "fridge") {
         R(cx, y, mw, h, { sw: 3 });
         // Ledusskapja korpuss ar tehnisku sniegpārsliņas apzīmējumu.
@@ -318,7 +320,7 @@
     const sk = mods.find(m => /^sink/.test(m)), hb = mods.find(m => /^hob/.test(m));
     const has = k => mods.find(m => m === k || (k === "hob" && /^hob/.test(m)) || (k === "sink" && /^sink/.test(m)));
     // ja sarakstā ir "cab", tas ir paša lietotāja secība (pa kreisi uz labi); citādi vecā noklusētā secība
-    const order = mods.includes("cab") ? mods.filter(k => k === "cab" || KMOD[k]) : ["fridge", "cab", "sink", "dish", "cab", "hob", "cab"].map(k => k === "hob" ? hb : k === "sink" ? sk : k).filter(k => k === "cab" || (k && has(k)));
+    const order = mods.some(isCab) ? mods.filter(k => isCab(k) || KMOD[k]) : ["fridge", "cab", "sink", "dish", "cab", "hob", "cab"].map(k => k === "hob" ? hb : k === "sink" ? sk : k).filter(k => k === "cab" || (k && has(k)));
     kRun(x, y, w, h, order, o);
   };
   // ---------- L-veida virtuve: pamatspārns A (w garumā gar ziemeļu sienu) + sānu spārns B (L kopējā garumā kreisajā "l" vai labajā "r" pusē), dziļums h ----------

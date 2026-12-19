@@ -916,13 +916,18 @@
         const kitchenRun3d = (host, x, y, w, h, order0, o, zBase, toWorld) => {
           if (w < 20) return;
           const KMOD = { fridge: 600, sink: 800, sink1: 550, sink1w: 700, sink2: 850, sink15d: 950, sink2d: 1150, dish: 600, hob2: 450, hob4: 600 };
-          const order = order0.filter(k => k === "cab" || KMOD[k]);
-          const tot = order.reduce((a, k) => a + (k === "cab" ? 0 : KMOD[k]), 0);
-          if (!order.includes("cab") && tot < w - 1) order.push("cab");
-          const sc = tot > w ? w / tot : 1, left = Math.max(0, w - tot * sc), ncab = order.filter(q => q === "cab").length || 1;
+          const isCab = k => k === "cab" || /^cab:\d+(?:\.\d+)?$/.test(k);
+          const cabW = k => k === "cab" ? 0 : /^cab:(\d+(?:\.\d+)?)$/.test(k) ? +k.slice(4) : -1;
+          const order = order0.filter(k => isCab(k) || KMOD[k]);
+          const appTot = order.reduce((a, k) => a + (KMOD[k] || 0), 0);
+          const fixTot = order.reduce((a, k) => a + (cabW(k) > 0 ? cabW(k) : 0), 0);
+          if (!order.includes("cab") && appTot + fixTot < w - 1) order.push("cab");
+          const sc = appTot > w ? w / appTot : 1, rem = Math.max(0, w - appTot * sc), scFix = fixTot > rem ? (fixTot > 0 ? rem / fixTot : 0) : 1;
+          const left = Math.max(0, rem - fixTot * scFix), ncab = order.filter(q => q === "cab").length || 1;
           let cx = x;
           order.forEach(md => {
-            const mw = md === "cab" ? left / ncab : KMOD[md] * sc; if (mw < 20) return;
+            const cw = cabW(md);
+            const mw = cw === 0 ? left / ncab : cw > 0 ? cw * scFix : KMOD[md] * sc; if (mw < 20) return;
             if (md === "fridge") {
               box(host, cx + 4, y, mw - 8, h, 0, 2000, M.white);
               box(host, cx + 8, y + h, mw - 16, 18, 20, 740, M.cab);
@@ -958,9 +963,10 @@
         if (t === "kitchen") {
           const [, x, y, w, h, mods = ["sink", "dish", "hob4", "fridge"], o] = f0;
           const KMOD = { fridge: 600, sink: 800, sink1: 550, sink1w: 700, sink2: 850, sink15d: 950, sink2d: 1150, dish: 600, hob2: 450, hob4: 600 };
+          const isCab = k => k === "cab" || /^cab:\d+(?:\.\d+)?$/.test(k);
           const sk = mods.find(q => /^sink/.test(q)), hb = mods.find(q => /^hob/.test(q));
           const has = k => mods.find(q => q === k || (k === "hob" && /^hob/.test(q)) || (k === "sink" && /^sink/.test(q)));
-          const order = mods.includes("cab") ? mods.filter(k => k === "cab" || KMOD[k]) : ["fridge", "cab", "sink", "dish", "cab", "hob", "cab"].map(k => k === "hob" ? hb : k === "sink" ? sk : k).filter(k => k === "cab" || (k && has(k)));
+          const order = mods.some(isCab) ? mods.filter(k => isCab(k) || KMOD[k]) : ["fridge", "cab", "sink", "dish", "cab", "hob", "cab"].map(k => k === "hob" ? hb : k === "sink" ? sk : k).filter(k => k === "cab" || (k && has(k)));
           kitchenRun3d(par, x, y, w, h, order, o, zBase);
           return;
         }

@@ -5787,13 +5787,15 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         const isL = nm === "kitchenL", mi = isL ? 7 : 5, oi = isL ? 8 : 6;
         const mods = Array.isArray(base[mi]) ? base[mi] : [], curSk = mods.find(m => /^sink/.test(m)) || "0", o = base[oi] && typeof base[oi] === "object" ? base[oi] : {};
         const KM = { fridge: "Ledusskapis", sink: "Izlietne (1 + žāv.)", sink1: "Izlietne (1 bļoda)", sink1w: "Izlietne (1 plata)", sink2: "Izlietne (2 bļodas)", sink15d: "Izlietne (1,5 + žāv.)", sink2d: "Izlietne (2 + žāv.)", dish: "Trauku mašīna", hob2: "Plīts (2 riņķi)", hob4: "Plīts (4 riņķi)", cab: "Skapītis", corner: "Stūris" };
+        const isCab = m => m === "cab" || /^cab:\d+(?:\.\d+)?$/.test(m);
+        const kLab = m => m === "cab" ? "Skapītis" : /^cab:(\d+(?:\.\d+)?)$/.test(m) ? "Skapītis " + Math.round(+m.slice(4)) : KM[m];
         const eff = (() => {
           if (isL) {
-            if (mods.includes("corner")) return mods.filter(m => KM[m]);
+            if (mods.includes("corner")) return mods.filter(m => KM[m] || isCab(m));
             const hb = mods.find(m => /^hob/.test(m)), sk = mods.find(m => /^sink/.test(m));
             return [mods.includes("fridge") && "fridge", "cab", sk, mods.includes("dish") && "dish", "corner", "cab", hb, "cab"].filter(Boolean);
           }
-          if (mods.includes("cab")) return mods.filter(m => m === "cab" || (KM[m] && m !== "corner"));
+          if (mods.some(isCab)) return mods.filter(m => isCab(m) || (KM[m] && m !== "corner"));
           const hb = mods.find(m => /^hob/.test(m)), sk = mods.find(m => /^sink/.test(m));
           return ["fridge", "cab", "sink", "dish", "cab", "hob", "cab"].map(k => k === "hob" ? hb : k === "sink" ? sk : k).filter(k => k === "cab" || (k && mods.includes(k)));
         })();
@@ -5868,13 +5870,13 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
             ? "display:inline-flex;gap:4px;align-items:center;padding:3px 8px;border-radius:6px;background:rgba(34,102,216,.14);border:1px solid rgba(34,102,216,.35);font-size:11.5px;font-weight:600"
             : "display:inline-flex;gap:3px;align-items:center;padding:2px 6px;border-radius:6px;background:var(--bg2);border:1px solid var(--line);font-size:11.5px";
           const t = document.createElement("span");
-          t.textContent = m === "corner" ? `◆ Stūris` : `${++num}. ${KM[m]}`;
+          t.textContent = m === "corner" ? `◆ Stūris` : `${++num}. ${kLab(m)}`;
           r.appendChild(t);
           if (m !== "corner") {
             const mb = (txt, ttl, ok, fn) => { const b2 = document.createElement("button"); b2.type = "button"; b2.textContent = txt; b2.title = ttl; b2.disabled = !ok; b2.style.cssText = "padding:0 4px;font-size:10px;min-width:0;min-height:0;height:18px;line-height:1;border-radius:4px"; b2.onclick = edit(fn); r.appendChild(b2); };
             mb("◀", "Pārbīda atpakaļ", i > 0, a => { [a[i - 1], a[i]] = [a[i], a[i - 1]]; });
             mb("▶", "Pārbīda uz priekšu", i < eff.length - 1, a => { [a[i + 1], a[i]] = [a[i], a[i + 1]]; });
-            if (m === "cab") mb("✕", "Noņem skapīti", true, a => { a.splice(i, 1); });
+            if (isCab(m)) mb("✕", "Noņem skapīti", true, a => { a.splice(i, 1); });
           }
           ord.appendChild(r);
         });
