@@ -1583,7 +1583,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   }
   let roomDir = "e";   // telpas platības maiņa: uz kuru pusi pabīda sienu
   let model = clone(BASE), undo = [], redo = [], clip = null, pick = null, pickOn = false, sel = null, view = null, dirty = false, placeNext = false, loftGhost = false, karGhost = false, karGhostData = null, karGhostSig = "", karGhostInfo = { boxes: 0, conflicts: 0 }, lvlAll = false, mmWarnDismissed = "", layAdvice = null;
-  try { wallsV2(model); mergeFree(model); } catch (e) { console.error("wallsV2", e.message); }
+  try { wallsV2(model); mergeFree(model); closeZoneGaps(model); } catch (e) { console.error("wallsV2", e.message); }
   let pst = null, pamInfo = null, pamMode = null;   // pamMode: paliekošs pamatu plāna rīks (kontūra, stabs), ko jaunais rāmis turpina   // pamatu plāns: izvēlētais stabs, izkārtojuma dati no lapas
 
   // ---- the same model block build_model.py writes, plus a map from each furniture entry to its drawn shapes ----
@@ -2009,7 +2009,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   function commit(m, lbl) {
     try { if ((sg => sg(m.windows) !== sg(model.windows))(ws => JSON.stringify((ws || []).map(w => [w.x, w.y, w.len, w.o]))) && (m.dimOff || []).length) m.dimOff = m.dimOff.filter(k => !/:o$/.test(k)); } catch (_) {}   // logs pievienots/mainīts: atveru mēru ķēdes atkal ģenerējas automātiski
     stepUnfix(m);
-    try { wallsV2(m); mergeFree(m); } catch (e) { console.error("mergeFree", e.message); }
+    try { wallsV2(m); mergeFree(m); closeZoneGaps(m); } catch (e) { console.error("mergeFree", e.message); }
     try { loftHeal(m); } catch (e) { console.error("loftHeal", e.message); } pamNorm(m); fdTag(m); try { padTypes(m); } catch (e) { console.error("padTypes", e.message); }
     try { const A0 = (m.projekts || {}).asu_piesaiste; if ((A0 === "c24" || A0 === "fasade") && m.axes && m.poly && !(m.projekts || {}).asisMan) snapAxes(m, A0); } catch (e) { console.error("snapAxes", e.message); }   // asis paliek uz izvēlētās malas pēc katras izmaiņas
     const P = m.projekts; if (P && !P.fasade_hex && (P.fasade_tex || P.fasade_texk)) { delete P.fasade_tex; delete P.fasade_texk; }
@@ -3904,6 +3904,20 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   // [MM] vecā modeļa starpsienas (spraugas starp zonām, wallCuts) → starpsienu objekti; pēc tam sienas un zonas ir neatkarīgas
   function wallsV2(m) { if (!m || m.sienas_v2 || !(m.W > 0 && m.D > 0)) return; const s = (m.rooms || []).length ? gapStrips(m) : []; if (s.length) m.freeWalls = (m.freeWalls || []).concat(s); delete m.wallCuts; m.sienas_v2 = true; }
   // [MM] brīvās sienas vienā līnijā (tā pati ass, biezums, veids), kas saskaras vai pārklājas, ir viena siena (arī karkasā viens panelis)
+  // [MM] V2: vienas zonas gabali ar šauru spraugu (≤ 260 mm), kurā nav sienas, saplūst (sprauga citādi izskatās pēc sienas cauri zonai)
+  function closeZoneGaps(m) {
+    if (!m || !m.sienas_v2) return;
+    const F = (m.freeWalls || []).map(f => [f[0], f[1], f[0] + f[2], f[1] + f[3]]), all = () => (m.rooms || []).flatMap(rm => rm.r || []);
+    const hit = (a, L) => L.some(b => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1);
+    (m.rooms || []).forEach(rm => { const R = rm.r || []; if (R.length < 2) return;
+      for (let i = 0; i < R.length; i++) for (let j = 0; j < R.length; j++) { if (i === j) continue; const p = R[i], q = R[j];
+        const gy = q[1] - (p[1] + p[3]), gx = q[0] - (p[0] + p[2]);
+        let g = null;
+        if (gy > 0.5 && gy <= 260) { const x0 = Math.max(p[0], q[0]), x1 = Math.min(p[0] + p[2], q[0] + q[2]); if (x1 - x0 > 50) g = [x0, p[1] + p[3], x1, q[1]]; }
+        else if (gx > 0.5 && gx <= 260) { const y0 = Math.max(p[1], q[1]), y1 = Math.min(p[1] + p[3], q[1] + q[3]); if (y1 - y0 > 50) g = [p[0] + p[2], y0, q[0], y1]; }
+        if (!g || hit(g, F) || hit(g, all().map(r => [r[0], r[1], r[0] + r[2], r[1] + r[3]]))) continue;
+        R.push([+g[0].toFixed(1), +g[1].toFixed(1), +(g[2] - g[0]).toFixed(1), +(g[3] - g[1]).toFixed(1)]); } });
+  }
   function mergeFree(m) {
     const F = m && m.freeWalls; if (!F || F.length < 2) return;
     const out = [];

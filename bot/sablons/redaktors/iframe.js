@@ -4852,7 +4852,7 @@
     const Tw = window.__TGEO || T;
     let L = R.map(q => { const x0 = Math.max(q[0], Tw), y0 = Math.max(q[1], Tw), x1 = Math.min(q[0] + q[2], N.W - Tw), y1 = Math.min(q[1] + q[3], N.D - Tw); return [x0, y0, +(x1 - x0).toFixed(1), +(y1 - y0).toFixed(1)]; }).filter(q => q[2] > 1 && q[3] > 1);
     const W = (N.freeWalls || []).map(f => [f[0], f[1], f[0] + f[2], f[1] + f[3]]), RR = (N.rooms || []).filter((rm, ri) => ri !== redo).flatMap(rm => rm.r || []);
-    RR.forEach(p => RR.forEach(q => { if (p === q) return; const gx = q[0] - (p[0] + p[2]), gy = q[1] - (p[1] + p[3]);
+    if (!N.sienas_v2) RR.forEach(p => RR.forEach(q => { if (p === q) return; const gx = q[0] - (p[0] + p[2]), gy = q[1] - (p[1] + p[3]);
       if (gx >= 100 && gx <= 200) { const y0 = Math.max(p[1], q[1]), y1 = Math.min(p[1] + p[3], q[1] + q[3]); if (y1 - y0 > 50) W.push([p[0] + p[2], y0, q[0], y1]); }
       if (gy >= 100 && gy <= 200) { const x0 = Math.max(p[0], q[0]), x1 = Math.min(p[0] + p[2], q[0] + q[2]); if (x1 - x0 > 50) W.push([x0, p[1] + p[3], x1, q[1]]); } }));
     W.forEach(w => { L = sub(L, w); });
