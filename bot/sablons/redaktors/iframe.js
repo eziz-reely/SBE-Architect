@@ -3205,7 +3205,22 @@
     const ch = wallChains(linePairs(w.axis, w.lo, w.hi), true).find(q => q[0] <= w.v1 + 1 && q[1] >= w.v0 - 1);
     return ch ? Object.assign({}, w, { v0: Math.min(w.v0, ch[0]), v1: Math.max(w.v1, ch[1]) }) : w;
   }
+  // [MM] divas brīvās starpsienas perpendikulāri: L stūrī abas līdz otras tālākajai virsmai (pilns stūris), T mezglā līdz tuvākajai virsmai
+  function freeJoin(ia, ib) {
+    const N = clone(M), F = N.freeWalls || [], A = F[ia], B = F[ib]; if (!A || !B || A[4] === B[4]) return false;
+    const geo = f => { const v = f[4] === "v"; return { v, c: v ? f[0] + f[2] / 2 : f[1] + f[3] / 2, h: (v ? f[2] : f[3]) / 2, s0: v ? f[1] : f[0], s1: v ? f[1] + f[3] : f[0] + f[2] }; };
+    const ga = geo(A), gb = geo(B), R = 600;
+    const fit = (f, g, q) => {   // sienas f gals pie sienas q
+      const near0 = Math.abs(g.s0 - q.c) <= Math.abs(g.s1 - q.c), e = near0 ? g.s0 : g.s1; if (Math.abs(e - q.c) > R + q.h) return false;
+      if (g.c < q.s0 - R || g.c > q.s1 + R) return false;
+      const corner = Math.min(Math.abs(q.s0 - g.c), Math.abs(q.s1 - g.c)) <= g.h + R && !(g.c > q.s0 + g.h + R && g.c < q.s1 - g.h - R), sg = near0 ? -1 : 1, t = q.c + sg * (corner ? q.h : -q.h);
+      const k = g.v ? 1 : 0, L = g.v ? 3 : 2; if (near0) { const e1 = f[k] + f[L]; f[k] = +t.toFixed(1); f[L] = +(e1 - t).toFixed(1); } else f[L] = +(t - f[k]).toFixed(1);
+      return f[L] > 50; };
+    const ok1 = fit(A, ga, gb), ok2 = fit(B, gb, ga); if (!ok1 && !ok2) return false;
+    post({ t: "edit", model: N, sel: null, resized: 1 }); post({ t: "hint", text: "Sienas savienotas." }); sel = null; return true;
+  }
   function wallJoin() {   // [MM] Savienot sienas: siena + Shift+klikšķis uz otras, labais klikšķis
+    if (sel && sel.k === "wall" && sel.w2 && sel.w.free != null && sel.w2.w.free != null && sel.w.axis !== sel.w2.w.axis && freeJoin(sel.w.free, sel.w2.w.free)) return;
     const A = lineSpan(sel && sel.k === "wall" && sel.w), B = lineSpan(sel && sel.w2 && sel.w2.w); if (!A || !B) return;
     if (A.axis === B.axis) { wallAlign(A, B); return; }
     const ja = joinExt(A, B), jb = joinExt(B, A); if (!ja && !jb) { post({ t: "hint", text: "Sienas jau savienotas." }); return; }
