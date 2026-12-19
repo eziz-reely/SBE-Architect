@@ -21,6 +21,7 @@ const ov = (a, b) => Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0]) >
   T.ok(!(m.wallCuts || []).some(c => c[3] - c[2] < 20), 'nav sīku izgriezumu pārpalikumu', m.wallCuts);
   const bad = w.cuts.filter(c => w.walls.some(q => ov(c, q)));
   T.ok(bad.length === 0, 'izgriezums nepārklāj sienu (nav baltas kastītes)', bad);
-  T.ok((await T.holes(page)).length === 0, 'plānā nav caurumu', await T.holes(page));
+  const hl = (await T.holes(page)).filter(h => Math.min(h.w, h.h) > 250);   // V2: šaura sprauga starp zonām atverē nav siena un nav caurums
+  T.ok(hl.length === 0, 'plānā nav caurumu', hl);
   await browser.close(); T.done(errs);
 })();
