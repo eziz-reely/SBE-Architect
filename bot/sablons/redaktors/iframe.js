@@ -8,7 +8,7 @@
     if (capEd && (m.t === "edit" || m.t === "hint")) { if (m.t === "edit") capEd.push(m); return; } parent.postMessage(Object.assign({ mmEd: 1 }, m), "*"); };
   const clone = o => JSON.parse(JSON.stringify(o));
   const r10 = v => Math.round(v / 10) * 10;
-  const T = Math.min(...M.rooms.flatMap(r => r.r.map(q => q[0])));   // ārsienas biezums
+  const T = (() => { const t = Math.min(...(M.rooms || []).flatMap(r => r.r.map(q => q[0]))); return isFinite(t) ? t : (window.__TGEO || 283.5); })();   // ārsienas biezums (bez zonām: no ārsienas pīrāga)
   const SNAP = 60, MIN_ROOM_WIDTH_MM = 600, MINR = MIN_ROOM_WIDTH_MM, GWB = ED.gwBase || 0;      // mēbele pielīp sienai tuvāk par 150 mm; telpa ne šaurāka par MIN_ROOM_WIDTH_MM
   let sel = ED.sel || null, drag = null, clip = ED.clip || null, pick = ED.pick || null, pickMode = !!(ED.pick && ED.pickOn), loftGhost = !!ED.loftGhost, karGhost = !!ED.karGhost, karData = ED.karData || null, lvlAll = !!ED.lvlAll;   // loftGhost: 1. stāva starpsienas mansardā; karGhost: 1. stāva karkass (statņi, kastes, ailu pielipšana)
   { const st = document.createElement("style"); st.textContent = "body{-webkit-user-select:none;user-select:none;touch-action:none}"; document.head.appendChild(st); }
@@ -4283,10 +4283,25 @@
     if (!N.wallCuts.length) delete N.wallCuts;
     return { N };
   }
+  // [MM] starpsiena vietā, kur nav nevienas zonas (piem. visas zonas dzēstas): brīvā siena [x, y, w, h, o, "i"], zonas nemainās
+  function freeSpec(X, vertical, c, a, b, th) {
+    if (b < a) [a, b] = [b, a];
+    const h = (th || PTv()) / 2, S = vertical ? X.D : X.W, lo = T, hi = S - T;
+    if (roomRects(X).some(e => { const [x0, y0, x1, y1] = e.b, U0 = vertical ? x0 : y0, U1 = vertical ? x1 : y1, V0 = vertical ? y0 : x0, V1 = vertical ? y1 : x1; return Math.min(U1, c + h) - Math.max(U0, c - h) > 1 && Math.min(V1, b) - Math.max(V0, a) > 1; })) return null;
+    const W2 = vertical ? X.W : X.D; if (c - h < T - 1 || c + h > W2 - T + 1) return null;
+    a = a <= lo + 300 ? lo : Math.max(a, lo); b = b >= hi - 300 ? hi : Math.min(b, hi);
+    if (b - a < PMIN) return { err: "Siena par īsu." };
+    return { a, b, h };
+  }
+  function addFree(N, vertical, c, a, b, th) {
+    const sp = freeSpec(N, vertical, c, a, b, th); if (!sp || sp.err) return sp;
+    const f = vertical ? [c - sp.h, sp.a, 2 * sp.h, sp.b - sp.a, "v", "i"] : [sp.a, c - sp.h, sp.b - sp.a, 2 * sp.h, "h", "i"];
+    (N.freeWalls = N.freeWalls || []).push(f.map(v => typeof v === "number" ? +v.toFixed(1) : v)); return { N };
+  }
   function addPartitionAcross(N, vertical, c, a, b, th) {
     { const u = uncutWall(N, vertical, c, a, b); if (u) return u; }
     { const t = trimAcross(N, vertical, c, a, b, th); if (t) return t; }
-    const pl = acrossPlan(N, vertical, c, a, b, th); if (pl.err) return pl;
+    const pl = acrossPlan(N, vertical, c, a, b, th); if (pl.err) { const f = addFree(N, vertical, c, a, b, th); return f || pl; }
     for (const sg of pl.segs) { const r = addPartition(N, vertical, c, sg[0], sg[1], th); if (r.err) return r; }
     return { N };
   }
@@ -5283,7 +5298,7 @@
       if (!place.p0) { snapMark(g, [sx.hit ? sx.v : p[0], sy.hit ? sy.v : p[1]], sx.hit || sy.hit, k); label(g, p[0], p[1] - 2.2 / k, (sx.mid || sy.mid ? "Sienas vidus · " : "") + "Starpsiena: uzklikšķini sākumu (pie sienas)", k); return; }
       const a = place.p0, vertical = Math.abs(p[1] - a[1]) >= Math.abs(p[0] - a[0]), h = PTv() / 2;
       const er = pxmm(bl.lv, 12, 300), c = partC(bl.lv, vertical ? "x" : "y", vertical ? a[0] : a[1]).v, v0 = snapAx(bl.lv, vertical ? "y" : "x", vertical ? a[1] : a[0], er), v1 = snapAx(bl.lv, vertical ? "y" : "x", vertical ? p[1] : p[0], er);
-      let sp = uncutSpec(M, vertical, c, v0, v1) || acrossPlan(M, vertical, c, v0, v1); if (sp.err) { const t = trimAcross(clone(M), vertical, c, v0, v1); if (t && !t.err) sp = { a: Math.min(v0, v1), b: Math.max(v0, v1) }; }
+      let sp = uncutSpec(M, vertical, c, v0, v1) || acrossPlan(M, vertical, c, v0, v1); if (sp.err) { const t = trimAcross(clone(M), vertical, c, v0, v1); if (t && !t.err) sp = { a: Math.min(v0, v1), b: Math.max(v0, v1) }; } if (sp.err) { const fs = freeSpec(M, vertical, c, v0, v1); if (fs) sp = fs; }
       const A = sp.err ? Math.min(v0, v1) : sp.a, B = sp.err ? Math.max(v0, v1) : sp.b;
       const bb = vertical ? [c - h, A, c + h, B] : [A, c - h, B, c + h];
       let gap = "";   // [MM] attālums līdz telpas malām abās pusēs (cik paliek telpai), lai sienu varētu nolikt konkrēti
