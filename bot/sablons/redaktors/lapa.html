@@ -3855,7 +3855,19 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     d.showModal();
   }
   // [TRE] atbrīvotie taisnstūri pievienojas blakus telpai (ar kopīgāko malu); ja starp tiem ir starpsiena (sprauga ≤ 320), siena tiek izņemta
-  function absorbRects(L, dead, skip) {
+  // sprauga (100–200 mm) starp dzēšamo telpu un citām telpām → brīvā siena [x, y, w, h, o, "i"] (tāda pati kā plānā sprauga)
+  function keepGapWalls(L, di) {
+    const ws = L.freeWalls = L.freeWalls || [], same = (f, w) => f[4] === w[4] && Math.abs(f[0] - w[0]) < 1 && Math.abs(f[1] - w[1]) < 1 && Math.abs(f[2] - w[2]) < 1 && Math.abs(f[3] - w[3]) < 1;
+    L.rooms[di].r.forEach(a => L.rooms.forEach((rm, j) => { if (j === di) return; rm.r.forEach(b => [[a, b], [b, a]].forEach(([p, q]) => {
+      const gx = q[0] - (p[0] + p[2]), gy = q[1] - (p[1] + p[3]);
+      let w = null;
+      if (gx >= 100 && gx <= 200) { const y0 = Math.max(p[1], q[1]), y1 = Math.min(p[1] + p[3], q[1] + q[3]); if (y1 - y0 > 50) w = [p[0] + p[2], y0, gx, y1 - y0, "v", "i"]; }
+      else if (gy >= 100 && gy <= 200) { const x0 = Math.max(p[0], q[0]), x1 = Math.min(p[0] + p[2], q[0] + q[2]); if (x1 - x0 > 50) w = [x0, p[1] + p[3], x1 - x0, gy, "h", "i"]; }
+      if (w && !ws.some(f => same(f, w))) ws.push(w.map(v => typeof v === "number" ? +v.toFixed(1) : v));
+    })) }));
+    if (!ws.length) delete L.freeWalls;
+  }
+  function absorbRects(L, dead, skip, noGap) {
     if (!dead.length) return;
     const ov = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0);
     const adj = (q, d) => {   // [kopīgais garums, sprauga, virziens]
@@ -3867,7 +3879,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     };
     let best = -1, bs = 0, bz = false;
     L.rooms.forEach((rm, j) => { if (j === skip) return; let z0 = 0, z1 = 0;
-      rm.r.forEach(q => dead.forEach(d => { const a = adj(q, d); if (a) { if (a[1] < 1) z0 += a[0]; else z1 += a[0]; } }));
+      rm.r.forEach(q => dead.forEach(d => { const a = adj(q, d); if (a) { if (a[1] < 1) z0 += a[0]; else if (!noGap) z1 += a[0]; } }));
       const zero = z0 > 0, sc = zero ? z0 : z1; if (sc > 0 && ((zero && !bz) || (zero === bz && (zero ? sc > bs : (best < 0 || sc < bs))))) { best = j; bs = sc; bz = zero; } });   // bez spraugas: lielākais kopīgais garums; ar sienu starpā: tā telpa, kurai nodzēš vismazāk sienas (citu telpu, piem. WC, sienas paliek)
     if (best < 0) return;
     dead.forEach(d => {
@@ -5957,7 +5969,10 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     if (sel.k === "stamp") {   // [TRE] telpas (zonas) dzēšana: noņem telpu, pārnumurē nosaukumu pozīcijas; eksplikācija atjaunojas pati
       const n = clone(model), L = lvOf(n, sel), i = sel.i;
       if (!L.rooms || L.rooms.length < 2 || !L.rooms[i]) return;
-      absorbRects(L, L.rooms[i].r, i);   // atbrīvotā vieta (arī siena starp telpām) pievienojas blakus telpai
+      // starpsienas ir patstāvīgas: zonas dzēšana tās neaiztiek (sprauga starp telpām kļūst par brīvo sienu), m² pārrēķinās tikai telpām
+      const main = L === n;   // mansarda telpām brīvās sienas netiek glabātas
+      if (main) keepGapWalls(L, i);
+      absorbRects(L, L.rooms[i].r, i, main);   // atbrīvotā vieta, kas tieši pieskaras blakus telpai, pievienojas tai; siena netiek aprīta
       L.rooms.splice(i, 1);
       ["stampAt", "stampScale"].forEach(k => { const o = L[k] || {}, r = {}; Object.keys(o).forEach(j => { j = +j; if (j < i) r[j] = o[j]; else if (j > i) r[j - 1] = o[j]; }); L[k] = r; });
       sel = null; commit(n); return;
