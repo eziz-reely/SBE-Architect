@@ -2007,7 +2007,32 @@
   function moveWall(w, d, B = M, loose = false) {   // loose: sienu biezumus salīdzina kā kopu (telpas platības maiņā siena var iegūt lūzumu)   // B: modelis, no kura sāk (vairākas pārbīdes pēc kārtas)
     wallPushInfo = null;
     d = +(+d).toFixed(1); if (!d) return null;
-    if (w.free != null) { const N = clone(B), f = N.freeWalls && N.freeWalls[w.free]; if (!f) return null; const X = w.axis === "x", k = X ? 0 : 1, lo = f[k], hi = f[k] + f[X ? 2 : 3], s0 = f[X ? 1 : 0], s1 = s0 + f[X ? 3 : 2]; f[k] = +(f[k] + d).toFixed(1); if (f[5] === "i") for (const rm of N.rooms || []) for (const q of rm.r || []) {   /* [MM] zonas, kas pieskaras starpsienai, seko tai (m² pārrēķinās) */ const u0 = q[X ? 1 : 0], u1 = u0 + q[X ? 3 : 2]; if (Math.min(u1, s1) - Math.max(u0, s0) < 50) continue; const wi = X ? 2 : 3; if (Math.abs(q[k] + q[wi] - lo) < 1.5) q[wi] = +(q[wi] + d).toFixed(1); else if (Math.abs(q[k] - hi) < 1.5) { q[k] = +(q[k] + d).toFixed(1); q[wi] = +(q[wi] - d).toFixed(1); } else continue; if (q[wi] < MINR) return null; } if (!pushFurnByWall(N, B, X, lo, hi, s0, s1, d, w.free)) return null; return N; }   // brīva siena: pārbīda pati, stumj mēbeles līdzi
+    if (w.free != null) {
+      const N = clone(B), f = N.freeWalls && N.freeWalls[w.free]; if (!f) return null;
+      const X = w.axis === "x", k = X ? 0 : 1, lo = f[k], hi = f[k] + f[X ? 2 : 3], s0 = f[X ? 1 : 0], s1 = s0 + f[X ? 3 : 2];
+      const o = X ? "v" : "h", pk = X ? "x" : "y", ak = X ? "y" : "x", mid = (lo + hi) / 2;
+      f[k] = +(f[k] + d).toFixed(1);
+      (N.doors || []).forEach(dr => {   // durvis šajā sienā pārbīdās līdzi sienai
+        if (dr.o !== o) return;
+        const dc = dr[pk] + (+dr.th || (hi - lo)) / 2, a0 = dr[ak], a1 = a0 + (dr.w || 0);
+        if ((Math.abs(dr[pk] - lo) <= 5 || Math.abs(dc - mid) <= 25) && Math.min(a1, s1) - Math.max(a0, s0) > 10) dr[pk] = +(dr[pk] + d).toFixed(1);
+      });
+      (N.windows || []).forEach(wn => {   // logi šajā sienā pārbīdās līdzi sienai
+        if (wn.o !== o) return;
+        const wc = wn[pk] + (+wn.th || T) / 2, a0 = wn[ak], a1 = a0 + (wn.len || 0);
+        if ((Math.abs(wn[pk] - lo) <= 5 || Math.abs(wc - mid) <= 25) && Math.min(a1, s1) - Math.max(a0, s0) > 10) wn[pk] = +(wn[pk] + d).toFixed(1);
+      });
+      if (f[5] === "i") for (const rm of N.rooms || []) for (const q of rm.r || []) {   /* [MM] zonas, kas pieskaras starpsienai, seko tai (m² pārrēķinās) */
+        const u0 = q[X ? 1 : 0], u1 = u0 + q[X ? 3 : 2]; if (Math.min(u1, s1) - Math.max(u0, s0) < 50) continue;
+        const wi = X ? 2 : 3;
+        if (Math.abs(q[k] + q[wi] - lo) < 1.5) q[wi] = +(q[wi] + d).toFixed(1);
+        else if (Math.abs(q[k] - hi) < 1.5) { q[k] = +(q[k] + d).toFixed(1); q[wi] = +(q[wi] - d).toFixed(1); }
+        else continue;
+        if (q[wi] < MINR) return null;
+      }
+      if (!pushFurnByWall(N, B, X, lo, hi, s0, s1, d, w.free)) return null;
+      return N;
+    }   // brīva siena: pārbīda pati, durvis/logi un mēbeles seko līdzi
     // izsaucēji jau noapaļo; pielipinot citai sienai jāpaliek precīzi
     const N = clone(B), X = w.axis === "x", inW = v => v >= w.lo - 1 && v <= w.hi + 1, origin = w.lo <= 0;
     const f = origin ? (v => (inW(v) ? v : v - d)) : (v => (inW(v) ? v + d : v));
