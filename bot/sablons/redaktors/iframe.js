@@ -1826,7 +1826,7 @@
   }
   function moveWall(w, d, B = M, loose = false) {   // loose: sienu biezumus salīdzina kā kopu (telpas platības maiņā siena var iegūt lūzumu)   // B: modelis, no kura sāk (vairākas pārbīdes pēc kārtas)
     d = +(+d).toFixed(1); if (!d) return null;
-    if (w.free != null) { const N = clone(B), f = N.freeWalls && N.freeWalls[w.free]; if (!f) return null; f[w.axis === "x" ? 0 : 1] = +(f[w.axis === "x" ? 0 : 1] + d).toFixed(1); return N; }   // brīva siena: pārbīda tikai pati
+    if (w.free != null) { const N = clone(B), f = N.freeWalls && N.freeWalls[w.free]; if (!f) return null; const X = w.axis === "x", k = X ? 0 : 1, lo = f[k], hi = f[k] + f[X ? 2 : 3], s0 = f[X ? 1 : 0], s1 = s0 + f[X ? 3 : 2]; f[k] = +(f[k] + d).toFixed(1); if (f[5] === "i") for (const rm of N.rooms || []) for (const q of rm.r || []) {   /* [MM] zonas, kas pieskaras starpsienai, seko tai (m² pārrēķinās) */ const u0 = q[X ? 1 : 0], u1 = u0 + q[X ? 3 : 2]; if (Math.min(u1, s1) - Math.max(u0, s0) < 50) continue; const wi = X ? 2 : 3; if (Math.abs(q[k] + q[wi] - lo) < 1.5) q[wi] = +(q[wi] + d).toFixed(1); else if (Math.abs(q[k] - hi) < 1.5) { q[k] = +(q[k] + d).toFixed(1); q[wi] = +(q[wi] - d).toFixed(1); } else continue; if (q[wi] < MINR) return null; } return N; }   // brīva siena: pārbīda tikai pati
     // izsaucēji jau noapaļo; pielipinot citai sienai jāpaliek precīzi
     const N = clone(B), X = w.axis === "x", inW = v => v >= w.lo - 1 && v <= w.hi + 1, origin = w.lo <= 0;
     const f = origin ? (v => (inW(v) ? v : v - d)) : (v => (inW(v) ? v + d : v));
@@ -3409,6 +3409,11 @@
     if (m.seg && !sel.seg) sel = Object.assign({}, sel, { seg: m.seg });
     if (m.side && m.len == null) { sel = Object.assign({}, sel, { side: m.side }); drawSel(); post({ t: "sel", sel }); return; }
     idimSet(+m.len, m.side); });
+  function wallSelMoved(S, w, d) {   // [MM] atlase seko pārbīdītajai sienai (citādi sarkanā atzīme paliek vecajā vietā)
+    if (!S || S.k !== "wall" || !d || !w || S.w.axis !== w.axis || Math.abs(S.w.lo - w.lo) > 1 || S.w.free != w.free || (w.ext && w.free == null && w.lo <= 0)) return S;
+    const nw = Object.assign({}, S.w, { lo: +(S.w.lo + d).toFixed(1), hi: +(S.w.hi + d).toFixed(1) }), at = S.at ? S.at.slice() : S.at; if (at) at[w.axis === "x" ? 0 : 1] = Math.round(at[w.axis === "x" ? 0 : 1] + d);
+    return Object.assign({}, S, { w: nw, i: nw.axis + ":" + Math.round(nw.lo), at });
+  }
   function wallShift(d) {   // siena pa savu šķērsvirzienu (koordinātu virzienā); ārsienai mainās mājas izmērs
     const w = sel.w, origin = w.free == null && w.lo <= 0, N = moveWall(w.ext && w.free == null ? Object.assign({}, w, { world: true }) : w, d);
     const nw = origin ? w : Object.assign({}, w, { lo: +(w.lo + d).toFixed(1), hi: +(w.hi + d).toFixed(1) });
@@ -3854,6 +3859,7 @@
     if (N && d.grp && d.ghost) { if (d.copy) sel = Object.assign({}, d.ghost[0], { more: d.ghost.slice(1) }); post({ t: "edit", model: N, sel }); return; }
     if (N && d.cpI != null) { sel = { k: d.h.it.k, i: d.cpI, lv: d.h.it.lv }; if (d.h.it.k === "post") sel.from = d.it0.i; post({ t: "edit", model: N, sel }); return; }
     if (N && (d.zone === "wx" || d.zone === "wy") && bathFix(N)) { post({ t: "hint", text: (bathBad.length ? [...new Set(bathBad)].join(", ") + ": " : "") + BATHMSG }); document.querySelectorAll("g.mm-ov .gh").forEach(x => x.remove()); return; }
+    if (N && d.h && d.h.wall && (d.zone === "wx" || d.zone === "wy") && d.wd) sel = wallSelMoved(sel, d.h.it.w, d.wd);
     if (N) { post({ t: "edit", model: N, sel }); if (d.gwWarn) setTimeout(() => post({ t: "hint", text: "Uzmanību: logs iet zem mansarda paneļa augšas (" + GWB + " mm). Vari turpināt vilkt uz leju." }), 300); }
     else document.querySelectorAll("g.mm-ov .gh").forEach(x => x.remove());
   });
@@ -3879,7 +3885,7 @@
     else if (k === "Enter" && d.tbuf) {
       const v = parseFloat(d.tbuf); drag = null; document.body.style.cursor = ""; document.querySelectorAll("g.mm-ov .gh").forEach(x => x.remove());
       e.preventDefault(); e.stopImmediatePropagation();
-      if (v) wallDone(moveWall(w.ext ? Object.assign({}, w, { world: true }) : w, v), sel);
+      if (v) wallDone(moveWall(w.ext ? Object.assign({}, w, { world: true }) : w, v), wallSelMoved(sel, w, v));
       return;
     }
     if (!hit) return;
