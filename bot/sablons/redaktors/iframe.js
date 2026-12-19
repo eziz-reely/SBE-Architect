@@ -1439,6 +1439,7 @@
   const WALLR = 300;   // pagriešana pie sienas tikai tuvu sienai; Alt vilkšanas laikā to izslēdz, bultiņas pārvieto bez pielipšanas
   function wallSnap(N, l, it, d, dx, dy, grp) {
     if (!d.h.p || d.alt) return null;
+    const SN = Math.max(SNAP, pxmm(l, 12, 400));   // [MM] pielipšana ekrāna pikseļos (12 px), ne mazāk par 60 mm
     const L = lv(l, N), f = L.furniture[it.i], cur = backOf(f); if (!cur) return null;
     const p = [d.h.p[0] + dx, d.h.p[1] + dy], rooms = furnRooms(l);
     let RR = rooms.find(R => R.some(q => ptInR(p, q, 0)));
@@ -1462,8 +1463,8 @@
       const pu = hz ? p[0] : p[1];
       const iv = ivs.slice().sort((a, b2) => Math.max(a[0] - pu, 0, pu - a[1]) - Math.max(b2[0] - pu, 0, pu - b2[1]))[0];
       let x0, y0;
-      if (hz) { x0 = cl(p[0] - bw / 2, iv[0], iv[1] - bw); y0 = side === "n" ? s.at : s.at - bh; if (x0 - iv[0] < SNAP) x0 = iv[0]; else if (iv[1] - x0 - bw < SNAP) x0 = iv[1] - bw; }
-      else { y0 = cl(p[1] - bh / 2, iv[0], iv[1] - bh); x0 = side === "w" ? s.at : s.at - bw; if (y0 - iv[0] < SNAP) y0 = iv[0]; else if (iv[1] - y0 - bh < SNAP) y0 = iv[1] - bh; }
+      if (hz) { x0 = cl(p[0] - bw / 2, iv[0], iv[1] - bw); y0 = side === "n" ? s.at : s.at - bh; if (x0 - iv[0] < SN) x0 = iv[0]; else if (iv[1] - x0 - bw < SN) x0 = iv[1] - bw; }
+      else { y0 = cl(p[1] - bh / 2, iv[0], iv[1] - bh); x0 = side === "w" ? s.at : s.at - bw; if (y0 - iv[0] < SN) y0 = iv[0]; else if (iv[1] - y0 - bh < SN) y0 = iv[1] - bh; }
       let ok = true;
       for (let pass = 0; pass < 4; pass++) {   // pie sienas var slīdēt tikai pa sienu un neiebraukt citā mēbelē
         const nb = [x0, y0, x0 + bw, y0 + bh], o = others.find(q => ovl(nb, q)); if (!o) break;
@@ -1655,6 +1656,7 @@
   }
   // keep a box inside the room it stands in, and pull it flush to a wall that is closer than SNAP
   function fit(l, b, dx, dy, free) {
+    const SN = Math.max(SNAP, pxmm(l, 12, 400));   // [MM] pielipšana ekrāna pikseļos
     const nb = [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy], c = [(nb[0] + nb[2]) / 2, (nb[1] + nb[3]) / 2];
     const rooms = furnRooms(l);
     let RR = rooms.find(R => R.some(q => ptInR(c, q, 0)));
@@ -1664,8 +1666,8 @@
     if (RR.length === 1) {
       const r = RR[0];
       let x0 = nb[0], y0 = nb[1];
-      if (w <= r[2] - r[0]) { x0 = Math.max(r[0], Math.min(r[2] - w, x0)); if (!free) { if (x0 - r[0] < SNAP) x0 = r[0]; else if (r[2] - (x0 + w) < SNAP) x0 = r[2] - w; } }
-      if (h <= r[3] - r[1]) { y0 = Math.max(r[1], Math.min(r[3] - h, y0)); if (!free) { if (y0 - r[1] < SNAP) y0 = r[1]; else if (r[3] - (y0 + h) < SNAP) y0 = r[3] - h; } }
+      if (w <= r[2] - r[0]) { x0 = Math.max(r[0], Math.min(r[2] - w, x0)); if (!free) { if (x0 - r[0] < SN) x0 = r[0]; else if (r[2] - (x0 + w) < SN) x0 = r[2] - w; } }
+      if (h <= r[3] - r[1]) { y0 = Math.max(r[1], Math.min(r[3] - h, y0)); if (!free) { if (y0 - r[1] < SN) y0 = r[1]; else if (r[3] - (y0 + h) < SN) y0 = r[3] - h; } }
       return [x0 - b[0], y0 - b[1], RR];
     }
     // vairāku taisnstūru (L formas / mansarda) telpa: notur iekšā maksimālajos iekšējos taisnstūros un pielīp tikai īstajām robežsienām
@@ -1685,10 +1687,10 @@
     }
     if (!free && r) {
       const hasW = (side, at, a, z) => segs.some(s => s.side === side && Math.abs(s.at - at) < 1 && s.lo < z - 1 && s.hi > a + 1);
-      if (x0 - r[0] < SNAP && hasW("w", r[0], y0, y0 + h) && boxInUnion([r[0], y0, r[0] + w, y0 + h], RR, 1)) x0 = r[0];
-      else if (r[2] - (x0 + w) < SNAP && hasW("e", r[2], y0, y0 + h) && boxInUnion([r[2] - w, y0, r[2], y0 + h], RR, 1)) x0 = r[2] - w;
-      if (y0 - r[1] < SNAP && hasW("n", r[1], x0, x0 + w) && boxInUnion([x0, r[1], x0 + w, r[1] + h], RR, 1)) y0 = r[1];
-      else if (r[3] - (y0 + h) < SNAP && hasW("s", r[3], x0, x0 + w) && boxInUnion([x0, r[3] - h, x0 + w, r[3]], RR, 1)) y0 = r[3] - h;
+      if (x0 - r[0] < SN && hasW("w", r[0], y0, y0 + h) && boxInUnion([r[0], y0, r[0] + w, y0 + h], RR, 1)) x0 = r[0];
+      else if (r[2] - (x0 + w) < SN && hasW("e", r[2], y0, y0 + h) && boxInUnion([r[2] - w, y0, r[2], y0 + h], RR, 1)) x0 = r[2] - w;
+      if (y0 - r[1] < SN && hasW("n", r[1], x0, x0 + w) && boxInUnion([x0, r[1], x0 + w, r[1] + h], RR, 1)) y0 = r[1];
+      else if (r[3] - (y0 + h) < SN && hasW("s", r[3], x0, x0 + w) && boxInUnion([x0, r[3] - h, x0 + w, r[3]], RR, 1)) y0 = r[3] - h;
     }
     return [x0 - b[0], y0 - b[1], RR];
   }
@@ -3170,7 +3172,7 @@
     const w = sel.w, bl = blocks().find(b => b.type === "plan" && b.lv === sel.lv); if (!w || !bl) return null;
     const X = w.axis === "x", S = X ? M.D : M.W, a = w.ext ? 0 : (w.v0 != null ? w.v0 : T), b = w.ext ? S : (w.v1 != null ? w.v1 : S - T), far = (X ? sel.at[1] : sel.at[0]) >= (a + b) / 2, en = far ? b : a, c = (w.lo + w.hi) / 2, m = bl.g.getScreenCTM(); if (!m) return null;
     const q = new DOMPoint(X ? c : en, X ? en : c).matrixTransform(m);
-    return Math.hypot(q.x - e.clientX, q.y - e.clientY) < 6 ? { bl, w, X, far, e: en } : null;
+    return Math.hypot(q.x - e.clientX, q.y - e.clientY) < 11 ? { bl, w, X, far, e: en } : null;   // [MM] magnēts: rokturis "pievelk" kursoru 11 px rādiusā
   }
   function selFar() { const w = sel.w, X = w.axis === "x", S = X ? M.D : M.W, a = w.ext && !w.poly ? 0 : (w.v0 != null ? w.v0 : T), b = w.ext && !w.poly ? S : (w.v1 != null ? w.v1 : S - T); return (X ? sel.at[1] : sel.at[0]) >= (a + b) / 2; }
   function wallSpan(w) { const X = w.axis === "x", S = X ? M.D : M.W; return [w.ext && !w.poly ? 0 : (w.v0 != null ? w.v0 : T), w.ext && !w.poly ? S : (w.v1 != null ? w.v1 : S - T)]; }
@@ -3708,6 +3710,7 @@
       if (drag.moved) { drag.ng = guideAt(drag.gd.o, e.clientX, e.clientY, drag.P); if (drag.gd.o === "s") drag.ng.a = drag.gd.a; drag.over = drag.gd.o === "v" ? e.clientX < RUL : drag.gd.o === "h" ? e.clientY < RUL : false; drawGuides(drag.over ? null : drag.ng); }
       return;
     }
+    if (!drag && !place && sel && sel.k === "wall") { let sh = null; try { sh = selEndHit(e); } catch (_) {} if (sh) { document.body.style.cursor = sh.X ? "ns-resize" : "ew-resize"; hover(null); return; } }   // [MM] uz izvēlētās sienas gala roktura kursors mainās
     if (!drag && !place && hovWall && nearHandle(e) >= 0) { document.body.style.cursor = hovWall.w.axis === "x" ? "ns-resize" : "ew-resize"; return; }
     if (!drag && !place) { const zh = zoneHit(e); if (zh) { document.body.style.cursor = zh.h.ax === "x" ? "ew-resize" : "ns-resize"; hover(null); return; } }
     if (!drag && !place) { const gi = guideHit(e.clientX, e.clientY); if (gi >= 0) { document.body.style.cursor = GUIDES()[gi].o === "h" ? "ns-resize" : "ew-resize"; hover(null); return; } }
