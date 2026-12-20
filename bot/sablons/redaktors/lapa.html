@@ -4136,6 +4136,17 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         (n.windows || []).forEach(w => { if ((w.head ?? 2100) === old && (w.sill ?? 0) + 300 <= v) w.head = v; });
       }, null, "full");
       g2.appendChild(hf);
+      // ailas uzlaide gar malām (tā pati, kas karkasa iestatījumos): karkass atstāj vietu, blakus slīpie logi nevar būt tuvāk par 2 × uzlaide + 2 × 45 mm
+      const uf = field("Ailas uzlaide gar malām, mm", +(((model.projekts || {}).karkass_iest || {}).uzlaide_w) || 0, (n, v) => {
+        v = Math.max(0, Math.min(100, Math.round(+v) || 0)); n.projekts = n.projekts || {}; const k = Object.assign({}, n.projekts.karkass_iest);
+        if (v) k.uzlaide_w = v; else delete k.uzlaide_w; if (Object.keys(k).length) n.projekts.karkass_iest = k; else delete n.projekts.karkass_iest;
+      }, null, "full");
+      uf.title = "Kopā platumā, mm. Blakus slīpie logi nevar būt tuvāk par 2 × uzlaide + 90 mm (divi 45 mm statņi)."; g2.appendChild(uf);
+      const uh = field("Ailas uzlaide augšā/apakšā, mm", +(((model.projekts || {}).karkass_iest || {}).uzlaide_h) || 0, (n, v) => {
+        v = Math.max(0, Math.min(100, Math.round(+v) || 0)); n.projekts = n.projekts || {}; const k = Object.assign({}, n.projekts.karkass_iest);
+        if (v) k.uzlaide_h = v; else delete k.uzlaide_h; if (Object.keys(k).length) n.projekts.karkass_iest = k; else delete n.projekts.karkass_iest;
+      }, null, "full");
+      uh.title = "Slīpais logs virs 1. stāva loga nevar būt zemāk par loga augšu + 2 × uzlaide + 90 mm (divi 45 mm horizontāļi) + palodzes profils."; g2.appendChild(uh);
     }
     g2.appendChild(field("Aplodas", co, (n, v) => { if (v === "mix") return; [...(n.windows || []), ...(n.gableWins || [])].forEach(w => setCas(w, v)); }, copts, "full"));
     g2.appendChild(colorField("Logu aplodas", cur, hex(cur), (n, v) => { n.projekts = n.projekts || {}; if (v === winTone(n.projekts)) delete n.projekts.aplodas; else n.projekts.aplodas = v; }, withTone));

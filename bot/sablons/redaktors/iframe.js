@@ -2500,6 +2500,25 @@
         u0 = +u0.toFixed(1); u1 = +u1.toFixed(1);
         d.gwMid = Math.abs(u0 + u1 - sp) < 1;
       }
+      if (!d.alt) {   // [MM] blakus slīpie logi: min. atstarpe = 2 × ailas uzlaide + 2 statņi 45 mm (karkasam vieta); Alt – bez ierobežojuma
+        const KI = (M.projekts || {}).karkass_iest || {}, PP = (M.projekts || {}).palodzes_prof || {};
+        if (z === "b" || z === "move") {   // [MM] virs 1. stāva loga: augšas uzlaide + 2 × 45 mm horizontāļi + apakšas uzlaide + palodzes profils; zemāk nevar
+          const GZ = 2 * (+KI.uzlaide_h || 0) + 90 + (PP.on === false ? 0 : (+PP.h || 30));
+          (M.windows || []).forEach(w => { if (wSide(M, w) !== s) return; const a = w.o === "h" ? w.x : w.y, q0 = Math.min(mapU(s, a), mapU(s, a + w.len)), q1 = Math.max(mapU(s, a), mapU(s, a + w.len));
+            if (q1 <= u0 || q0 >= u1) return; const mz = (w.head ?? 2100) + GZ; if (o.z0 < mz && o.z0 > (w.sill ?? 0)) { if (o.z1) o.z1 += mz - o.z0; o.z0 = mz; d.gwGap = GZ; } });
+        }
+        const G = 2 * (+KI.uzlaide_w || 0) + 90, zt = gwHeights(N, o).zTop;
+        (M.gableWins || []).forEach((w, j) => { if (j === it.i || w.side !== s || !(w.u1 > w.u0)) return;
+          const zt2 = w.z1 || gwHeights(M, w).zTop; if (Math.min(zt, o.z1 || zt) <= w.z0 || zt2 <= o.z0) return;   // augstumā nepārklājas: drīkst tuvāk
+          const q0 = Math.min(mapU(s, w.u0), mapU(s, w.u1)), q1 = Math.max(mapU(s, w.u0), mapU(s, w.u1));
+          if (u1 + G <= q0 || u0 >= q1 + G) return;
+          const left = (u0 + u1) / 2 < (q0 + q1) / 2;
+          if (z === "move") { const sh = left ? q0 - G - u1 : q1 + G - u0; u0 += sh; u1 += sh; }
+          else if (z === "r" && left) u1 = Math.max(u0 + 300, q0 - G);
+          else if (z === "l" && !left) u0 = Math.min(u1 - 300, q1 + G);
+          d.gwGap = G; });
+        u0 = +u0.toFixed(1); u1 = +u1.toFixed(1);
+      }
       const a0 = Math.min(mapU(s, u0), mapU(s, u1)), a1 = Math.max(mapU(s, u0), mapU(s, u1));
       o.u0 = a0; o.u1 = a1;
       syncGw(N, it.i);
