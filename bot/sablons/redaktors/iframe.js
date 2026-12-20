@@ -2313,7 +2313,7 @@
         o[it.i] = Math.max(400, chainReach(it.i, lf ? "loft" : "main") + 100, r10(o[it.i] + sg * dv)); d.fdx = r10(dx); d.fdy = r10(dy); return N;   // [MM] ass pievelkama līdz mēru ķēdei, bet ne tai virsū
       }
       if (it.k === "stamp") {
-        const L2 = lv(it.lv, N), s0 = (L2.stampAt = L2.stampAt || {})[it.i];
+        const L2 = lv(it.lv, N), s1 = (L2.stampAt = L2.stampAt || {})[it.i], s0 = s1 && s1[0] >= it.b[0] - 300 && s1[0] <= it.b[2] + 300 && s1[1] >= it.b[1] - 300 && s1[1] <= it.b[3] + 300 ? s1 : null;   // novecojusi (nerādīta) terases zīmes pozīcija netiek ņemta
         const c = s0 || [(it.b[0] + it.b[2]) / 2, (it.b[1] + it.b[3]) / 2];
         L2.stampAt[it.i] = [+(c[0] + r10(dx)).toFixed(1), +(c[1] + r10(dy)).toFixed(1)];
         d.fdx = r10(dx); d.fdy = r10(dy);

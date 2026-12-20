@@ -5286,6 +5286,11 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       const r = document.createElement("div"); r.className = "row"; const b = document.createElement("button"); b.type = "button"; b.className = "del"; b.textContent = "Dzēst"; b.onclick = del; r.appendChild(b); p.append(r);
       return;
     }
+    if (sel.k === "stamp" && !(lvOf(model, sel).rooms || [])[sel.i]) {   // terases zīme: tikai pārvietojama; dzēšana atgriež to terasē
+      h.textContent = "Terases zīme"; sub.textContent = where; p.append(pHd(h, sub), g);
+      const r = document.createElement("div"); r.className = "row"; const b = document.createElement("button"); b.type = "button"; b.className = "del"; b.textContent = "Atgriezt terasē"; b.onclick = del; r.appendChild(b); p.append(r);
+      return;
+    }
     if (sel.k === "stamp") {
       const rm = (lvOf(model, sel).rooms || [])[sel.i] || {};
       h.textContent = "Telpa"; sub.textContent = where;
@@ -6044,7 +6049,9 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   function del() {
     if (sel.k === "stamp") {   // [TRE] telpas (zonas) dzēšana: noņem telpu, pārnumurē nosaukumu pozīcijas; eksplikācija atjaunojas pati
       const n = clone(model), L = lvOf(n, sel), i = sel.i;
-      if (!L.rooms || !L.rooms[i]) return;   // arī pēdējo zonu drīkst dzēst (sienas paliek)
+      if (!L.rooms || !L.rooms[i]) {   // terases zīme (nav telpa): dzēšana atgriež zīmi terasē; terasi dzēš, atlasot pašu terasi
+        if (L.stampAt && L.stampAt[i]) { delete L.stampAt[i]; sel = null; commit(n); status("Terases zīme atgriezta terasē."); }
+        return; }   // arī pēdējo zonu drīkst dzēst (sienas paliek)
       // starpsienas ir patstāvīgas: zonas dzēšana tās neaiztiek (sprauga starp telpām kļūst par brīvo sienu), m² pārrēķinās tikai telpām
       const main = L === n;   // mansarda telpām brīvās sienas netiek glabātas
       if (main && !n.sienas_v2) keepGapWalls(L, i);
