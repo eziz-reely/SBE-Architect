@@ -3420,9 +3420,9 @@
   // mājas izmēra maiņa (Māja → Izmēri): pārvieto austrumu / dienvidu ārsienu; N0 = bez santehnikas pārkārtošanas, N = ar to
   function sizeTry(W, D) {
     let N = M;
-    if (W && Math.abs(W - M.W) >= 10) N = moveWall({ axis: "x", lo: M.W - T, hi: M.W, ext: true }, W - M.W) || null;
-    if (N === M && D && Math.abs(D - M.D) >= 10) N = moveWall({ axis: "y", lo: M.D - T, hi: M.D, ext: true }, D - M.D) || null;
-    else if (N && D && Math.abs(D - N.D) >= 10) { const keep = Object.assign({}, M); Object.keys(M).forEach(k => delete M[k]); Object.assign(M, N);
+    if (W && Math.abs(W - M.W) >= 0.5) N = moveWall({ axis: "x", lo: M.W - T, hi: M.W, ext: true }, W - M.W) || null;
+    if (N === M && D && Math.abs(D - M.D) >= 0.5) N = moveWall({ axis: "y", lo: M.D - T, hi: M.D, ext: true }, D - M.D) || null;
+    else if (N && D && Math.abs(D - N.D) >= 0.5) { const keep = Object.assign({}, M); Object.keys(M).forEach(k => delete M[k]); Object.assign(M, N);
       const N2 = moveWall({ axis: "y", lo: M.D - T, hi: M.D, ext: true }, D - M.D); Object.keys(M).forEach(k => delete M[k]); Object.assign(M, keep); N = N2; }
     if (!N || N === M) return { err: 1 };
     const N0 = clone(N), bad = bathFix(N);
@@ -4441,7 +4441,7 @@
       if (r.err) { post({ t: "hint", text: "Tik mazu māju nevar: kāda telpa kļūtu šaurāka par minimumu." }); post({ t: "edit", model: clone(M), sel }); return; }
       if (!r.bad) { post({ t: "edit", model: r.N, sel, resized: 1 }); return; }
       // santehnikas likums: atrod tuvāko izmēru, kur santehnika vēl saiet, un ļauj izvēlēties (vai tomēr mainīt)
-      const dimW = !!(W && Math.abs(W - M.W) >= 10) && !(D && Math.abs(D - M.D) >= 10), cur = dimW ? M.W : M.D, tgt = dimW ? W : D, nm = dimW ? "garums" : "platums", nmG = dimW ? "garuma" : "platuma";
+      const dimW = !!(W && Math.abs(W - M.W) >= 0.5) && !(D && Math.abs(D - M.D) >= 0.5), cur = dimW ? M.W : M.D, tgt = dimW ? W : D, nm = dimW ? "garums" : "platums", nmG = dimW ? "garuma" : "platuma";
       let ok = cur, bd = tgt;
       for (let it = 0; it < 14 && Math.abs(ok - bd) > 10; it++) { const mid = Math.round((ok + bd) / 20) * 10; if (mid === ok || mid === bd) break; const t = dimW ? sizeTry(mid, M.D) : sizeTry(M.W, mid); if (!t.err && !t.bad) ok = mid; else bd = mid; }
       const rooms = [...new Set(r.names)].join(", ");
