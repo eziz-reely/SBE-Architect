@@ -1143,7 +1143,9 @@
     drawGhost(); drawKarGhost();
     drawGuides();
     document.querySelectorAll("g.mm-ov").forEach(o => o.remove());
+    document.querySelectorAll("rect.mm-erow").forEach(o => o.remove());
     if (!sel) return;
+    if (sel.k === "stamp") document.querySelectorAll(`[data-erow="${sel.i}"][data-elv="${sel.lv === "loft" ? "loft" : "main"}"]`).forEach(r => { const c = r.cloneNode(); c.removeAttribute("data-erow"); c.setAttribute("class", "mm-erow"); c.setAttribute("fill", "rgba(217,72,15,.13)"); c.setAttribute("stroke", ACC); c.setAttribute("stroke-width", ".35"); c.setAttribute("pointer-events", "none"); const w = document.createElementNS(NS, "g"); w.setAttribute("class", "mm-ov"); w.appendChild(c); r.parentNode.insertBefore(w, r); });   // zona izcelta arī eksplikācijā
     if (sel.k === "d2") {   // 2D zīmējums: kontūra zilā un virsotnes
       const d = (M.draw2d || [])[sel.i], bl = blocks().find(b => b.type === "plan" && b.lv === (sel.lv || "main")); if (!d || !bl) return;
       const k = ek(bl), o = overlay(bl.g), st = { fill: d.t === "line" ? "none" : "rgba(34,102,216,.10)", stroke: ACC, "stroke-width": 1.2 / k };
@@ -3048,6 +3050,8 @@
   window.MMZ_HOOK = e => {
     if (e.button !== 0) return false;
     if (pamHook(e)) return true;
+    { const er = !place && e.target && e.target.closest && e.target.closest("[data-erow]");   // eksplikācijas rinda: atlasa zonu
+      if (er) { sel = { k: "stamp", i: +er.dataset.erow, lv: er.dataset.elv || "main" }; drawSel(); post({ t: "sel", sel }); return true; } }
     { const ax = !place && e.target && e.target.closest && e.target.closest("[data-pax]");
       if (ax) { pst = ax.dataset.pax; pstMark(); if (sel) { sel = null; drawSel(); post({ t: "sel", sel: null }); } post({ t: "pst", key: pst }); return true; } }
     { const pe = e.target && e.target.closest && e.target.closest("[data-pst]");
@@ -3693,6 +3697,18 @@
     if (/^[+-]\d+(\.\d+)?$/.test(s)) return Math.round(old + parseFloat(s));
     const v = parseFloat(s);
     return isFinite(v) ? Math.round(v) : NaN;
+  }
+  function erowName(er) {   // [MM] zonas nosaukums tieši eksplikācijas rindā
+    const i = +er.dataset.erow, lvn = er.dataset.elv || "main", rm = (lv(lvn, M).rooms || [])[i]; if (!rm) return;
+    document.querySelectorAll("input.mm-idim-ed").forEach(x => x.remove());
+    const r = er.getBoundingClientRect(), inp = document.createElement("input"); inp.type = "text"; inp.className = "mm-idim-ed"; inp.value = rm.n || "";
+    inp.title = "Zonas nosaukums: Enter saglabā, Esc atceļ";
+    inp.style.cssText = `position:fixed;z-index:99999;left:${Math.round(r.left + r.width * .09)}px;top:${Math.round(r.top + r.height / 2 - 12)}px;width:${Math.max(120, Math.round(r.width * .68))}px;height:24px;font:13px system-ui;border:2px solid ${ACC};border-radius:4px;background:#fff;color:#111;outline:none;padding:0 6px`;
+    let done = false; const close = () => { if (!done) { done = true; inp.remove(); } };
+    const go = () => { const v = inp.value.trim(); close(); if (v && v !== rm.n) { const N = clone(M); lv(lvn, N).rooms[i].n = v; sel = { k: "stamp", i, lv: lvn }; post({ t: "edit", model: N, sel }); } };
+    inp.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); go(); } else if (e.key === "Escape") { e.preventDefault(); close(); } });
+    inp.addEventListener("blur", go); inp.addEventListener("mousedown", e => e.stopPropagation()); inp.addEventListener("pointerdown", e => e.stopPropagation());
+    document.documentElement.appendChild(inp); inp.focus(); inp.select();
   }
   function idimInline(txt) {
     if (!txt || !sel || sel.k !== "idim" || !sel.seg) return;
@@ -4394,6 +4410,7 @@
     post({ t: "ctx", cx: e.clientX, cy: e.clientY, sel, block, hasClip: !!(clip && clip.length), isoB, hitOn: !!(h && !h.wall) });
   });
   addEventListener("dblclick", e => {
+    { const er = !place && e.target && e.target.closest && e.target.closest("[data-erow]"); if (er) { erowName(er); return; } }   // eksplikācijā: nosaukuma maiņa uz vietas
     if (place && place.t === "terrace") { terFinish(); return; }
     if (place && place.t === "rail") { railFinish(); return; }
     if (place && place.t === "d2") { if (place.s === "line" || place.s === "area") d2Finish(); return; }

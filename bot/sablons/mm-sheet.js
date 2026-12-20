@@ -18,7 +18,7 @@ const MM_TXT = {
         scale: "SCALE", fmt: "SIZE", sheet: "SHEET", info: "This drawing is for information only and is not a construction document. Dimensions to be confirmed in the production project." },
 };
 const MM_DARK = "#36312D", MM_BEIGE = "#E0D4B5", MM_ACC = "#A8916A", MM_SOFT = "#F3F1EC", MM_GREY = "#6b6b6b";
-const mmRooms = v => v ? v.rooms.filter(rm => !rm.void) : [];
+const mmRooms = v => { const a = v ? v.rooms.filter(rm => !rm.void) : []; a.__src = v ? v.rooms : []; return a; };   // __src: redaktorā rinda ↔ zonas indekss
 const mmNum = (x, d = 2) => x.toFixed(d).replace(".", ",");
 
 // room table: dark header, numbered rows, total; automātiski pielāgojas šaurākam platumam (līdz ~38 mm), lai nekad nepārklātos teksts
@@ -51,7 +51,7 @@ function mmTableSpec(w, title, sub, rooms, L, foot, outs) {
   const rRows = rooms.map((rm, i) => {
     const nm = L === "en" ? (rm.en || rm.n) : rm.n, ls = wr(nm);
     const rh = ls.length > 1 ? Math.max(baseRH, ls.length * lineH + 1.6) : baseRH;
-    return { n: i + 1, ls, val: mmNum(area(rm)) + " m²", rh };
+    return { n: i + 1, ls, val: mmNum(area(rm)) + " m²", rh, ri: rooms.__src ? rooms.__src.indexOf(rm) : i };
   });
   const oRows = (outs || []).map((o, i) => {
     const nm0 = o.name || (L === "en" ? "Terrace" : "Terase");
@@ -90,6 +90,7 @@ function mmTable(svg, x, y, w, title, sub, rooms, L, foot, outs) {
     const topY = cy - ((r.ls.length - 1) * sp.lineH) / 2 + sp.fsR * .36;
     r.ls.forEach((ln, li) => T_(g, sp.txX, topY + li * sp.lineH, ln, { fs: sp.fsR, ...(muted ? { fill: MM_GREY } : {}) }));
     T_(g, w - sp.pad, cy + sp.fsR * .36, r.val, { fs: sp.fsR, a: "end", ...(muted ? { fill: MM_GREY } : {}) });
+    if (!muted && r.ri >= 0) el("rect", { y: yy, width: w, height: r.rh, fill: "none", "pointer-events": "all", "data-erow": r.ri, "data-elv": sub === MM_TXT[L].f2 ? "loft" : "main" }, g);   // redaktorā: klikšķis atlasa zonu, dubultklikšķis pārdēvē
     yy += r.rh;
   };
   sp.rRows.forEach((r, i) => drawRow(r, i, false));

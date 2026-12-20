@@ -1174,7 +1174,7 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
                    ('const OUT = [].concat(v.porch ? [v.porch] : [], (v.terraces || []).filter(t => !t.hidePlan && !t.up && !t.pak)), n = v.rooms.length, pr = OUT.length ? OUT.length + 1 : 0, rows = n + 4 + pr;',
                     'const RM_ = o.isLoft ? v.rooms.filter(rm => !rm.void) : v.rooms, OUT = o.isLoft ? [] : [].concat(v.porch ? [v.porch] : [], (v.terraces || []).filter(t => !t.hidePlan && !t.up && !t.pak)), n = RM_.length, pr = OUT.length ? OUT.length + 1 : 0, rows = n + 4 + pr;'),
                    ('    v.rooms.forEach((rm, i) => {\n      const yy = y + (3 + i) * RH, a = area(rm); net += a;',
-                    '    RM_.forEach((rm, i) => {\n      const yy = y + (3 + i) * RH, a = area(rm); net += a;')]:
+                    '    RM_.forEach((rm, i) => {\n      const yy = y + (3 + i) * RH, a = area(rm); net += a;\n      el("rect", { x: 0, y: yy, width: WX, height: RH, fill: "none", "pointer-events": "all", "data-erow": v.rooms.indexOf(rm), "data-elv": o.isLoft ? "loft" : "main" }, ex);   // [MM] redaktorā: rinda ↔ zona (klikšķis atlasa, dubultklikšķis pārdēvē)')]:
         assert a_ in cad, 'cad.js: nav atrasts ' + a_[:30]
         cad = cad.replace(a_, b_, 1)
     a_ = 'cell(c2 / 2, y + 2 * RH, "Dzīvojamā māja", { a: "middle" }); cell(WX - 2, y + 2 * RH, m2(footA(v)), { a: "end" }); ln(0, y + 3 * RH, WX, y + 3 * RH);\n    cell(c2 - 2, y + 3 * RH, "Kopā:", { a: "end" }); cell(WX - 2, y + 3 * RH, m2(footA(v)), { a: "end" });'
