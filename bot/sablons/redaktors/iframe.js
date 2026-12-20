@@ -513,7 +513,7 @@
     const [x, y] = h.p, b = h.it.b, ex = Math.max(90, (b[2] - b[0]) * .14), ey = Math.max(90, (b[3] - b[1]) * .14);
     if (Math.abs(x - b[0]) < ex) return "l";
     if (Math.abs(x - b[2]) < ex) return "r";
-    if (h.it.k === "gw" && !M.gableWins[h.it.i].win) return Math.abs(y - b[3]) < ey ? "b" : "move";
+    if (h.it.k === "gw" && !M.gableWins[h.it.i].win) return Math.abs(y - b[3]) < ey ? "b" : Math.abs(y - b[1]) < ey ? "t" : "move";   // [MM] augšmala: velkot maina atkāpi no jumta (vai augstumu, ja ar roku)
     if (Math.abs(y - b[1]) < ey) return "t";
     if (Math.abs(y - b[3]) < ey) return "b";
     return "move";
@@ -714,6 +714,10 @@
       const vd = (x, h) => { if (h < 1) return; mk(o, "line", Object.assign({ x1: x, y1: z0, x2: x, y2: z0 - h }, ln)); tick(x, z0); tick(x, z0 - h); label(o, x + 1.2 / k, z0 - h / 2, `${h}`, k); };
       // tikai viens augstuma mērs (lielākais): malu augstumi (piem. 1059) nav vajadzīgi
       if (H.hMax > Math.max(H.hL, H.hR) + 1) vd((u0 + u1) / 2, H.hMax); else if (H.hL >= H.hR) vd(u0 + nx, H.hL); else vd(u1 - nx, H.hR);
+      if (g.h == null) {   // [MM] atkāpe no jumta apakšējās plaknes (augšmala pēc jumta)
+        const gp = g.gap != null ? +g.gap : 245, xa = H.hMax > Math.max(H.hL, H.hR) + 1 ? (u0 + u1) / 2 : H.hL >= H.hR ? u0 + nx : u1 - nx, ya = z0 - H.hMax;
+        if (gp >= 1) { mk(o, "line", Object.assign({ x1: xa, y1: ya, x2: xa, y2: ya - gp }, ln)); tick(xa, ya - gp); label(o, xa + 1.2 / k, ya - gp / 2, `${Math.round(gp)}`, k); }
+      }
     }
     if (it.k === "win" || it.k === "door" || (it.k === "gw" && X.gableWins[it.i] && X.gableWins[it.i].z1)) {   // loga / durvju augstums ailā (kā palodzes mērs)
       const x = u0 + (u1 - u0) * .22, hh = b[3] - b[1];
@@ -2464,6 +2468,10 @@
         let best = null;
         tgz.forEach(t => { const e2 = t - o.z0; if (Math.abs(e2) <= rz && (best == null || Math.abs(e2) < Math.abs(best))) best = e2; });
         d.gzSnap = null; if (best != null) { o.z0 = Math.max(0, Math.round(o.z0 + best)); d.gzSnap = o.z0; }
+      }
+      if (!o.win && !o.z1 && z === "t") {   // [MM] slīpā loga augšmala: pēc jumta → atkāpe no jumta apakšas mainās (forma paliek), ar roku → augstums
+        if (o.h != null) o.h = Math.max(50, Math.round(+o.h + r10(dz)));
+        else { const g0 = o.gap != null ? +o.gap : 245; o.gap = Math.max(0, Math.min(1500, Math.round(g0 - r10(dz)))); }
       }
       d.gwWarn = o.z0 < GWB;   // [TRE] zem mansarda paneļa augšas: brīdinājums, bet vilkt var tālāk
       if (o.z1 && (z === "t" || z === "move")) o.z1 = o.z1 + r10(dz);

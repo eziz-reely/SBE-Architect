@@ -5589,7 +5589,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         const toMan = w => { if (w.h == null) { w.h = Math.round(hL); w.ang = +ang0.toFixed(1); } };
         const curMax = w => Math.max(+w.h, +w.h + (w.u1 - w.u0) * Math.tan((+w.ang || 0) * rd));
         dimNodes.push(
-          field("Augstums", Math.round(hMax), (n, v) => { const w = S(n); toMan(w); const d = Math.max(100, v) - curMax(w); w.h = Math.max(50, Math.round(w.h + d)); fix(n); }),
+          field("Augstums", Math.round(hMax), (n, v) => { const w = S(n); if (!man) { w.gap = Math.max(0, Math.min(1500, Math.round(gap + hMax - Math.max(100, v)))); fix(n); return; }   // [MM] pēc jumta: forma paliek (arī 5 stūri), mainās atkāpe no jumta
+            const d = Math.max(100, v) - curMax(w); w.h = Math.max(50, Math.round(w.h + d)); fix(n); }),
           field("Leņķis, °", +ang0.toFixed(1), (n, v) => { const w = S(n); toMan(w); const mx = curMax(w), a = Math.max(-80, Math.min(80, v)); w.ang = +a.toFixed(1); w.h = Math.max(50, Math.round(a >= 0 ? mx - (w.u1 - w.u0) * Math.tan(a * rd) : mx)); fix(n); }),
           field("Augšmala", man ? "man" : "auto", (n, v) => { const w = S(n); if (v === "auto") { delete w.h; delete w.ang; } else toMan(w); fix(n); }, { auto: "Pēc jumta", man: "Ar roku" })
         );
