@@ -2494,8 +2494,8 @@
         if (um >= sp / 2 - 150) { o.z0 = Math.round(ev - 200 + (sp / 2 - 150) * tn); }
         const lo = Math.max(T, (o.z0 + 200 - ev) / tn), hi = sp - lo, mid = sp / 2, SN = 150;
         if (z === "move") { const w = Math.min(u1 - u0, hi - lo); let c = (u0 + u1) / 2; if (Math.abs(c - mid) < SN) c = mid; c = Math.max(lo + w / 2, Math.min(hi - w / 2, c)); u0 = c - w / 2; u1 = c + w / 2; }
-        else if (z === "l") { if (Math.abs(u0 + u1 - sp) < 2 * SN) u0 = sp - u1; u0 = Math.max(lo, u0); }
-        else if (z === "r") { if (Math.abs(u0 + u1 - sp) < 2 * SN) u1 = sp - u0; u1 = Math.min(hi, u1); }
+        else if (z === "l") { u0 = Math.max(lo, u0); if (d.gwSym == null) d.gwSym = Math.abs(it.b[0] + it.b[2] - sp) < 2; if (d.gwSym) u1 = sp - u0; }   // [MM] logs vidū: velkot vienu malu, otra seko simetriski (paliek vidū)
+        else if (z === "r") { u1 = Math.min(hi, u1); if (d.gwSym == null) d.gwSym = Math.abs(it.b[0] + it.b[2] - sp) < 2; if (d.gwSym) u0 = sp - u1; }
         else { u0 = Math.max(lo, u0); u1 = Math.min(hi, u1); }
         u0 = +u0.toFixed(1); u1 = +u1.toFixed(1);
         d.gwMid = Math.abs(u0 + u1 - sp) < 1;
