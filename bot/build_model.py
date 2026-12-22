@@ -13,6 +13,19 @@ SBE = os.path.join(HERE, 'sablons', 'sbe')
 REV = 100  # iekšējs datu konteiners, lapā netiek rādīts
 
 
+def hip_deg(m):
+    """Četrslīpju jumta galu slīpums grādos, 0 = nav četrslīpju. Šaurai mājai gali ir stāvāki, lai slīpnes satiekas korē (tas pats lapa.html hipOf)."""
+    import math
+    j = m.get('jumts') or {}
+    forma = str(j.get('forma') or '').lower()
+    if forma in ('vienslipa', 'parapets') or not (float(j.get('hip') or 0) or (forma.startswith(('cetr', 'četr')) and not (m.get('projekts') or {}).get('ov_side'))):
+        return 0
+    pitch, ov = float(j.get('pitch') or 30), float(j.get('ov') or 0)
+    rise = (m['D'] / 2 + ov) * math.tan(math.radians(pitch))
+    run = min(rise / math.tan(math.radians(float(j.get('hip') or 0) or pitch)), m['W'] / 2 + ov)
+    return round(math.degrees(math.atan(rise / run)), 2)
+
+
 def js(o):
     return json.dumps(o, ensure_ascii=False)
 
@@ -421,6 +434,7 @@ def build(model_path, langs=None):
     cfg = json.load(open(os.path.join(HERE, 'sablons', 'mm-config.json'), encoding='utf-8'))
     j = m.get('jumts', {})
     cfg['roof'].update({k: j[k] for k in ('pitch', 'ov', 'eave') if k in j})
+    cfg['roof']['hip'] = hip_deg(m)   # četrslīpju jumts arī plānā un fasādēs (tāds pats kā 3D)
     if j.get('forma') in ('vienslipa', 'parapets'):   # vienslīpu jumts / plakans ar parapetu
         import math
         par = j.get('forma') == 'parapets'
@@ -633,6 +647,18 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
                  ('  } else el("rect", { x: 0, y: 0, width: span, height: ROOF.plinth, fill: "#9b9c98", stroke: C.ink, "stroke-width": 14 }, g);',
                   '  } else if ((window.AR && AR.projekts && AR.projekts.pamati) === "platne") el("rect", { x: 0, y: 0, width: span, height: ROOF.plinth, fill: (AR.projekts.cokols_plate_hex || "#9b9c98"), stroke: C.ink, "stroke-width": 14 }, g);\n  else (mmCok(v, side, map, span) || [[0, span]]).forEach(([c0, c1]) => { el("rect", { x: c0, y: 0, width: c1 - c0, height: ROOF.plinth, fill: "rgba(0,0,0,.25)" }, g); el("rect", { x: c0 - 20, y: 0, width: c1 - c0 + 40, height: ROOF.plinth - 40, fill: (AR.projekts.cokols_hex || "#1d1d1d"), stroke: C.ink, "stroke-width": 10 }, g); el("line", { x1: c0 - 20, y1: 22, x2: c1 + 20, y2: 22, stroke: "rgba(255,255,255,.18)", "stroke-width": 8 }, g); });   // [MM] cokols pa cokola kontūras posmiem (projekts.cokols_k), bez kontūras = visa fasāde'),
                  # stūru dēļi (sarkanais tonis): balti, 90 mm, no grīdas apakšas līdz dzegai
+                 ('    el("rect", { x: u0, y: -eEdge, width: u1 - u0, height: eEdge + ROOF.plinth, fill: `rgba(0,0,0,',
+                  '    const zR_ = LP ? Math.min(...LP.wall.filter(q => q[0] >= u0 + 150 && q[0] <= u1 - 150).map(q => q[1]), 1e6) : 1e6, zS_ = zR_ < 1e6 ? zR_ + LP.th - 100 : eEdge;\n    el("rect", { x: u0, y: -zS_, width: u1 - u0, height: zS_ + ROOF.plinth, fill: `rgba(0,0,0,'),
+                 # L jumts: siena iet līdz jumta skārda malai (agrāk starp sienu un jumtu palika balta josla), stūrī jumta siluets sākas no sienas
+                 ('...LP.wall.slice().reverse().map(q => P(q[0], q[1]))] : MN && MN.par', '...LP.wall.slice().reverse().map(q => P(q[0], q[1] + LP.th - (FAS ? vt - 10 : 20)))] : MN && MN.par'),
+                 # jumts ar ielejām: profils tieši no plaknēm, ar pārkarēm ārpus sienām (režģis 200 mm bija neprecīzs un pārkari nerādīja)
+                 ("  const RL = window.AR && AR.projekts && AR.projekts.roofL, G = RL && RL.grid; if (!G) return null;\n",
+                  "  const RL = window.AR && AR.projekts && AR.projekts.roofL, G = RL && RL.grid; if (!G) return null;\n"
+                  "  { const pf = (RL.prof || {})[side], sp_ = side === 'north' || side === 'south' ? v.W : v.D; if (pf) { const th = ROOF.th / Math.cos(ROOF.pitch * Math.PI / 180), wall = pf.edge.filter(q => q[0] >= -.5 && q[0] <= sp_ + .5);\n"
+                  "    return { wall, edge: pf.edge, top: pf.top.map(q => [q[0], q[1] + th]), eE: Math.min(...wall.map(q => q[1])), maxTop: Math.max(...pf.top.map(q => q[1])) + th, th }; } }\n"),
+                 ('    el("polyline", { points: LP.wall.map(q => P(q[0], q[1] + LP.th)).join(" "), fill: "none", stroke: C.ink, "stroke-width": 12 }, g);',
+                  '    el("polygon", { points: [...LP.edge.map(q => P(q[0], q[1] + LP.th)), ...LP.edge.slice().reverse().map(q => P(q[0], q[1] + LP.th - vt))].join(" "), fill: FAS ? "#F2F0EA" : "#4a5055", stroke: C.ink, "stroke-width": 12 }, g);'),
+                 ('const pts = [...LP.top.map(q => P(q[0], q[1])), ...LP.wall.slice().reverse()', 'const pts = [...LP.top.map(q => P(q[0], q[1])), ...LP.edge.slice().reverse()'),
                  ('  el("polygon", { points: wallPoly.join(" "), fill: "none", stroke: C.ink, "stroke-width": 14 }, g);',
                   '  el("polygon", { points: wallPoly.join(" "), fill: "none", stroke: C.ink, "stroke-width": 14 }, g);\n  { const CB = (window.AR && AR.projekts && AR.projekts.sturi) || 0, zt = u => (MN && MN.role === "prof" ? MN.zw(u) + MN.th - (FAS ? vt - 10 : 20) : gable ? roofTopW + (ridgeTop - roofTopW) * Math.min(u, span - u) / (span / 2) : (FAS ? eEdge : eEdge + thV - 20)); if (CB) [0, span - CB].forEach(u => { el("polygon", { points: [P(u, -fT), P(u + CB, -fT), P(u + CB, zt(u + CB)), P(u, zt(u))].join(" "), fill: (AR.projekts.sturi_hex || "#F2F0EA"), stroke: C.ink, "stroke-width": 6 }, g); const lx = u + (u ? 12 : CB - 12); el("line", { x1: lx, y1: -zt(lx) + 10, x2: lx, y2: fT - 10, stroke: "rgba(0,0,0,.18)", "stroke-width": 6 }, g); }); }   // [MM] gala fasādē stūra dēļi līdz vējmalai (pa jumta slīpumu)'),
                  ('  // [TRE] fasādes dekoratīvie elementi (v.decor)', '  mmFW(true);   // [MM] ārsiena trimmo terasi: zīmējas virs terases faces\n  // [TRE] fasādes dekoratīvie elementi (v.decor)'),

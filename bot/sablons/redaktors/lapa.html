@@ -726,7 +726,7 @@ details.tr[data-pane="sel"] > .trb { background: var(--field); }
 #toolOpt button.on { border-color: #2266d8; background: #e6efff; }
 #toolOpt button svg { width: 22px; height: 22px; stroke: #2a2f36; }
 #toolOpt .ta { margin-left: 12px; font-size: 12px; color: #555; }
-#propBar #toolOpt button.on, #propBar #toolOpt button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--paper)); box-shadow: inset 0 0 0 1px var(--accent); }
+#propBar #toolOpt button.on, #propBar #toolOpt button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--paper)); box-shadow: inset 0 0 0 1px var(--accent); }
 #propBar #toolOpt button.on svg { stroke: var(--accent); }
 #rail svg, #toolOpt svg { stroke-width: 1.1; }   /* rīku ikonas ar smalkām līnijām (kā ArchiCAD) */
 #rail button svg { width: 24px; height: 24px; }
@@ -1550,6 +1550,15 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const dir = { south: [0, 1], north: [0, -1], east: [1, 0], west: [-1, 0] }[f];
     return Object.assign({}, mo, { q, dir, z: mo.par ? (x, y) => z(x, y) - 120 : z, wall: mo.par ? (x, y) => (q(x, y) < 1 ? mo.lo : mo.hi) : z });
   }
+  // četrslīpju jumta galu slīpums grādos, 0 = nav četrslīpju; šaurai mājai gali ir stāvāki, lai slīpnes satiekas korē (tas pats build_model.py hip_deg)
+  function hipOf(m) {
+    const J = m.jumts || {}, R = Math.PI / 180, pitch = +J.pitch || 30, ov = +J.ov || 0;
+    if (monoNums(m) || !(+J.hip || (/^(cetr|četr)/i.test(J.forma || "") && !Object.keys((m.projekts || {}).ov_side || {}).length))) return 0;   // pārkare pa malām ir tikai divslīpju jumtam (vecos failos forma var būt novecojusi)
+    const rise = (m.D / 2 + ov) * Math.tan(pitch * R), run = Math.min(rise / Math.tan((+J.hip || pitch) * R), m.W / 2 + ov);
+    return Math.round(Math.atan(rise / run) / R * 100) / 100;
+  }
+  // četrslīpju jumta apakša punktā (x, y): visas dzegas vienā augstumā, tāpēc galu plakne sākas no jumta malas, ne no sienas
+  const hipZ = (m, tan, tanH, x) => tanH ? Math.min(x, m.W - x) * tanH + (+(m.jumts || {}).ov || 0) * (tanH - tan) : Infinity;
   function roofFix(n) {
     n.jumts = n.jumts || {}; n.ievade = n.ievade || {};
     { const mo = monoNums(n); if (mo) { n.jumts.eave = mo.lo; n.jumts.pitch = Math.round(mo.deg * 10) / 10; const plt = ((n.projekts || {}).pamati || "stabveida") === "platne"; n.ievade.augstums = Math.round(mo.top + (plt ? 0 : FLOOR_T)); n.ievade.augstums_0 = Math.round(mo.top); n.ievade.garums = n.W; n.ievade.platums = n.D; return; } }
@@ -1559,6 +1568,14 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     n.ievade.augstums_0 = H0; n.ievade.garums = n.W; n.ievade.platums = n.D;
     const RL = roofLOn(n) ? roofL(n) : null;   // L mājai kore pēc galvenās daļas platuma
     n.jumts.eave = Math.round(H0 - ROOF_T / Math.cos(pitch * Math.PI / 180) - (RL ? RL.dm : n.D) / 2 * t);
+  }
+  // jauna mājas kontūra: dzegas augstums un slīpums paliek, kore seko platumam; L, T un U formai uzreiz jumts ar ielejām
+  function contourFix(n) {
+    const J = n.jumts = n.jumts || {}, eave = +J.eave || 2600; delete n.kontura; delete J.L; if (n.projekts) delete n.projekts.sakt_zimet; n.recess = recessOf(n);
+    if (n.poly && roofWingsBig(n) && !monoNums(n) && !hipOf(n)) J.L = true;
+    n.ievade = n.ievade || {}; if (!n.ievade.augstums) n.ievade.augstums = 5000;
+    roofFix(n); if (monoNums(n)) return;
+    n.ievade.augstums = Math.round(n.ievade.augstums + eave - J.eave); roofFix(n);
   }
   const PANEL = BASE.loft && BASE.ceiling ? +(BASE.loft.level - BASE.ceiling).toFixed(1) : 164.5;
   const panelT = m => m.loft && m.loft.level && m.ceiling ? +(m.loft.level - m.ceiling).toFixed(1) : PANEL;   // mansarda paneļa biezums = paneļa augšas atzīme − griesti
@@ -1720,6 +1737,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     if (m.jumts && m.jumts.eave) h = h.replace(/("roof":\s*\{[^}]*?"eave":\s*)[-\d.]+/, "$1" + m.jumts.eave);
     if (m.jumts && m.jumts.pitch) h = h.replace(/("roof":\s*\{[^}]*?"pitch":\s*)[-\d.]+/, "$1" + m.jumts.pitch);
     if (m.jumts && m.jumts.ov != null) h = h.replace(/("roof":\s*\{[^}]*?"ov":\s*)[-\d.]+/, "$1" + (+m.jumts.ov || 0));
+    h = h.replace(/("roof":\s*\{)([^}]*?)\s*,?\s*"hip":\s*[-\d.]+/, "$1$2").replace(/("roof":\s*\{)/, `$1"hip": ${hipOf(m)}, `);
     const mo = monoNums(m);   // vienslīpu jumts: ARC.roof.mono, slīpums no sienu augstumu starpības
     void withRoof;
     { // aplodu tonis un notekas no modeļa (materiāli)
@@ -1872,7 +1890,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     else if (d.t === "pstDrag") { pst = d.key; pstMove(d.dx, d.dy); }
     else if (d.t === "view") view = d.view;
     else if (d.t === "iso") { isoName = d.name || null; $("bIso").classList.toggle("on", !!isoName); viewTabsActive(); status(isoName ? "Izolēts skats. Esc vai dubultklikšķis tukšā vietā atgriež visu lapu." : "Redzama visa lapa."); }
-    else if (d.t === "edit") { if (d.wing) wingCut(d.model, d.wing); if (d.resized) roofFix(d.model); if (d.pst !== undefined) pst = d.pst; pamSetMode(d.pamMode || null); sel = d.sel || sel; if (d.placed) endPlace(); if (d.place) placeNext = true; commit(d.model); if (d.nameFocus) setTimeout(() => { const i = document.querySelector("#panel input[type=text]"); if (i) { i.focus(); i.select(); } }, 800); }
+    else if (d.t === "edit") { if (d.wing) wingCut(d.model, d.wing); if (d.resized) roofFix(d.model); if (d.contour) contourFix(d.model); if (d.pst !== undefined) pst = d.pst; pamSetMode(d.pamMode || null); sel = d.sel || sel; if (d.placed) endPlace(); if (d.place) placeNext = true; commit(d.model); if (d.nameFocus) setTimeout(() => { const i = document.querySelector("#panel input[type=text]"); if (i) { i.focus(); i.select(); } }, 800); }
     else if (d.t === "karInfo") { karGhostInfo = { boxes: d.boxes || 0, conflicts: d.conflicts || 0 }; toolOpt(); }
     else if (d.t === "undo") doUndo();
     else if (d.t === "redo") doRedo();
@@ -1953,7 +1971,10 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         if (hitF(bx, by, bx + 600, by + 450) || hitF(tx - 215, ty - 270, tx + 215, ty + 270)) continue; F.push(["basin", bx, by, 600, 450, bk]); F.push(["toilet", tx, ty, 1]); add += 2; break; }
     } else if (/viesist|dzīvoj|dzivoj/.test(nm) && rw >= 3000 && rd >= 2500) {   // dīvāns pie tās garās sienas, kur nav logu un durvju
       for (const [x, y, bk] of [[rx + (rw - 2000) / 2, ry, "n"], [rx + (rw - 2000) / 2, ry + rd - 900, "s"]]) {
-        if (hitF(x, y, x + 2000, y + 900)) continue; F.push(["sofa", Math.round(x), y, 2000, 900, bk]); add++; break; }
+        if (hitF(x, y, x + 2000, y + 900)) continue; F.push(["sofa", Math.round(x), y, 2000, 900, bk]); add++;
+        const ty = bk === "n" ? y + 900 + 450 : y - 450 - 600, tx = Math.round(x + 450);   // kafijas galdiņš 450 mm no dīvāna priekšas
+        if (!hitF(tx, ty, tx + 1100, ty + 600)) { F.push(["mmF", tx, ty, 1100, 600, "kgalds"]); add++; }
+        break; }
     }
     return add;
   }
@@ -2122,6 +2143,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   addEventListener("keydown", e => {
     if (e.target.closest("input,select")) return;
     if ((terKeys || (placing && placing.t === "terrace") || (sel && sel.k === "ter")) && !e.ctrlKey && !e.metaKey && !e.altKey && (/^[0-9.\-+]$/.test(e.key) || e.key === "Tab" || e.key === "Enter" || e.key === "Backspace" || e.key === "Escape")) { e.preventDefault(); toFrame({ mmKey: { key: e.key, shiftKey: e.shiftKey } }); return; }
+    if (placing && (placing.t === "hpoly" || (placing.t === "zone" && placing.poly)) && !e.ctrlKey && !e.metaKey && !e.altKey && (/^[0-9]$/.test(e.key) || e.key === "Enter" || e.key === "Backspace")) { e.preventDefault(); toFrame({ mmKey: { key: e.key } }); return; }
     // kontūras rīks: ierakstītos izmērus (2450;600 Enter) un Esc sūta uz rasējumu arī tad, ja fokuss ir panelī
     if (/^rect0?$/.test(pamMode || "") && !e.ctrlKey && !e.metaKey && !e.altKey && (/^[0-9.,;xX*]$/.test(e.key) || e.key === "Enter" || e.key === "Backspace" || e.key === "Escape")) { e.preventDefault(); toFrame({ mmKey: { key: e.key } }); return; }
     if (pst && !e.ctrlKey && !e.metaKey && !e.altKey && (/^Arrow(Left|Right|Up|Down)$/.test(e.key) || e.key === "Delete" || e.key === "Escape")) { e.preventDefault(); if (e.key === "Escape") { pst = null; toFrame({ mmPst: null }); panel(); } else pstKey(e.key, e.shiftKey); return; }
@@ -2164,7 +2186,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     { n: "Zona pa kontūru (polilīnija)", s: "klikšķi telpas stūros (taisnleņķa kontūrs); klikšķis pirmajā punktā noslēdz; jāieraksta tikai nosaukums", p: { t: "zone", poly: true }, ic: "ter" },
     { n: "Krāsas spainis", s: "B; klikšķis uzliek materiālu, Alt+klikšķis paņem", p: { t: "bucket" }, ic: "bucket" },
     { n: "Ārsiena (brīva)", s: "divi klikšķi plānā: siena jebkur, arī ārpus mājas; telpas un citas sienas nekustas. Esošu sienu pagarina, to atlasot un ierakstot garumu", p: { t: "fwall" }, ic: "ter" },
-    { n: "Mājas kontūra (ārsienas)", s: "klikšķi ārsienu stūros (taisnleņķi, arī L un T forma); klikšķis pirmajā punktā noslēdz. Māja tiek pārbūvēta pa šo kontūru, telpas apgrieztas, terases un lievenis pabīdīti", p: { t: "hpoly" }, ic: "ter" },
+    { n: "Mājas kontūra (ārsienas)", s: "klikšķi ārsienu stūros vai ieraksti malas garumu un Enter; Enter noslēdz", p: { t: "hpoly" }, ic: "ter" },
     { n: "Griezums", s: "klikšķis plānā: horizontāls vai vertikāls griezums (Tab maina)", p: { t: "section" }, ic: "sec" },
     { n: "Apbūves laukums", s: "zīmē apbūves kontūru (taisnstūris vai poligons, režīmu izvēlies augšā); jaunais laukums nonāk eksplikācijā, māja netiek mainīta", p: { t: "apbuve", mode: "rect" }, ic: "apb" },
     { n: "Būvasis", s: "klikšķis plānā pievieno būvasi; pielīp pie ārsienas malas (fasāde vai C24 ārmala, izvēle augšā), terases malas un esošajām asīm; numerācija pārkārtojas pa secību", p: { t: "axis", o: "x", snap: "c24" }, ic: "axis" },
@@ -2201,6 +2223,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     { n: "Duša ar trapu", s: "900 × 1200 · bez paliktņa", e: ["shower", 0, 0, 900, ["e"], 1200, { veids: "traps", galva: "siena" }], w: 900, h: 1200, ic: "sht" },
     { n: "Veļasmašīna", s: "600 × 600", e: ["washer", 0, 0], w: 600, h: 600, ic: "wm" },
     // papildu mēbeles un tehnika (veidi un izmēri no egmalt/house-planner kataloga, MIT)
+    { n: "Kafijas galdiņš", s: "1100 × 600", e: ["mmF", 0, 0, 1100, 600, "kgalds"], w: 1100, h: 600, ic: "f_kgalds" },
+    { n: "Kafijas galdiņš", s: "apaļš Ø 700", e: ["mmF", 0, 0, 700, 700, "kgaldsR"], w: 700, h: 700, ic: "f_kgaldsR" },
     ...[["Kumode", 1000, 450, "kumode", "fx1"], ["Grāmatplaukts", 800, 350, "plaukts", "fx1"], ["Apavu skapis", 800, 320, "apavi", "fx1"], ["Pakaramais", 1000, 350, "pakaramais", "fx1"], ["Žurnālgalds", 1100, 600, "zgalds", "fx2"], ["TV galdiņš", 1600, 420, "tvgalds", "fx2"], ["Biroja krēsls", 650, 650, "bkresls", "fx2"], ["Augs", 450, 450, "augs", "fx2"],
       ["Ledusskapis", 600, 650, "ledus", "fx3"], ["Trauku mašīna", 600, 600, "tmasina", "fx3"], ["Plīts", 600, 600, "plits", "fx3"], ["Vanna", 1700, 750, "vanna", "fx3"], ["Izlietne ar skapīti", 800, 480, "vskapis", "fx3"],
       ["Boileris", 450, 450, "boilers", "fx4"], ["Gāzes katls", 440, 340, "gkatls", "fx4"], ["Kamīns", 1000, 550, "kamins", "fx4"], ["Mūrēta krāsns", 1150, 900, "krasns", "fx4"]]
@@ -2260,6 +2284,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     sh: '<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 4l6.6 6.6M20 4l-6.6 6.6M4 20l6.6-6.6M20 20l-6.6-6.6"/><circle cx="12" cy="12" r="2"/>',
     sht: '<rect x="4" y="3.5" width="16" height="17" rx="1" stroke-dasharray="2.5 2"/><rect x="7" y="6" width="10" height="2.4" rx=".8"/><path d="M4 3.5l3 2.5M20 3.5l-3 2.5M4 20.5l3-12.1M20 20.5l-3-12.1"/>',
     wm: '<rect x="5" y="3.5" width="14" height="17" rx="1.5"/><circle cx="12" cy="13" r="4.5"/><path d="M8 6.5h3"/>',
+    f_kgalds: '<rect x="3" y="6.5" width="18" height="11" rx="1.5"/><circle cx="14.5" cy="12" r="2.6"/><path d="M17.1 12h1.6M6 9.5h4v5H6z"/>', f_kgaldsR: '<circle cx="12" cy="12" r="8"/><circle cx="13" cy="11" r="2.4"/><path d="M15.4 11h1.6"/>',
     f_kumode: '<rect x="3" y="7" width="18" height="10" rx="1"/><path d="M9 7v10M15 7v10"/>', f_plaukts: '<rect x="3" y="8" width="18" height="8" rx="1"/><path d="M3 10.5h18M9 8v8M15 8v8"/>', f_apavi: '<rect x="3" y="8" width="18" height="8" rx="1"/><path d="M3 12h18M12 8v8"/>',
     f_pakaramais: '<rect x="3" y="8" width="18" height="8" rx="1"/><path d="M5 12h14M8 9.5l1 5M12 9.5l1 5M16 9.5l1 5"/>', f_zgalds: '<rect x="3" y="7" width="18" height="10" rx="1"/><rect x="5.5" y="9.5" width="13" height="5" rx=".5"/>', f_tvgalds: '<rect x="2.5" y="9" width="19" height="6" rx="1"/><path d="M2.5 13h19M9 13v2M15 13v2"/>',
     f_bkresls: '<circle cx="12" cy="13" r="5"/><path d="M7 9.5q5-4 10 0"/>', f_augs: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 7v3M12 14v3M7 12h3M14 12h3"/>',
@@ -2332,7 +2357,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       endPlace(); if (moveOn) setMove(false); placing = clone(spec); onBtn = b; b.classList.add("on"); if (placing.t === "bucket") { placing.mat = clone(BMAT); bktSync(); }
       if (placing.vy && placing.entry) placing.entry[0] = typeV(placing.entry[0], detail);
       if (placing.entry && /^(kapnes|trepes)/.test(String(placing.entry[0]))) { stairFit(placing.entry, stairH()); placing.w = placing.entry[3]; placing.h = placing.entry[4]; spec = placing; }   // jaunās kāpnes pēc kāpņu formulas
-      $("hint").textContent = spec.t === "bucket" ? "Krāsas spainis: klikšķis uz stabu, terasi vai fasādi uzliek materiālu. Alt+klikšķis paņem materiālu no elementa. Materiālu izvēlies labajā joslā, sadaļā „Rīka opcijas”." : spec.t === "post" ? "Uzklikšķini plānā, kur likt stabu. Pēc tam: Ctrl+vilkt kopē, ieraksti /5 un Enter, lai attālumu sadalītu ar 5 stabiem (vai *3, lai atkārtotu)." : spec.t === "terrace" && spec.rect ? "Uzklikšķini terases pirmo stūri, tad pretējo stūri. Shift: brīvi, Esc atceļ." : spec.t === "terrace" ? "Uzklikšķini terases stūrus (Shift: brīvs leņķis, Backspace: atpakaļ). Dubultklikšķis, Enter vai klikšķis uz pirmā punkta noslēdz." : spec.t === "furn" ? "Uzklikšķini plānā, kur likt." : spec.t === "hpoly" ? "Uzklikšķini mājas ārsienu stūrus plānā (taisnleņķi). Klikšķis pirmajā punktā noslēdz. Telpas tiek apgrieztas pa jauno kontūru, tukšo vietu aizpildi ar zonām. Backspace atpakaļ, Esc atceļ." : spec.t === "fwall" ? "Uzklikšķini sienas sākumu un beigas (pielīp sienu virsmām un stūriem). Telpas nemainās. Esc beidz." : spec.t === "wall" ? "Uzklikšķini starpsienas sākumu pie ārsienas vai citas sienas, tad beigas. Siena pielīp citu sienu virsmām." : spec.t === "section" ? "Plānā pārvieto peli: rādās griezuma līnija. Tab (vai V / H) maina horizontālu un vertikālu. Klikšķis pievieno griezumu, to var pārbīdīt un noformēt labajā joslā sadaļā „Griezumi”. Esc beidz." : spec.t === "cut" ? "Uzklikšķini iekšējās sienas posma sākumu, tad beigas. Divi klikšķi vienā vietā izgriež visu posmu." : spec.t === "dim" ? "Plānā: uzklikšķini mēra pirmo galu (pielīp sienām); otrais klikšķis ar Shift = slīps mērs jebkurā leņķī. Fasādē: uzklikšķini punktu un izvēlies augstuma atzīmi vai lineāru mēru." : spec.t === "erase" ? "Klikšķis uz elementa dzēš to visu (siena: visa līnija). Esc beidz." : spec.t === "guide" ? "Uzklikšķini lapā: palīglīnija pielīp sienām, logiem, durvīm, mēbelēm un stūriem. Esc beidz." : spec.t === "zone" ? (spec.fill === "all" ? "Klikšķis plānā: visas vietas starp sienām kļūst par zonām. Nosaukumi pēc mēbelēm (pods → WC, virtuve → Virtuve…), esošie nosaukumi saglabājas." : spec.fill ? "Klikšķis vietā starp sienām: zona aizpilda laukumu, nosaukums pēc mēbelēm. Kontūru pēc tam var pielabot." : spec.poly ? "Uzklikšķini telpas stūrus plānā (taisnleņķa kontūrs). Klikšķis pirmajā punktā noslēdz." : "Divi klikšķi plānā pretējos stūros: jauna telpa tiek nogriezta no esošās.") : spec.t === "decor" ? (spec.rect ? "Divi klikšķi fasādē pretējos stūros." : "Uzklikšķini stūrus fasādē. Klikšķis pirmajā punktā noslēdz."): spec.t === "door" ? "Uzklikšķini uz sienas plānā." : spec.t === "gwin" ? "Uzklikšķini gala fasādē virs dzegas." : "Uzklikšķini uz ārsienas plānā vai fasādē.";
+      $("hint").textContent = spec.t === "bucket" ? "Krāsas spainis: klikšķis uz stabu, terasi vai fasādi uzliek materiālu. Alt+klikšķis paņem materiālu no elementa. Materiālu izvēlies labajā joslā, sadaļā „Rīka opcijas”." : spec.t === "post" ? "Uzklikšķini plānā, kur likt stabu. Pēc tam: Ctrl+vilkt kopē, ieraksti /5 un Enter, lai attālumu sadalītu ar 5 stabiem (vai *3, lai atkārtotu)." : spec.t === "terrace" && spec.rect ? "Uzklikšķini terases pirmo stūri, tad pretējo stūri. Shift: brīvi, Esc atceļ." : spec.t === "terrace" ? "Uzklikšķini terases stūrus (Shift: brīvs leņķis, Backspace: atpakaļ). Dubultklikšķis, Enter vai klikšķis uz pirmā punkta noslēdz." : spec.t === "furn" ? "Uzklikšķini plānā, kur likt." : spec.t === "hpoly" ? "Uzklikšķini pirmo ārsienas stūri, tad rādi virzienu ar peli un ieraksti garumu (Enter). Enter noslēdz māju, Backspace atpakaļ, Esc atceļ." : spec.t === "fwall" ? "Uzklikšķini sienas sākumu un beigas (pielīp sienu virsmām un stūriem). Telpas nemainās. Esc beidz." : spec.t === "wall" ? "Uzklikšķini starpsienas sākumu pie ārsienas vai citas sienas, tad beigas. Siena pielīp citu sienu virsmām." : spec.t === "section" ? "Plānā pārvieto peli: rādās griezuma līnija. Tab (vai V / H) maina horizontālu un vertikālu. Klikšķis pievieno griezumu, to var pārbīdīt un noformēt labajā joslā sadaļā „Griezumi”. Esc beidz." : spec.t === "cut" ? "Uzklikšķini iekšējās sienas posma sākumu, tad beigas. Divi klikšķi vienā vietā izgriež visu posmu." : spec.t === "dim" ? "Plānā: uzklikšķini mēra pirmo galu (pielīp sienām); otrais klikšķis ar Shift = slīps mērs jebkurā leņķī. Fasādē: uzklikšķini punktu un izvēlies augstuma atzīmi vai lineāru mēru." : spec.t === "erase" ? "Klikšķis uz elementa dzēš to visu (siena: visa līnija). Esc beidz." : spec.t === "guide" ? "Uzklikšķini lapā: palīglīnija pielīp sienām, logiem, durvīm, mēbelēm un stūriem. Esc beidz." : spec.t === "zone" ? (spec.fill === "all" ? "Klikšķis plānā: visas vietas starp sienām kļūst par zonām. Nosaukumi pēc mēbelēm (pods → WC, virtuve → Virtuve…), esošie nosaukumi saglabājas." : spec.fill ? "Klikšķis vietā starp sienām: zona aizpilda laukumu, nosaukums pēc mēbelēm. Kontūru pēc tam var pielabot." : spec.poly ? "Uzklikšķini telpas stūrus plānā (taisnleņķa kontūrs). Klikšķis pirmajā punktā noslēdz." : "Divi klikšķi plānā pretējos stūros: jauna telpa tiek nogriezta no esošās.") : spec.t === "decor" ? (spec.rect ? "Divi klikšķi fasādē pretējos stūros." : "Uzklikšķini stūrus fasādē. Klikšķis pirmajā punktā noslēdz."): spec.t === "door" ? "Uzklikšķini uz sienas plānā." : spec.t === "gwin" ? "Uzklikšķini gala fasādē virs dzegas." : "Uzklikšķini uz ārsienas plānā vai fasādē.";
       toFrame({ mmPlace: spec }); railSync(); gClrSync();
     };
     b.title = item.n + " · " + item.s;
@@ -2450,7 +2475,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   $("bTbMode").onclick = () => setSheetMode(false);   // režīmu poga: Skice (1 lapa)
   if ($("bArMode")) $("bArMode").onclick = () => setSheetMode(true);   // režīmu poga: AR projekts (visas lapas)
   function startGuide(o) { const b = [...document.querySelectorAll("#libOpen button")].find(x => x.textContent.startsWith(o === "h" ? "Horiz." : "Vert.")); if (b && onBtn !== b) b.click(); }
-  { const GR = [["Guļamistaba", ["bed", "bed1", "ns", "wr"]], ["Dzīvojamā", ["sofa", "sofaL", "arm", "tbl", "ci", "ch", "desk", "tv"]], ["Virtuve un vannas istaba", ["kit", "kitL", "ctr", "ksink", "bas", "wc", "wck", "sh", "sht", "wm"]], ["Kāpnes", ["st", "stL", "stR"]], ["Glabāšana un priekšnams", "fx1"], ["Dzīvojamā, kabinets", "fx2"], ["Tehnika un vannas istaba", "fx3"], ["Apkure", "fx4"]], host = $("libFurn");
+  { const GR = [["Guļamistaba", ["bed", "bed1", "ns", "wr"]], ["Dzīvojamā", ["sofa", "sofaL", "arm", "f_kgalds", "f_kgaldsR", "tbl", "ci", "ch", "desk", "tv"]], ["Virtuve un vannas istaba", ["kit", "kitL", "ctr", "ksink", "bas", "wc", "wck", "sh", "sht", "wm"]], ["Kāpnes", ["st", "stL", "stR"]], ["Glabāšana un priekšnams", "fx1"], ["Dzīvojamā, kabinets", "fx2"], ["Tehnika un vannas istaba", "fx3"], ["Apkure", "fx4"]], host = $("libFurn");
     const normQ = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     GR.forEach(([gn, ics]) => { const h = document.createElement("p"); h.className = "grp"; h.textContent = gn; h.dataset.gn = gn; host.appendChild(h);
       FURN_LIB.filter(f => typeof ics === "string" ? f.grp === ics : ics.includes(f.ic)).forEach(f => {
@@ -2897,6 +2922,23 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     });
     return seg;
   }
+  // gatavas mājas formas: garums × platums un viens klikšķis; pēc tam sienas velk vai raksta izmērus kā parasti
+  const HFORMS = {
+    r: ["Taisnstūris", (W, D) => [[0, 0], [W, 0], [W, D], [0, D]], "M4 6h16v12H4z"],
+    l: ["L", (W, D, a, b) => [[0, 0], [W, 0], [W, b], [a, b], [a, D], [0, D]], "M4 4h16v8h-8v8H4z"],
+    t: ["T", (W, D, a, b) => [[0, 0], [W, 0], [W, b], [W - a, b], [W - a, D], [a, D], [a, b], [0, b]], "M3 4h18v7h-5v9H8v-9H3z"],
+    u: ["U", (W, D, a, b) => [[0, 0], [W, 0], [W, D], [W - a, D], [W - a, b], [a, b], [a, D], [0, D]], "M3 4h18v16h-6v-8H9v8H3z"] };
+  let hfDim = null;
+  function houseForms() {
+    const w = document.createElement("div"); w.className = "pgrp hforms"; hfDim = hfDim || [Math.round(model.W), Math.round(model.D)];
+    const num = (i, t) => { const n = document.createElement("input"); n.type = "number"; n.min = i ? 2500 : 3000; n.max = 40000; n.step = 100; n.value = hfDim[i]; n.title = t; n.setAttribute("aria-label", t); n.style.width = "68px"; n.oninput = () => { hfDim[i] = +n.value || 0; }; return n; };
+    const x = document.createElement("span"); x.textContent = "×"; w.append(num(0, "Garums, mm"), x, num(1, "Platums, mm"));
+    Object.entries(HFORMS).forEach(([k, [n, f, d]]) => { const b = document.createElement("button"); b.type = "button"; b.dataset.hf = k; b.title = n + " ar šiem gabarītiem"; b.setAttribute("aria-label", b.title);
+      b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="${d}"/></svg>`;
+      b.onclick = () => { const [W, D] = hfDim, r = v => Math.round(v / 50) * 50; if (k !== "r" && (W < 6000 || D < 5000)) { status("Šai formai vajag vismaz 6000 × 5000 mm."); return; } hfDim = null; toFrame({ mmHouse: f(W, D, k === "l" ? r(W / 2) : r(W / 3), r(D / 2)) }); };
+      w.appendChild(b); });
+    return w;
+  }
   function toolOpt() {
     const box = $("toolOpt"); if (!box) return;
     box.style.flexWrap = ""; box.style.rowGap = ""; box.style.paddingRight = "";
@@ -2915,6 +2957,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
             mkBtn("Dzēst visas", () => $("bGuideClr").click(), "Dzēst visas palīglīnijas", "del")
           ));
         }
+        if (g.mi[g.m.indexOf(cur)] === "hpoly") box.appendChild(houseForms());
         box.appendChild(mkHint(OPEN[cur].s));
         return;
       } }
@@ -3761,10 +3804,12 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     let d = document.getElementById("dCen");
     if (!d) {
       d = document.createElement("dialog"); d.id = "dCen"; document.body.appendChild(d);
-      const st = document.createElement("style"); st.textContent = `#dCen{width:min(820px,calc(100vw - 32px));max-height:calc(100vh - 40px);overflow:hidden;border:1px solid var(--line2);border-radius:12px;padding:0;background:var(--paper);color:var(--ink);box-shadow:var(--sh2)}#dCen::backdrop{background:rgba(20,22,25,.45)}#dCen form{display:flex;flex-direction:column;max-height:calc(100vh - 42px)}#dCen .hd{padding:16px 18px 8px}#dCen h3{margin:0 0 4px;font-size:15px}#dCen .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}#dCen .bar select{min-width:200px}#dCen .bar button{height:28px;padding:0 10px;border:1px solid var(--line2);border-radius:6px;background:var(--field);color:var(--ink);font-size:12px;cursor:pointer}#dCen .bd{overflow:auto;padding:0 18px 8px}#dCen table{width:100%;border-collapse:collapse;font-size:12px}#dCen th{font:600 11.5px var(--f-ui);color:var(--muted);text-align:left;padding:6px 4px;border-bottom:1px solid var(--line2);position:sticky;top:0;background:var(--paper)}#dCen td{padding:3px 4px;border-bottom:1px solid var(--line)}#dCen td.n{text-align:right;white-space:nowrap;color:var(--muted)}#dCen td.p{text-align:right}#dCen td.s{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}#dCen td input{width:90px;height:28px;padding:0 6px;text-align:right;font-size:12px;border-radius:6px}#dCen tr.miss td input{border-color:var(--accent)}#dCen .tot{font-weight:700;font-size:13px;padding:8px 4px;text-align:right}#dCen input,#dCen select{height:28px;padding:0 8px;font-size:12px;border-radius:6px}#dCen .ft{display:flex;gap:8px;justify-content:flex-end;align-items:center;padding:10px 18px 14px;border-top:1px solid var(--line)}#dCen .ft .note{margin:0 auto 0 0}#dCen .ft button{height:28px;padding:0 14px;border-radius:6px;border:1px solid var(--line2);background:var(--field);color:var(--ink);font-weight:600;font-size:12px}#dCen .ft .pri{background:var(--accent);border-color:var(--accent);color:#fff}`;
+      const st = document.createElement("style"); st.textContent = `#dCen{width:min(820px,calc(100vw - 32px));max-height:calc(100vh - 40px);overflow:hidden;border:1px solid var(--line2);border-radius:12px;padding:0;background:var(--paper);color:var(--ink);box-shadow:var(--sh2)}#dCen::backdrop{background:rgba(20,22,25,.45)}#dCen form{display:flex;flex-direction:column;max-height:calc(100vh - 42px)}#dCen .hd{padding:16px 18px 8px}#dCen h3{margin:0 0 4px;font-size:15px}#dCen .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}#dCen .bar select{min-width:200px;width:auto}#dCen .bar button{height:28px;padding:0 10px;border:1px solid var(--line2);border-radius:6px;background:var(--field);color:var(--ink);font-size:12px;cursor:pointer}#dCen .bd{overflow:auto;padding:0 18px 8px}#dCen table{width:100%;border-collapse:collapse;font-size:12px}#dCen th{font:600 11.5px var(--f-ui);color:var(--muted);text-align:left;padding:6px 4px;border-bottom:1px solid var(--line2);position:sticky;top:0;background:var(--paper)}#dCen td{padding:3px 4px;border-bottom:1px solid var(--line)}#dCen td.n{text-align:right;white-space:nowrap;color:var(--muted)}#dCen td.p{text-align:right}#dCen td.s{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}#dCen td input{width:90px;height:28px;padding:0 6px;text-align:right;font-size:12px;border-radius:6px}#dCen tr.miss td input{border-color:var(--accent)}#dCen .tot{font-weight:700;font-size:13px;padding:8px 4px;text-align:right}#dCen input,#dCen select{height:28px;padding:0 8px;font-size:12px;border-radius:6px}#dCen .ft{display:flex;gap:8px;justify-content:flex-end;align-items:center;padding:10px 18px 14px;border-top:1px solid var(--line)}#dCen .ft .note{margin:0 auto 0 0}#dCen .ft button{height:28px;padding:0 14px;border-radius:6px;border:1px solid var(--line2);background:var(--field);color:var(--ink);font-weight:600;font-size:12px}#dCen .ft .pri{background:var(--accent);border-color:var(--accent);color:#fff}`;
       document.head.appendChild(st);
     }
     const PR = (J.profili || []).map(x => ({ ...x, cenas: { ...(x.cenas || {}) } }));
+    if (!PR.length) { PR.push({ id: "p1", nosaukums: ((J.uznemums || "Cenas") + " " + new Date().getFullYear()).trim(), cenas: {} }); J.aktivs = "p1"; }   // pirmajā reizē uzreiz rāda tabulu ar tirgus cenām, saglabā tikai ar „Saglabāt”
+    let ren = null;   // profila nosaukuma lauks joslā: { jauns, kop, v }
     let act = J.aktivs || "", sel = ((model.projekts || {}).cenu_profils) || act || (PR[0] || {}).id || "";
     const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
     const num = v => { const f = parseFloat(String(v || "").replace(",", ".").replace(/\s/g, "")); return f > 0 ? f : 0; };
@@ -3776,37 +3821,47 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const draw = () => {
       const c = cur();
       d.innerHTML = `<form method="dialog"><div class="hd"><h3>Cenu profili · ${esc(J.uznemums || "uzņēmums")}</h3><p class="note" style="margin:0">Cenas glabājas uzņēmumam un der visiem tā projektiem. Cena ir par pirkšanas vienību (loksne, rullis, lata, tm, m², m³), bez PVN. Sarakstā ir šī projekta tāmes materiāli. Tukša aile = noklusējuma tirgus cena (pelēkā, LV 11.2026); ieraksti savu, lai to pārrakstītu. Logu cena = pamatcena + €/m² × laukums + €/vērtne.</p>
-        <div class="bar"><label for="cenSel">Profils</label><select id="cenSel">${PR.map(x => `<option value="${esc(x.id)}"${x.id === sel ? " selected" : ""}>${esc(x.nosaukums)}${x.id === act ? " (noklusētais)" : ""}</option>`).join("")}${PR.length ? "" : `<option value="">nav profilu</option>`}<option value="nav"${sel === "nav" ? " selected" : ""}>Bez cenām (tukšas ailes)</option></select>
-        <button type="button" data-new>+ Jauns profils</button>${c ? `<button type="button" data-copy>Kopēt</button><button type="button" data-ren>Pārdēvēt</button><button type="button" data-def>Padarīt par noklusēto</button><button type="button" data-del>Dzēst</button>` : ""}</div></div>
+        ${ren ? `<div class="bar"><label for="cenNm">Profila nosaukums</label><input id="cenNm" maxlength="50" style="width:240px" value="${esc(ren.v)}"><button type="button" data-nmok>Labi</button><button type="button" data-nmx>Atcelt</button></div>` : `<div class="bar"><label for="cenSel">Profils</label><select id="cenSel">${PR.map(x => `<option value="${esc(x.id)}"${x.id === sel ? " selected" : ""}>${esc(x.nosaukums)}${x.id === act ? " (noklusētais)" : ""}</option>`).join("")}${PR.length ? "" : `<option value="">nav profilu</option>`}<option value="nav"${sel === "nav" ? " selected" : ""}>Bez cenām (tukšas ailes)</option></select>
+        <button type="button" data-new>+ Jauns profils</button>${c ? `<button type="button" data-copy>Kopēt</button><button type="button" data-ren>Pārdēvēt</button><button type="button" data-def>Padarīt par noklusēto</button><button type="button" data-del>Dzēst</button>` : ""}</div>`}</div>
         <div class="bd">${c ? `<table><thead><tr><th>Materiāls</th><th>Izmērs</th><th style="text-align:right">Šim projektam</th><th>Vien.</th><th style="text-align:right">Cena, €</th><th style="text-align:right">Summa, €</th></tr></thead><tbody>` +
           J.materiali.map(mt => `<tr data-k="${esc(mt.key)}" data-q="${mt.daudzums}" data-d="${mt.noklusejums || ""}"><td>${esc(mt.nosaukums)}</td><td>${esc(mt.izmers)}</td><td class="n">${qf(mt.daudzums)}</td><td>${esc(mt.vieniba)}</td><td class="p"><input inputmode="decimal" value="${c.cenas[mt.key] != null ? String(c.cenas[mt.key]).replace(".", ",") : ""}" placeholder="${mt.noklusejums ? String(mt.noklusejums).replace(".", ",") : ""}" title="${mt.noklusejums ? "Tukšs = noklusējuma tirgus cena " + String(mt.noklusejums).replace(".", ",") + " €" : ""}" aria-label="Cena par ${esc(mt.vieniba)}: ${esc(mt.nosaukums)}"></td><td class="s"></td></tr>`).join("") +
           `</tbody></table><div class="tot"></div>` : `<p class="note">${sel === "nav" ? "Šim projektam tāme būs bez cenām." : "Uzņēmumam vēl nav cenu profilu. Spied „+ Jauns profils”."}</p>`}</div>
-        <div class="ft"><p class="note">Profils šim projektam tiek saglabāts modelī; tāme (poga „Ražošana”) aizpilda cenas un summas.</p><button type="button" data-x>Atcelt</button><button type="submit" class="pri">Saglabāt</button></div></form>`;
+        <div class="ft"><p class="note">Izvēlēto profilu lieto šī projekta tāme sadaļā „Ražošana”.</p><button type="button" data-x>Atcelt</button><button type="submit" class="pri">Saglabāt</button></div></form>`;
       totals();
+      const ni = d.querySelector("#cenNm"); if (ni) { ni.focus(); ni.select(); }
+    };
+    const nameOk = () => {
+      const nm = d.querySelector("#cenNm").value.trim(); if (!nm) { d.querySelector("#cenNm").focus(); return; }
+      read();
+      if (ren.jauns) { let i = PR.length + 1; while (PR.some(x => x.id === "p" + i)) i++; PR.push({ id: "p" + i, nosaukums: nm, cenas: ren.kop ? { ...cur().cenas } : {} }); sel = "p" + i; if (!act) act = sel; }
+      else cur().nosaukums = nm;
+      ren = null; draw();
     };
     draw();
+    d.onkeydown = e => { if (e.target.id !== "cenNm") return; if (e.key === "Enter") { e.preventDefault(); nameOk(); } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); read(); ren = null; draw(); } };
     d.oninput = e => { if (e.target.closest("tr[data-k]")) totals(); };
     d.onchange = e => { if (e.target.id === "cenSel") { read(); sel = e.target.value; draw(); } };
     d.onclick = e => {
       const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.x !== undefined) { d.close(); return; }
       if (b.dataset.new !== undefined || b.dataset.copy !== undefined) {
-        read(); const nm = prompt("Profila nosaukums", b.dataset.copy !== undefined ? (cur().nosaukums + " (kopija)") : ((J.uznemums || "Cenas") + " " + new Date().getFullYear())); if (!nm || !nm.trim()) return;
-        let i = PR.length + 1; while (PR.some(x => x.id === "p" + i)) i++;
-        PR.push({ id: "p" + i, nosaukums: nm.trim(), cenas: b.dataset.copy !== undefined ? { ...cur().cenas } : {} }); sel = "p" + i; if (!act) act = sel; draw(); return;
+        read(); const kop = b.dataset.copy !== undefined;
+        ren = { jauns: 1, kop, v: kop ? cur().nosaukums + " (kopija)" : (J.uznemums || "Cenas") + " " + new Date().getFullYear() }; draw(); return;
       }
+      if (b.dataset.nmok !== undefined) { nameOk(); return; }
+      if (b.dataset.nmx !== undefined) { read(); ren = null; draw(); return; }
       const c = cur(); if (!c) return;
-      if (b.dataset.ren !== undefined) { read(); const nm = prompt("Jaunais nosaukums", c.nosaukums); if (nm && nm.trim()) { c.nosaukums = nm.trim(); draw(); } }
+      if (b.dataset.ren !== undefined) { read(); ren = { v: c.nosaukums }; draw(); return; }
       if (b.dataset.def !== undefined) { read(); act = c.id; draw(); }
       if (b.dataset.del !== undefined) { if (!confirm("Dzēst profilu „" + c.nosaukums + "”?")) return; PR.splice(PR.indexOf(c), 1); if (act === c.id) act = (PR[0] || {}).id || ""; sel = act || "nav"; draw(); }
     };
     d.onsubmit = async e => {
-      e.preventDefault(); read();
+      e.preventDefault(); if (ren) { nameOk(); if (ren) return; } read();
       try { const r = await fetch("/api/cenas/" + K, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profili: PR, aktivs: act }) }); if (!r.ok) throw new Error((await r.text()) || r.status); const j = await r.json();
         const ids = (j.profili || []).map(x => x.id); const want = sel === "nav" ? "nav" : (ids.includes(sel) ? sel : "");
         const n = clone(model); n.projekts = n.projekts || {};
         if (want && want !== j.aktivs) n.projekts.cenu_profils = want; else delete n.projekts.cenu_profils;
-        d.close(); if (JSON.stringify(n.projekts) !== JSON.stringify(model.projekts || {})) commit(n); status("Cenu profili saglabāti uzņēmumam" + (J.uznemums ? " " + J.uznemums : "") + "."); }
+        d.close(); if (JSON.stringify(n.projekts) !== JSON.stringify(model.projekts || {})) commit(n); if (!$("razView").hidden) setTimeout(razBuild, 50); status("Cenu profili saglabāti uzņēmumam" + (J.uznemums ? " " + J.uznemums : "") + "."); }
       catch (err) { status("Cenas neizdevās saglabāt: " + ((err && err.message) || err)); }
     };
     d.showModal();
@@ -4277,9 +4332,9 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       const J = model.jumts || {}, ov = +J.ov || 0, gj = group("Jumts", host);
       const f = field("Pārkare no sienas, mm", ov, (n, v) => { n.jumts = n.jumts || {}; n.jumts.ov = Math.max(0, Math.min(1200, Math.round(v / 10) * 10)); }, null);
       { // jumta forma: divslīpju / vienslīpu; vienslīpu: kritums ar bultiņu pogām, zemās un augstās sienas augstums
-        const mo = monoNums(model), jf = field("Jumta forma", mo ? (mo.par ? "parapets" : "vienslipa") : (+(model.jumts || {}).hip || /^(cetr|četr)/i.test((model.jumts || {}).forma || "") ? "cetrslipju" : "divslipju"), (n, v) => { n.jumts = n.jumts || {};
+        const mo = monoNums(model), jf = field("Jumta forma", mo ? (mo.par ? "parapets" : "vienslipa") : (hipOf(model) ? "cetrslipju" : "divslipju"), (n, v) => { n.jumts = n.jumts || {};
           if (v === "vienslipa" || v === "parapets") { const pr = v === "parapets"; n.jumts.forma = v; n.jumts.krit = n.jumts.krit || "south"; if (!n.jumts.h_zema) n.jumts.h_zema = Math.round(+n.jumts.eave || 2600); if (!n.jumts.h_augsta || (pr && n.jumts.h_augsta - n.jumts.h_zema > 1500)) n.jumts.h_augsta = n.jumts.h_zema + (pr ? 500 : 900); if (pr && n.jumts.dz == null) n.jumts.dz = 300; }
-          else { n.jumts.forma = v === "cetrslipju" ? "cetrslipju" : "divslipju"; if (v !== "cetrslipju") delete n.jumts.hip; delete n.jumts.h_zema; delete n.jumts.h_augsta; }
+          else { n.jumts.forma = v === "cetrslipju" ? "cetrslipju" : "divslipju"; if (v !== "cetrslipju") delete n.jumts.hip; else if (n.projekts) delete n.projekts.ov_side; delete n.jumts.h_zema; delete n.jumts.h_augsta; }
           roofFix(n); }, { divslipju: "Divslīpju", cetrslipju: "Četrslīpju", vienslipa: "Vienslīpu", parapets: "Plakans ar parapetu" });
         gj.appendChild(jf);
         if (mo) {
@@ -4294,9 +4349,9 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
           const sn = document.createElement("p"); sn.className = "note full"; sn.textContent = (mo.par ? "Jumta virsma krīt uz teknes pusi ar slīpumu " : "Slīpums ") + mo.deg.toFixed(1).replace(".", ",") + "° (no sienu augstumu starpības); jumta kore " + Math.round(mo.top).toLocaleString("lv-LV") + " mm. Redzams plānā, visās fasādēs un griezumā."; gj.appendChild(sn);
         }
       }
-      if (roofPolyOf(model).length === 6) {   // L jumts: auto, ja kontūra no diviem blokiem; spārna kore kopīga vai ar savu slīpumu
+      if (roofWings(roofPolyOf(model), model.W, model.D)) {   // L, T, U jumts: auto, ja kontūra no vairākiem blokiem; spārna kore kopīga vai ar savu slīpumu
         const LO = roofLOn(model), R = LO ? roofL(model) : null;
-        gj.appendChild(field("Jumts L formas mājai", J.L === true ? "1" : J.L === false ? "0" : "", (n, v) => { n.jumts = n.jumts || {}; if (v === "1") n.jumts.L = true; else if (v === "0") n.jumts.L = false; else delete n.jumts.L; }, { "": "Automātiski (" + (LO ? "L jumts" : "viens jumts") + ")", "1": "L jumts ar ieleju", "0": "Viens jumts pār visu gabarītu" }));
+        gj.appendChild(field("Ielejas starp korpusiem", J.L === true ? "1" : J.L === false ? "0" : "", (n, v) => { n.jumts = n.jumts || {}; if (v === "1") n.jumts.L = true; else if (v === "0") n.jumts.L = false; else delete n.jumts.L; }, { "": "Automātiski (" + (LO ? "ar ielejām" : "viens jumts") + ")", "1": "Jumts ar ielejām", "0": "Viens jumts pār visu gabarītu" }));
         if (LO) {
           gj.appendChild(field("Spārna kore", J.kore_kopiga ? "1" : "", (n, v) => { n.jumts = n.jumts || {}; if (v === "1") { n.jumts.kore_kopiga = true; delete n.jumts.pitch_sparns; } else delete n.jumts.kore_kopiga; }, { "": "Savs slīpums", "1": "Vienā augstumā ar galveno kori" }));
           if (!J.kore_kopiga) gj.appendChild(field("Spārna slīpums, °", J.pitch_sparns || J.pitch || 30, (n, v) => { n.jumts = n.jumts || {}; const q = Math.max(10, Math.min(55, Math.round(v * 10) / 10)); if (q === (n.jumts.pitch || 30)) delete n.jumts.pitch_sparns; else n.jumts.pitch_sparns = q; }));
@@ -4309,7 +4364,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       gj.appendChild(k);
       const nt = document.createElement("p"); nt.className = "note full"; nt.textContent = (ov ? "Pārkari mēra horizontāli no sienas ārējās virsmas līdz jumta malai." : "Pārkare 0: jumts beidzas pie sienas, vēja kastes nav.") + " Noteku vai cauruli fasādē var paslēpt ar klikšķi un ×."; gj.appendChild(nt);
       if (SPECX.J1) { const c = document.createElement("p"); c.className = "sub-cap full"; c.textContent = "Jumta konstrukcija (pīrāgs)"; gj.append(c, SPECX.J1); }
-      { const OSv = (model.projekts || {}).ov_side || {};   // pārkare pa malām: savā sakļaujamā grupā
+      if (!hipOf(model)) { const OSv = (model.projekts || {}).ov_side || {};   // pārkare pa malām: savā sakļaujamā grupā
         const go = group("Pārkare pa malām", host, !Object.keys(OSv).length);
         [["north", "Ziemeļu mala"], ["south", "Dienvidu mala"], ["east", "Austrumu gals"], ["west", "Rietumu gals"]].forEach(([sd, nm]) => go.appendChild(field(nm + ", mm", OSv[sd] != null ? OSv[sd] : ov, (n, v) => {
           n.projekts = n.projekts || {}; const o = n.projekts.ov_side = n.projekts.ov_side || {}, val = Math.max(0, Math.min(1200, Math.round(v / 10) * 10));
@@ -6129,6 +6184,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
   { const TR = [...document.querySelectorAll("details.tr")], keep = () => { try { localStorage.setItem("mmTray", JSON.stringify(TR.filter(d => d.open).map(d => d.dataset.pane))); } catch (_) {} };
     try { const o = JSON.parse(localStorage.getItem("mmTray") || "null"); if (Array.isArray(o)) TR.forEach(d => { if (d.dataset.pane !== "sel" && d.dataset.pane !== "tool") d.open = o.includes(d.dataset.pane); }); } catch (_) {}
     TR.forEach(d => d.addEventListener("toggle", keep)); }
+  if ((model.projekts || {}).sakt_zimet) setTimeout(() => { if (OPENB[20] && onBtn !== OPENB[20]) OPENB[20].click(); railSync(); toolOpt(); }, 600);   // tukša māja: uzreiz ārsienu zīmēšana
   if ((model.projekts || {}).tikai_pamati) { tab("house"); majaSec = "konstr"; if (((model.projekts || {}).pamatu_plans || {}).zimet) pamSetMode("rect0"); }   // projekts "Tikai stabu plāns": uzreiz pamatu plāna vadība
   function showCheck(out) {
     const ul = $("check"); ul.textContent = "";
@@ -6810,8 +6866,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const solid = (name, mat, outer, holes, d, dir) => (outer = dd(outer)).length > 2 && (geo && geo.push({ k: "s", name, mat, outer, holes, d, dir }), put(`solid(ents, ${JSON.stringify(name)}, ${mat}, ${L(outer)}, [${holes.map(L).join(",")}], ${f1(d)}, [${f1(dir[0])},${f1(-dir[1])},${f1(dir[2])}])`));
     const glass = (pts, ref, n) => (geo && geo.push({ k: "g", pts, ref, n }), put(`glass(ents, ${L(pts)})`));
     // ārsienas pa plāna kontūru (arī L un T): katra mala ir vertikāla siena līdz jumta apakšai, ar logu un durvju ailām
-    const hipDeg = +J.hip || (/^(cetr|četr)/i.test(J.forma || "") ? pitch : 0) || +((TPL.match(/"roof":\s*\{[^}]*?"hip":\s*([\d.]+)/) || [])[1] || 0), tanH = hipDeg ? Math.tan(hipDeg * Math.PI / 180) : 0;
-    const MZ = monoZ(m), ridgeU = eave + D / 2 * tan, RL = tanH || MZ ? null : roofL(m), roofZ = (x, y) => MZ ? MZ.z(x, y) : RL ? RL.z(x, y) : eave + Math.min(Math.min(y, D - y) * tan, tanH ? Math.min(x, W - x) * tanH : Infinity), roofAt = y => roofZ(W / 2, y);   // MZ: vienslīpu jumts
+    const hipDeg = hipOf(m), tanH = hipDeg ? Math.tan(hipDeg * Math.PI / 180) : 0;
+    const MZ = monoZ(m), ridgeU = eave + D / 2 * tan, RL = tanH || MZ ? null : roofL(m), roofZ = (x, y) => MZ ? MZ.z(x, y) : RL ? RL.z(x, y) : eave + Math.min(Math.min(y, D - y) * tan, hipZ(m, tan, tanH, x)), roofAt = y => roofZ(W / 2, y);   // MZ: vienslīpu jumts
     const poly = (m.poly && m.poly.length > 2 ? m.poly : [[0, 0], [W, 0], [W, D], [0, D]]).map(p => [+p[0], +p[1]]);
     const inPoly = (px, py) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) c = !c; } return c; };
     const segD = (px, py, [ax, ay], [bx, by]) => { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)); return Math.hypot(px - ax - u * dx, py - ay - u * dy); };
@@ -6895,7 +6951,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     { const CK = (P.cokols_k || {}).poly, fp = CK && CK.length >= 3 ? CK : poly; solid("Grīda", "M_FLOOR", fp.map(([x, y]) => [x, y, -300]), [], 300, [0, 0, 1]); }   // cokola kontūra (projekts.cokols_k) = tā pati plānā, fasādēs un 3D
     if (m.loft) (m.loft.rooms || []).filter(r => !r.void).flatMap(r => r.r).forEach(([x, y, w, h]) => solid("Mansarda pārsegums", "M_INT", [[x, y, ceil], [x + w, y, ceil], [x + w, y + h, ceil], [x, y + h, ceil]], [], H2 - ceil, [0, 0, 1]));
     // jumta pārkare pa malām (projekts.ov_side {north,south,east,west}; nav norādīts = jumts.ov); 0 = siena iet līdz jumtam
-    const OS = P.ov_side || {}, od = q => (OS[q] != null && !isNaN(+OS[q])) ? +OS[q] : ov, oN = od("north"), oS = od("south"), oW = od("west"), oE = od("east");
+    const OS = P.ov_side || {}, od = q => (!tanH && OS[q] != null && !isNaN(+OS[q])) ? +OS[q] : ov, oN = od("north"), oS = od("south"), oW = od("west"), oE = od("east");
     const zN = eave - oN * tan, zS = eave - oS * tan, zR = eave + D / 2 * tan, rI = tanH ? Math.min((D / 2 + ov) * tan / tanH, W / 2 + ov) : 0;   // četrslīpju: kores saīsinājums no gala
     if (MZ) {   // vienslīpu jumts: viena plakne; pārkare katrā malā (ov_side), parapetam klājs starp parapetiem
       const o4 = MZ.par ? [MZ.fall === "west" ? 0 : T, MZ.fall === "north" ? 0 : T, MZ.fall === "east" ? 0 : T, MZ.fall === "south" ? 0 : T] : [-oW, -oN, -oE, -oS], [x0, y0, x1, y1] = [o4[0], o4[1], W - o4[2], D - o4[3]];
@@ -7068,6 +7124,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       const xs = P.map(p => +p[0]), ys = P.map(p => +p[1]);
       const a = Math.max(...xs) - Math.min(...xs) - 2 * off, b = Math.max(...ys) - Math.min(...ys) - 2 * off, lo = Math.max(a, b), sh = Math.min(a, b);
       const nw = +d.querySelector("#ksGW").value || (sh <= 5000 ? 1 : Math.max(2, Math.ceil(sh / 3700))), nl = +d.querySelector("#ksGL").value || 1;
+      if (((model.projekts || {}).pamati || "stabveida") === "platne") { d.querySelector("#ksGI").textContent = "Pamati ir plātne: grīdas paneļu nav."; return; }
+      if (P.length > 4) { d.querySelector("#ksGI").textContent = "Katram mājas korpusam savi paneļi; dalījums attiecas uz katru."; return; }
       d.querySelector("#ksGI").textContent = `Grīdas panelis ${Math.round(sh / nw)} × ${Math.round(lo / nl)} mm, ${nw * nl} gab. (karkass ${Math.round(sh)} × ${Math.round(lo)})`;
     };
     d.querySelector("#ksGW").onchange = d.querySelector("#ksGL").onchange = gInfo; gInfo();

@@ -1,7 +1,7 @@
 // Fascijas dēlis krāsojams atsevišķi (pēc noklusējuma kā pārkare), un atsevišķi nokrāsotās daļas parādās lapas materiālu sarakstā ar RAL kodu
 const T = require('./lib'); const path = require('path');
 (async () => {
-  const html = T.build(path.join(__dirname, 'modeli', 'lievenis-stabi.json'));
+  const html = T.build(path.join(__dirname, 'modeli', 'lievenis-stabi.json'), m => { m.jumts.forma = 'divslipju'; });   // gala fascija ir tikai divslīpju jumtam
   const { browser, page, errs } = await T.open(html, { width: 1600, height: 1150 });
   await page.evaluate(() => { const m = JSON.parse(JSON.stringify(MMAPI.model())); MMAPI.commit(m); }); await T.ready(page);
   await page.keyboard.press('b'); await page.waitForSelector('#bktGrid select', { timeout: 5000 });

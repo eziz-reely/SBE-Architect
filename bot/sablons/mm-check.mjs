@@ -120,12 +120,13 @@ for (const file of process.argv.slice(2)) {
       const sm = s.getCTM().inverse();
       const ext = e => {
         let bb = null;
-        const add = (el, r) => { const m = sm.multiply(el.getCTM()); [[r.x, r.y], [r.x + r.width, r.y + r.height], [r.x, r.y + r.height], [r.x + r.width, r.y]].forEach(([x, y]) => { const p = new DOMPoint(x, y).matrixTransform(m); bb = bb ? [Math.min(bb[0], p.x), Math.min(bb[1], p.y), Math.max(bb[2], p.x), Math.max(bb[3], p.y)] : [p.x, p.y, p.x, p.y]; }); };
+        const bx = (el, r) => { const m = sm.multiply(el.getCTM()), P = [[r.x, r.y], [r.x + r.width, r.y + r.height], [r.x, r.y + r.height], [r.x + r.width, r.y]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(m)); return [Math.min(...P.map(p => p.x)), Math.min(...P.map(p => p.y)), Math.max(...P.map(p => p.x)), Math.max(...P.map(p => p.y))]; };
+        const put = b => { bb = bb ? [Math.min(bb[0], b[0]), Math.min(bb[1], b[1]), Math.max(bb[2], b[2]), Math.max(bb[3], b[3])] : b; };
         e.querySelectorAll('rect,line,path,polygon,polyline,circle,ellipse,text,use,image').forEach(el => {
           if (el.closest('clipPath,defs,pattern')) return;
           const cl = el.closest('[clip-path]');
-          if (cl) { const cp = document.getElementById(cl.getAttribute('clip-path').slice(5, -1)); if (cp && cp.firstElementChild) { add(cl, cp.firstElementChild.getBBox()); return; } }
-          add(el, el.getBBox());
+          if (cl) { const cp = document.getElementById(cl.getAttribute('clip-path').slice(5, -1)); if (cp && cp.firstElementChild) { const a = bx(el, el.getBBox()), c = bx(cl, cp.firstElementChild.getBBox()), t = [Math.max(a[0], c[0]), Math.max(a[1], c[1]), Math.min(a[2], c[2]), Math.min(a[3], c[3])]; if (t[2] > t[0] && t[3] > t[1]) put(t); return; } }   // redzamais apgabals = elements ∩ apgriezums (apgriezums var būt ļoti liels, piem. apgrieztais kontūras apgriezums)
+          put(bx(el, el.getBBox()));
         });
         return bb;
       };

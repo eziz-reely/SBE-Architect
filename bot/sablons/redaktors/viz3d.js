@@ -3,7 +3,7 @@
     const V = { open: false, inited: false, view: "SE", free: false, lens: 85, tone: null, atm: "auto", az: 45, el: 0, dist: 30000 };
     const SIDES = { south: "south", north: "north", east: "east", west: "west" };
     const SIDE_LV = { south: "Dienvidi (ieeja)", north: "Ziemeļi", east: "Austrumi", west: "Rietumi" };
-    const VIEWS = [["S", "Fasāde S", 0], ["E", "Fasāde A", 90], ["N", "Fasāde Z", 180], ["W", "Fasāde R", 270],
+    const VIEWS = [["S", "Fasāde D", 0], ["E", "Fasāde A", 90], ["N", "Fasāde Z", 180], ["W", "Fasāde R", 270],
       ["SE", "3/4 DA", 45], ["NE", "3/4 ZA", 135], ["NW", "3/4 ZR", 225], ["SW", "3/4 DR", 315]];
     const ATM = __MM_ATMOS__, KAR_SNAP = __MM_KAR3D__;
     window.MM_KAR_SNAP = KAR_SNAP;
@@ -258,8 +258,8 @@
     function details(m, geo, grp, mat, frameM, T, X) {
       X = X || {}; const casM = X.casM || frameM, sillM = X.sillM || casM;
       const P = m.projekts || {}, J = m.jumts || {}, W = m.W, D = m.D, pitch = J.pitch || 30, tan = Math.tan(pitch * Math.PI / 180), eave = J.eave || 2600, ov = +J.ov || 0;
-      const hip = +J.hip || (/^(cetr|četr)/i.test(J.forma || "") ? pitch : 0), tanH = hip ? Math.tan(hip * Math.PI / 180) : 0;
-      const MZ = monoZ(m), RL = tanH || MZ ? null : roofL(m), roofZ = (x, y) => MZ ? MZ.z(x, y) : RL ? RL.z(x, y) : eave + Math.min(Math.min(y, D - y) * tan, tanH ? Math.min(x, W - x) * tanH : Infinity);   // MZ: vienslīpu jumts
+      const hip = hipOf(m), tanH = hip ? Math.tan(hip * Math.PI / 180) : 0;
+      const MZ = monoZ(m), RL = tanH || MZ ? null : roofL(m), roofZ = (x, y) => MZ ? MZ.z(x, y) : RL ? RL.z(x, y) : eave + Math.min(Math.min(y, D - y) * tan, hipZ(m, tan, tanH, x));   // MZ: vienslīpu jumts
       const steel = mat("#c9cdd1"), glassD = mat("#8fb0c0", { transparent: true, opacity: .8 }), gutM = mat(hexOf(P.noteku_tonis || "RAL 7016"));
       geo.forEach(g => {
         if ((g.k !== "g" && g.k !== "d") || !g.n) return;
@@ -380,7 +380,7 @@
         let best = 1e9;
         poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length], dx = q[0] - p[0], dy = q[1] - p[1], dn = n[0] * dy - n[1] * dx; if (Math.abs(dn) < 1e-9) return;
           const t = ((p[0] - m[0]) * dy - (p[1] - m[1]) * dx) / dn, u = ((p[0] - m[0]) * n[1] - (p[1] - m[1]) * n[0]) / dn; if (u >= -1e-6 && u <= 1 + 1e-6 && t > -1e-6) best = Math.min(best, t); });
-        return best > 1e8 ? 0 : best;
+        return best > 1e8 ? null : best;
       };
       const key = (p) => p.map(v => Math.round(v)).join(",");
       const shared = {};
@@ -394,7 +394,7 @@
         if (NK[key] === false || NK.visas === false) return;
         const r = 60, top = at(s, e.a, s.th + 4).y, zc = top - r, off = bt + r + 3, pt = (p, o, z) => new THREE.Vector3(p[0] + out[0] * o, z, p[1] + out[1] * o);
         const spans = []; poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length], dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1; if (Math.abs(dx * e.d[1] - dy * e.d[0]) / l > .01) return;
-          const dist = (p[0] - e.a[0]) * e.ni[0] + (p[1] - e.a[1]) * e.ni[1]; if (Math.abs(dist - ov) > 8) return; const t0 = (p[0] - e.a[0]) * e.d[0] + (p[1] - e.a[1]) * e.d[1], t1 = (q[0] - e.a[0]) * e.d[0] + (q[1] - e.a[1]) * e.d[1]; spans.push([Math.min(t0, t1), Math.max(t0, t1)]); });
+          const dist = (p[0] - e.a[0]) * e.ni[0] + (p[1] - e.a[1]) * e.ni[1]; if (Math.abs(dist - ov) > 8) return; const t0 = (p[0] - e.a[0]) * e.d[0] + (p[1] - e.a[1]) * e.d[1], t1 = (q[0] - e.a[0]) * e.d[0] + (q[1] - e.a[1]) * e.d[1]; const s0 = Math.min(t0, t1), s1 = Math.max(t0, t1), c0 = Math.max(s0, 0), c1 = Math.min(s1, e.L); if (c1 - c0 > 1) spans.push([c0, c1, c0 - s0 > 50, s1 - c1 > 50]); });   // tekne tikai gar savu dzegu: siena var turpināties zem blakus frontona
         // teknes gali: neiziet ārpus fasādes, beidzas 15 mm pirms tās (ja nav sienas, vecais pagarinājums)
         const tA = spans.length ? Math.min(...spans.map(q => q[0])) + 15 : -40, tB = spans.length ? Math.max(...spans.map(q => q[1])) - 15 : e.L + 40;
         const A = pt([e.a[0] + e.d[0] * tA, e.a[1] + e.d[1] * tA], off, zc), B = pt([e.a[0] + e.d[0] * tB, e.a[1] + e.d[1] * tB], off, zc), len = A.distanceTo(B);
@@ -406,7 +406,7 @@
         }
         // notekcaurules: pie sienas, 180 mm no stūra
         if (!spans.length) return;
-        const t0 = Math.min(...spans.map(q => q[0])), t1 = Math.max(...spans.map(q => q[1])), ts = t1 - t0 > 1200 ? [t0 + 180, t1 - 180] : [(t0 + t1) / 2];
+        const t0 = Math.min(...spans.map(q => q[0])), t1 = Math.max(...spans.map(q => q[1])), cut0 = spans.some(q => q[2] && q[0] === t0), cut1 = spans.some(q => q[3] && q[1] === t1), ts = t1 - t0 > 1200 ? [...(cut0 && !cut1 ? [] : [t0 + 180]), ...(cut1 && !cut0 ? [] : [t1 - 180])] : [(t0 + t1) / 2];   // sienas vidū (kur dzega beidzas pie frontona) caurules nav
         ts.forEach(t => {
           const pe = [e.a[0] + e.d[0] * t, e.a[1] + e.d[1] * t], pw = [pe[0] + e.ni[0] * ov, pe[1] + e.ni[1] * ov], wo = 50, hd = ov + off - wo;
           // [MM] notekcaurule ar 45° ieloku (lauzienu) zem jumta pārkares atgriežas pie fasādes sienas (kā 2D fasādēs)
@@ -427,16 +427,20 @@
       };
       const RE = [];   // vēja dēļu gali pie kores: 100 mm plakanā daļa starp tiem tiek aizpildīta
       S.forEach((s, k) => {
-        const R0 = Math.max(0, s.th - SH - BT - RAF), n0 = s.pl.length, cen = s.pl.reduce((r, p) => [r[0] + p[0] / n0, r[1] + p[1] / n0], [0, 0]);
+        const R0 = Math.max(0, s.th - SH - BT - RAF), n0 = s.pl.length, cen = s.pl.reduce((r, p) => [r[0] + p[0] / n0, r[1] + p[1] / n0], [0, 0]), ori = s.pl.reduce((t, p, i) => { const q = s.pl[(i + 1) % n0]; return t + p[0] * q[1] - q[0] * p[1]; }, 0) < 0 ? -1 : 1;
         let inner = s.pl.slice();
         const edges = s.pl.map((a, i) => {
           const b = s.pl[(i + 1) % n0], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1) return null;
-          const d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; let ni = [-d[1], d[0]]; if ((cen[0] - a[0]) * ni[0] + (cen[1] - a[1]) * ni[1] < 0) ni = [-ni[0], -ni[1]];
+          const d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; const ni = [-d[1] * ori, d[0] * ori];   // uz slīpnes iekšpusi pēc kontūras virziena (slīpnei ar vairākām ielejām viduspunkts neder)
           const za = s.g.outer[i][2], zb = s.g.outer[(i + 1) % n0][2], kk = [key([a[0], a[1], za]), key([b[0], b[1], zb])].sort().join("|"), mates = (shared[kk] || []).filter(q => q.k !== k);
           return { a, b, L, d, ni, za, zb, mates, i };
         }).filter(Boolean);
-        edges.forEach(e => { if (e.mates.length) return; const mid = [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2], onWall = poly.some((p, i) => { const q = poly[(i + 1) % poly.length], dx = q[0] - p[0], dy = q[1] - p[1], l2 = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((mid[0] - p[0]) * dx + (mid[1] - p[1]) * dy) / l2)); return Math.hypot(mid[0] - p[0] - u * dx, mid[1] - p[1] - u * dy) < 6; });
-          const ov = onWall ? 0 : rayHit(mid, e.ni); e.ov = ov > 5 && ov < 3000 ? ov : 0; if (e.ov) inner = clip(inner, e.a, e.ni, e.ov); });
+        // pārkare = mazākais attālums no malas līdz sienai visā malas garumā (malas vidū var būt ieliekums vai lievenis, tas nav pārkares dziļums)
+        edges.forEach(e => { if (e.mates.length) return; let ov = 1e9;
+          for (let q = 1; q < 40; q++) { const h = rayHit([e.a[0] + (e.b[0] - e.a[0]) * q / 40, e.a[1] + (e.b[1] - e.a[1]) * q / 40], e.ni); if (h != null) ov = Math.min(ov, h); }
+          e.ov = ov > 5 && ov < 3000 ? ov : 0; if (e.ov) inner = clip(inner, e.a, e.ni, e.ov); });
+        // josla gar malu (dziļums w), apgriezta pēc slīpnes: pie grēdām un ielejām tā nedrīkst iziet ārpus savas plaknes
+        const band = (e, w) => clip(clip(clip(s.pl, [e.a[0] + e.ni[0] * w, e.a[1] + e.ni[1] * w], [-e.ni[0], -e.ni[1]], 0), e.a, e.d, 0), e.b, [-e.d[0], -e.d[1]], 0);
         // malas bez pārkares (dzega, vēja kaste): jumta pīrāgs 4 mm iekšā, dēļa priekša 1 mm aiz fasādes plaknes
         let top = s.pl.slice();
         edges.forEach(e => { if (e.mates.length || e.ov) return; const eaveE = Math.abs(e.za - e.zb) < 1 && s.zAt(cen[0], cen[1]) > e.za; if (eaveE || vk) { top = clip(top, e.a, e.ni, 4); inner = clip(inner, e.a, e.ni, 4); } });
@@ -446,11 +450,11 @@
         edges.forEach(e => {
           const eave = !e.mates.length && Math.abs(e.za - e.zb) < 1 && s.zAt(cen[0], cen[1]) > e.za, out = [-e.ni[0], -e.ni[1]], ov = e.ov || 0, L3 = new THREE.Vector3(e.d[0], 0, e.d[1]), O3 = new THREE.Vector3(out[0], 0, out[1]);
           if (e.mates.length) {   // kore, grēda vai ieleja: metāla nosegs katrā pusē
-            const o = S[e.mates[0].k], oc = o.pl.reduce((r, p) => [r[0] + p[0] / o.pl.length, r[1] + p[1] / o.pl.length], [0, 0]), convex = o.zAt(oc[0], oc[1]) < s.zAt(oc[0], oc[1]) - 1, w = convex ? 140 : 100;
-            slab(s, [e.a, e.b, [e.b[0] + e.ni[0] * w, e.b[1] + e.ni[1] * w], [e.a[0] + e.ni[0] * w, e.a[1] + e.ni[1] * w]], s.th, s.th + (convex ? 10 : 6), [capM, capM], true);
+            const o = S[e.mates[0].k], oc = [(e.a[0] + e.b[0]) / 2 - e.ni[0] * 100, (e.a[1] + e.b[1]) / 2 - e.ni[1] * 100], convex = o.zAt(oc[0], oc[1]) < s.zAt(oc[0], oc[1]) - 1, w = convex ? 140 : 100;
+            slab(s, band(e, w), s.th, s.th + (convex ? 10 : 6), [capM, capM], true);
             return;
           }
-          const stripP = [e.a, e.b, [e.b[0] + e.ni[0] * ov, e.b[1] + e.ni[1] * ov], [e.a[0] + e.ni[0] * ov, e.a[1] + e.ni[1] * ov]];
+          const stripP = ov ? band(e, ov) : [];
           const full = s.th + 4, lo = R0 - 18;   // spāres gals vienmēr aizvērts: galda dēlis (dzega, vēja kaste) vai metāls (gals bez vēja kastes)
           const sdN = Math.abs(out[1]) > Math.abs(out[0]) ? (out[1] < 0 ? "north" : "south") : (out[0] < 0 ? "west" : "east"), flush = !ov && (eave || vk), tex = c.wallTex(sdN);   // bez pārkares: dzegas mala klāta ar to pašu vagondēli kā siena (14 mm), tikai augšā plāna metāla lāse
           const rake = !eave && ov > 0, bt = rake ? 25 : flush ? 3 : eave || vk ? 22 : 4, edgeM = rake ? (P.vejmala === "balta" ? M("#f2f2ef") : P.sparu_hex ? rafM : fasM) : flush || (!eave && vk) ? tex : eave ? fasM : capM;   // gals ar pārkari: spāres dekoratīvais dēlis (sparu_hex) pa slīpumu + metāla mala   // vēja kaste: fasādes dēļi (arī ar pārkari), augšā tikai plāns metāls
@@ -467,7 +471,7 @@
             hexa([at(s, e.a, s.th - (flush ? 55 : 40)), at(s, e.b, s.th - (flush ? 55 : 40)), at(s, e.b, full + 2), at(s, e.a, full + 2)].map(q => q.addScaledVector(O3, bt + sh + (flush ? .1 : 0))), O3.clone().multiplyScalar(2.5), capM);
             if (eave) gutter(s, e, bt, ov, out, L3, O3, R0);
           }
-          if (!eave) slab(s, [e.a, e.b, [e.b[0] + e.ni[0] * 45, e.b[1] + e.ni[1] * 45], [e.a[0] + e.ni[0] * 45, e.a[1] + e.ni[1] * 45]], s.th, s.th + 4, [capM, capM], true);   // vēja loksnes metāla josla uz jumta
+          if (!eave) slab(s, band(e, 45), s.th, s.th + 4, [capM, capM], true);   // vēja loksnes metāla josla uz jumta
         });
       });
       RE.forEach((a, i) => RE.slice(i + 1).forEach(b => { if (a.O3.distanceTo(b.O3) > .01 || Math.hypot(a.lo.x - b.lo.x, a.lo.z - b.lo.z) > 250 || Math.abs(a.lo.y - b.lo.y) > 150) return;   // vēja dēļu galu starpa pie kores
@@ -1099,6 +1103,11 @@
             box(par, x, y, 28, h, 0, 1950, M.oak); box(par, x + w - 28, y, 28, h, 0, 1950, M.oak);
             box(par, x, y, w, 18, 0, 1950, M.cab);
             for (let z = 60; z <= 1950; z += 375) box(par, x + 28, y + 18, w - 56, h - 20, z, z + 26, M.oak);
+          } else if (k === "kgalds" || k === "kgaldsR") {   // kafijas galdiņš: ozola virsma, kājas, krūze uz apakštases un grāmata
+            const R0 = mn / 2, qx = k === "kgalds" ? cx + w * .12 : cx + mn * .08, qz = k === "kgalds" ? cy0 : cy0 - mn * .06;
+            if (k === "kgalds") { legs(par, x, y, w, h, 400, 20, 55, M.oak); box(par, x, y, w, h, 400, 440, M.oak); box(par, x + 70, y + 70, w - 140, h - 140, 220, 236, M.oak); box(par, x + w * .16, cy0 - h * .17, w * .22, h * .34, 440, 470, M.cab); box(par, x + w * .16 + 10, cy0 - h * .17 + 8, w * .22 - 20, h * .34 - 16, 470, 478, M.white); }
+            else { cy(par, cx, cy0, R0, R0, 400, 440, M.oak, 32); [0, 1, 2].forEach(i => { const a = i * 2.094 + .5; cy(par, cx + Math.cos(a) * R0 * .62, cy0 + Math.sin(a) * R0 * .62, 18, 22, 0, 400, M.oak, 8); }); }
+            cy(par, qx, qz, 80, 80, 440, 446, M.white, 20); cy(par, qx, qz, 42, 36, 446, 520, M.white, 16); cy(par, qx, qz, 34, 34, 500, 506, M.dark, 16);
           } else if (k === "zgalds") {
             legs(par, x, y, w, h, 410, 20, 55, M.oak);
             box(par, x, y, w, h, 410, 445, M.oak);
@@ -1158,8 +1167,8 @@
       const wallMat = sd => wallM[sd] || (wallM[sd] = [mat((sideHex[sd] && sideHex[sd].hex) || wallHex, { map: cladTex }), mat((sideHex[sd] && sideHex[sd].hex) || wallHex), mats.M_INT]);   // [fasādes plakne ar dēļiem, ailu un galu malas, iekšējā apdare]
       const frameM = mat(frameHex), casM = mat(casHex), sillM = mat(sillHex), glassM = mat("#88b2c4", { transparent: true, opacity: .36, emissive: "#3a6073", emissiveIntensity: .38, depthWrite: false }), steelM = mat("#c9cdd1");
       const J = m.jumts || {}, pitch = J.pitch || 30, tan = Math.tan(pitch * Math.PI / 180), eave = J.eave || 2600;
-      const hip = +J.hip || (/^(cetr|četr)/i.test(J.forma || "") ? pitch : 0), tanH = hip ? Math.tan(hip * Math.PI / 180) : 0;
-      const MZ = monoZ(m), RL = tanH || MZ ? null : roofL(m), roofZ = (x, y) => MZ ? MZ.z(x, y) : RL ? RL.z(x, y) : eave + Math.min(Math.min(y, m.D - y) * tan, tanH ? Math.min(x, m.W - x) * tanH : Infinity);   // MZ: vienslīpu jumts
+      const hip = hipOf(m), tanH = hip ? Math.tan(hip * Math.PI / 180) : 0;
+      const MZ = monoZ(m), RL = tanH || MZ ? null : roofL(m), roofZ = (x, y) => MZ ? MZ.z(x, y) : RL ? RL.z(x, y) : eave + Math.min(Math.min(y, m.D - y) * tan, hipZ(m, tan, tanH, x));   // MZ: vienslīpu jumts
       const facts = { win: { south: 0, north: 0, east: 0, west: 0 }, door: { south: 0, north: 0, east: 0, west: 0 }, gable: { east: 0, west: 0 } };
       const roofs = [], WT = (geo.find(q => q.k === "s" && q.mat === "M_WALL") || {}).d || 283.5;
       const WL = geo.filter(q => q.k === "s" && q.mat === "M_WALL");
@@ -1178,6 +1187,11 @@
             // ārsienas iekšējā plakne (z = d) gaišā iekštelpu tonī (M_INT), lai caur logiem un iekšpusē redz baltas sienas
             try {
               const gr0 = me.geometry.groups, g0 = gr0 && gr0[0], Pp = me.geometry.attributes.position, half = g0 ? Math.floor(g0.count / 2) : 0;
+              if (half > 0) {   // iekšējā plakne beidzas 20 mm pirms stūra un jumta, citādi tās mala spīd cauri fasādei kā gaiša svītra
+                let x0 = 1e9, x1 = -1e9, y0 = 1e9; for (let i = half; i < g0.count; i++) { x0 = Math.min(x0, Pp.getX(i)); x1 = Math.max(x1, Pp.getX(i)); y0 = Math.min(y0, Pp.getY(i)); }
+                const o3 = g.outer.map(T3), b3 = basis(o3, new THREE.Vector3(g.dir[0], g.dir[2], g.dir[1]).normalize()), C2 = o3.map(p => [p.clone().sub(o3[0]).dot(b3.u), p.clone().sub(o3[0]).dot(b3.v)]);
+                for (let i = half; i < g0.count; i++) { const x = Pp.getX(i), y = Pp.getY(i); if (!C2.some(q => Math.abs(q[0] - x) < 1 && Math.abs(q[1] - y) < 1)) continue; Pp.setXY(i, x < x0 + 1 ? x + 20 : x > x1 - 1 ? x - 20 : x, y > y0 + 1 ? y - 20 : y); }
+              }
               if (half > 0 && Pp.getZ(0) < g.d * .5 && Pp.getZ(half) > g.d * .5) me.geometry.groups = [{ start: 0, count: half, materialIndex: 0 }, { start: half, count: g0.count - half, materialIndex: 2 }, ...gr0.slice(1)];
             } catch (_) {}
             walls.push(me); me.userData.bk = { k: "fas", side: sideOfN(g.dir) };
@@ -1234,7 +1248,7 @@
         grp.add(rg);
       }
       // zeme
-      const gr = new THREE.Mesh(new THREE.PlaneGeometry(200000, 200000), new THREE.MeshLambertMaterial({ color: "#939c84" }));
+      const gr = new THREE.Mesh(new THREE.PlaneGeometry(900000, 900000), new THREE.MeshLambertMaterial({ color: "#939c84" }));
       gr.rotation.x = -Math.PI / 2; gr.position.y = -301; grp.add(gr);
       grp.traverse(o => { if (o.isMesh && o !== gr && !(o.material && o.material.transparent)) { o.castShadow = true; o.receiveShadow = true; } }); gr.receiveShadow = true;
       // SketchUp stila malas: smalka melna līnija visai ģeometrijai (leņķis > 25°); virsmas nobīdītas, lai līnijas nemirgo
@@ -1376,6 +1390,7 @@
       const pn = V.free && V.pan ? V.pan : [0, 0, 0], cx = V.cx + pn[0], cz = V.cz + pn[2], ty = V.free ? 1400 + pn[1] : CAM_H, d = V.dist;
       cam.position.set(cx + Math.sin(a) * Math.cos(el) * d, ty + Math.sin(el) * d, cz + Math.cos(a) * Math.cos(el) * d);
       cam.lookAt(cx, ty, cz);
+      if (V.scene && V.scene.fog) { const fn = Math.max(45000, d * 1.8); V.scene.fog.near = fn; V.scene.fog.far = fn + Math.max(60000, d * 1.5); }
       const W = V.w, H = V.h;
       if (V.ortho) { const hh = d * Math.tan(fovOf(V.lens) * Math.PI / 360), hw = hh * W / H; cam.left = -hw; cam.right = hw; cam.top = hh; cam.bottom = -hh; cam.updateProjectionMatrix(); return; }   // paralēlā projekcija (kā SketchUp): tas pats kadrs bez perspektīvas
       if (V.free) cam.clearViewOffset(); else cam.setViewOffset(W, H, 0, -H / 6, W, H);   // horizonts apakšējā trešdaļā
@@ -1489,7 +1504,7 @@
       if (V.inited) return; V.inited = true;
       if (!window.THREE) { $("v3stage").innerHTML = "<p class='v3msg'>3D bibliotēka nav ielādēta.</p>"; return; }
       V.canvas = $("v3canvas"); V.renderer = new THREE.WebGLRenderer({ canvas: V.canvas, antialias: true, preserveDrawingBuffer: true });
-      V.renderer.setClearColor(0xe8ecef, 1); V.scene = new THREE.Scene(); V.scene.background = new THREE.Color(0xe8ecef);
+      V.renderer.setClearColor(0xe8ecef, 1); V.scene = new THREE.Scene(); V.scene.background = new THREE.Color(0xe8ecef); V.scene.fog = new THREE.Fog(0xe8ecef, 60000, 140000);   // zeme izplūst debesīs: nav ass horizonta līnijas
       V.scene.add(new THREE.HemisphereLight(0xffffff, 0x99a090, .8)); V.light = new THREE.DirectionalLight(0xffffff, .75); V.scene.add(V.light); V.scene.add(V.light.target);
       V.renderer.shadowMap.enabled = true; V.shadows = !!V.shadows; V.renderer.shadowMap.type = THREE.PCFSoftShadowMap; V.light.castShadow = true; V.light.shadow.mapSize.set(4096, 4096); V.light.shadow.bias = -0.0004; V.light.shadow.normalBias = 40;
       { const c = V.light.shadow.camera; c.left = c.bottom = -22000; c.right = c.top = 22000; c.near = 1000; c.far = 120000; c.updateProjectionMatrix(); }

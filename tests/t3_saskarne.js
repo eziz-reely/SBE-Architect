@@ -4,7 +4,7 @@ const T = require('./lib'); const path = require('path');
   const html = T.build(path.join(__dirname, 'modeli', 'lievenis-stabi.json'));
   const { browser, page, errs } = await T.open(html);
   const top = await page.evaluate(() => [...document.querySelectorAll('header button')].filter(b => b.offsetParent && !b.closest('.pop')).map(b => b.id));
-  T.ok(top.join() === 'bCmd,bUndo,bRedo,bFit,bRib,bTbMode,bTb,bTopRaz,bRzS,bTop3d,bTopExp,bSave,bTray', 'augšā: meklēt (Ctrl+K), atsaukt, atkārtot, visa lapa, Noformējums, rakstlauks, ražošana, 3D, eksports, saglabāt, panelis (motīvs un cenas paletē / eksportā)', top);
+  T.ok(top.join() === 'bCmd,bUndo,bRedo,bFit,bRib,bTbMode,bArMode,bTb,bTopRaz,bRzS,bTop3d,bTopExp,bSave,bTray', 'augšā: meklēt (Ctrl+K), atsaukt, atkārtot, visa lapa, Noformējums, AR, rakstlauks, ražošana, 3D, eksports, saglabāt, panelis (motīvs un cenas paletē / eksportā)', top);
   const rail = await page.evaluate(() => [...document.querySelectorAll('#rail button[data-id]')].map(b => b.dataset.id));
   T.ok(['sel', 'G_er', 'G_win', 'G_door', 'G_wall', 'G_cut', 'G_zone', 'G_ter', 'G_dec', 'G_post', 'G_rail', 'G_dim', 'G_guide', 'G_bk'].every(i => rail.includes(i)), 'kreisajā joslā visi rīki', rail);
   T.ok(await page.isVisible('#bTop3d'), '3D poga augšējā joslā');

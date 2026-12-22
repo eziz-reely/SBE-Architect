@@ -420,12 +420,14 @@
   // plāna simboli zīmēti šeit ar SBE palīgiem. Priekšpuse ir apakšējā (dienvidu) mala; pagriež redaktors.
   const mmF = (x, y, w, h, k) => {
     const cx = x + w / 2, cy = y + h / 2, m = Math.min(w, h);
+    if (k === "kgaldsR") { Ci(cx, cy, m / 2); Ci(cx, cy, m / 2 - 40, { sw: 2.5 }); Ci(cx + m * .08, cy - m * .06, m * .13, { sw: 2.5 }); Ci(cx + m * .08, cy - m * .06, m * .075, { sw: 2 }); Ln(cx + m * .155, cy - m * .06, cx + m * .2, cy - m * .06, { sw: 2.5 }); return; }
     if (k === "augs") { Ci(cx, cy, m / 2); Ci(cx, cy, m * .18, { sw: 3 }); for (let a = 0; a < 6; a++) { const t = a * Math.PI / 3; Ln(cx + Math.cos(t) * m * .2, cy + Math.sin(t) * m * .2, cx + Math.cos(t) * m * .46, cy + Math.sin(t) * m * .46, { sw: 2.5 }); } return; }
     if (k === "boilers") { Ci(cx, cy, m / 2); Ci(cx, cy, m * .34, { sw: 2.5 }); Ln(cx - m * .12, cy, cx + m * .12, cy, { sw: 3 }); Ln(cx, cy - m * .12, cx, cy + m * .12, { sw: 3 }); return; }
     if (k === "bkresls") { Ci(cx, cy, m * .42); Pth(`M ${cx - m * .36} ${cy - m * .3} Q ${cx} ${cy - m * .62} ${cx + m * .36} ${cy - m * .3}`, { sw: 6 }); for (let a = 0; a < 5; a++) { const t = a * 2 * Math.PI / 5 + .3; Ln(cx, cy, cx + Math.cos(t) * m * .5, cy + Math.sin(t) * m * .5, { sw: 2 }); } return; }
     R(x, y, w, h, { rx: k === "vanna" ? 60 : 12 });
     if (k === "kumode") { const n = Math.max(2, Math.round(w / 500)); for (let i = 1; i < n; i++) Ln(x + w * i / n, y, x + w * i / n, y + h, { sw: 2.5 }); Ln(x, y + h - 30, x + w, y + h - 30, { sw: 2, dash: 1 }); for (let i = 0; i < n; i++) Ci(x + w * (i + .5) / n, y + h + 22, 12, { sw: 2.5 }); }
     else if (k === "plaukts") { const n = Math.max(2, Math.round(w / 400)); for (let i = 1; i < n; i++) Ln(x + w * i / n, y, x + w * i / n, y + h, { sw: 2.5 }); Ln(x, y + 30, x + w, y + 30, { sw: 2.5 }); }
+    else if (k === "kgalds") { R(x + 50, y + 50, w - 100, h - 100, { rx: 8, sw: 2.5 }); const qx = x + w * .62, qy = cy; Ci(qx, qy, Math.min(80, m * .15), { sw: 2.5 }); Ci(qx, qy, Math.min(48, m * .09), { sw: 2 }); Ln(qx + Math.min(48, m * .09), qy, qx + Math.min(48, m * .09) + 26, qy, { sw: 2.5 }); R(x + w * .16, cy - m * .17, w * .22, m * .34, { rx: 4, sw: 2 }); Ln(x + w * .16 + 22, cy - m * .17, x + w * .16 + 22, cy + m * .17, { sw: 1.4 }); }
     else if (k === "zgalds") { R(x + 50, y + 50, w - 100, h - 100, { rx: 8, sw: 2.5 }); }
     else if (k === "tvgalds") { Ln(x, y + h - 40, x + w, y + h - 40, { sw: 2.5 }); const n = Math.max(2, Math.round(w / 550)); for (let i = 1; i < n; i++) Ln(x + w * i / n, y + h - 40, x + w * i / n, y + h, { sw: 2.5 }); }
     else if (k === "ledus") {

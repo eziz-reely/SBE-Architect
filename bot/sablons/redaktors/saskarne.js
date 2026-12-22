@@ -26,7 +26,8 @@ header .tag#hTag { display: none !important; }
 #ribbon.r5 .rc { flex-wrap: nowrap !important; }
 #ribbon.r5 .rc button { height: 26px !important; padding: 0 8px !important; font-size: 11.5px !important; border-radius: 6px; white-space: nowrap; }
 #ribbon.r5 .rc select { max-width: 156px; height: 28px; }
-#ribbon.r5 .rc input[type=number] { width: 50px !important; height: 26px !important; }
+#ribbon.r5 .rc input[type=number] { width: 58px !important; height: 26px !important; padding: 0 4px !important; -moz-appearance: textfield; appearance: textfield; }   /* „100” nedrīkst būt nogriezts */
+#ribbon.r5 .rc input[type=number]::-webkit-inner-spin-button { display: none; }
 #ribbon.r5 .rfoot { grid-column: 1 / -1; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; }
 #ribbon.r5 .rfoot button { height: 28px; padding: 0 14px; border-radius: 6px; font-size: 12px; font-weight: 600; }
 #ribbon.r5 .rfoot button.sv { background: var(--accent); color: #fff; }

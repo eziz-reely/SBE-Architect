@@ -560,7 +560,8 @@ def new_project(b):
         z = not (b.get('garums') and b.get('platums'))
         return new_pamati(b, cos[co], float(b.get('garums') or 6000), float(b.get('platums') or 4000), z)
     Lsp = None
-    if b.get('forma') == 'L':   # L māja: divi spārni (garums pa visu ārmalu x platums), platākais = galvenais
+    tuksa = b.get('veids') == 'tuksa'   # tikai ārsienas un jumts: telpas, logus un durvis zīmē redaktorā
+    if b.get('forma') == 'L' and not tuksa:   # L māja: divi spārni (garums pa visu ārmalu x platums), platākais = galvenais
         import planner
         try:
             Lsp = planner.norm_L(float(b['l1_garums']), float(b['l1_platums']), float(b['l2_garums']), float(b['l2_platums']))
@@ -572,6 +573,7 @@ def new_project(b):
     pitch = float(b.get('slipums') or 0) or None
     if pitch is not None and not 5 <= pitch <= 60:
         raise ValueError('Jumta slīpums 5–60°.')
+    if b.get('jumta_forma') == 'cetrslipju': b['mansards'] = 'ne'
     mono = b.get('jumta_forma') in ('vienslipa', 'parapets')   # vienslīpu / plakans ar parapetu: augstumi no projekta lapas
     if mono:
         b['mansards'] = 'ne'; H = max(2500.0, float(b.get('h_augsta') or 3500) + 300)
@@ -584,6 +586,8 @@ def new_project(b):
         H = math.ceil(float(b.get('dzega') or 2600) + RT / math.cos(p) + B / 2 * math.tan(p) + flT)
     if not (3000 <= L <= 40000 and 2500 <= B <= 15000 and 2500 <= H <= 12000):
         raise ValueError('Izmēri ārpus robežām (garums 3–40 m, platums 2,5–15 m, kore 2,5–12 m).')
+    if tuksa:
+        return finish_new(b, new_blank(b, cos[co], L, B, H, pitch), co, cos, L, B, mono)
     p1 = sum(l[1] for l in (pick_any(cos, co, b.get('komplekts')).get('piragi_layers') or {}).get('P1', []) if (len(l) < 3 or l[2] != 'n'))
     args = [sys.executable, os.path.join(HERE, 'generate.py'), str(L), str(B), str(H), '--valodas', 'LV']
     if Lsp:
@@ -632,6 +636,59 @@ def new_project(b):
         shutil.move(src, dest)
         try: os.rmdir(os.path.dirname(src))   # tukšā <m²> mape repo MĀJAS
         except OSError: pass
+    return finish_new(b, dest, co, cos, L, B, mono)
+
+
+def new_blank(b, co_dir, L, B, H, pitch):
+    """Tukša māja: ārsienas pa izvēlēto formu (taisnstūris, L, T, U), jumts un viena telpa. Redaktors atveras ārsienu zīmēšanas rīkā."""
+    import kontura
+    cfg = json.load(open(os.path.join(HERE, 'sablons', 'mm-config.json'), encoding='utf-8'))
+    T = sum(l[1] for l in cfg['layers']['S1']['layers']); p = pitch or cfg['roof']['pitch']; forma = b.get('forma') or 'r'
+    if forma != 'r' and (L < 6000 or B < 5000):
+        raise ValueError('Šai formai vajag vismaz 6000 × 5000 mm.')
+    # tās pašas formas ir redaktorā (lapa.html HFORMS)
+    r50 = lambda v: math.floor(v / 50 + .5) * 50
+    a, d = r50(L / 2 if forma == 'l' else L / 3), r50(B / 2); top = [T, T, L - 2 * T, (B if forma == 'r' else d) - 2 * T]
+    poly, r = {'r': ([[0, 0], [L, 0], [L, B], [0, B]], [top]),
+               'l': ([[0, 0], [L, 0], [L, d], [a, d], [a, B], [0, B]], [top, [T, d - T, a - 2 * T, B - d]]),
+               't': ([[0, 0], [L, 0], [L, d], [L - a, d], [L - a, B], [a, B], [a, d], [0, d]], [top, [a + T, d - T, L - 2 * a - 2 * T, B - d]]),
+               'u': ([[0, 0], [L, 0], [L, B], [L - a, B], [L - a, d], [a, d], [a, B], [0, B]], [top, [T, d - T, a - 2 * T, B - d], [L - a + T, d - T, a - 2 * T, B - d]]),
+               }.get(forma) or (None, None)
+    if not poly:
+        raise ValueError('Nezināma mājas forma.')
+    g = int(round(sum(q[2] * q[3] for q in r) / 1e6 / 5.0) * 5) or 5
+    pid = safe_name(b.get('id'))
+    if not pid:
+        used = {x['id'] for x in scan()}; n = 1
+        while f'MM-{g}-{n:02d}' in used: n += 1
+        pid = f'MM-{g}-{n:02d}'
+    dest = os.path.join(co_dir, pid); n = 2
+    while os.path.exists(dest):
+        dest = os.path.join(co_dir, f'{pid}-{n}'); n += 1
+    nm = safe_name(b.get('nosaukums')); plat = b.get('pamati') == 'platne'
+    RT, FT = (sum(l[1] for l in cfg['layers'][k]['layers']) for k in ('J1', 'G1'))
+    H0 = math.ceil(H - (0 if plat else FT)); half = B / 2
+    if forma != 'r':   # jumts ar ielejām: kore pēc galvenā korpusa platuma, nevis visa gabarīta
+        import karkass
+        W_ = karkass.roof_wings(poly); half = (W_['q1'] - W_['q0']) / 2
+    eave = round(float(b.get('dzega') or 2600)) if not b.get('augstums') else round(H0 - RT / math.cos(math.radians(p)) - half * math.tan(math.radians(p)))
+    if forma != 'r' and not b.get('augstums'):
+        H0 = math.ceil(eave + RT / math.cos(math.radians(p)) + half * math.tan(math.radians(p))); H = H0 + (0 if plat else FT)
+    m = {'id': os.path.basename(dest), 'nosaukums': nm or os.path.basename(dest), 'platiba_grupa': f'{g}m2',
+         'ievade': {'garums': L, 'platums': B, 'augstums': H, 'augstums_0': H0}, 'W': L, 'D': B, 'poly': poly, 'recess': kontura.recess_of(poly),
+         'jumts': {'forma': 'divslipju', 'pitch': p, 'ov': 0, 'eave': eave, **({'L': True} if forma != 'r' else {})},
+         'rooms': [{'n': 'Telpa 1', 'en': 'Room 1', 'r': r}], 'doors': [], 'windows': [], 'furniture': [],
+         'axes': {'x': [[0, '1'], [L, '2']], 'y': [[0, 'A'], [B, 'B']]}, 'stampAt': {}, 'stampScale': {}, 'levelAt': [T + 700, T + 700],
+         'innerDims': [], 'wallTags': [], 'sections': [], 'gableWins': [], 'ceiling': 2200, 'ceilingNote': 'Griestu augstums 2200 mm.', 'planNotes': [],
+         'projekts': {'faze': 'klients', 'revizija': '00', 'adrese': [], 'modela_nosaukums': nm, 'pamati': 'platne' if plat else 'stabveida', 'griesti': 0, 'piragi': 'ne',
+                      'tonis': b.get('tonis') if b.get('tonis') in ('koks', 'sarkans', 'zals', 'balts') else 'peleks', 'sakt_zimet': True}}
+    os.makedirs(dest)
+    json.dump(m, open(os.path.join(dest, 'model.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    return dest
+
+
+def finish_new(b, dest, co, cos, L, B, mono):
+    """Jauna projekta nobeigums: uzņēmums, jumta forma no projekta lapas, uzņēmuma pīrāgi, lapu pārbūve."""
     mp0 = os.path.join(dest, 'model.json'); mj0 = json.load(open(mp0, encoding='utf-8'))   # uzņēmuma nosaukums AR rakstlaukumam
     mj0.setdefault('projekts', {})['uznemums'] = co
     if b.get('rezims') in ('taupiba', 'komforts'):   # redaktora eksperta panelis un "Mainīt plānojumu" turpina šajā režīmā
@@ -647,8 +704,10 @@ def new_project(b):
         top = hi if par else hi + sum(l[1] for l in cfg1['layers']['J1']['layers']) / math.cos(math.atan(tn))
         flT = sum(l[1] for l in cfg1['layers']['G1']['layers']) if b.get('pamati') != 'platne' else 0
         iv = mj0.setdefault('ievade', {}); iv.update(augstums=round(top + flT), augstums_0=round(top), garums=L, platums=B)
+    if b.get('jumta_forma') == 'cetrslipju':   # nošļauptos galos nav frontona, tāpēc arī nav frontona logu
+        mj0.setdefault('jumts', {})['forma'] = 'cetrslipju'; mj0['jumts'].pop('L', None); mj0['gableWins'] = []
     json.dump(mj0, open(mp0, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-    if mono:   # lapas pārbūve ar jauno jumta formu
+    if mono or b.get('jumta_forma') == 'cetrslipju' or b.get('veids') == 'tuksa':   # lapas pārbūve ar jauno jumta formu
         try:
             import build_model; build_model.build(mp0)
         except Exception as ex:

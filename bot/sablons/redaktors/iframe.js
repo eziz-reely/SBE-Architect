@@ -480,9 +480,9 @@
       }
       return null;
     };
-    if (best) {   // terase (platība, mala) un lievenis neaizsedz sienu: siena ir augstāk, izņemot atlasītās terases malas/stūrus (tās var vilkt)
+    if (best) {   // terase (platība, mala), lievenis un iekšējā mēra līnija neaizsedz sienu (mēra skaitlis atlasāms atsevišķi): siena ir augstāk, izņemot atlasītās terases malas/stūrus (tās var vilkt)
       const bk = best.it.k;
-      if ((bk === "ter" || bk === "porch" || ((bk === "tedge" || bk === "tvert") && !(sel && sel.k === "ter" && sel.i === Math.floor(best.it.i / 100)))) ) { const wh = wallHit(); if (wh) return wh; }
+      if ((bk === "ter" || bk === "porch" || bk === "idim" || ((bk === "tedge" || bk === "tvert") && !(sel && sel.k === "ter" && sel.i === Math.floor(best.it.i / 100)))) ) { const wh = wallHit(); if (wh) return wh; }
       return best;
     }
     return wallHit();
@@ -1500,7 +1500,7 @@
     else if (t === "washer") s = "n";
     else if (t === "armchair") s = "e";
     else if (t === "tv" || t === "kitchen") s = "n";
-    else if (t === "mmF" && !["zgalds", "bkresls", "augs"].includes(q[5])) s = "n";
+    else if (t === "mmF" && !["zgalds", "kgalds", "kgaldsR", "bkresls", "augs"].includes(q[5])) s = "n";
     else if (t === "shower") { const o = q[6] && typeof q[6] === "object" ? q[6] : {}, gl = q[4] || []; s = DIRS.includes(o.siena) ? o.siena : (["n", "w", "e", "s"].find(x => !gl.includes(x)) || "n"); }   // duša: puse ar galvu/maisītāju (vai pirmā bez stikla)
     if (!DIRS.includes(s)) return null;
     const deg = ((Math.round(totDeg(f) / 90) % 4) + 4) % 4;
@@ -3120,9 +3120,7 @@
       const r = placeAt(e.clientX, e.clientY);
       if (r.miss) { post({ t: "hint", text: r.miss }); return true; }
       if (r.pending) { post({ t: "hint", text: r.pending }); return true; }
-      place = null; document.body.style.cursor = ""; sel = r.sel;
-      post({ t: "edit", model: r.N, sel: r.sel, place: !!r.fit, placed: true, nameFocus: !!r.nameFocus });
-      return true;
+      placeEdit(r); return true;
     }
     if (hovWall) {   // sienas posma gala rokturis
       const hw = hovWall, X = hw.w.axis === "x", ix = nearHandle(e);
@@ -4341,6 +4339,7 @@
       place.pts.push(terTypedPt(a, q, v)); place.tm = undefined; post({ t: "hint", text: "" }); terPreview(place.lx, place.ly, false); return;
     }
     if (place && place.t === "terrace" && e.key === "Enter") { e.preventDefault(); terFinish(); return; }
+    if (place && (place.t === "hpoly" || (place.t === "zone" && place.poly)) && !e.ctrlKey && !e.metaKey && !e.altKey && polyKey(e)) { e.preventDefault(); return; }
     if (place && place.t === "rail" && e.key === "Enter") { e.preventDefault(); railFinish(); return; }
     if (place && place.t === "d2" && !e.ctrlKey && !e.metaKey && d2Key(e)) { e.preventDefault(); return; }
     if (place && place.t === "d2paint" && e.key === "Escape") { place = null; d2Mode(false); document.body.style.cursor = ""; hover(null); post({ t: "hint", text: "" }); return; }
@@ -5011,7 +5010,8 @@
   }
   function zonePt(p, pts, l) {
     l = l || "main"; let x = snapWallPt(l, "x", p[0], 200), y = snapWallPt(l, "y", p[1], 200);
-    if (pts.length) { const l = pts[pts.length - 1]; if (Math.abs(x - l[0]) >= Math.abs(y - l[1])) y = l[1]; else x = l[0]; }
+    if (pts.length) { const l = pts[pts.length - 1]; if (Math.abs(x - l[0]) >= Math.abs(y - l[1])) y = l[1]; else x = l[0];
+      const v = place && +place.buf; if (v) { if (y === l[1]) x = l[0] + (p[0] < l[0] ? -v : v); else y = l[1] + (p[1] < l[1] ? -v : v); } }
     return [x, y];
   }
   // taisnleņķa daudzstūris → taisnstūru saraksts [x, y, w, h]
@@ -5087,13 +5087,16 @@
     c = c.map(sh);
     const area = c.reduce((s, q, i) => s + q[0] * c[(i + 1) % c.length][1] - c[(i + 1) % c.length][0] * q[1], 0); if (area < 0) c.reverse();   // pulksteņrādītāja virzienā (kā pārējie modeļi)
     N.W = +(x1 - x0).toFixed(1); N.D = +(y1 - y0).toFixed(1); N.poly = c;
-    const inner = insetPoly(c, T);   // telpas sākas no ārsienas iekšējās malas
+    const inner = insetPoly(c, T), blank = (N.rooms || []).length < 2;   // telpas sākas no ārsienas iekšējās malas
     [N, N.loft].forEach(L => { if (!L || !L.rooms) return; L.rooms.forEach(rm => { rm.r = clipRectsTo(rm.r, inner); });
       const keepIdx = L.rooms.map((rm, i) => rm.r.length || rm.void ? i : -1).filter(i => i >= 0);
       if (keepIdx.length !== L.rooms.length) { const map = {}; keepIdx.forEach((o, ni) => { map[o] = ni; }); ["stampAt", "stampScale"].forEach(k => { const o = L[k] || {}, r = {}; Object.keys(o).forEach(j => { if (map[j] != null) r[map[j]] = o[j]; }); L[k] = r; }); L.rooms = keepIdx.map(i => L.rooms[i]); }
       const near = (x, y) => distPoly(c, x, y) <= T + 60 || inPolyPt(inner, x, y);
       L.windows = (L.windows || []).filter(w => near(w.o === "h" ? w.x + w.len / 2 : w.x + T / 2, w.o === "h" ? w.y + T / 2 : w.y + w.len / 2));
       L.doors = (L.doors || []).filter(d => near(d.o === "h" ? d.x + d.w / 2 : d.x + d.th / 2, d.o === "h" ? d.y + d.th / 2 : d.y + d.w / 2)); });
+    if (blank || !N.rooms.length) {   // tukša māja: viena telpa aizpilda visu jauno kontūru
+      const r0 = (N.rooms || [])[0] || { n: "Telpa 1", en: "Room 1" }; r0.r = polyRects(inner); N.rooms = [r0]; N.stampAt = {}; N.levelAt = [N.rooms[0].r[0][0] + 700, N.rooms[0].r[0][1] + 700];
+    }
     if (N.axes && N.axes.x && N.axes.x.length <= 2 && N.axes.y && N.axes.y.length <= 2) N.axes = { x: [[0, N.axes.x[0] ? N.axes.x[0][1] : "1"], [N.W, N.axes.x[1] ? N.axes.x[1][1] : "2"]], y: [[0, N.axes.y[0] ? N.axes.y[0][1] : "A"], [N.D, N.axes.y[1] ? N.axes.y[1][1] : "B"]] };
     return N;
   }
@@ -5359,10 +5362,10 @@
       }
       return;
     }
-    const pts = place.pts || [], q = zonePt(p, pts, zlv), all = pts.concat([q]);
+    const pts = place.pts || [], q = zonePt(p, pts, zlv), all = pts.concat([q]); place.cur = q; place.lx = cx; place.ly = cy;
     if (all.length > 1) mk(g, "polyline", { points: all.map(a => a.join(",")).join(" "), fill: pts.length > 1 ? "rgba(34,102,216,.12)" : "none", stroke: ACC, "stroke-width": 1.2 / k, "stroke-dasharray": `${2.4 / k} ${1.6 / k}` });
     pts.forEach(a => snapMark(g, a, true, k)); snapMark(g, q, false, k);
-    const l = pts[pts.length - 1]; label(g, q[0] + 3 / k, q[1] - 3 / k, l ? `${Math.round(Math.hypot(q[0] - l[0], q[1] - l[1]))} mm` + (pts.length > 2 ? "  · klikšķis pirmajā punktā noslēdz" : "") : (place.t === "hpoly" ? "Māja: uzklikšķini pirmo ārsienas stūri" : zlv === "loft" ? "Mansarda panelis: pirmais stūris" : "Zona: uzklikšķini pirmo stūri"), k);
+    const l = pts[pts.length - 1]; label(g, q[0] + 3 / k, q[1] - 3 / k, l ? `${Math.round(Math.hypot(q[0] - l[0], q[1] - l[1]))} mm` + (place.buf ? "  · Enter noliek stūri" : pts.length > 2 ? "  · Enter noslēdz" : "  · vari ierakstīt garumu") : (place.t === "hpoly" ? "Māja: uzklikšķini pirmo ārsienas stūri" : zlv === "loft" ? "Mansarda panelis: pirmais stūris" : "Zona: uzklikšķini pirmo stūri"), k);
   }
   // [TRE] zonas (telpas) malu vilkšana: rokturi visām atvērtajām malām pret blakus zonu (arī mansarda kāpņu ailai); mansardā pielīp 1. stāva starpsienām
   const ZR = (X, lvn) => ((lvn || (sel && sel.lv)) === "loft" && X.loft ? X.loft : X).rooms;   // aktīvā stāva telpas (1. stāvs vai mansards)
@@ -6133,15 +6136,38 @@
     const r = placeAt(e.clientX, e.clientY);
     if (r.miss) { post({ t: "hint", text: r.miss }); return; }
     if (r.pending) { post({ t: "hint", text: r.pending }); return; }
-    place = null; document.body.style.cursor = ""; sel = r.sel;
-    post({ t: "edit", model: r.N, sel: r.sel, place: !!r.fit, placed: true, nameFocus: !!r.nameFocus });
+    placeEdit(r);
+  });
+  // kontūras zīmēšana (mājas ārsienas, zona pa kontūru): noslēdz un uzbūvē
+  function polyFinish(N, zl) {
+    const c = place.pts.slice(); place.pts = []; place.buf = "";
+    if (place.t === "hpoly") { const r = houseContour(N, c); return r.err ? { miss: r.err } : { N: r, sel: null, contour: true }; }
+    const l = c[c.length - 1]; if (Math.abs(l[0] - c[0][0]) > 1 && Math.abs(l[1] - c[0][1]) > 1) c.push([c[0][0], l[1]]);
+    const R = polyRects(c); return R.length ? zoneAdd(N, R, place.redo, zl) : { miss: "Kontūrs nederīgs. Zīmē taisnleņķa kontūru." };
+  }
+  const placeEdit = r => { place = null; document.body.style.cursor = ""; sel = r.sel; post({ t: "edit", model: r.N, sel: r.sel, place: !!r.fit, placed: true, nameFocus: !!r.nameFocus, contour: !!r.contour }); };
+  // cipari = nākamās malas garums peles virzienā (Enter noliek stūri), Enter bez cipariem noslēdz, Backspace = solis atpakaļ
+  function polyKey(e) {
+    const P = place, pts = P.pts || [], k = e.key, redraw = () => { if (P.lx != null) zonePreview(P.lx, P.ly); };
+    if (!pts.length) return false;
+    if (/^[0-9]$/.test(k)) { P.buf = ((P.buf || "") + k).slice(0, 5); redraw(); return true; }
+    if (k === "Backspace") { if (P.buf) P.buf = P.buf.slice(0, -1); else pts.pop(); redraw(); return true; }
+    if (k !== "Enter") return false;
+    if (P.buf) { const q = P.cur, a = pts[pts.length - 1]; P.buf = ""; if (q && (q[0] !== a[0] || q[1] !== a[1])) pts.push(q); redraw(); return true; }
+    if (pts.length < 3) { post({ t: "hint", text: "Vajag vismaz 3 stūrus." }); return true; }
+    const r = polyFinish(clone(M), P.lv || "main"); if (r.miss) { post({ t: "hint", text: r.miss }); redraw(); } else placeEdit(r);
+    return true;
+  }
+  addEventListener("message", e => {   // gatava mājas forma (taisnstūris, L, T, U) no augšējās joslas
+    const c = e.data && e.data.mmHouse; if (!c) return;
+    const r = houseContour(clone(M), c); if (r.err) post({ t: "hint", text: r.err }); else placeEdit({ N: r, sel: null, contour: true });
   });
   function placeAt(cx, cy) {
     const P = place, N = clone(M), eave = (M.jumts && M.jumts.eave) || 2600;
-    for (const bl of blocks()) {
+    for (const bl of P.t === "hpoly" ? [terBlock()].filter(Boolean) : blocks()) {   // mājas kontūru drīkst zīmēt arī ārpus esošās mājas
       const p = toLocal(bl.g, cx, cy), bb = bl.g.getBBox(); void bb;
       if (bl.type === "plan") {
-        if (outPlan(p)) continue;
+        if (P.t !== "hpoly" && outPlan(p)) continue;
         if (P.t === "dim") {   // divi klikšķi: sākums un beigas; ass pēc garākā virziena (ar Shift otrajā klikšķī: slīps mērs jebkurā leņķī)
           if (!P.p0) { P.p0 = [p[0], p[1]]; P.lv = bl.lv; return { pending: "Tagad uzklikšķini mēra otro galu (ar Shift: slīps mērs)." }; }
           if (dimShift) {
@@ -6206,7 +6232,7 @@
         }
         if (P.t === "hpoly") {   // mājas kontūra no ārsienām: klikšķi stūros, klikšķis pirmajā punktā noslēdz
           P.pts = P.pts || []; const pts = P.pts, q = zonePt(p, pts);
-          if (pts.length > 2 && Math.hypot(q[0] - pts[0][0], q[1] - pts[0][1]) < 300) { const c = pts.slice(); P.pts = []; const r = houseContour(N, c); if (r.err) return { miss: r.err }; return { N: r, sel: null }; }
+          if (pts.length > 2 && Math.hypot(q[0] - pts[0][0], q[1] - pts[0][1]) < 300) return polyFinish(N, "main");
           if (pts.length && Math.hypot(q[0] - pts[pts.length - 1][0], q[1] - pts[pts.length - 1][1]) < 50) return { pending: "Uzklikšķini nākamo stūri." };
           pts.push(q); return { pending: pts.length < 3 ? "Turpini likt ārsienu stūrus." : "Turpini vai uzklikšķini pirmajā punktā, lai noslēgtu māju." };
         }
@@ -6217,12 +6243,7 @@
           const sx = v => snapWallPt(zl, "x", v, 200), sy = v => snapWallPt(zl, "y", v, 200);
           if (P.poly) {   // zona pa kontūru: taisnleņķa polilīnija, klikšķis pirmajā punktā noslēdz
             P.pts = P.pts || []; const pts = P.pts, q = zonePt(p, pts, zl);
-            if (pts.length > 2 && Math.hypot(q[0] - pts[0][0], q[1] - pts[0][1]) < 300) {
-              const c = pts.slice(), l = c[c.length - 1]; if (Math.abs(l[0] - c[0][0]) > 1 && Math.abs(l[1] - c[0][1]) > 1) c.push([c[0][0], l[1]]);
-              const R = polyRects(c); P.pts = [];
-              if (!R.length) return { miss: "Kontūrs nederīgs. Zīmē taisnleņķa kontūru." };
-              return zoneAdd(N, R, P.redo, zl);
-            }
+            if (pts.length > 2 && Math.hypot(q[0] - pts[0][0], q[1] - pts[0][1]) < 300) return polyFinish(N, zl);
             if (pts.length && Math.hypot(q[0] - pts[pts.length - 1][0], q[1] - pts[pts.length - 1][1]) < 50) return { pending: "Uzklikšķini nākamo stūri." };
             pts.push(q); return { pending: pts.length < 3 ? "Turpini likt stūrus." : "Turpini vai uzklikšķini pirmajā punktā, lai noslēgtu zonu." };
           }

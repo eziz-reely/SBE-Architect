@@ -109,7 +109,7 @@ class Ctx:
         self.panel = (loft["level"] - m["ceiling"]) if loft.get("level") and m.get("ceiling") else PANEL_DEFAULT
         self.H2 = float(loft["level"]) if loft.get("level") else self.ceil + self.panel
         hip = float(J.get("hip") or 0)
-        if not hip and str(J.get("forma", "")).lower().startswith(("cetr", "četr")):
+        if not hip and str(J.get("forma", "")).lower().startswith(("cetr", "četr")) and not (m.get("projekts") or {}).get("ov_side"):
             hip = self.pitch
         self.tanH = math.tan(math.radians(hip)) if hip else 0.0
         poly = m.get("poly")

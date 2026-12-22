@@ -173,7 +173,11 @@
           sv.querySelectorAll("g[data-block]").forEach(bg => {
             const k = bg.getAttribute("data-block");
             if (k === "titleblock") return;
-            const b = toSheet(bg);
+            let b = toSheet(bg); const out = q => q[0] < -3 || q[1] < -3 || q[2] > vw + 3 || q[3] > vh + 3;
+            if (b && out(b)) {   // apgrieztie (clip-path) raksti drīkst sniegties ārpus: skaita tikai redzamo
+              const L = [...bg.querySelectorAll("line,path,rect,polygon,polyline,text,circle")].filter(e => !e.closest("clipPath,defs,[clip-path]")).map(toSheet).filter(Boolean);
+              b = L.length ? L.reduce((u, q) => [Math.min(u[0], q[0]), Math.min(u[1], q[1]), Math.max(u[2], q[2]), Math.max(u[3], q[3])]) : null;
+            }
             if (!b) return;
             if (b[0] < -3 || b[1] < -3 || b[2] > vw + 3 || b[3] > vh + 3) {
               warn("P6", `Lapa ${si + 1}: bloks „${k}” iziet ārpus lapas robežas`);
