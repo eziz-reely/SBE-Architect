@@ -666,10 +666,11 @@
     if (h.it.bubs && h.it.bubs.length) { drawAxBubbles(overlay(h.bl.g), h.it.bubs, k, true); return; }
     if (h.it.k === "wall") { b[0] = Math.max(b[0], 0); b[2] = Math.min(b[2], M.W); b[1] = Math.max(b[1], 0); b[3] = Math.min(b[3], M.D); }
     if (h.it.k === "wall" && !h.it.w.ext && h.it.w.v0 != null) {
-      const w = h.it.w, X = w.axis === "x", u = X ? h.p[1] : h.p[0], pairs = linePairs(w.axis, w.lo, w.hi), segs = wallChains(pairs); let best = -1, bd = 1e9;
+      const w = h.it.w, X = w.axis === "x", u = X ? h.p[1] : h.p[0], er = !!(place && place.t === "erase"), pairs = linePairs(w.axis, w.lo, w.hi), segs = w.free != null && !er ? [[w.v0, w.v1]] : wallChains(pairs); let best = -1, bd = 1e9;   // sienas objekts: rokturi tikai tās īstajos galos, ne krustojumos; dzēšgumijai: posms līdz krustojumam
+      if (w.free != null && er) { const cl = segs.map(q => [Math.max(q[0], w.v0), Math.min(q[1], w.v1)]).filter(q => q[1] - q[0] >= 20); segs.length = 0; segs.push(...(cl.length ? cl : [[w.v0, w.v1]])); }
       segs.forEach((q, i) => { const d = u < q[0] ? q[0] - u : u > q[1] ? u - q[1] : 0; if (d < bd) { bd = d; best = i; } });
       if (best >= 0) { hovWall = { bl: h.bl, w, pairs, seg: segs[best] }; if (X) { b[1] = segs[best][0]; b[3] = segs[best][1]; } else { b[0] = segs[best][0]; b[2] = segs[best][1]; } const c = (w.lo + w.hi) / 2, r = 2.4 / k;
-        segs[best].forEach(e => mk(overlay(h.bl.g), "rect", { class: "hv", x: (X ? c : e) - r, y: (X ? e : c) - r, width: 2 * r, height: 2 * r, fill: "#fff", stroke: "#3d8fe0", "stroke-width": 0.4 / k })); }
+        if (!er) segs[best].forEach(e => mk(overlay(h.bl.g), "rect", { class: "hv", x: (X ? c : e) - r, y: (X ? e : c) - r, width: 2 * r, height: 2 * r, fill: "#fff", stroke: "#3d8fe0", "stroke-width": 0.4 / k })); }
     }
     const pd = h.it.k === "furn" ? 0 : 0.8 / k;
     mk(overlay(h.bl.g), "rect", { class: "hv", x: b[0] - pd, y: b[1] - pd, width: b[2] - b[0] + 2 * pd, height: b[3] - b[1] + 2 * pd, rx: 0.6 / k, fill: "#5aa9ff", "fill-opacity": 0.2, stroke: "#3d8fe0", "stroke-width": 0.35 / k, "pointer-events": "none" });
@@ -3095,6 +3096,7 @@
       if (h.wall) {
         if (!hovWall || h.it.w.ext) { post({ t: "hint", text: "Ārsienu dzēst nevar. Starpsienu dzēs ar klikšķi uz tās." }); return true; }
         const hw = hovWall, N = clone(M); let did = 0;
+        if (hw.w.free != null) { if (!cutFree(N, hw.w, hw.seg[0], hw.seg[1]).err) post({ t: "edit", model: N, sel: null }); return true; }
         linePairs(hw.w.axis, hw.w.lo, hw.w.hi).forEach(q => { const a0 = Math.max(q.v0, hw.seg[0]), b0 = Math.min(q.v1, hw.seg[1]); if (b0 - a0 >= 100 && !cutWall(N, q, a0, b0).err) did++; });
         if (did) post({ t: "edit", model: N, sel: null }); return true;
       }
@@ -3124,6 +3126,10 @@
     }
     if (hovWall) {   // sienas posma gala rokturis
       const hw = hovWall, X = hw.w.axis === "x", ix = nearHandle(e);
+      if (ix >= 0 && hw.w.free != null) {   // sienas objekts: atlasa sienu un velk tās īsto galu (tas pats, kas atlasītas sienas rokturis)
+        const w = hw.w, en = hw.seg[ix], c = (w.lo + w.hi) / 2;
+        sel = { k: "wall", i: w.axis + ":" + Math.round(w.lo), lv: hw.bl.lv, w: { axis: w.axis, lo: w.lo, hi: w.hi, ext: false, poly: false, v0: w.v0, v1: w.v1, free: w.free }, at: X ? [c, en] : [en, c] };
+        drawSel(); post({ t: "sel", sel }); drag = { sext: true, sh: { bl: hw.bl, w: sel.w, X, far: ix === 1, e: en }, e0: en, u: en, x0: e.clientX, y0: e.clientY, moved: false }; document.body.style.cursor = X ? "ns-resize" : "ew-resize"; return true; }
       if (ix >= 0) { drag = { wend: true, hw, ix, e0: hw.seg[ix], fixed: hw.seg[1 - ix], u: hw.seg[ix], x0: e.clientX, y0: e.clientY, moved: false }; document.body.style.cursor = X ? "ns-resize" : "ew-resize"; return true; }
     }
     { const sx = (document.elementsFromPoint ? document.elementsFromPoint(e.clientX, e.clientY) : []).map(n => n.closest && n.closest("[data-sec]")).find(Boolean), bg = sx && sx.closest("[data-block]");
@@ -4360,6 +4366,7 @@
     if ((e.ctrlKey || e.metaKey) && /^[vV]$/.test(e.key) && clip && clip.length) { e.preventDefault(); const r = pasteGrp(clip); sel = r.sel; post({ t: "edit", model: r.N, sel }); return; }
     if (!sel && (e.key === "Delete" || e.key === "Backspace") && hovWall) {   // starpsienas posms zem kursora: Delete to izgriež
       e.preventDefault(); const hw = hovWall, N = clone(M); let did = 0;
+      if (hw.w.free != null) { if (!cutFree(N, hw.w, hw.seg[0], hw.seg[1]).err) post({ t: "edit", model: N, sel: null }); return; }
       linePairs(hw.w.axis, hw.w.lo, hw.w.hi).forEach(q => { const a0 = Math.max(q.v0, hw.seg[0]), b0 = Math.min(q.v1, hw.seg[1]); if (b0 - a0 >= 100 && !cutWall(N, q, a0, b0).err) did++; });
       if (!did) post({ t: "hint", text: "Siena nav atrasta." }); else post({ t: "edit", model: N, sel: null }); return;
     }
