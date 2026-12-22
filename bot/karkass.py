@@ -106,7 +106,7 @@ def _poly_area(P):
 
 def roof_geom(m):
     """Jumta ģeometrija: z(x, y) jumta apakša, plaknes [(nosaukums, punkti3d, tan)], spāres [(plakne, garums)], ielejas garumi.
-    Divslīpju taisnstūris (kore gar x) vai L jumts (tā pati loģika kā sablons/mm-roofl.js)."""
+    Divslīpju taisnstūris (kore gar x) vai L, T, U jumts ar ielejām (tā pati loģika kā sablons/mm-roofl.js)."""
     J = m.get('jumts') or {}
     pr = m.get('projekts') or {}
     W, D = float(m['W']), float(m['D'])
@@ -117,13 +117,13 @@ def roof_geom(m):
     OS = pr.get('ov_side') or {}
     od = lambda q: float(OS[q]) if OS.get(q) is not None else ov
     notes = []
-    if float(J.get('hip') or 0) or str(J.get('forma', '')).startswith(('cetr', 'četr')):
+    if float(J.get('hip') or 0) or (str(J.get('forma', '')).startswith(('cetr', 'četr')) and not OS):
         notes.append('Četrslīpju jumts: spāres rēķinātas kā divslīpju jumtam (pārbaudīt)')
     if str(J.get('forma', '')) == 'parapets':
         notes.append('Plakans jumts ar parapetu: spāres rēķinātas aptuveni kā divslīpju jumtam (pārbaudīt)')
     K = m.get('kontura') or {}
     poly = KT.P_full(K) if (K.get('bloki') and len(K['bloki']) > 1) else (m.get('poly') or [[0, 0], [W, 0], [W, D], [0, D]])
-    Lon = J.get('L') is not False and (J.get('L') or len(K.get('bloki') or []) == 2) and len(poly) == 6 and not float(J.get('hip') or 0)
+    Lon = J.get('L') is not False and (J.get('L') or len(K.get('bloki') or []) >= 2) and not float(J.get('hip') or 0) and not str(J.get('forma', '')).startswith(('cetr', 'četr', 'vienslip', 'parapet'))
     if Lon:
         g = _roofL(poly, W, D, tan, eave, od, J)
         if g:
@@ -180,74 +180,146 @@ def _roof_mono(m, W, D, J, od):
     return {'z': z, 'planes': planes, 'spares': sp, 'ielejas': [], 'kore': [], 'poly': [[0, 0], [W, 0], [W, D], [0, D]], 'ridge': z(*{'south': (0, 0), 'north': (0, D), 'east': (0, 0), 'west': (W, 0)}[f]), 'mono': M}
 
 
-def _roofL(poly, W, D, tan, eave, od, J):
-    r = next((p for p in poly if 1 < p[0] < W - 1 and 1 < p[1] < D - 1), None)
-    has = lambda x, y: any(abs(p[0] - x) < 1 and abs(p[1] - y) < 1 for p in poly)
-    c = next((q for q in [(0, 0), (W, 0), (W, D), (0, D)] if not has(*q)), None)
-    if not r or not c:
+def roof_wings(poly):
+    """Jumta korpusi: galvenā josla visā mājas garumā un spārni tai sānos (tas pats, kas roofWings failā sablons/mm-roofl.js).
+    → {'A': kores ass (0 = x, 1 = y), 'q0', 'q1', 'wings': [{'a', 'b', 'lo', 'len'}]} vai None."""
+    n = len(poly)
+    if n < 6 or any(abs(poly[i][0] - poly[i - 1][0]) >= 1 and abs(poly[i][1] - poly[i - 1][1]) >= 1 for i in range(n)):
         return None
-    cw, cd = abs(r[0] - c[0]), abs(r[1] - c[1])
-    A = 0 if (W - cw) <= (D - cd) else 1
-    U, cu, cv, nu, nv, V = (D, c[1], c[0], cd, cw, W) if A else (W, c[0], c[1], cw, cd, D)
-    a = nu if cu == 0 else 0
-    b = U if cu == 0 else U - nu
-    s = 1 if cv == 0 else -1
-    v0 = nv if cv == 0 else V - nv
-    dm, dw, hw, wc = V - nv, nv, (b - a) / 2, (a + b) / 2
-    tMax = (dm / 2) * tan / hw
-    tanW = tMax if J.get('kore_kopiga') else (math.tan(math.radians(float(J['pitch_sparns']))) if J.get('pitch_sparns') else tan)
-    tanW = min(tanW if tanW > 0 else tan, tMax)
+
+    def ins(x, y):
+        c = False
+        for i in range(n):
+            a, b = poly[i], poly[i - 1]
+            if (a[1] > y) != (b[1] > y) and x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]:
+                c = not c
+        return c
+    best = None
+    for A in (0, 1):
+        us, qs = sorted({round(p[A]) for p in poly}), sorted({round(p[1 - A]) for p in poly})
+        rows = []
+        for q0, q1 in zip(qs, qs[1:]):
+            R, q = [], (q0 + q1) / 2
+            for u0, u1 in zip(us, us[1:]):
+                u = (u0 + u1) / 2
+                if not (ins(q, u) if A else ins(u, q)):
+                    continue
+                if R and R[-1][1] == u0:
+                    R[-1][1] = u1
+                else:
+                    R.append([u0, u1])
+            rows.append(R)
+        full = [r == [[us[0], us[-1]]] for r in rows]
+        for k0 in range(len(rows)):
+            if not full[k0] or (k0 and full[k0 - 1]):
+                continue
+            k1 = k0
+            while k1 + 1 < len(rows) and full[k1 + 1]:
+                k1 += 1
+            wings, ok = [], True
+            for st, d, lo in ((k0 - 1, -1, True), (k1 + 1, 1, False)):
+                act, k = None, st
+                while ok and 0 <= k < len(rows):
+                    h = qs[k + 1] - qs[k]
+                    if act is None:
+                        act = [{'a': r[0], 'b': r[1], 'lo': lo, 'len': h} for r in rows[k]]
+                        wings += act
+                    else:
+                        nx = [next((w for w in act if [w['a'], w['b']] == r), None) for r in rows[k]]
+                        if None in nx:
+                            ok = False
+                            break
+                        for w in nx:
+                            w['len'] += h
+                        act = nx
+                    k += d
+            if not ok or not wings:
+                continue
+            dm = qs[k1 + 1] - qs[k0]
+            key = (100 if any(w['b'] - w['a'] > dm + 1 for w in wings) else 0) + len(wings)
+            if best is None or key < best['key']:
+                best = {'key': key, 'A': A, 'q0': qs[k0], 'q1': qs[k1 + 1], 'wings': wings}
+    return best
+
+
+def _roofL(poly, W, D, tan, eave, od, J):
+    """L, T, U jumts: galvenais divslīpju jumts un katram spārnam savs, ar ielejām (roofL failā sablons/mm-roofl.js)."""
+    BW = roof_wings(poly)
+    if not BW:
+        return None
+    A, U, dm = BW['A'], (D if BW['A'] else W), BW['q1'] - BW['q0']
+    s = 1 if any(w['lo'] for w in BW['wings']) else -1
+    v0 = BW['q0'] if s > 0 else BW['q1']
     if A:
         sd = {'u0': 'north', 'u1': 'south', 'far': 'east' if s > 0 else 'west', 'wg': 'west' if s > 0 else 'east'}
     else:
         sd = {'u0': 'west', 'u1': 'east', 'far': 'south' if s > 0 else 'north', 'wg': 'north' if s > 0 else 'south'}
     h = lambda d: eave + d * tan
-    hW = lambda d: eave + d * tanW
-    hr, hg = h(dm / 2), hW(hw)
-    oN, oF = od(sd['wg']), od(sd['far'])
-    oG, oNw, vR = oN, oN * tan / tanW, (hg - eave) / tan
-    o0 = oNw if a == 0 else od(sd['u0'])
-    o1 = oNw if b == U else od(sd['u1'])
+    hr, oN, oF = h(dm / 2), od(sd['wg']), od(sd['far'])
+    WG = []
+    for w in BW['wings']:
+        near, hw = w['lo'] == (s > 0), (w['b'] - w['a']) / 2
+        tMax = (dm / 2) * tan / hw
+        t = tMax if J.get('kore_kopiga') else (math.tan(math.radians(float(J['pitch_sparns']))) if J.get('pitch_sparns') else tan)
+        t = min(t if t > 0 else tan, tMax)
+        o, hg = oN if near else oF, eave + hw * t
+        WG.append({'a': w['a'], 'b': w['b'], 'wc': (w['a'] + w['b']) / 2, 'dw': w['len'], 'near': near, 't': t, 'hg': hg, 'o': o, 'os': o * tan / t, 'vR': (hg - eave) / tan})
+    WG.sort(key=lambda w: (not w['near'], w['a']))
+    o0 = next((w['os'] for w in WG if w['a'] == 0), od(sd['u0']))
+    o1 = next((w['os'] for w in WG if w['b'] == U), od(sd['u1']))
     w3 = lambda u, v, zz: ((v0 + s * v, u, zz) if A else (u, v0 + s * v, zz))
+    hW = lambda w, u: eave + min(u - w['a'], w['b'] - u) * w['t']
 
     def z(x, y):
         u, q = (y, x) if A else (x, y)
         v = (q - v0) * s
-        if v < 0:
-            return hW(min(u - a, b - u))
-        zm = h(min(v, dm - v))
-        return max(zm, hW(min(u - a, b - u))) if (a < u < b and v <= dm / 2) else zm
-    near = [(-o0, -oN, h(-oN)), (a - oNw, -oN, h(-oN)), (wc, vR, hg), (b + oNw, -oN, h(-oN)), (U + o1, -oN, h(-oN)), (U + o1, dm / 2, hr), (-o0, dm / 2, hr)]
-    P = [('Galvenā tālā slīpne', [(-o0, dm + oF, h(-oF)), (U + o1, dm + oF, h(-oF)), (U + o1, dm / 2, hr), (-o0, dm / 2, hr)], tan),
-         ('Galvenā slīpne ar ieleju', near, tan),
-         ('Spārna slīpne 1', [(a - oNw, -dw - oG, h(-oN)), (a - oNw, -oN, h(-oN)), (wc, vR, hg), (wc, -dw - oG, hg)], tanW),
-         ('Spārna slīpne 2', [(b + oNw, -dw - oG, h(-oN)), (b + oNw, -oN, h(-oN)), (wc, vR, hg), (wc, -dw - oG, hg)], tanW)]
+        cand = [w for w in WG if w['near'] == (v <= dm / 2)]
+        if (v < 0 or v > dm) and cand:
+            return hW(min(cand, key=lambda w: abs(u - w['wc']) - (w['b'] - w['a']) / 2), u)
+        return max([h(min(v, dm - v))] + [hW(w, u) for w in cand if w['a'] < u < w['b']])
+
+    def half(near):
+        f, o, e = (lambda v: v if near else dm - v), (oN if near else oF), []
+        e.append((-o0, f(-o), h(-o)))
+        for w in WG:
+            if w['near'] == near:
+                e += [(w['a'] - w['os'], f(-o), h(-o)), (w['wc'], f(w['vR']), w['hg']), (w['b'] + w['os'], f(-o), h(-o))]
+        return e + [(U + o1, f(-o), h(-o)), (U + o1, dm / 2, hr), (-o0, dm / 2, hr)]
+    farw = any(not w['near'] for w in WG)
+    P = [('Galvenā tālā slīpne' + (' ar ieleju' if farw else ''), half(False), tan), ('Galvenā slīpne ar ieleju', half(True), tan)]
+    for i, w in enumerate(WG):
+        f = (lambda v, w=w: v if w['near'] else dm - v)
+        nm, zz, end = f'{i + 1}. spārna slīpne ' if len(WG) > 1 else 'Spārna slīpne ', h(-w['o']), f(-w['dw'] - w['o'])
+        for k_, ue in ((1, w['a'] - w['os']), (2, w['b'] + w['os'])):
+            P.append((f'{nm}{k_}', [(ue, end, zz), (ue, f(-w['o']), zz), (w['wc'], f(w['vR']), w['hg']), (w['wc'], end, w['hg'])], w['t']))
     planes = [(n_, [w3(*p) for p in pts], t_) for n_, pts, t_ in P]
-    cosM, cosW = math.cos(math.atan(tan)), math.cos(math.atan(tanW))
-    sp = []
-    # galvenā tālā slīpne: pilnas spāres
+    cosM, sp = math.cos(math.atan(tan)), []
+    # galvenās slīpnes: pilnas spāres, spārna platumā no ielejas līdz korei
     n = math.ceil((U + o0 + o1 - B) / SPARE_CC) + 1
-    sp += [(P[0][0], (dm / 2 + oF) / cosM)] * n
-    # galvenā slīpne ar ieleju: spārna platumā spāres no ielejas līdz korei
-    ua, ub = a - oNw, b + oNw
-    vval = lambda u: -oN + (vR + oN) * (1 - abs(u - wc) / (wc - ua))
-    for i in range(n):
-        u = -o0 + B / 2 + i * (U + o0 + o1 - B) / (n - 1)
-        run = (dm / 2 - vval(u)) if ua < u < ub else (dm / 2 + oN)
-        if run > 50:
-            sp.append((P[1][0], run / cosM))
-    # spārna slīpnes: spāres perpendikulāri spārna korei, ielejas zonā līdz ielejai
-    span_v = vR + dw + oG
-    nw = math.ceil((span_v - B) / SPARE_CC) + 1
-    for side in (P[2][0], P[3][0]):
-        for i in range(nw):
-            v = -dw - oG + B / 2 + i * (span_v - B) / (nw - 1)
-            run = (wc - ua) if v <= -oN else (wc - ua) * (1 - (v + oN) / (vR + oN))
+    for (nm, _, _), near, o in ((P[0], False, oF), (P[1], True, oN)):
+        for i in range(n):
+            u, run = -o0 + B / 2 + i * (U + o0 + o1 - B) / (n - 1), dm / 2 + o
+            for w in WG:
+                hs = w['wc'] - w['a'] + w['os']
+                if w['near'] == near and abs(u - w['wc']) < hs:
+                    run = dm / 2 - (-o + (w['vR'] + o) * (1 - abs(u - w['wc']) / hs))
             if run > 50:
-                sp.append((side, run / cosW))
-    vl = math.sqrt((wc - ua) ** 2 + (vR + oN) ** 2 + (hg - h(-oN)) ** 2)
-    return {'z': z, 'planes': planes, 'spares': sp, 'ielejas': [vl, vl], 'kore': [U + o0 + o1, vR + dw + oG], 'poly': poly, 'ridge': max(hr, hg),
-            'tanW': tanW}
+                sp.append((nm, run / cosM))
+    # spārna slīpnes: spāres perpendikulāri spārna korei, ielejas zonā līdz ielejai
+    iel, kore = [], [U + o0 + o1]
+    for i, w in enumerate(WG):
+        hs, span_v = w['wc'] - w['a'] + w['os'], w['vR'] + w['dw'] + w['o']
+        nw, cosW = math.ceil((span_v - B) / SPARE_CC) + 1, math.cos(math.atan(w['t']))
+        for side in (P[2 + 2 * i][0], P[3 + 2 * i][0]):
+            for k_ in range(nw):
+                v = -w['dw'] - w['o'] + B / 2 + k_ * (span_v - B) / (nw - 1)
+                run = hs if v <= -w['o'] else hs * (1 - (v + w['o']) / (w['vR'] + w['o']))
+                if run > 50:
+                    sp.append((side, run / cosW))
+        iel += [math.sqrt(hs ** 2 + (w['vR'] + w['o']) ** 2 + (w['hg'] - h(-w['o'])) ** 2)] * 2
+        kore.append(span_v)
+    return {'z': z, 'planes': planes, 'spares': sp, 'ielejas': iel, 'kore': kore, 'poly': poly, 'ridge': max([hr] + [w['hg'] for w in WG]),
+            'dm': dm, 'tanW': max(WG, key=lambda w: w['hg'])['t']}
 
 
 def roof_area(g):
@@ -837,6 +909,9 @@ def generate(m):
     global KD
     KD = D
     DJ, _ = frame_of(LY['J1']['layers'], 195.0)
+    dj_ = _beam_h(LY['J1']['layers'], DJ)   # nosaukumā norādīts šķērsgriezums (45x195), bet slānis = vates biezums (200): spāre ir 195
+    if dj_ and abs(dj_ - DJ) <= 15:
+        DJ = dj_
     global RDJ, GOV
     RDJ = DJ
     _J, _OS = m.get('jumts') or {}, (m.get('projekts') or {}).get('ov_side') or {}
@@ -1360,26 +1435,110 @@ def floor_split(m, short):
     return max(1, min(8, nw)), max(1, min(8, nl))
 
 
+def _floor_rects(poly, off):
+    """Taisnleņķa kontūra (L, T, U) -> taisnstūri grīdas paneļiem: ārmalas atkāptas līdz karkasa ārmalai, dalījuma līnijas pa ieliektajiem stūriem.
+    Dala joslās pa x vai pa y: kur sanāk mazāk gabalu (vienādi: kur garākas joslas)."""
+    n = len(poly)
+    if any(abs(poly[i][0] - poly[i - 1][0]) > 1 and abs(poly[i][1] - poly[i - 1][1]) > 1 for i in range(n)):
+        return []   # slīpa mala
+    def inside(x, y):
+        c = False
+        for i in range(n):
+            (xa, ya), (xb, yb) = poly[i - 1], poly[i]
+            if (ya > y) != (yb > y) and x < xa + (y - ya) * (xb - xa) / (yb - ya):
+                c = not c
+        return c
+    best = None
+    for ax in (0, 1):   # ax 0: joslas gar x (dala pa y)
+        us, vs = sorted({p[ax] for p in poly}), sorted({p[1 - ax] for p in poly})
+        ins = lambda u, v: inside(u, v) if ax == 0 else inside(v, u)
+        runs = []
+        for v0, v1 in zip(vs, vs[1:]):
+            cur = None
+            for u0, u1 in zip(us, us[1:]):
+                if ins((u0 + u1) / 2, (v0 + v1) / 2):
+                    if cur and cur[1] == u0:
+                        cur[1] = u1
+                    else:
+                        cur = [u0, u1, v0, v1]
+                        runs.append(cur)
+                else:
+                    cur = None
+        out = []
+        for r in runs:   # vienāda platuma blakus joslas savieno
+            q = next((q for q in out if q[0] == r[0] and q[1] == r[1] and q[3] == r[2]), None)
+            if q:
+                q[3] = r[3]
+            else:
+                out.append(list(r))
+        rects = []
+        for u0, u1, v0, v1 in out:
+            free = lambda side: not any(_touch(q, side, (u0, u1, v0, v1)) for q in out)
+            r = [u0 + (off if free('u0') else 0), u1 - (off if free('u1') else 0),
+                 v0 + (off if free('v0') else 0), v1 - (off if free('v1') else 0)]
+            rects.append(r)
+        # josla, kas pieslēdzas platākai joslai: tās gals stiepjas līdz platākās joslas atkāptajai malai
+        for i, r in enumerate(rects):
+            for k, a in enumerate(out):
+                if k == i:
+                    continue
+                b = out[i]
+                if min(a[1], b[1]) - max(a[0], b[0]) < 1:
+                    continue
+                if (a[1] - a[0]) > (b[1] - b[0]):   # a platāka: tās mala pie b ir ārsiena abpus b
+                    if abs(a[3] - b[2]) < 1:
+                        r[2] = b[2] - off
+                    if abs(a[2] - b[3]) < 1:
+                        r[3] = b[3] + off
+        for i, r in enumerate(rects):   # platākās joslas malas: atkāptas visā garumā (šaurākā josla pienāk klāt)
+            b = out[i]
+            for k, a in enumerate(out):
+                if k != i and min(a[1], b[1]) - max(a[0], b[0]) >= 1 and (b[1] - b[0]) > (a[1] - a[0]):
+                    if abs(b[3] - a[2]) < 1:
+                        r[3] = b[3] - off
+                    if abs(b[2] - a[3]) < 1:
+                        r[2] = b[2] + off
+        key = (len(rects), -max(r[1] - r[0] for r in rects))
+        res_ = [(r[0], r[2], r[1], r[3]) if ax == 0 else (r[2], r[0], r[3], r[1]) for r in rects]
+        if best is None or key < best[0]:
+            best = (key, res_)
+    return best[1]
+
+
+def _touch(q, side, r):
+    """Vai joslas q mala pieskaras joslas r malai side (vienā līnijā un ar kopīgu posmu)."""
+    if side in ('u0', 'u1'):
+        i, j = (0, 1) if side == 'u0' else (1, 0)
+        return abs(q[j] - r[i]) < 1 and min(q[3], r[3]) - max(q[2], r[2]) > 1
+    i, j = (2, 3) if side == 'v0' else (3, 2)
+    return abs(q[j] - r[i]) < 1 and min(q[1], r[1]) - max(q[0], r[0]) > 1
+
+
 def floor_panels(m, res):
-    """Grīdas paneļi (stabveida pamatiem): ārsienu karkasa ārmalu taisnstūris, dalīts gareniski ≤ FLOOR_W platos paneļos."""
+    """Grīdas paneļi (stabveida pamatiem): ārsienu karkasa ārmalu taisnstūri (L, T, U mājai katram korpusam savs), dalīti gareniski ≤ FLOOR_W platos paneļos."""
     if (m.get('projekts') or {}).get('pamati', 'stabveida') == 'platne':
         return []
     W, Dd = float(m.get('W') or 0), float(m.get('D') or 0)
     poly = [tuple(map(float, p)) for p in (m.get('poly') or [[0, 0], [W, 0], [W, Dd], [0, Dd]])]
     off = res['off']
     xs, ys = [p[0] for p in poly], [p[1] for p in poly]
-    x0, x1, y0, y1 = min(xs) + off, max(xs) - off, min(ys) + off, max(ys) - off
     T = _beam_h((res['slani'].get('G1') or {}).get('layers'), 195.0) or 195.0
-    along_x = (x1 - x0) >= (y1 - y0)
-    short = (y0, y1) if along_x else (x0, x1)
-    long_ = (x0, x1) if along_x else (y0, y1)
-    nw, nl = floor_split(m, short[1] - short[0])
+    rects, note = [(min(xs) + off, min(ys) + off, max(xs) - off, max(ys) - off)], ''
+    if len(poly) > 4:
+        R_ = _floor_rects(poly, off)
+        if R_:
+            rects = R_
+        else:
+            note = 'grīdas paneļi rēķināti mājas gabarītu taisnstūrim (kontūrai ir slīpa mala), pārbaudīt'
     out = []
-    for a, b in _split(*short, nw):
-        for c, d in _split(*long_, nl):
-            pid = f'G{len(out) + 1}'
-            out.append(_hpanel(pid, c, a, d, b, True, T) if along_x else _hpanel(pid, a, c, b, d, False, T))
-    note = '' if len(poly) == 4 else 'grīdas paneļi rēķināti mājas gabarītu taisnstūrim (kontūra nav taisnstūris), pārbaudīt'
+    for x0, y0, x1, y1 in sorted(rects, key=lambda r: (r[1], r[0])):
+        along_x = (x1 - x0) >= (y1 - y0)
+        short, long_ = ((y0, y1), (x0, x1)) if along_x else ((x0, x1), (y0, y1))
+        nw, nl = floor_split(m, short[1] - short[0])
+        for a, b in _split(*short, nw):
+            for c, d in _split(*long_, nl):
+                pid = f'G{len(out) + 1}'
+                out.append(_hpanel(pid, c, a, d, b, True, T) if along_x else _hpanel(pid, a, c, b, d, False, T))
     return out, note
 
 

@@ -55,6 +55,9 @@ def section_rows(key, title, layers, A_out, A_in, ctx):
         if kind == 'i':
             tm, m3 = ctx['timber'].get(key, (0, 0))
             b, h = 45, int(round(t))
+            q_ = re.search(r'\b45\s*[x×]\s*(\d{2,3})', name)   # nosaukumā norādītais šķērsgriezums (45x195), slāņa biezums var būt vates biezums (200)
+            if q_ and abs(int(q_.group(1)) - h) <= 15:
+                h = int(q_.group(1))
             if tm:
                 lab = {'J1': 'spāres', 'G1': 'grīdas sijas c/c 600'}.get(key, 'karkass (statņi, gulšņi, pārsedzes)')
                 rows.append((f'C24 {b}×{h} {lab}', f'{b}×{h}', round(tm, 1), 'tm', REZ['i'], math.ceil(tm * (1 + REZ['i'] / 100)), 'tm (garumi pēc saraksta)' if key in ('S1', 'S2') else 'tm'))
@@ -83,7 +86,7 @@ def section_rows(key, title, layers, A_out, A_in, ctx):
             continue
         if kind == 'h' or re.search(r'apdar|dēlis|vagon|segum', low):
             q = A * (1 + REZ['h'] / 100)
-            rows.append((name, f'{t:g} mm'.replace('.', ','), round(A, 1), 'm²', REZ['h'], math.ceil(q), 'm²'))
+            rows.append((name, f'{t:g} mm'.replace('.', ',') if t else '', round(A, 1), 'm²', REZ['h'], math.ceil(q), 'm²'))
             continue
         if re.search(r'vainag', low):
             b, h = _size(name, t)
@@ -111,8 +114,7 @@ def compute(m, res):
     perim = sum(math.hypot(poly[(i + 1) % len(poly)][0] - poly[i][0], poly[(i + 1) % len(poly)][1] - poly[i][1]) for i in range(len(poly))) / 1000
     R = res['jumts']
     A_roof = KK.roof_area(R)
-    pitch = float((m.get('jumts') or {}).get('pitch') or 30)
-    A_roof_in = A_floor / math.cos(math.radians(pitch))
+    A_roof_in = A_floor / math.cos(math.atan(R['planes'][0][2]))   # īstais slīpums (vienslīpam no sienu augstumiem)
 
     def tm_of(panels):
         tm = m3 = 0.0
@@ -122,9 +124,10 @@ def compute(m, res):
         return tm, m3
     sp = KK.spare_list(R, res['DJ'])
     sp_tm = sum(g * c for _, _, _, g, c in sp) / 1000
-    span = min(float(m['W']), float(m['D']))
-    joist_tm = A_floor / 0.6 * 1.0
-    timber = {'S1': tm_of(ext), 'S2': tm_of(prt), 'J1': (sp_tm, sp_tm * 45 * res['DJ'] / 1e6), 'G1': (joist_tm, joist_tm * 45 * 195 / 1e6)}
+    G1i = KK._beam_h((LY.get('G1') or {}).get('layers'), 195.0) or 195.0
+    fp = (KK.floor_panels(m, res) or ([], ''))[0]   # stabveida pamati: sijas no īstajiem grīdas paneļiem; plātnei aptuveni pēc laukuma
+    joist_tm = sum(q['garums'] for p in fp for q in p['m']) / 1000 if fp else A_floor / 0.6
+    timber = {'S1': tm_of(ext), 'S2': tm_of(prt), 'J1': (sp_tm, sp_tm * 45 * res['DJ'] / 1e6), 'G1': (joist_tm, joist_tm * 45 * G1i / 1e6)}
 
     def cc(key, outside, n, hint):
         if key == 'S1':
@@ -142,7 +145,7 @@ def compute(m, res):
             ('J1', LY['J1']['name'], A_roof, A_roof_in, f'jumts: virsma {c_(A_roof)} m² (ar pārkari), siltinātā daļa ~{c_(A_roof_in)} m²')]
     out = []
     for key, title, Ao, Ai, note in secs:
-        if key not in LY:
+        if key not in LY or (key == 'S2' and A_prt < .05):   # mājai bez starpsienām tukšu sadaļu nerāda
             continue
         out.append((key, title, note, section_rows(key, title, LY[key]['layers'], Ao, Ai, ctx)))
     orow = opening_rows(m)
@@ -163,7 +166,7 @@ DEF_RULES = [             # (regex pēc atslēgas, cena)
     (r'^osb 2[0-9]|^osb.*22', 25.0), (r'^osb', 13.6), (r'durel|vējizol|softboard', 9.0),
     (r'ģips|ģipš|gips', 5.8), (r'isover standart 35|standard 35', 46.0), (r'vate|izolācij.*m³|\|m³$', 36.0),
     (r'difūz', 99.0), (r'tvaik', 50.0), (r'pretgrauz.*barjer', 45.0), (r'pretgrauz.*siet|siet', 2.5),
-    (r'segum', 18.6), (r'apdar|vagon|dēlis.*\|m²', 12.4), (r'lent', 0.45),
+    (r'segum', 18.6), (r'apdar|vagon|dēlis.*\|m²|dēļi.*\|m²', 12.4), (r'lent', 0.45),
 ]
 # logi un durvis (Verid / REHAU Synego piedāvājums 15.07.2026, 10 konstrukcijas, 11,2 m², 2620 € bez PVN):
 # loga cena ≈ 40 € + 95 €/m² + 65 € katrai verāmajai vērtnei (6 logi ±7 %); vidēji 234 €/m², 61 €/tm perimetra
@@ -300,6 +303,7 @@ def stock_page(D, m, res, cenas=None):
     SP = stock_plan(m, res)
     if not SP:
         return
+    platne = not (KK.floor_panels(m, res) or ([], ''))[0]
     nav = cenas == 'nav'
     cen = {} if nav else clean_prices(cenas)
     cols = ('Šķērsgriezums', 'Pirkšanas garums', 'Gab.', 'tm', 'm³', 'Cena / gab., €', 'Summa, €')
@@ -321,11 +325,11 @@ def stock_page(D, m, res, cenas=None):
         tot += st; tot_m3 += m3_; tot_tm += tm_; tot_net += net
     g = [f'<text x="14" y="34" font-family="Barlow,Arial" font-size="4.6" font-weight="700" fill="{INK}">C24 kokmateriāli pēc pirkšanas garumiem</text>'
          f'<text x="{PW - 14}" y="34" font-family="Barlow,Arial" font-size="2.8" text-anchor="end" fill="{MUT}">garumi {", ".join(f"{L / 1000:.1f}".replace(".", ",") for L in c24_stock(m))} m (karkasa iestatījumos); griezums {KERF:g} mm</text>']
-    t, yy = table_svg(14, 36, body, cols, widths, fs=3.0, rh=4.4)
+    t, yy = table_svg(14, 36, body, cols, widths, fs=3.0, rh=4.4, hdr_right=(2, 3, 4, 5, 6))
     g.append(t)
     g.append(f'<g font-family="Barlow,Arial"><rect x="14" y="{PH - 46}" width="{PW - 28}" height="20" fill="#f4f7fd" stroke="{ACC}" stroke-width=".4"/>'
              f'<text x="19" y="{PH - 38}" font-size="4" font-weight="700" fill="{INK}">Pirkt: {tot_tm:.0f} tm · {tot_m3:.2f} m³ (detaļās {tot_net:.0f} tm)</text>'.replace(f'{tot_m3:.2f}', f'{tot_m3:.2f}'.replace('.', ','))
-             + f'<text x="19" y="{PH - 31.5}" font-size="2.8" fill="{MUT}">Visas karkasa detaļas (sienas, starpsienas, spāres, kores dēļi, grīdas un mansarda paneļi) saliktas tirgus garumos ar mazāko atgriezumu; '
+             + f'<text x="19" y="{PH - 31.5}" font-size="2.8" fill="{MUT}">Karkasa detaļas (sienas, starpsienas, spāres, kores dēļi, mansarda{" paneļi; bez grīdas sijām, jo pamati ir plātne" if platne else " un grīdas paneļi"}) saliktas tirgus garumos ar mazāko atgriezumu; '
              'cena = tm cena × garums (bez PVN). Informatīvi: tāmes kopsummā C24 jau ir pīrāgu sadaļās.</text>'
              + (f'<text x="{PW - 19}" y="{PH - 38}" font-size="4" font-weight="700" text-anchor="end" fill="{INK}">C24 KOPĀ: {_eur(tot)} €</text>' if tot else '') + '</g>')
     D.frame('KOKMATERIĀLU PIRKŠANA', ''.join(g), 'C24 pēc tirgū pieejamiem garumiem: gabali, tm un m³ katram garumam')
@@ -461,7 +465,7 @@ def pages(D, m, res, cenas=None, profils=''):
         for title, note, body in grp:
             g.append(f'<text x="14" y="{yy + 4}" font-family="Barlow,Arial" font-size="4.6" font-weight="700" fill="{INK}">{esc(title)}</text>'
                      f'<text x="{PW - 14}" y="{yy + 4}" font-family="Barlow,Arial" font-size="2.8" text-anchor="end" fill="{MUT}">{esc(note)}</text>')
-            t, yy = table_svg(14, yy + 6, body, cols, widths, fs=3.0, rh=4.4)
+            t, yy = table_svg(14, yy + 6, body, cols, widths, fs=3.0, rh=4.4, hdr_right=(3, 5, 6, 8, 9))
             g.append(t)
             yy += 6
         if pi == len(pages_) - 1:
@@ -471,7 +475,7 @@ def pages(D, m, res, cenas=None, profils=''):
                      + f'<text x="19" y="{PH - 31.5}" font-size="2.8" fill="{MUT}">Daudzumi pēc projekta ģeometrijas; pirkšanas daudzums noapaļots uz augšu (loksnes, ruļļi, latu gabali {str(LATA_M).replace(".", ",")} m). '
                      + ((f'Cenas bez PVN, par pirkšanas vienību: ' + (f'profils „{esc(profils)}”' if cenas else '') + (('; ' if cenas else '') + f'{len(n_def)} poz. noklusējuma tirgus cenas (LV, 11.2026, aptuveni)' if n_def else '') + '; summa = pirkt × cena.' + (f' {n_bez} pozīcijām cenas nav.' if n_bez else '')) if not nav else 'Cenu kolonnas aizpildāmas; summa = pirkt × cena.') + '</text>'
                      + (f'<text x="{PW - 19}" y="{PH - 38}" font-size="4" font-weight="700" text-anchor="end" fill="{INK}">KOPĀ: {_eur(total)} €' + (' *' if n_bez else '') + '</text>'
-                        f'<text x="{PW - 19}" y="{PH - 31.5}" font-size="2.8" text-anchor="end" fill="{MUT}">' + esc(' · '.join(f'{t.split(" ")[0]} {_eur(v)}' for t, v in sec_tot)) + '</text>'
+                        f'<text x="{PW - 19}" y="{PH - 28}" font-size="2.8" text-anchor="end" fill="{MUT}">' + esc(' · '.join(f'{t.split(" ")[0]} {_eur(v)}' for t, v in sec_tot)) + '</text>'
                         if not nav else f'<text x="{PW - 19}" y="{PH - 38}" font-size="4" font-weight="700" text-anchor="end" fill="{INK}">KOPĀ: ________ €</text>') + '</g>')
         D.frame('MATERIĀLU TĀME' + (f' ({pi + 1}/{len(pages_)})' if len(pages_) > 1 else ''), ''.join(g),
                 'pa pīrāgiem (slāņi no ārpuses uz iekšu); daudzums, rezerve un pirkšanas daudzums')
@@ -485,7 +489,7 @@ def total_page(D, m, S):
         return
     A = S['laukumi'].get('grida') or 0
     rows = [(t, _eur(v), f'{v / S["total"] * 100:.0f} %' if S['total'] else '') for t, v in S['sec']]
-    t, yy = table_svg(60, 50, rows, ('Sadaļa', 'Summa bez PVN, €', 'Daļa'), (190, 60, 50), fs=4.2, rh=7.5)
+    t, yy = table_svg(60, 50, rows, ('Sadaļa', 'Summa bez PVN, €', 'Daļa'), (190, 60, 50), fs=4.2, rh=7.5, hdr_right=(1,))
     tot, pvn = S['total'], S['total'] * 0.21
     big = lambda y, a, b, sz=6, w='700', c=INK: (f'<text x="66" y="{y}" font-family="Barlow,Arial" font-size="{sz}" font-weight="{w}" fill="{c}">{esc(a)}</text>'
                                               f'<text x="{60 + 300 - 6}" y="{y}" font-family="Barlow,Arial" font-size="{sz}" font-weight="{w}" text-anchor="end" fill="{c}">{esc(b)}</text>')

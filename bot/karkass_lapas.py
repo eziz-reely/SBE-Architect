@@ -813,8 +813,11 @@ def section_page(D, res, m):
     span = (2 * (float(R['ridge']) - float(J.get('eave') or 2600)) / tan) if len(R['planes']) > 2 else float(m['D'])   # L jumtam: galvenā spārna plātums no kores augstuma
     th = math.atan(tan)
     eave = float(J.get('eave') or 2600)
-    oN = -min(p[1] for p in R['planes'][0][1]) if R['planes'][0][1] else 0
-    oS = max(p[1] for p in R['planes'][1][1]) - span if len(R['planes']) > 1 else oN
+    if len(R['planes']) > 2:   # spārnu jumts: galvenā korpusa pārkares no slīpņu zemākajiem punktiem (plāna koordinātes te neder)
+        oN, oS = ((eave - min(p[2] for p in R['planes'][i][1])) / tan for i in (0, 1))
+    else:
+        oN = -min(p[1] for p in R['planes'][0][1]) if R['planes'][0][1] else 0
+        oS = max(p[1] for p in R['planes'][1][1]) - span if len(R['planes']) > 1 else oN
     oN, oS = max(oN, 0), max(oS, 0)
     hr = float(R['ridge']) if len(R['planes']) > 2 else eave + tan * span / 2
     xs0, xs1 = -oN, span + oS
@@ -864,7 +867,7 @@ def section_page(D, res, m):
         g.append(_txt(xx + 3.6, (Y(0) + Y(zz)) / 2, lab, 3.6, rot=-90))
     g.append(_txt(X(span / 2) + 4, Y(hr) + 12, f'{math.degrees(th):.0f}°', 3.8, 'start'))
     g.append(f'<text x="{PW - 14:.2f}" y="30" font-size="2.6" text-anchor="end" fill="{MUT}">M ≈ 1:{round(1 / k)}</text></g>')
-    note = ('L formas jumtam parādīts galvenā spārna griezums (plātums no kores augstuma)' if len(R['planes']) > 2 else '')
+    note = ('jumtam ar ieleju parādīts galvenā korpusa griezums' if len(R['planes']) > 2 else '')
     D.frame('ŠĶĒRSGRIEZUMS', ''.join(g), f'ārsienu karkass C24 45×{DK:.0f}, spāres C24 45×{DJ:.0f}, jumta slīpums {math.degrees(th):.0f}°' + (' · ' + note if note else ''))
 
 
@@ -1158,7 +1161,7 @@ def hpanel_page(D, title, sub, panels, note=''):
                          for a_, b_ in zip(*(lambda v: (v, v[1:]))(uq([v for p in panels for v in (p['box'][1], p['box'][3])])))))
     for p in panels:
         b = p['box']
-        g.append(_txt(X((b[0] + b[2]) / 2), Y((b[1] + b[3]) / 2) + 4, p['id'], 3.4, fill=MUT))
+        g.append(_txt(X((b[0] + b[2]) / 2), Y((b[1] + b[3]) / 2) + (4 if p['along_x'] else 7), p['id'], 3.4, fill=MUT))
     g.append(f'<text x="{16 + 30 + bw:.2f}" y="30" font-size="2.6" text-anchor="end" fill="{MUT}">M 1:{s}</text></g>')
     cnt = {}
     for p in panels:
