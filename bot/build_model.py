@@ -1387,7 +1387,7 @@ function mmD2(g, d, i) {
     _km = _pr.get('kompozicija') or {}
     _land = (_km.get('on') is not False and _km.get('orient') == 'l') or (not _km.get('orient') and (_pr.get('titul') or {}).get('stils') == 'apaksa')
     css = '<style>@page{size:420mm 297mm;margin:0} svg.a3{width:420mm!important;height:297mm!important}</style>' if _land else '<style>@page{size:297mm 420mm;margin:0} svg.a3{width:297mm!important;height:420mm!important}</style>'
-    css += """<style>html{overflow:hidden;background:#e9e7e2;touch-action:none}body{touch-action:none;transform-origin:0 0;margin:0;cursor:grab}body.mmdrag{cursor:grabbing}
+    css += """<style>html{overflow:hidden;background:#e9e7e2;touch-action:none}body{touch-action:none;transform-origin:0 0;margin:0;cursor:grab}body.mmdrag{cursor:grabbing}body.mmzoom,body.mmzoom *{cursor:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><circle cx='11' cy='11' r='7.5' fill='%23fff' fill-opacity='.6' stroke='%23fff' stroke-width='4'/><path d='M16.5 16.5L25 25' stroke='%23fff' stroke-width='6' stroke-linecap='round'/><circle cx='11' cy='11' r='7.5' fill='none' stroke='%231d2733' stroke-width='2'/><path d='M16.5 16.5L25 25' stroke='%231d2733' stroke-width='3.4' stroke-linecap='round'/><path d='M8 11h6M11 8v6' stroke='%232266d8' stroke-width='1.8' stroke-linecap='round'/></svg>") 11 11,zoom-in!important}
 @media print{html{overflow:visible!important;background:none}body{transform:none!important;cursor:auto}}</style>
 <script>(function(){var b=document.body,s=1,x=0,y=0,d=null,fit=1;
 function ap(){b.style.transform='translate('+x+'px,'+y+'px) scale('+s+')';if(window.MMZ_ON)MMZ_ON()}
@@ -1408,7 +1408,7 @@ addEventListener('pointermove',function(e){if(P[e.pointerId])P[e.pointerId]=[e.c
 if(t&&pc){var m=mid(t),n=Math.min(Math.max(s*m.r/pc.r,fit*.5),fit*150),k=n/s;x=m.x-(pc.x-x)*k;y=m.y-(pc.y-y)*k;s=n;pc=m;ap();return}
 if(d){x=e.clientX-d[0];y=e.clientY-d[1];ap()}});
 function up(e){delete P[e.pointerId];if(Object.keys(P).length<2)pc=null;d=null;b.classList.remove('mmdrag')}
-addEventListener('pointerup',up);addEventListener('pointercancel',up);
+/* [MM] Z = tuvināšanas rīks (lupas kursors): turot kreiso peli, pa labi tuvina, pa kreisi attālina; Z vai Esc iziet */var zm=false,zd=null;function zset(v){zm=v;b.classList.toggle('mmzoom',v);if(!v)zd=null}addEventListener('keydown',function(e){if(e.ctrlKey||e.metaKey||e.altKey)return;var a=document.activeElement,tg=a&&a.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||(a&&a.isContentEditable))return;if(e.key==='z'||e.key==='Z'){zset(!zm);e.preventDefault()}else if(e.key==='Escape'&&zm){zset(false)}},true);addEventListener('pointerdown',function(e){if(!zm||e.button!==0)return;e.preventDefault();e.stopImmediatePropagation();zd={px:e.clientX,py:e.clientY,s:s,x:x,y:y};try{e.target.setPointerCapture(e.pointerId)}catch(_){}},true);addEventListener('pointermove',function(e){if(!zd)return;e.stopImmediatePropagation();var n=Math.min(Math.max(zd.s*Math.exp((e.clientX-zd.px)*.006),fit*.5),fit*150),k=n/zd.s;x=zd.px-(zd.px-zd.x)*k;y=zd.py-(zd.py-zd.y)*k;s=n;ap()},true);addEventListener('pointerup',function(e){if(zd){zd=null;e.stopImmediatePropagation()}},true);addEventListener('pointerup',up);addEventListener('pointercancel',up);
 addEventListener('dblclick',function(e){if(window.MM_ED)return;reset()})})()</script>"""
     out_dir = os.path.join(os.path.dirname(os.path.abspath(model_path)), 'rasejumi')
     os.makedirs(out_dir, exist_ok=True)
