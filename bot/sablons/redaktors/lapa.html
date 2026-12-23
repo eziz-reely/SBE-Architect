@@ -7052,7 +7052,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     let kTxt = "", kmesh = false;
     if (K) {
       try { const j = await acPost("karkass-skp", "?txt=1" + (multi ? "&tag=Karkass" : "")); kTxt = j.txt || ""; what.push("karkass (" + j.info + ")"); }
-      catch (e) { kmesh = true; what.push("karkass (no 3D skata, bez parzimet lomām)"); console.error("karkass-skp:", e); }
+      catch (e) { console.error("karkass-skp:", e); return status("Karkasa eksports neizdevās (nav servera vai kļūda): " + (e && e.message || e) + ". Brīvā ģeometrija netiek eksportēta."); }
     }
     const rb = [];
     if (A || kmesh) { let t = ""; try { t = window.MM_VIZ3D.exportRb(model, null, { shell: A, kmesh, tags: multi, quiet: multi }); } catch (e) { console.error("detalizētais eksports:", e); if (A) t = skpRb(model); } if (t) rb.push(t); if (A) what.unshift("apvalks"); }

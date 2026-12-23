@@ -81,7 +81,7 @@ def build(m):
 
     for P in kd['paneli']:
         groups.append(P['id'])
-    for pi, role, poly, h, name in kd['det']:
+    for pi, role, poly, h, name, *_ in kd['det']:   # 6. lauks (pagrieztā statņa puse) poly jau ietver
         P = kd['paneli'][pi]
         pts = [tuple(p) for p in poly]
         add(pi, NAME.get(name, name), role, _parz_role(role, pts), P['o'], P['d'], P['n'], pts, h, name == 'SLIPAIS' or (name == 'PĀRSEDZE' and any(abs(a[0] - b[0]) > .5 and abs(a[1] - b[1]) > .5 for a, b in zip(pts, pts[1:] + pts[:1]))))   # slīpa frontona loga pārsedze
