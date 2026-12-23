@@ -613,7 +613,7 @@ def build_panel(P, opens, junctions, rot_ends):
         tk = abs(P.slope_at(up - 1))
         zr_ = zpk - B * tk   # kores dēļa apakša = spāres apakša pie dēļa ārmalas (mezgls nav augstāks par frontona augšmalu)
         if getattr(P, 'gov', False):   # ar pārkari: kores dēļi 45×145 iegrimst frontonā, ligzda 90×145 no augšmalas; apakšā horizontāls šķērsis starp augšgulšņiem
-            zr_ = zpk - RBH
+            zr_ = zpk - B * tk - RBH   # ligzdas augša = slīpo augšgulšņu gali pie ligzdas malas (EZIZ 2026-12-23)
             und_ = lambda u: P.top_at(u) - NT * B * sl(u)
             def edge_(z, d):
                 u = up
@@ -1309,7 +1309,7 @@ def _roof_parts(res):
             r0, r1 = max(bnd[k_], min(rl)), min(bnd[k_ + 1], max(rl))
             if r1 - r0 > 50:
                 if GOV:   # ar pārkari: dēlis 45×145 zem kores frontona ligzdā
-                    zt = zf(r0 * lx + s_r * dx, r0 * ly + s_r * dy) + DJ * nn
+                    zt = zf(r0 * lx + s_r * dx, r0 * ly + s_r * dy) + DJ * nn - B * gl   # augša līdz ar spāres augšu pie dēļa ārmalas
                     pl = [(s_r - B, zt - RBH), (s_r, zt - RBH), (s_r, zt), (s_r - B, zt)]
                 else:     # bez pārkares (EZIZ 2026-11-29): pilns kores dēlis no frontona virsotnes (spāres apakša korē) līdz spāres augšai, augša pa slīpumu
                     zb_ = zf(r0 * lx + s_r * dx, r0 * ly + s_r * dy)
