@@ -1305,27 +1305,15 @@ def _roof_parts(res):
         s_r = max(p[0] * dx + p[1] * dy for p in poly2)          # kores līnija (spāres augšgals)
         f_hi = max(p[0] * dx + p[1] * dy for p in res['jumts']['poly'])   # vienslīpam: augstās fasādes līnija pa kritumu
         rl = [p[0] * lx + p[1] * ly for p in poly2 if abs(p[0] * dx + p[1] * dy - s_r) < 1]
-        # kores dēļa forma pēc frontona, pie kura panelis beidzas (EZIZ 2026-12-23: vienā galā pārkare, otrā nē): pie frontona bez pārkares pilns dēlis, citur 45×145 ligzdai
-        full0 = not GOV or (l0 >= f0 - 1 and min(rl) <= l0 + 1)
-        full1 = not GOV or (l1 <= f1 + 1 and max(rl) >= l1 - 1)
-        for k_ in ([] if MO else range(npan)):   # kores dēlis katra paneļa augšmalā (abu slīpju dēļi kopā 90)
+        for k_ in ([] if MO else range(npan)):   # kores dēlis 45×145 katra paneļa augšmalā (abu slīpju dēļi kopā 90, guļ frontona kores mezglā)
             r0, r1 = max(bnd[k_], min(rl)), min(bnd[k_ + 1], max(rl))
-            parts = [(r0, r1, not GOV or (k_ == 0 and full0) or (k_ == npan - 1 and full1))]
-            if npan == 1 and full0 != full1:   # viens panelis starp abiem frontoniem: dēli dala vidū, katra puse pēc sava frontona
-                rm = (r0 + r1) / 2
-                parts = [(r0, rm, full0), (rm, r1, full1)]
-                note_ = 'kores dēlis jumta panelī dalīts vidū (vienam frontonam ir pārkare, otram nav), savienojumu pārbaudīt'
-                if note_ not in res['piezimes']:
-                    res['piezimes'].append(note_)
-            for r0, r1, full in parts:
-                if r1 - r0 <= 50:
-                    continue
-                zb_ = zf(r0 * lx + s_r * dx, r0 * ly + s_r * dy)
-                if full:   # bez pārkares (EZIZ 2026-11-29): no frontona virsotnes (spāres apakša korē) līdz spāres augšai, augša pa slīpumu
-                    pl = [(s_r - B, zb_), (s_r, zb_), (s_r, zb_ + DJ * nn), (s_r - B, zb_ + DJ * nn - B * gl)]
-                else:      # ar pārkari: 45×145 frontona ligzdā, augša līdz ar spāres augšu pie dēļa ārmalas
-                    zt = zb_ + DJ * nn - B * gl
+            if r1 - r0 > 50:
+                if GOV:   # ar pārkari: dēlis 45×145 zem kores frontona ligzdā
+                    zt = zf(r0 * lx + s_r * dx, r0 * ly + s_r * dy) + DJ * nn - B * gl   # augša līdz ar spāres augšu pie dēļa ārmalas
                     pl = [(s_r - B, zt - RBH), (s_r, zt - RBH), (s_r, zt), (s_r - B, zt)]
+                else:     # bez pārkares (EZIZ 2026-11-29): pilns kores dēlis no frontona virsotnes (spāres apakša korē) līdz spāres augšai, augša pa slīpumu
+                    zb_ = zf(r0 * lx + s_r * dx, r0 * ly + s_r * dy)
+                    pl = [(s_r - B, zb_), (s_r, zb_), (s_r, zb_ + DJ * nn), (s_r - B, zb_ + DJ * nn - B * gl)]
                 rafs.append({'pan': f'{pref}{k_ + 1}', 'nos': 'HOR.STATNIS', 'loma': 'ridge_beam', 'w': _r(r1 - r0), 'o': [_r(r0 * lx), _r(r0 * ly)], 'd': [round(dx, 5), round(dy, 5)], 'n': [round(lx, 5), round(ly, 5)], 'poly': [[_r(a__), _r(b__)] for a__, b__ in pl]})
         pos = []
         for k_ in range(npan):
