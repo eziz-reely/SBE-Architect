@@ -7097,8 +7097,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       <h4>Logu un durvju ailas</h4>
       <label title="Ailas uzlaide platumā, mm (kopā)">Uzlaide platumā, mm<input type="number" id="ksW" min="0" max="100" step="1" value="${+S.uzlaide_w || 0}"></label>
       <label title="Ailas uzlaide augstumā, mm (kopā)">Uzlaide augstumā, mm<input type="number" id="ksH" min="0" max="100" step="1" value="${+S.uzlaide_h || 0}"></label>
-      <label>Statņi ailu malās<select id="ksD"><option value="1">Dubulti</option><option value="0">Viens pilnais</option></select></label>
-      <label>Pārsedze un palodze<select id="ksP"><option value="1">Pastiprinātas</option><option value="0">Vienkāršas</option></select></label>
+      <label title="Pastiprināta: pilnais statnis gar sāniem un dalītais statnis pie ailas zem/virs pārsedzes. Nepastiprināta: pārsedze un viens pilnais statnis">Aila<select id="ksP"><option value="pastiprinata">Pastiprināta</option><option value="nepastiprinata">Nepastiprināta</option></select></label>
       <h4>Grīda un gulšņi</h4>
       <label title="Augšgulsnis vienmēr viens">Apakšgulšņi<select id="ksB"><option value="0">Pēc pamatiem</option><option value="2">Dubulti</option><option value="1">Viens</option></select></label>
       <label title="Grīdas paneļi platumā (stabveida pamatiem)">Paneļi platumā<select id="ksGW"><option value="0">Automātiski</option>${[1, 2, 3, 4].map(k => `<option value="${k}">${k}</option>`).join("")}</select></label>
@@ -7113,8 +7112,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       <div class="ksc" style="display:grid;gap:6px;font-size:13px" title="Neatzīmēts nekas = visi garumi">C24 pirkšanas garumi<div id="ksC" style="display:flex;flex-wrap:wrap;gap:4px 12px">${[3000, 3600, 4200, 4800, 5400, 6000].map(L => `<label style="gap:4px"><input type="checkbox" value="${L}"${(S.c24_garumi || []).includes(L) ? " checked" : ""}>${(L / 1000).toFixed(1).replace(".", ",")} m</label>`).join("")}</div></div>
       <div class="btns"><button type="button" id="ksX">Atcelt</button><button type="submit" class="pri">Saglabāt</button></div></form>`;
     d.querySelector("#ksB").value = S.apaksgulsni === 1 ? "1" : S.apaksgulsni === 2 ? "2" : "0";   // 0: plātnei 2, stabveida 1
-    d.querySelector("#ksD").value = S.logu_dubulti === false ? "0" : "1";
-    d.querySelector("#ksP").value = S.logu_pastiprinajums === false ? "0" : "1";
+    d.querySelector("#ksP").value = (S.aila_tips || (S.logu_pastiprinajums === false ? "nepastiprinata" : "pastiprinata"));
     d.querySelector("#ksJ").value = String(+S.jumta_paneli || 0);
     d.querySelector("#ksGW").value = String(+S.grida_platuma || 0); d.querySelector("#ksGL").value = String(+S.grida_garuma || 0); d.querySelector("#ksML").value = String(+S.mansards_garuma || 0);
     const gInfo = () => {   // grīdas paneļa izmērs pēc izvēles (karkasa ārmalas: fasāde mīnus slāņi ārpus karkasa)
@@ -7152,10 +7150,10 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     d.querySelector("form").onsubmit = () => {
       const n = clone(model); n.projekts = n.projekts || {};
       const v = { uzlaide_w: +d.querySelector("#ksW").value || 0, uzlaide_h: +d.querySelector("#ksH").value || 0, apaksgulsni: +d.querySelector("#ksB").value,
-        logu_dubulti: d.querySelector("#ksD").value === "1", logu_pastiprinajums: d.querySelector("#ksP").value === "1", jumta_paneli: +d.querySelector("#ksJ").value || 0, jumta_vid_pl: +d.querySelector("#ksJM").value || 0,
+        aila_tips: d.querySelector("#ksP").value, jumta_paneli: +d.querySelector("#ksJ").value || 0, jumta_vid_pl: +d.querySelector("#ksJM").value || 0,
         grida_platuma: +d.querySelector("#ksGW").value || 0, grida_garuma: +d.querySelector("#ksGL").value || 0, mansards_garuma: +d.querySelector("#ksML").value || 0, c24_garumi: [...d.querySelectorAll("#ksC input:checked")].map(x => +x.value) };
       if (!v.c24_garumi.length || v.c24_garumi.length === 6) delete v.c24_garumi;
-      const def = !v.uzlaide_w && !v.uzlaide_h && !v.apaksgulsni && v.logu_dubulti && v.logu_pastiprinajums && !v.jumta_paneli && !v.jumta_vid_pl && !v.grida_platuma && !v.grida_garuma && !v.mansards_garuma && !v.c24_garumi;
+      const def = !v.uzlaide_w && !v.uzlaide_h && !v.apaksgulsni && v.aila_tips === "pastiprinata" && !v.jumta_paneli && !v.jumta_vid_pl && !v.grida_platuma && !v.grida_garuma && !v.mansards_garuma && !v.c24_garumi;
       if (def) delete n.projekts.karkass_iest; else n.projekts.karkass_iest = v;
       commit(n); setTimeout(razBuild, 50);
     };

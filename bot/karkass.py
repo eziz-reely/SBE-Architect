@@ -57,8 +57,9 @@ def apply_settings(m):
     NB = nb if nb in (1, 2) else (2 if (m.get('projekts') or {}).get('pamati', 'stabveida') == 'platne' else 1)
     UZL_W = max(0.0, min(100.0, float(s.get('uzlaide_w') or 0)))
     UZL_H = max(0.0, min(100.0, float(s.get('uzlaide_h') or 0)))
-    LOGU_DUBULTI = bool(s.get('logu_dubulti', True))
-    PASTIPR = bool(s.get('logu_pastiprinajums', True))
+    # aila: pastiprināta (noklusējums: pilnais + dalītais statnis katrā pusē) vai nepastiprināta (viens pilnais statnis, vienkārša pārsedze)
+    LOGU_DUBULTI = False
+    PASTIPR = (s.get('aila_tips') or ('nepastiprinata' if s.get('logu_pastiprinajums') is False else 'pastiprinata')) != 'nepastiprinata'
     JPAN = max(0, min(12, int(s.get('jumta_paneli') or 0)))
     JMID = max(0.0, float(s.get('jumta_vid_pl') or 0))   # vidējo jumta paneļu apaļais platums (0: visi vienādi)   # cik paneļos dala katru jumta slīpni (0: automātiski pēc ROOF_W)
 
