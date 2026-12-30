@@ -3157,9 +3157,26 @@
     if (m && "mmPamPlace" in m) { pClear(); pHov(null); pPlace = m.mmPamPlace; document.body.style.cursor = pPlace === "dim" ? DIMC : pPlace ? "crosshair" : ""; }
     if (m && "mmPlace" in m && !m.mmPlace) { pClear(); pEnd(); } });
   addEventListener("load", () => { pstMark(); if (pPlace) document.body.style.cursor = "crosshair"; if (window.MM_PAM) post({ t: "pam", info: window.MM_PAM }); });
+  // [MM] griezuma augstumi: atzīme = līmenis no ±0,000, mēru ķēdē = posma garums; Enter pielieto, Esc atceļ (EZIZ 2026-12-30)
+  function secHInput(el, cx, cy) {
+    const k = el.dataset.sech, z = +el.dataset.z, base = el.dataset.base != null ? +el.dataset.base : null, cur = base == null ? z : Math.abs(z - base);
+    document.querySelectorAll(".mm-sech-ed").forEach(q => q.remove());
+    const inp = document.createElement("input"); inp.className = "mm-sech-ed"; inp.value = cur; inp.title = base == null ? "Atzīme no ±0,000, mm" : "Augstums, mm";
+    inp.style.cssText = `position:fixed;left:${Math.min(cx + 8, innerWidth - 90)}px;top:${cy - 12}px;width:74px;z-index:99;font:600 13px sans-serif;padding:3px 6px;border:2px solid #2266d8;border-radius:5px;background:#fff`;
+    let done = false; const close = () => { done = true; inp.remove(); };
+    const go = () => { if (done) return; let v = parseFloat(inp.value.replace(",", ".").replace("\u2212", "-")); close();
+      if (!isFinite(v)) return; if (Math.abs(v) < 20) v *= 1000;   // ierakstīts metros (2,9)
+      const nz = base == null ? v : base + (z < base ? -1 : 1) * Math.abs(v), d = Math.round(nz - z); if (d) post({ t: "secH", k, d }); };
+    inp.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); go(); } else if (e.key === "Escape") { e.preventDefault(); close(); } });
+    inp.addEventListener("blur", go); inp.addEventListener("mousedown", e => e.stopPropagation()); inp.addEventListener("pointerdown", e => e.stopPropagation());
+    document.body.appendChild(inp); setTimeout(() => { window.focus(); inp.focus(); inp.select(); }, 0);
+    post({ t: "hint", text: "Ieraksti jauno augstumu (mm) un spied Enter; Esc atceļ." });
+  }
   window.MMZ_HOOK = e => {
     if (e.button !== 0) return false;
     if (pamHook(e)) return true;
+    { const sh = !place && e.target && e.target.closest && e.target.closest("[data-sech]");   // [MM] griezuma atzīme / mērs: ieraksta jaunu augstumu
+      if (sh) { e.preventDefault(); secHInput(sh, e.clientX, e.clientY); return true; } }
     { const er = !place && e.target && e.target.closest && e.target.closest("[data-erow]");   // eksplikācijas rinda: atlasa zonu
       if (er) { sel = { k: "stamp", i: +er.dataset.erow, lv: er.dataset.elv || "main" }; drawSel(); post({ t: "sel", sel }); return true; } }
     { const ax = !place && e.target && e.target.closest && e.target.closest("[data-pax]");

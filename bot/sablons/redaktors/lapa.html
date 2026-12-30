@@ -1577,6 +1577,32 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const RL = roofLOn(n) ? roofL(n) : null;   // L mājai kore pēc galvenās daļas platuma
     n.jumts.eave = Math.round(H0 - ROOF_T / Math.cos(pitch * Math.PI / 180) - (RL ? RL.dm : n.D) / 2 * t);
   }
+  // augstumi: tie paši ierobežojumi panelī un griezumā
+  function setCeil(n, v) {
+    v = v <= 0 && !model.loft ? 0 : Math.max(2100, Math.min(model.loft ? 3000 : 3500, Math.round(v / 10) * 10));
+    n.ceiling = v; n.projekts = n.projekts || {}; n.projekts.griesti = v;
+    if (n.loft) { n.loft.level = +(v + panelT(model)).toFixed(1); n.ceilingNote = `Griestu augstums zem mansarda ${v} mm, dzīvojamā istaba atvērta līdz jumtam.`; liftWins(n); }
+    else n.ceilingNote = v ? `Griestu augstums ${v} mm.` : "";
+  }
+  function setEave(n, v) {
+    const pt = +(n.jumts || {}).pitch || 30, plat = ((n.projekts || {}).pamati || "stabveida") === "platne", ev = Math.max(2000, Math.min(5000, Math.round(v)));
+    n.ievade = n.ievade || {}; n.ievade.augstums = Math.max(3000, Math.min(9000, Math.round(ev + ROOF_T / Math.cos(pt * Math.PI / 180) + n.D / 2 * Math.tan(pt * Math.PI / 180) + (plat ? 0 : FLOOR_T)))); roofFix(n); n.jumts.eave = ev;
+  }
+  // klikšķis uz griezuma atzīmes vai mēra: k = ko maina, d = par cik mm paceļas tā līmenis
+  function secHeight(k, d) {
+    const n = clone(model); n.jumts = n.jumts || {}; n.projekts = n.projekts || {}; n.ievade = n.ievade || {};
+    const mo = monoNums(n);
+    if (k === "ceil") setCeil(n, (n.ceiling || 2500) + d);
+    else if (k === "pl") { const ab = Math.max(Math.round(FLOOR_T) + 100, Math.min(Math.round(FLOOR_T) + 1000, Math.round((n.projekts.pamatu_augstums || 600) - d))); if (ab === 600) delete n.projekts.pamatu_augstums; else n.projekts.pamatu_augstums = ab; roofFix(n); }
+    else if (k === "eave") setEave(n, (n.jumts.eave || 2600) + d);
+    else if (mo) {
+      if (k === "lo") n.jumts.h_zema = Math.max(2000, Math.min(9000, mo.lo + d));
+      else if (k === "hi") n.jumts.h_augsta = Math.max(mo.lo, Math.min(12000, mo.hi + d));
+      else { const lo = Math.max(2000, mo.lo + d); n.jumts.h_zema = lo; n.jumts.h_augsta = mo.hi + (lo - mo.lo); }
+      roofFix(n);
+    } else { n.ievade.augstums = Math.max(3000, Math.min(9000, Math.round((n.ievade.augstums || 5000) + d))); roofFix(n); }
+    commit(n);
+  }
   // jauna mājas kontūra: dzegas augstums un slīpums paliek, kore seko platumam; L, T un U formai uzreiz jumts ar ielejām
   function contourFix(n) {
     const J = n.jumts = n.jumts || {}, eave = +J.eave || 2600; delete n.kontura; delete J.L; if (n.projekts) delete n.projekts.sakt_zimet; n.recess = recessOf(n);
@@ -1898,6 +1924,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     else if (d.t === "pstDrag") { pst = d.key; pstMove(d.dx, d.dy); }
     else if (d.t === "view") view = d.view;
     else if (d.t === "iso") { isoName = d.name || null; $("bIso").classList.toggle("on", !!isoName); viewTabsActive(); status(isoName ? "Izolēts skats. Esc vai dubultklikšķis tukšā vietā atgriež visu lapu." : "Redzama visa lapa."); }
+    else if (d.t === "secH") secHeight(d.k, d.d);
     else if (d.t === "edit") { if (d.wing) wingCut(d.model, d.wing); if (d.resized) roofFix(d.model); if (d.contour) contourFix(d.model); if (d.pst !== undefined) pst = d.pst; pamSetMode(d.pamMode || null); sel = d.sel || sel; if (d.placed) endPlace(); if (d.place) placeNext = true; commit(d.model); if (d.nameFocus) setTimeout(() => { const i = document.querySelector("#panel input[type=text]"); if (i) { i.focus(); i.select(); } }, 800); }
     else if (d.t === "karInfo") { karGhostInfo = { boxes: d.boxes || 0, conflicts: d.conflicts || 0 }; toolOpt(); }
     else if (d.t === "undo") doUndo();
@@ -4234,16 +4261,9 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
           n.jumts.h_zema = lo; n.jumts.h_augsta = mo.hi + (lo - mo.lo);
         } else n.ievade.augstums = kv;
         roofFix(n); }));
-      if (!monoNums(model)) gs.appendChild(field("Ārsienu augstums (dzega), mm", J.eave || 0, (n, v) => {
-        const pt = +(n.jumts || {}).pitch || 30, plat = ((n.projekts || {}).pamati || "stabveida") === "platne", ev = Math.max(2000, Math.min(5000, Math.round(v)));
-        n.ievade = n.ievade || {}; n.ievade.augstums = Math.max(3000, Math.min(9000, Math.round(ev + ROOF_T / Math.cos(pt * Math.PI / 180) + n.D / 2 * Math.tan(pt * Math.PI / 180) + (plat ? 0 : FLOOR_T)))); roofFix(n); n.jumts.eave = ev; }));
+      if (!monoNums(model)) gs.appendChild(field("Ārsienu augstums (dzega), mm", J.eave || 0, (n, v) => setEave(n, v)));
       {   // 0 = bez griestiem: starpsienas vienslīpa / parapeta jumtam iet līdz jumta apakšai (bez mansarda)
-        const cf = field("Griestu augstums, mm", model.ceiling || 0, (n, v) => {
-          v = v <= 0 && !model.loft ? 0 : Math.max(2100, Math.min(model.loft ? 3000 : 3500, Math.round(v / 10) * 10));
-          n.ceiling = v; n.projekts = n.projekts || {}; n.projekts.griesti = v;
-          if (n.loft) { n.loft.level = +(v + panelT(model)).toFixed(1); n.ceilingNote = `Griestu augstums zem mansarda ${v} mm, dzīvojamā istaba atvērta līdz jumtam.`; liftWins(n); }
-          else n.ceilingNote = v ? `Griestu augstums ${v} mm.` : "";
-        });
+        const cf = field("Griestu augstums, mm", model.ceiling || 0, (n, v) => setCeil(n, v));
         gs.appendChild(cf);
         if (model.loft) gs.appendChild(field("Mansarda paneļa augšas atzīme (virs starpsienām), mm", model.loft.level, (n, v) => {
           n.loft.level = Math.max(n.ceiling + 80, Math.min(n.ceiling + 600, Math.round(v * 2) / 2)); liftWins(n);
