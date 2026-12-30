@@ -786,6 +786,26 @@
     if (a.o !== "s") return b.at - a.at;
     const r = a.a * Math.PI / 180; return -(b.x - a.x) * Math.sin(r) + (b.y - a.y) * Math.cos(r);
   }
+  // [MM] velkot palīglīniju, mēru raksta uzreiz ar klaviatūru + Enter (kā SketchUp), bez klikšķiem (EZIZ 2026-12-30)
+  function gdMoved(from, to, v, k) {   // palīglīnija v mm attālumā no sākuma vietas vilkšanas virzienā (mīnus = pretēji)
+    const d = (gdOffset(from, to) < 0 ? -1 : 1) * v / k, g = Object.assign({}, from);
+    if (from.o === "s") { const r = from.a * Math.PI / 180; g.x = +(from.x - Math.sin(r) * d).toFixed(3); g.y = +(from.y + Math.cos(r) * d).toFixed(3); } else g.at = +(from.at + d).toFixed(3);
+    return g;
+  }
+  function gdKey(e) {
+    if (!drag || drag.gi == null || drag.isNew || !drag.moved || !drag.ng || e.ctrlKey || e.metaKey || e.altKey) return false;
+    const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    const t = drag.typed || "", v = parseFloat(t.replace(",", "."));
+    if (/^[0-9]$/.test(e.key) || ((e.key === "," || e.key === ".") && t && !/[.,]/.test(t)) || (e.key === "-" && !t)) drag.typed = t + e.key;
+    else if (e.key === "Backspace" && t) drag.typed = t.slice(0, -1);
+    else if (e.key === "Escape") { stop(); drag = null; document.body.style.cursor = ""; drawGuides(); return true; }
+    else if (e.key === "Enter" && t && isFinite(v)) {
+      stop(); const d = drag, k = gdScale(d.cx, d.cy), N = clone(M); drag = null; document.body.style.cursor = "";
+      const g = gdMoved(d.gd, d.ng, v, k); N.projekts.guides[d.gi] = g; post({ t: "edit", model: N, sel }); return true;
+    } else return false;
+    stop(); const n = parseFloat(drag.typed.replace(",", "."));
+    drawGuides(isFinite(n) ? gdMoved(drag.gd, drag.ng, n, gdScale(drag.cx, drag.cy)) : drag.ng); return true;
+  }
   function gdInput(i, from, to, cx, cy) {
     const off = gdOffset(from, to);
     drawGuides(to);
@@ -828,7 +848,7 @@
       const ex = from.o === "v" ? extra.at : x, ey = from.o === "h" ? extra.at : y;   // mēra līnija pie kursora, perpendikulāri palīglīnijai
       mk(g, "line", { x1: ex - nx * off, y1: ey - ny * off, x2: ex, y2: ey, stroke: GC, "stroke-width": 1.5 * u });
       const t = mk(g, "text", { class: "mm-gd-mm", x: x + 14 * u, y: y - 10 * u, "font-size": 13 * u, "font-weight": 700, "font-family": "system-ui,sans-serif", fill: "#0b6a99", stroke: "#fff", "stroke-width": 4 * u, "paint-order": "stroke" });
-      t.textContent = mm + " mm";
+      t.textContent = drag.typed ? drag.typed + " mm ⏎" : mm + " mm";
     }
     document.querySelectorAll("g.mm-ov .gd-win").forEach(x => x.remove());
     if (place && (place.t === "win" || place.t === "gwin") && M.windows && M.windows.length) {
@@ -3120,6 +3140,7 @@
   });
   const C_INK = "#111";
   addEventListener("keydown", e => {
+    if (gdKey(e)) return;
     if (!e.ctrlKey && !e.metaKey && !e.altKey && pType(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (pPlace === "poly" && pPoly && e.key === "Enter") { e.preventDefault(); e.stopImmediatePropagation(); polyClose(); return; }
     if (e.key === "Escape" && pPoly) polyClean();
@@ -3179,7 +3200,7 @@
       post({ t: "edit", model: N, sel }); return true;
     }
     if (!place) { const gi = guideHit(e.clientX, e.clientY);
-      if (gi >= 0) { sel = { k: "guide", i: gi }; drawSel(); post({ t: "sel", sel }); drag = { gi, gd: GUIDES()[gi], x0: e.clientX, y0: e.clientY, moved: false, P: guidePts(), h: null }; return true; } }
+      if (gi >= 0) { sel = { k: "guide", i: gi }; drawSel(); post({ t: "sel", sel }); window.focus(); drag = { gi, gd: GUIDES()[gi], x0: e.clientX, y0: e.clientY, moved: false, P: guidePts(), h: null }; return true; } }
     if (place && place.t === "bucket") return bucketClick(e);
     if (place && place.t === "post") return postClick(e);
     if (place && place.t === "terrace") return terClick(e);
@@ -4298,7 +4319,9 @@
         return;
       }
       if (d.moved && d.over === true) { const N = clone(M); N.projekts.guides.splice(d.gi, 1); sel = null; post({ t: "edit", model: N, sel: null }); return; }   // vilkta atpakaļ uz lineālu: dzēš
-      if (d.moved && d.ng) gdInput(d.gi, d.gd, d.ng, e.clientX, e.clientY);   // rediģēšana ielādē rāmi no jauna, tāpēc vispirms lauks, tad saglabā
+      const tv = parseFloat(String(d.typed || "").replace(",", "."));
+      if (d.moved && d.ng && isFinite(tv)) { const N = clone(M); N.projekts.guides[d.gi] = gdMoved(d.gd, d.ng, tv, gdScale(e.clientX, e.clientY)); post({ t: "edit", model: N, sel }); }
+      else if (d.moved && d.ng) gdInput(d.gi, d.gd, d.ng, e.clientX, e.clientY);   // rediģēšana ielādē rāmi no jauna, tāpēc vispirms lauks, tad saglabā
       else drawGuides();
       return;
     }

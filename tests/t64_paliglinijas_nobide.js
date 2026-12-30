@@ -22,5 +22,16 @@ const T = require('./lib'); const path = require('path');
   const g = (await T.model(page)).projekts.guides[0];
   const now = await (await T.live(page)).evaluate(y => { const sv = document.querySelector('svg.a3'), gg = sv.querySelector('g[data-block=plan][transform]'); return new DOMPoint(0, y).matrixTransform(sv.getScreenCTM()).matrixTransform(gg.getScreenCTM().inverse()).y; }, g.at);
   T.ok(Math.abs(now - 3200) <= 5, 'ierakstītie 1200 mm pārbīda precīzi', { now });
+  // velkot raksta uzreiz: 900 + Enter, peles pogu neatlaižot
+  const sheetY = async y => (await T.live(page)).evaluate(y => { const sv = document.querySelector('svg.a3'), gg = sv.querySelector('g[data-block=plan][transform]'); return new DOMPoint(0, y).matrixTransform(sv.getScreenCTM()).matrixTransform(gg.getScreenCTM().inverse()).y; }, y);
+  const c = await planY(3200);
+  await page.mouse.move(c[0] + 150, c[1]); await page.mouse.down();
+  for (let i = 1; i <= 6; i++) await page.mouse.move(c[0] + 150, c[1] - 6 * i);
+  await page.keyboard.type('900');
+  const l2 = await (await T.live(page)).evaluate(() => (document.querySelector('text.mm-gd-mm') || {}).textContent);
+  T.ok(/^900 mm/.test(l2 || ''), 'rakstītais skaitlis redzams pie kursora', l2);
+  await page.keyboard.press('Enter'); await page.mouse.up(); await T.ready(page);
+  const n2 = await sheetY((await T.model(page)).projekts.guides[0].at);
+  T.ok(Math.abs(n2 - 2300) <= 5, 'Enter pārbīda par 900 mm vilkšanas virzienā', { n2 });
   await browser.close(); T.done(errs);
 })();
