@@ -1,0 +1,180 @@
+{
+ "id": "MM-15-01",
+ "nosaukums": "Paneļu māja 5×5",
+ "platiba_grupa": "15m2",
+ "ievade": {
+  "garums": 3707,
+  "platums": 3707,
+  "augstums": 3230.5,
+  "augstums_0": 2955
+ },
+ "W": 3707,
+ "D": 3707,
+ "jumts": {
+  "forma": "vienslipa",
+  "krit": "north",
+  "h_zema": 2530,
+  "h_augsta": 2659,
+  "eave": 2530,
+  "ov": 0,
+  "pitch": 2
+ },
+ "rooms": [
+  {
+   "n": "Guļamistaba",
+   "en": "Bedroom",
+   "r": [
+    [
+     1678.5,
+     283.5,
+     1745.0,
+     3140.0
+    ],
+    [
+     283.5,
+     2078.5,
+     1395,
+     1345.0
+    ]
+   ]
+  },
+  {
+   "n": "WC",
+   "en": "WC",
+   "r": [
+    [
+     283.5,
+     283.5,
+     1200,
+     1600
+    ]
+   ]
+  }
+ ],
+ "doors": [
+  {
+   "x": 871,
+   "y": 3423.5,
+   "o": "h",
+   "hinge": "s",
+   "side": 1,
+   "w": 655,
+   "th": 283.5,
+   "entry": true
+  },
+  {
+   "x": 533.5,
+   "y": 1883.5,
+   "o": "h",
+   "hinge": "s",
+   "side": 1,
+   "w": 700,
+   "th": 195
+  }
+ ],
+ "windows": [
+  {
+   "len": 565,
+   "sill": 900,
+   "head": 2100,
+   "kind": "tilt",
+   "x": 2226,
+   "y": 3423.5,
+   "o": "h",
+   "side": "south"
+  },
+  {
+   "len": 565,
+   "sill": 900,
+   "head": 2100,
+   "kind": "tilt",
+   "x": 0,
+   "y": 2226,
+   "o": "v",
+   "out": -1,
+   "side": "west"
+  }
+ ],
+ "furniture": [
+  [
+   "bed",
+   1993.5,
+   313.5,
+   2000,
+   1400,
+   "n"
+  ],
+  [
+   "toilet",
+   683.5,
+   283.5,
+   1
+  ],
+  [
+   "basin",
+   1103.5,
+   283.5,
+   350,
+   300,
+   "n"
+  ]
+ ],
+ "axes": {
+  "x": [
+   [
+    0,
+    "1"
+   ],
+   [
+    3707,
+    "2"
+   ]
+  ],
+  "y": [
+   [
+    0,
+    "A"
+   ],
+   [
+    3707,
+    "B"
+   ]
+  ]
+ },
+ "stampAt": {
+  "0": [
+   2478.5,
+   2823.5
+  ],
+  "1": [
+   883.5,
+   1383.5
+  ]
+ },
+ "stampScale": {
+  "0": 0.55,
+  "1": 0.45
+ },
+ "levelAt": [
+  883.5,
+  2923.5
+ ],
+ "innerDims": [],
+ "wallTags": [],
+ "sections": [],
+ "gableWins": [],
+ "ceiling": 0,
+ "ceilingNote": "",
+ "planNotes": [],
+ "entryInChain": true,
+ "projekts": {
+  "faze": "klients",
+  "revizija": "00",
+  "adrese": [],
+  "pamati": "stabveida",
+  "griesti": 0,
+  "piragi": "ne",
+  "tonis": "peleks",
+  "modela_nosaukums": "Paneļu māja 5×5"
+ }
+}
