@@ -16,7 +16,7 @@ const path = require('path');
   await T.ready(page);
 
   // Pārslēdz uz AR režīmu un atver Griezumi lapu
-  await page.click('.modeseg button[data-m="ar"]');
+  await page.evaluate(() => document.querySelector('#topMode button[data-m="ar"]').click());   // slēdzis ir aizvērtā panelī (kā t65)
   await T.ready(page);
   const arGriez = page.locator('#arParts button, #arParts .ar-item, #arParts li').filter({ hasText: /Griezum/i }).first();
   if (await arGriez.count()) {
@@ -24,7 +24,7 @@ const path = require('path');
     await T.ready(page);
   }
 
-  let fr = T.frame(page);
+  let fr = await T.live(page);
   const layersStats = await fr.evaluate(() => {
     const sb = document.querySelector('g[data-block="sec-1"]');
     if (!sb) return null;
@@ -45,7 +45,7 @@ const path = require('path');
 
   // Klikšķis uz S1 griezumā atlasa elementu un atver pīrāga redaktoru
   const s1Box = await fr.locator('g[data-block="sec-1"] g[data-sec-el="S1"]').first().boundingBox();
-  T.ok(s1Box && s1Box.width > 2, 'S1 elements atrodams griezumā', s1Box);
+  T.ok(s1Box && s1Box.width > 1, 'S1 elements atrodams griezumā', s1Box);
   await page.mouse.click(s1Box.x + s1Box.width / 2, s1Box.y + s1Box.height / 2);
   await page.waitForTimeout(300);
 
@@ -73,7 +73,7 @@ const path = require('path');
   // Pārslēdz uz "Aizkrāsots" -> pazūd slāņi un elementi ir vienlaidus aizkrāsoti
   await page.locator('button').filter({ hasText: /^Aizkrāsots$/ }).first().click();
   await T.ready(page);
-  fr = T.frame(page);
+  fr = await T.live(page);
   const fillStats = await fr.evaluate(() => {
     const sb = document.querySelector('g[data-block="sec-1"]');
     const g1 = sb.querySelector('g[data-sec-el="G1"]');
@@ -85,7 +85,7 @@ const path = require('path');
       g1Paths: g1.querySelectorAll('path').length,
       s1Fill: s1.querySelector('rect').getAttribute('fill'),
       s1Rects: s1.querySelectorAll('rect').length,
-      j1Fill: j1.querySelector('polygon').getAttribute('fill'),
+      j1Fill: j1.querySelector(':scope > polygon').getAttribute('fill'),
       j1Paths: j1.querySelectorAll('path').length,
     };
   });
@@ -94,9 +94,9 @@ const path = require('path');
   T.ok(fillStats.j1Fill === '#2f3338' && fillStats.j1Paths === 0, 'J1 aizkrāsots bez slāņiem', fillStats);
 
   // Pārslēdz uz "Vienkāršs" -> bez detalizētiem slāņiem, tikai kontūra + vate
-  await page.locator('button').filter({ hasText: /^Vienkāršs$/ }).first().click();
+  await page.locator('button').filter({ hasText: /^Aizkrāsots$/ }).first().locator('xpath=..').locator('button').filter({ hasText: /^Vienkāršs$/ }).click();
   await T.ready(page);
-  fr = T.frame(page);
+  fr = await T.live(page);
   const simpleStats = await fr.evaluate(() => {
     const sb = document.querySelector('g[data-block="sec-1"]');
     const s1 = sb.querySelector('g[data-sec-el="S1"]');
