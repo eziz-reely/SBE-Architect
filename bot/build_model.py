@@ -609,23 +609,6 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
   });
 """
     ar = ar.replace('  // axes under the section\n  const ax = s.o === "v" ? v.axes.y : v.axes.x;', SEC_RAIL + '  // axes under the section\n  const ax = s.o === "v" ? v.axes.y : v.axes.x;', 1)
-    # [MM] griezuma augstuma atzīmes un mēri ir klikšķināmi redaktorā (EZIZ 2026-12-30): data-sech = ko maina, data-z = līmenis, data-base = mēra apakša
-    for a_, b_ in [
-        ('  (MS ? [ridgeTop, ...(mProf && !MS.par ? [MS.hi] : []), MS.lo, CEIL, 0, -pl] : [ridgeTop, ROOF.eave, CEIL, 0, -pl]).forEach(zz => lvl(zz, lv(Math.round(zz))));',
-         '  const sk_ = zz => !zz ? null : zz === -pl ? (((window.AR && AR.projekts) || {}).pamati === "platne" ? null : "pl") : zz === CEIL ? "ceil" : zz === ridgeTop ? (MS && MS.par ? "hi" : "kore") : MS ? (zz === MS.hi ? "hi" : zz === MS.lo ? "lo" : null) : zz === ROOF.eave ? "eave" : null;\n'
-         '  (MS ? [ridgeTop, ...(mProf && !MS.par ? [MS.hi] : []), MS.lo, CEIL, 0, -pl] : [ridgeTop, ROOF.eave, CEIL, 0, -pl]).forEach(zz => { const n0 = g.childNodes.length, k_ = sk_(zz); lvl(zz, lv(Math.round(zz)));\n'
-         '    if (k_) { const w_ = el("g", { "data-sech": k_, "data-z": Math.round(zz), style: "cursor:pointer" }, g); [...g.childNodes].slice(n0, -1).forEach(c => w_.appendChild(c));'
-         '      const b_ = w_.querySelector("text").getBBox(); el("rect", { x: b_.x - 40, y: b_.y - 20, width: b_.width + 260, height: b_.height + 40, fill: "transparent" }, w_); } });'),
-        ('  chainCad(el("g", { transform: `translate(${span + ov + 900} 0)` }, g), [pl, 0, -CEIL, -ROOF.eave, -Math.round(ridgeTop)], "y", 0);',
-         '  const ch_ = el("g", { transform: `translate(${span + ov + 900} 0)` }, g);\n'
-         '  chainCad(ch_, [pl, 0, -CEIL, -ROOF.eave, -Math.round(ridgeTop)], "y", 0);\n'
-         '  { const P_ = [...new Set([pl, 0, -CEIL, -ROOF.eave, -Math.round(ridgeTop)].map(Math.round))].sort((a, b) => a - b), T2_ = [...ch_.querySelectorAll("text")];\n'
-         '    P_.slice(0, -1).forEach((a, i) => { const b = P_[i + 1], y = b - a < 200 ? (i === 0 ? P_[0] - 260 : b + 260) : (a + b) / 2, t = T2_.find(q => Math.abs(+q.getAttribute("y") - y) < 1);\n'
-         '      const k_ = b > 0 ? sk_(-b) : sk_(-a);\n'
-         '      if (t && k_) { t.setAttribute("data-sech", k_); t.setAttribute("data-z", b > 0 ? -b : -a); t.setAttribute("data-base", b > 0 ? 0 : -b); t.setAttribute("style", "cursor:pointer"); } }); }'),
-    ]:
-        assert a_ in ar, a_
-        ar = ar.replace(a_, b_, 1)
     # MM labojumi SBE plānam: īsākas asis (axOff), plāns bez izmēriem (noDims), telpa bez zīmes (void), mērogam pielāgotas ķēdes un burbuļi
     for a, b in [('const bub = (cx, cy, n) => { el("circle", { cx, cy, r: 300, fill: "#fff", stroke: C.ink, "stroke-width": 12 }, ag); T_(ag, cx, cy + 92, n, { a: "middle", fs: 260, fw: 500 }); };',
                   'const RG_ = arRowGeo(), BR_ = RG_.bubR, bub = (cx, cy, n) => { el("circle", { cx, cy, r: BR_, fill: "#fff", stroke: C.ink, "stroke-width": 12, "data-axbub": 1 }, ag); T_(ag, cx, cy + Math.round(92 * RG_.k), n, { a: "middle", fs: 260, fw: 500 }); };'),
@@ -1209,6 +1192,23 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
          '  // ceilings in rooms that are not open to the roof; room names\n  iv.forEach(c => {\n'),
     ]:
         assert a_ in ar, 'SBE ar.js: nav atrasts ' + a_[:50]
+        ar = ar.replace(a_, b_, 1)
+    # [MM] griezuma augstuma atzīmes un mēri ir klikšķināmi redaktorā (EZIZ 2026-12-30): data-sech = ko maina, data-z = līmenis, data-base = mēra apakša
+    for a_, b_ in [
+        ('  (MS ? [ridgeTop, ...(mProf && !MS.par ? [MS.hi] : []), MS.lo, zC, 0, -pl] : [ridgeTop, ROOF.eave, CEIL, 0, -pl]).forEach(zz => lvl(zz, lv(Math.round(zz))));',
+         '  const sk_ = zz => !zz ? null : zz === -pl ? (((window.AR && AR.projekts) || {}).pamati === "platne" ? null : "pl") : zz === zC ? (MS && MS.par ? "lo" : "ceil") : zz === ridgeTop ? (MS && MS.par ? "hi" : "kore") : MS ? (zz === MS.hi ? "hi" : zz === MS.lo ? "lo" : null) : zz === ROOF.eave ? "eave" : null;\n'
+         '  (MS ? [ridgeTop, ...(mProf && !MS.par ? [MS.hi] : []), MS.lo, zC, 0, -pl] : [ridgeTop, ROOF.eave, CEIL, 0, -pl]).forEach(zz => { const n0 = g.childNodes.length, k_ = sk_(zz); lvl(zz, lv(Math.round(zz)));\n'
+         '    if (k_) { const w_ = el("g", { "data-sech": k_, "data-z": Math.round(zz), style: "cursor:pointer" }, g); [...g.childNodes].slice(n0, -1).forEach(c => w_.appendChild(c));'
+         '      const b_ = w_.querySelector("text").getBBox(); el("rect", { x: b_.x - 40, y: b_.y - 20, width: b_.width + 260, height: b_.height + 40, fill: "transparent" }, w_); } });'),
+        ('  chainCad(el("g", { transform: `translate(${span + ov + 900} 0)` }, g), [pl, 0, -zC, -ROOF.eave, -Math.round(ridgeTop)], "y", 0);',
+         '  const ch_ = el("g", { transform: `translate(${span + ov + 900} 0)` }, g);\n'
+         '  chainCad(ch_, [pl, 0, -zC, -ROOF.eave, -Math.round(ridgeTop)], "y", 0);\n'
+         '  { const P_ = [...new Set([pl, 0, -zC, -ROOF.eave, -Math.round(ridgeTop)].map(Math.round))].sort((a, b) => a - b), T2_ = [...ch_.querySelectorAll("text")];\n'
+         '    P_.slice(0, -1).forEach((a, i) => { const b = P_[i + 1], y = b - a < 200 ? (i === 0 ? P_[0] - 260 : b + 260) : (a + b) / 2, t = T2_.find(q => Math.abs(+q.getAttribute("y") - y) < 1);\n'
+         '      const k_ = b > 0 ? sk_(-b) : sk_(-a);\n'
+         '      if (t && k_) { t.setAttribute("data-sech", k_); t.setAttribute("data-z", b > 0 ? -b : -a); t.setAttribute("data-base", b > 0 ? 0 : -b); t.setAttribute("style", "cursor:pointer"); } }); }'),
+    ]:
+        assert a_ in ar, a_
         ar = ar.replace(a_, b_, 1)
     # [MM] durvju specifikācijā ārdurvis tādā pašā stilā kā fasādē (d.stils), apraksts pēc stila
     for a_, b_ in [

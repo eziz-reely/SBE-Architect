@@ -368,8 +368,10 @@ def editor_html(pdir):
     out = os.path.join(pdir, 'rasejumi', f"{m['id']}_LV_redaktors.html")
     src = [mp] + [os.path.join(HERE, 'sablons', 'redaktors', f) for f in ('lapa.html', 'iframe.js', 'viz3d.js', 'realistisks.js', 'razosana.js', 'preflight.js', 'eksperts.js', 'saskarne.js')] + [os.path.join(HERE, 'sablons', 'sbe', 'plani', f) for f in ('cad.js', 'ar.js')] + [os.path.join(HERE, f) for f in ('build_model.py', 'redaktors.py')] + [os.path.join(HERE, 'sablons', f) for f in os.listdir(os.path.join(HERE, 'sablons')) if f.startswith('mm-')]
     if not os.path.exists(out) or os.path.getmtime(out) < max(os.path.getmtime(f) for f in src if os.path.exists(f)):
-        subprocess.run([sys.executable, os.path.join(HERE, 'redaktors.py'), mp, out], check=True, cwd=HERE,
-                       stdout=subprocess.DEVNULL, env=dict(os.environ, PYTHONIOENCODING='utf-8'), creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        r = subprocess.run([sys.executable, os.path.join(HERE, 'redaktors.py'), mp, out], cwd=HERE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='replace',
+                           env=dict(os.environ, PYTHONIOENCODING='utf-8'), creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        if r.returncode:   # pythonw režīmā bez stderr noķeršanas redzams tikai "exit status 120", nevis īstā kļūda
+            raise ValueError('Redaktoru neizdevās uzbūvēt: ' + (r.stderr.strip().splitlines() or [f'kods {r.returncode}'])[-1])
     return open(out, encoding='utf-8').read()
 
 
