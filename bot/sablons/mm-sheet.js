@@ -399,7 +399,7 @@ function mmSmartLayoutAt(v, lf, L, E, area, gap, SC, K, dockInfo, opts) {
   const hasExpl = has("expl") && !(dockInfo && dockInfo.tabs.length);
   const hasMat = has("mat") && !(dockInfo && dockInfo.mats.length);
   const vizOn = has("viz") && K.viz && K.viz.src, vizRatio = vizOn ? ((K.viz.w || 4) / (K.viz.h || 3)) : 0;
-  const vizTargetW = vizOn && +K.viz.bw > 0 ? +K.viz.bw : 0;
+  const vizTargetW = 0;   // rokas izmērs (K.viz.bw) neietekmē pārējo bloku izkārtojumu, citādi mainot bildi viss pārkārtojas un bloki pazūd
   const vizMinW = vizTargetW > 0 ? Math.min(44, Math.max(24, vizTargetW)) : 44;
   const vizMinH = vizTargetW > 0 ? Math.min(28, Math.max(18, vizTargetW / vizRatio)) : 28;
   const sz = mmBlockSizes(v, lf, L, { elementi: E.filter(id => id !== "expl" && id !== "mat" && id !== "viz") }, SC, aw, null, tight);
@@ -1101,18 +1101,15 @@ function mmBuildComposeSvg(v, lf, L, K, E, W, H, TX, TY, TW, TH, bot, lay) {
   mmDrawBlocks(svg, v, lf, L, Object.assign({ elementi: E }, K || {}), lay.place, lay.SC);
   if (lay.viz && K && K.viz && K.viz.src) {
     const z = lay.viz, vr = (K.viz.w || 4) / (K.viz.h || 3), hasBw = +K.viz.bw > 0;
-    const zw = hasBw ? +K.viz.bw : z.w, zh = hasBw ? zw / vr : z.h;
-    const zx = !hasBw ? z.x : zw <= z.w + 0.5
-      ? Math.max(21, z.x + (z.w - zw) / 2)
-      : Math.max(21, Math.min(z.x, W - 12 - zw));
-    const zy = !hasBw ? z.y : zh <= z.h + 0.5
-      ? Math.max(11, z.y + (z.h - zh) / 2)
-      : Math.max(11, Math.min(z.y, H - 12 - zh));
+    // rokas izmērs nemaina pārējo izkārtojumu: bilde paliek savas vietas centrā, pārbīdi dara projekts.blkOff
+    const zw = hasBw ? Math.min(+K.viz.bw, W - 32, (H - 22) * vr) : z.w, zh = hasBw ? zw / vr : z.h;
+    const zx = z.x + (z.w - zw) / 2, zy = z.y + (z.h - zh) / 2;
     const vg = el("g", {
       "data-block": "viz-sheet",
       "data-vx": +zx.toFixed(2), "data-vy": +zy.toFixed(2),
       "data-vw": +zw.toFixed(2), "data-vh": +zh.toFixed(2),
-      "data-vr": +vr.toFixed(4)
+      "data-vr": +vr.toFixed(4),
+      "data-bx": +zx.toFixed(2), "data-by": +zy.toFixed(2), "data-bw": +zw.toFixed(2), "data-bh": +zh.toFixed(2)
     }, svg);
     el("image", { href: K.viz.src, x: zx, y: zy, width: zw, height: zh, preserveAspectRatio: "xMidYMid meet" }, vg);
     el("rect", { x: zx, y: zy, width: zw, height: zh, fill: "none", stroke: C.ink, "stroke-width": .25 }, vg);
@@ -1121,7 +1118,75 @@ function mmBuildComposeSvg(v, lf, L, K, E, W, H, TX, TY, TW, TH, bot, lay) {
   if (bot) mmTitleBand(svg, v, lf, L, [TX, TY, TW, TH], lay.dock);
   else mmTitleFlow(svg, v, lf, L, [TX, TY, TW, TH]);
   mmApplyBlkOff(svg);
+  // automātika: vizualizācija neuzbrauc saturam; ja lietotājs to pats pārbīdījis vai mainījis izmēru, paliek kā nolikta
+  if (!(K && K.viz && +K.viz.bw > 0) && !mmBlkOff()["viz-sheet"]) mmFitViz(svg, W, H);
+  mmKeepInside(svg, W, H);
   return svg;
+}
+// mērījumiem lapai jābūt dokumentā: uz brīdi pieliek neredzamu un noņem
+function mmMeasure(svg, W, H, fn) {
+  const det = !svg.isConnected, keep = ["style", "width", "height"].map(n => [n, svg.getAttribute(n)]);
+  if (det) { svg.setAttribute("style", "position:absolute;left:0;top:0;visibility:hidden"); svg.setAttribute("width", W * 4); svg.setAttribute("height", H * 4); document.body.appendChild(svg); }
+  const R = svg.getBoundingClientRect(), k = Math.min(R.width / W, R.height / H), ox = R.left + (R.width - W * k) / 2, oy = R.top + (R.height - H * k) / 2;
+  try { if (k > 0) fn(e => { const r = e.getBoundingClientRect(); return r.width || r.height ? [(r.left - ox) / k, (r.top - oy) / k, (r.right - ox) / k, (r.bottom - oy) / k] : null; }); }
+  finally { if (det) { svg.remove(); keep.forEach(([n, v]) => v == null ? svg.removeAttribute(n) : svg.setAttribute(n, v)); } }
+}
+// ar roku pārbīdīts bloks nedrīkst pazust zem rakstlauka vai ārpus lapas rāmja
+function mmKeepInside(svg, W, H) {
+  const bo = mmBlkOff(), tb = (svg.getAttribute("data-tbounds") || `11,11,${W - 11},${H - 11}`).split(",").map(Number);
+  const keys = Object.keys(bo); if (svg.querySelector(':scope > g[data-block="viz-sheet"]') && !keys.includes("viz-sheet")) keys.push("viz-sheet");
+  if (!keys.length) return;
+  mmMeasure(svg, W, H, box => keys.forEach(key => {
+    const gs = [...svg.querySelectorAll(`:scope > g[data-block="${key}"], :scope > g[data-head-for="${key}"]`)];
+    const B = gs.map(box).filter(Boolean); if (!B.length) return;
+    const x0 = Math.min(...B.map(b => b[0])), y0 = Math.min(...B.map(b => b[1])), x1 = Math.max(...B.map(b => b[2])), y1 = Math.max(...B.map(b => b[3]));
+    const fit = (a, b, lo, hi) => b - a > hi - lo ? lo - a : a < lo ? lo - a : b > hi ? hi - b : 0;
+    const dx = fit(x0, x1, tb[0], tb[2]), dy = fit(y0, y1, tb[1], tb[3]);
+    if (Math.abs(dx) < .5 && Math.abs(dy) < .5) return;
+    gs.forEach(g => g.setAttribute("transform", `translate(${+dx.toFixed(2)} ${+dy.toFixed(2)}) ` + (g.getAttribute("transform") || "")));
+    gs.forEach(g => {   // divus translate apvieno vienā, lai redaktora vilkšana lasītu īsto nobīdi
+      const t = g.getAttribute("transform"), m = /^translate\(([-\d.]+) ([-\d.]+)\) translate\(\s*([-\d.eE]+)(?:[ ,]+([-\d.eE]+))?\s*\)(.*)$/.exec(t);
+      if (m) g.setAttribute("transform", `translate(${+(+m[1] + +m[3]).toFixed(3)} ${+(+m[2] + +(m[4] || 0)).toFixed(3)})${m[5]}`);
+    });
+  }));
+}
+// vizualizācija nekad neuzbrauc tekstiem, rasējumiem vai ārā no rāmja: ja uzbrauc, pieliek tuvākajā brīvajā vietā un, ja vajag, samazina (EZIZ 2026-12-30)
+function mmFitViz(svg, W, H) {
+  const vg = svg.querySelector(':scope > g[data-block="viz-sheet"]'); if (!vg) return;
+  const tm = /translate\(\s*([-\d.eE]+)[ ,]+([-\d.eE]+)/.exec(vg.getAttribute("transform") || ""), tx = tm ? +tm[1] : 0, ty = tm ? +tm[2] : 0;
+  const vx = +vg.dataset.vx + tx, vy = +vg.dataset.vy + ty, vw = +vg.dataset.vw, vh = +vg.dataset.vh;
+  const tb = (svg.getAttribute("data-tbounds") || `11,11,${W - 11},${H - 11}`).split(",").map(Number);
+  const G = new Uint8Array(W * H), GAP = 1.5;   // aizņemtās šūnas, 1 mm
+  let seen = false;
+  mmMeasure(svg, W, H, box => { seen = true; svg.querySelectorAll("text, line, path, rect, circle, polygon, polyline, image").forEach(e => {
+    if (vg.contains(e) || e.closest("defs, clipPath, pattern, marker, mask")) return;
+    const b = box(e); if (!b) return;
+    const [x0, y0, x1, y1] = b;
+    if ((x1 - x0) * (y1 - y0) > W * H * .25) return;   // lapas fons un rāmis
+    for (let y = Math.max(0, Math.floor(y0 - GAP)); y < Math.min(H, Math.ceil(y1 + GAP)); y++) G.fill(1, y * W + Math.max(0, Math.floor(x0 - GAP)), y * W + Math.min(W, Math.ceil(x1 + GAP)));
+  }); });
+  if (!seen) return;
+  const S = new Int32Array((W + 1) * (H + 1));
+  for (let y = 0; y < H; y++) for (let x = 0, row = 0; x < W; x++) { row += G[y * W + x]; S[(y + 1) * (W + 1) + x + 1] = S[y * (W + 1) + x + 1] + row; }
+  const free = (x, y, w, h) => {
+    if (x < tb[0] - .3 || y < tb[1] - .3 || x + w > tb[2] + .3 || y + h > tb[3] + .3) return false;
+    const a = Math.max(0, Math.floor(x + .3)), b = Math.max(0, Math.floor(y + .3)), c = Math.min(W, Math.ceil(x + w - .3)), d = Math.min(H, Math.ceil(y + h - .3));
+    return S[d * (W + 1) + c] - S[b * (W + 1) + c] - S[d * (W + 1) + a] + S[b * (W + 1) + a] === 0;
+  };
+  if (free(vx, vy, vw, vh)) return;
+  let best = null;
+  for (let sc = 1; sc > .34; sc -= .04) {
+    const w = vw * sc, h = vh * sc, grow = (1 - sc) * vw * 1.5; if (best && grow >= best.score) break;
+    const cx = vx + (vw - w) / 2, cy = vy + (vh - h) / 2;
+    for (let y = tb[1]; y <= tb[3] - h; y++) for (let x = tb[0]; x <= tb[2] - w; x++) {
+      const score = Math.hypot(x - cx, y - cy) + grow;
+      if ((!best || score < best.score) && free(x, y, w, h)) best = { x, y, w, h, score };
+    }
+  }
+  if (!best) return;
+  const x = +(best.x - tx).toFixed(2), y = +(best.y - ty).toFixed(2), w = +best.w.toFixed(2), h = +best.h.toFixed(2);
+  Object.assign(vg.dataset, { vx: x, vy: y, vw: w, vh: h });
+  vg.querySelectorAll(":scope > image, :scope > rect").forEach(e => { e.setAttribute("x", x); e.setAttribute("y", y); e.setAttribute("width", w); e.setAttribute("height", h); });
 }
 // 4-layout scale recommendation engine: pure-math check across (p|l) x (r|b)
 function mmLayoutAdvice(v, lf, L, K, curSc, curHasWarn) {

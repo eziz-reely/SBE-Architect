@@ -4304,6 +4304,10 @@
       N.projekts.kompozicija = Object.assign({}, N.projekts.kompozicija);
       N.projekts.kompozicija.viz = Object.assign({}, N.projekts.kompozicija.viz);
       N.projekts.kompozicija.viz.bw = Math.round(d.nw * 2) / 2;
+      {   // stūris paliek tur, kur nolikts: jaunā bilde centrējas savā automātiskajā vietā, starpību saglabā blkOff
+        const ds = d.vg.dataset, nh = d.nh, x = d.nx + d.tx0 - (+ds.bx + (+ds.bw - d.nw) / 2), y = d.ny + d.ty0 - (+ds.by + (+ds.bh - nh) / 2);
+        N.projekts.blkOff = Object.assign({}, N.projekts.blkOff, { "viz-sheet": [+x.toFixed(2), +y.toFixed(2)] });
+      }
       post({ t: "edit", model: N, sel }); return;
     }
     if (drag.blk) {
@@ -4317,6 +4321,13 @@
       const N = clone(M); N.projekts = N.projekts || {}; N.projekts.blkOff = Object.assign({}, N.projekts.blkOff);
       if (ox === 0 && oy === 0) delete N.projekts.blkOff[d.key];
       else N.projekts.blkOff[d.key] = [ox, oy];
+      if (d.key === "viz-sheet" && d.els[0]) {   // automātiski pielāgota bilde: velkot tā paliek tajā vietā un izmērā, kur redzama
+        const ds = d.els[0].g.dataset, vx = +ds.vx, vy = +ds.vy, vw = +ds.vw;
+        if (ds.bx != null && (Math.abs(vx - +ds.bx) > .05 || Math.abs(vy - +ds.by) > .05 || Math.abs(vw - +ds.bw) > .05)) {
+          N.projekts.kompozicija = Object.assign({}, N.projekts.kompozicija); N.projekts.kompozicija.viz = Object.assign({}, N.projekts.kompozicija.viz, { bw: Math.round(vw * 2) / 2 });
+          N.projekts.blkOff[d.key] = [+(ox + vx - (+ds.bx + (+ds.bw - vw) / 2)).toFixed(2), +(oy + vy - (+ds.by + (+ds.bh - +ds.vh) / 2)).toFixed(2)];
+        }
+      }
       if (!Object.keys(N.projekts.blkOff).length) delete N.projekts.blkOff;
       post({ t: "edit", model: N, sel }); return;
     }
