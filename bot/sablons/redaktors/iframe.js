@@ -1140,6 +1140,25 @@
     const w = wallAt("main", p); if (!w || !w.ext || w.free != null) return null;
     return { k: "wall", i: w.axis + ":" + Math.round(w.lo), lv: "main", w: { axis: w.axis, lo: w.lo, hi: w.hi, ext: true, poly: !!w.poly, v0: w.v0, v1: w.v1 }, at: p.map(Math.round), face: { side, u0, u1 } };
   }
+  function secElHit(cx, cy) {   // griezuma konstrukcijas elements (S1, S2, G1, J1, P1…): klikšķis atlasa pīrāgu
+    const els = document.elementsFromPoint ? document.elementsFromPoint(cx, cy) : [];
+    for (const n of els) {
+      const g = n && n.closest && n.closest("g[data-sec-el]");
+      const sb = g && g.closest('g[data-block^="sec-"]');
+      if (g && sb) return { el: g, id: g.getAttribute("data-sec-el"), secBlk: sb, secKey: sb.getAttribute("data-block"), secI: Math.max(0, +sb.getAttribute("data-block").slice(4) - 1) };
+    }
+    const sbs = [...document.querySelectorAll('svg.a3 g[data-block^="sec-"]')];
+    for (const sb of sbs) {
+      const gs = [...sb.querySelectorAll("g[data-sec-el]")].reverse();
+      for (const g of gs) {
+        const r = g.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0 && cx >= r.left - 3 && cx <= r.right + 3 && cy >= r.top - 3 && cy <= r.bottom + 3) {
+          return { el: g, id: g.getAttribute("data-sec-el"), secBlk: sb, secKey: sb.getAttribute("data-block"), secI: Math.max(0, +sb.getAttribute("data-block").slice(4) - 1) };
+        }
+      }
+    }
+    return null;
+  }
   function drawSel() {
     drawGhost(); drawKarGhost();
     drawGuides();
@@ -1147,6 +1166,14 @@
     document.querySelectorAll("rect.mm-erow").forEach(o => o.remove());
     if (!sel) return;
     if (sel.k === "stamp") document.querySelectorAll(`[data-erow="${sel.i}"][data-elv="${sel.lv === "loft" ? "loft" : "main"}"]`).forEach(r => { const c = r.cloneNode(); c.removeAttribute("data-erow"); c.setAttribute("class", "mm-erow"); c.setAttribute("fill", "rgba(217,72,15,.13)"); c.setAttribute("stroke", ACC); c.setAttribute("stroke-width", ".35"); c.setAttribute("pointer-events", "none"); const w = document.createElementNS(NS, "g"); w.setAttribute("class", "mm-ov"); w.appendChild(c); r.parentNode.insertBefore(w, r); });   // zona izcelta arī eksplikācijā
+    if (sel.k === "secel") {   // izvēlēts griezuma elements (pīrāgs): izceļ visas tā daļas šajā griezumā
+      const sb = document.querySelector('g[data-block="' + sel.secKey + '"]'); if (!sb) return;
+      const o = overlay(sb), k = Math.abs(sb.getScreenCTM().a) || 0.01;
+      sb.querySelectorAll('g[data-sec-el="' + sel.id + '"]').forEach(eg => {
+        try { const bb = eg.getBBox(); if (bb.width > 0 && bb.height > 0) mk(o, "rect", { x: bb.x, y: bb.y, width: bb.width, height: bb.height, fill: "rgba(34,102,216,.14)", stroke: ACC, "stroke-width": 1.4 / k }); } catch (_) {}
+      });
+      return;
+    }
     if (sel.k === "d2") {   // 2D zīmējums: kontūra zilā un virsotnes
       const d = (M.draw2d || [])[sel.i], bl = blocks().find(b => b.type === "plan" && b.lv === (sel.lv || "main")); if (!d || !bl) return;
       const k = ek(bl), o = overlay(bl.g), st = { fill: d.t === "line" ? "none" : "rgba(34,102,216,.10)", stroke: ACC, "stroke-width": 1.2 / k };
@@ -3230,10 +3257,15 @@
           }
           const parseT = el => { const t = el.getAttribute("transform") || "", m = /^\s*translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)/.exec(t); return { tx: m ? +m[1] : 0, ty: m ? +m[2] : 0, rest: m ? t.slice(m[0].length) : (t ? " " + t : "") }; };
           const els = [blk, head].filter(Boolean);
-          drag = { blk: true, key, els: els.map(g => ({ g, t0: parseT(g) })), mm: (sv.viewBox.baseVal.width || 297) / sv.getBoundingClientRect().width, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, off0: (((M.projekts || {}).blkOff || {})[key]) || [0, 0], moved: false };
-          document.body.style.cursor = "move"; post({ t: "hint", text: "Bīdi bloku pa lapu. Alt+klikšķis atiestata sākotnējo vietu." }); return true;
+          const secHit = /^sec-/.test(key) ? secElHit(e.clientX, e.clientY) : null;
+          drag = { blk: true, key, secHit, els: els.map(g => ({ g, t0: parseT(g) })), mm: (sv.viewBox.baseVal.width || 297) / sv.getBoundingClientRect().width, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, off0: (((M.projekts || {}).blkOff || {})[key]) || [0, 0], moved: false };
+          document.body.style.cursor = secHit ? "pointer" : "move"; post({ t: "hint", text: secHit ? "Klikšķis atver konstrukcijas pīrāgu; vilkšana bīda griezumu pa lapu." : "Bīdi bloku pa lapu. Alt+klikšķis atiestata sākotnējo vietu." }); return true;
         }
       }
+    }
+    if (!h && !place) {   // klikšķis uz griezuma elementa (AR lapā): atlasa konstrukcijas pīrāgu
+      const sh = secElHit(e.clientX, e.clientY);
+      if (sh) { sel = { k: "secel", id: sh.id, secKey: sh.secKey, secI: sh.secI, lv: "main" }; drawSel(); post({ t: "sel", sel }); return true; }
     }
     if (!h && !place) {   // klikšķis uz izbīdītās sienas fasādē: atlasa to kā sienas plakni (tonis panelī)
       const fwg = [...document.querySelectorAll("svg.a3 g[data-fw][data-side]")].find(g => { const r = g.getBoundingClientRect(); return r.width > 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
@@ -4071,7 +4103,8 @@
         if (vh_) { document.body.style.cursor = (vh_.hd === "nw" || vh_.hd === "se") ? "nwse-resize" : "nesw-resize"; hover(null); return; }
       }
       const h = hit(e.clientX, e.clientY);
-      document.body.style.cursor = e.altKey ? PIC : pickMode ? INJ : h ? (moveMode ? MVC : h.wall ? SELC : cur(zone(h))) : (moveMode ? MVC : SELC); hover(h);   // Alt = pipete (paņemt), šļirces režīms = uzlikt, citādi atlases bulta
+      const shHov = !h && secElHit(e.clientX, e.clientY);
+      document.body.style.cursor = e.altKey ? PIC : pickMode ? INJ : h ? (moveMode ? MVC : h.wall ? SELC : cur(zone(h))) : shHov ? "pointer" : (moveMode ? MVC : SELC); hover(h);   // Alt = pipete (paņemt), šļirces režīms = uzlikt, citādi atlases bulta
       document.querySelectorAll("g.mm-ov .gph").forEach(x => x.remove());
       if (h && h.it.k === "post" && sel && sel.k === "post") { const pq = M.posts[h.it.i], q = nearestGrab([pq.x, pq.y, pq.x + pq.w, pq.y + pq.d], h.p); mk(overlay(h.bl.g), "circle", { class: "gph", cx: q[0], cy: q[1], r: 1.9 / ek(h.bl), fill: ACC, "fill-opacity": 0.35, stroke: ACC, "stroke-width": 0.5 / ek(h.bl) }); }
       return;
@@ -4166,7 +4199,10 @@
     }
     if (drag.blk) {
       const d = drag; drag = null; document.body.style.cursor = ""; clearVpAlign();
-      if (!d.moved) return;
+      if (!d.moved) {
+        if (d.secHit) { sel = { k: "secel", id: d.secHit.id, secKey: d.secHit.secKey, secI: d.secHit.secI, lv: "main" }; drawSel(); post({ t: "sel", sel }); }
+        return;
+      }
       let ox = Math.round((d.off0[0] + d.dx) * 100) / 100, oy = Math.round((d.off0[1] + d.dy) * 100) / 100;
       if (!d.snappedAx && !d.snappedRow && Math.hypot(ox, oy) < 0.3) { ox = 0; oy = 0; }
       const N = clone(M); N.projekts = N.projekts || {}; N.projekts.blkOff = Object.assign({}, N.projekts.blkOff);

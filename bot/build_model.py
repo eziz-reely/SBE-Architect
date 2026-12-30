@@ -73,7 +73,7 @@ def _kapnes_abos_stavos(m):
             st.setdefault(key(f), f)
     g_new = [f for f in g_all if not is_st(f)] + [cut(f) for f in st.values()]
     l_new = [f for f in l_all if not is_st(f)] + list(st.values())
-    return {**m, 'furniture': g_new}, {'furniture': l_new}
+    return {**m, 'furniture': g_new}, {**lf, 'furniture': l_new}
 
 
 def rev_block(m, rev=REV):
@@ -1090,26 +1090,92 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
          '...(kind === "sill" ? [...(SP ? [[DET_ITEMS[4], (f0 + f1) / 2, -20 - SP / 2]] : []), [DET_ITEMS[5], -20, -26], [DET_ITEMS[6], Wt - 10, -12]]'),
         ('${r.sill ? "" : ", līdz grīdai"}.`, cas: r.cas,',
          '${r.sill ? (mmSP() ? ", palodzes profils " + mmSP() + " mm" : ", bez palodzes profila") : ", līdz grīdai"}.`, cas: r.cas,'),
-        # [MM] griezuma noformējums: s.fill = aizpildīta krāsa (griezto elementu pildījums), citādi kontūra ar šrafējumu
+        # [MM] griezuma noformējums: s.fill = aizpildīta krāsa (bez slāņiem), s.layers !== false = visi pīrāga slāņi, s.layers === false = vienkāršs; data-sec-el ļauj redaktorā uzklikšķināt uz elementa
         ('  const g = el("g", {}, parent), span = s.o === "v" ? v.D : v.W, ov = ROOF.ov, { eEdge, thV, ridgeTop } = roofGeo(v);',
-         '  const g = el("g", {}, parent), span = s.o === "v" ? v.D : v.W, ov = ROOF.ov, { eEdge, thV, ridgeTop } = roofGeo(v), SF = s.fill || null;'),
-        ('    el("polygon", { points: pts, fill: "#fff", stroke: C.ink, "stroke-width": 14 }, g);',
-         '    el("polygon", { points: pts, fill: SF || "#fff", stroke: C.ink, "stroke-width": 14 }, g);'),
-        ('    bands.forEach(b => el("path", { d: loops(...b), ...INS, "stroke-width": 5, "clip-path": `url(#${id})` }, g));',
-         '    if (!SF) bands.forEach(b => el("path", { d: loops(...b), ...INS, "stroke-width": 5, "clip-path": `url(#${id})` }, g));'),
-        ('bld.forEach(([p, q]) => el("rect", { x: p, y: 0, width: q - p, height: flT, fill: fl.some(l => (l[2] || "").includes("c")) ? "url(#concrete)" : "#fff", stroke: C.ink, "stroke-width": 14 }, g));',
-         'bld.forEach(([p, q]) => el("rect", { x: p, y: 0, width: q - p, height: flT, fill: SF || (fl.some(l => (l[2] || "").includes("c")) ? "url(#concrete)" : "#fff"), stroke: C.ink, "stroke-width": 14 }, g));'),
+         '  const g = el("g", {}, parent), span = s.o === "v" ? v.D : v.W, ov = ROOF.ov, { eEdge, thV, ridgeTop } = roofGeo(v), SF = s.fill || null, SL = !SF && s.layers !== false;\n'
+         '  const P1_DEF = [["OSB 22", 22, "o"], ["C24 sijas 45x195, minerālvate", 195, "i"], ["C24 latojums 45x45 instalācijas slānis", 45, "a"], ["Ģipškartons", 13, "k"]];\n'
+         '  const secWallId = w => { const wt = ((window.AR && AR.projekts && AR.projekts.wall_types) || []).find(q => Math.abs((q.layers || []).filter(l => l[2] !== "n").reduce((a, l) => a + (+l[1] || 0), 0) - w) < 2); return wt ? wt.id : "S2"; };\n'
+         '  const secLayers = (tg, id, x, y, w, h, vert, rev) => {\n'
+         '    const raw = ((LAYERS(id) && LAYERS(id).layers) || (id === "P1" ? P1_DEF : [])).filter(l => l[2] !== "n");\n'
+         '    const tot = raw.reduce((a, l) => a + (+l[1] || 0), 0);\n'
+         '    if (!raw.length || tot <= 0) { el("rect", { x, y, width: w, height: h, fill: "#fff", stroke: C.thin, "stroke-width": 4 }, tg); return; }\n'
+         '    const scT = (vert ? w : h) / tot, L = rev ? raw.slice().reverse() : raw, membs = []; let acc = 0;\n'
+         '    L.forEach(([nm, t0, f = ""]) => {\n'
+         '      const th = (+t0 || 0) * scT, mk = markOf(nm);\n'
+         '      if (th <= 0.6 || f.includes("m")) { membs.push([acc + th / 2, f, mk]); acc += th; return; }\n'
+         '      const lx = vert ? x + acc : x, ly = vert ? y : y + acc, lw = vert ? th : w, lh = vert ? h : th;\n'
+         '      el("rect", { x: lx, y: ly, width: lw, height: lh, fill: f.includes("c") ? "url(#concrete)" : "#fff", stroke: C.thin, "stroke-width": 4 }, tg);\n'
+         '      if (f.includes("i") || /[holk]/.test(f)) {\n'
+         '        const lcid = "sl-" + Math.random().toString(36).slice(2, 8);\n'
+         '        el("rect", { x: lx, y: ly, width: lw, height: lh }, el("clipPath", { id: lcid }, tg));\n'
+         '        if (f.includes("i")) el("path", { d: vert ? loops(lx, ly, 0, 1, 1, 0, lh, lw) : loops(lx, ly, 1, 0, 0, 1, lw, lh), ...INS, "stroke-width": 5, "clip-path": `url(#${lcid})` }, tg);\n'
+         '        if (/[holk]/.test(f)) hatchBox(tg, lx, ly, lw, lh, f, 0.025, lcid);\n'
+         '      }\n'
+         '      if (mk) membs.push([acc + th / 2, f, mk]);\n'
+         '      acc += th;\n'
+         '    });\n'
+         '    membs.forEach(([pos, f, ov]) => {\n'
+         '      const m = ov || MEMB[f[1]] || { stroke: "#1f6fd1", dash: [3, 1.2] };\n'
+         '      el("line", { x1: vert ? x + pos : x, y1: vert ? y : y + pos, x2: vert ? x + pos : x + w, y2: vert ? y + h : y + pos, stroke: m.stroke, "stroke-width": 7, ...(m.dash ? { "stroke-dasharray": "80 40" } : {}) }, tg);\n'
+         '    });\n'
+         '  };'),
+        ('  bld.forEach(([p, q]) => el("rect", { x: p, y: 0, width: q - p, height: flT, fill: fl.some(l => (l[2] || "").includes("c")) ? "url(#concrete)" : "#fff", stroke: C.ink, "stroke-width": 14 }, g));',
+         '  const gG1 = el("g", { "data-sec-el": "G1" }, g);\n'
+         '  bld.forEach(([p, q]) => {\n'
+         '    if (SF) el("rect", { x: p, y: 0, width: q - p, height: flT, fill: SF, stroke: C.ink, "stroke-width": 14 }, gG1);\n'
+         '    else if (SL) { secLayers(gG1, "G1", p, 0, q - p, flT, false, false); el("rect", { x: p, y: 0, width: q - p, height: flT, fill: "none", stroke: C.ink, "stroke-width": 14 }, gG1); }\n'
+         '    else el("rect", { x: p, y: 0, width: q - p, height: flT, fill: fl.some(l => (l[2] || "").includes("c")) ? "url(#concrete)" : "#fff", stroke: C.ink, "stroke-width": 14 }, gG1);\n'
+         '  });'),
+        ('  let z = 0; fl.forEach(([n, th, f = ""]) => { if (f.includes("i")) el("rect", { x: 0, y: z, width: span, height: th, fill: "#fff", stroke: C.ink, "stroke-width": 6 }, fg), el("path", { d: loops(0, z, 1, 0, 0, 1, span, th), ...INS, "stroke-width": 5 }, fg); z += th; el("line", { x1: 0, y1: z, x2: span, y2: z, stroke: C.ink, "stroke-width": 5 }, fg); });',
+         '  if (!SF && !SL) { let z = 0; fl.forEach(([n, th, f = ""]) => { if (f.includes("i")) el("rect", { x: 0, y: z, width: span, height: th, fill: "#fff", stroke: C.ink, "stroke-width": 6 }, fg), el("path", { d: loops(0, z, 1, 0, 0, 1, span, th), ...INS, "stroke-width": 5 }, fg); z += th; el("line", { x1: 0, y1: z, x2: span, y2: z, stroke: C.ink, "stroke-width": 5 }, fg); }); }'),
+        ('  const insShape = (pts, ...bands) => {\n'
+         '    const id = "si-" + Math.random().toString(36).slice(2, 8);\n'
+         '    el("polygon", { points: pts }, el("clipPath", { id }, g));\n'
+         '    el("polygon", { points: pts, fill: "#fff", stroke: C.ink, "stroke-width": 14 }, g);\n'
+         '    bands.forEach(b => el("path", { d: loops(...b), ...INS, "stroke-width": 5, "clip-path": `url(#${id})` }, g));\n'
+         '  };\n'
+         '  const insRect = (x, y, w, h) => insShape([P(x, -y), P(x + w, -y), P(x + w, -y - h), P(x, -y - h)].join(" "), [x, y, 0, 1, 1, 0, h, w]);',
+         '  const insShape = (pts, ...bands) => {\n'
+         '    const rg = el("g", { "data-sec-el": "J1" }, g), id = "si-" + Math.random().toString(36).slice(2, 8);\n'
+         '    el("polygon", { points: pts }, el("clipPath", { id }, rg));\n'
+         '    el("polygon", { points: pts, fill: SF || "#fff", stroke: "none" }, rg);\n'
+         '    if (SL) {\n'
+         '      const cg = el("g", { "clip-path": `url(#${id})` }, rg), split = bands.length === 2 && !MS && !ROOF.hip;\n'
+         '      bands.forEach(([bx, by, ux, uy, nx, ny, bL, bTh], bi) => {\n'
+         '        let host = cg;\n'
+         '        if (split) { const hid = "sh-" + Math.random().toString(36).slice(2, 8); el("rect", { x: bi ? span / 2 : -ov - 2000, y: -ridgeTop - 2000, width: span / 2 + ov + 2000, height: ridgeTop + 4000 }, el("clipPath", { id: hid }, cg)); host = el("g", { "clip-path": `url(#${hid})` }, cg); }\n'
+         '        secLayers(el("g", { transform: `matrix(${ux} ${uy} ${nx} ${ny} ${bx} ${by})` }, host), "J1", 0, 0, bL, bTh, false, ny < 0);\n'
+         '      });\n'
+         '    } else if (!SF) bands.forEach(b => el("path", { d: loops(...b), ...INS, "stroke-width": 5, "clip-path": `url(#${id})` }, rg));\n'
+         '    el("polygon", { points: pts, fill: "none", stroke: C.ink, "stroke-width": 14 }, rg);\n'
+         '  };\n'
+         '  const insRect = (x, y, w, h, elId = "S1", rev = false) => {\n'
+         '    const wg = el("g", { "data-sec-el": elId }, g);\n'
+         '    if (SF) { el("rect", { x, y, width: w, height: h, fill: SF, stroke: C.ink, "stroke-width": 14 }, wg); return; }\n'
+         '    if (SL) { secLayers(wg, elId, x, y, w, h, true, !!rev); el("rect", { x, y, width: w, height: h, fill: "none", stroke: C.ink, "stroke-width": 14 }, wg); return; }\n'
+         '    const id = "sr-" + Math.random().toString(36).slice(2, 8);\n'
+         '    el("rect", { x, y, width: w, height: h }, el("clipPath", { id }, wg));\n'
+         '    el("rect", { x, y, width: w, height: h, fill: "#fff", stroke: C.ink, "stroke-width": 14 }, wg);\n'
+         '    el("path", { d: loops(x, y, 0, 1, 1, 0, h, w), ...INS, "stroke-width": 5, "clip-path": `url(#${id})` }, wg);\n'
+         '  };'),
+        ('if (s.o === "h") [[0, T], [span - T, span]].forEach(([u0, u1]) => { const zt = mzAt((u0 + u1) / 2); insRect(u0, -zt, u1 - u0, zt); });',
+         'if (s.o === "h") [[0, T], [span - T, span]].forEach(([u0, u1], wi) => { const zt = mzAt((u0 + u1) / 2); insRect(u0, -zt, u1 - u0, zt, "S1", wi > 0); });'),
+        ('[[0, T], [span - T, span]].forEach(([u0, u1]) => insRect(u0, -ROOF.eave, u1 - u0, ROOF.eave));',
+         '[[0, T], [span - T, span]].forEach(([u0, u1], wi) => insRect(u0, -ROOF.eave, u1 - u0, ROOF.eave, "S1", wi > 0));'),
+        ('[[0, T], [span - T, span]].forEach(([u0, u1]) => insRect(u0, -zb, u1 - u0, zb));',
+         '[[0, T], [span - T, span]].forEach(([u0, u1], wi) => insRect(u0, -zb, u1 - u0, zb, "S1", wi > 0));'),
+        ('    insRect(a, -top, b - a, top);',
+         '    insRect(a, -top, b - a, top, outer ? "S1" : secWallId(b - a), outer && !(a < 1 || !inB(a - 30)));'),
         # [MM] starpstāvu pārseguma pīrāgs griezumā: slāņi virs istabām un starpsienām (agrāk plāna līnija); slāņi no ARC.layers.P1 vai noklusētie
         ('  // ceilings in rooms that are not open to the roof; room names\n  iv.forEach(c => {\n    if (!open(c.i)) el("rect", { x: c.a, y: -CEIL - 60, width: c.b - c.a, height: 60, fill: "#d9d9d6", stroke: C.ink, "stroke-width": 8 }, g);\n',
-         '  const P1 = (LAYERS("P1") || { layers: [["OSB 22", 22, "o"], ["C24 sijas 45x195, minerālvate", 195, "i"], ["C24 latojums 45x45 instalācijas slānis", 45, "a"], ["Ģipškartons", 13, "k"]] }).layers.filter(l => l[1] > 0), P1T = P1.reduce((a, l) => a + l[1], 0);\n'
+         '  const P1 = (LAYERS("P1") || { layers: P1_DEF }).layers.filter(l => l[2] !== "n" && l[1] > 0), P1T = P1.reduce((a, l) => a + l[1], 0);\n'
          '  { const sl = []; iv.forEach(c => { if (open(c.i)) return; const l = sl[sl.length - 1]; if (l && c.a - l.b < 400) l.b = c.b; else sl.push({ a: c.a, b: c.b }); });   // blakus istabas savieno pāri starpsienas augšai\n'
          '    sl.forEach(c => { bld.forEach(([p, q]) => { if (c.a >= p - 1 && c.a - p < 400) c.a = p; if (c.b <= q + 1 && q - c.b < 400) c.b = q; });\n'
-         '      let z = CEIL; P1.slice().reverse().forEach(([n, th, f = ""]) => { const cid = "p1-" + Math.random().toString(36).slice(2, 8), y0 = -z - th;\n'
-         '        el("rect", { x: c.a, y: y0, width: c.b - c.a, height: th }, el("clipPath", { id: cid }, g));\n'
-         '        el("rect", { x: c.a, y: y0, width: c.b - c.a, height: th, fill: SF || "#fff", stroke: C.ink, "stroke-width": 6 }, g);\n'
-         '        if (SF) { /* aizpildīts griezums: bez šrafējuma */ } else if (f.includes("i")) el("path", { d: loops(c.a, y0, 1, 0, 0, 1, c.b - c.a, th), ...INS, "stroke-width": 5, "clip-path": `url(#${cid})` }, g); else hatchBox(g, c.a, y0, c.b - c.a, th, f, 100, cid);\n'
-         '        z += th; });\n'
-         '      el("rect", { x: c.a, y: -CEIL - P1T, width: c.b - c.a, height: P1T, fill: "none", stroke: C.ink, "stroke-width": 12 }, g); }); }\n'
+         '      const pg = el("g", { "data-sec-el": "P1" }, g), yTop = -CEIL - P1T;\n'
+         '      if (SF) el("rect", { x: c.a, y: yTop, width: c.b - c.a, height: P1T, fill: SF, stroke: C.ink, "stroke-width": 12 }, pg);\n'
+         '      else if (SL) { secLayers(pg, "P1", c.a, yTop, c.b - c.a, P1T, false, false); el("rect", { x: c.a, y: yTop, width: c.b - c.a, height: P1T, fill: "none", stroke: C.ink, "stroke-width": 12 }, pg); }\n'
+         '      else { const cid = "p1-" + Math.random().toString(36).slice(2, 8); el("rect", { x: c.a, y: yTop, width: c.b - c.a, height: P1T }, el("clipPath", { id: cid }, pg)); el("rect", { x: c.a, y: yTop, width: c.b - c.a, height: P1T, fill: "#fff", stroke: C.ink, "stroke-width": 12 }, pg); el("path", { d: loops(c.a, yTop, 1, 0, 0, 1, c.b - c.a, P1T), ...INS, "stroke-width": 5, "clip-path": `url(#${cid})` }, pg); }\n'
+         '    }); }\n'
          '  // ceilings in rooms that are not open to the roof; room names\n  iv.forEach(c => {\n'),
     ]:
         assert a_ in ar, 'SBE ar.js: nav atrasts ' + a_[:50]
