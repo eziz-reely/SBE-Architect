@@ -1918,7 +1918,21 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     if (d.t === "ctxClose") { ctxClose(); return; }
     if (d.t === "pick") { pick = d.pick; pickOn = !!d.on; toolOpt(); return; }
     if (d.t === "clip") { clip = d.clip; $("hint").textContent = "Nokopēts: " + d.n + " gab. Ctrl+V iekopē."; }
-    else if (d.t === "sel") { sel = d.sel; if (sel) pst = null; panel(); }
+    else if (d.t === "sel") {
+      sel = d.sel; if (sel) pst = null;
+      if (sel && sel.k === "secel") {   // klikšķis uz griezuma slāņa: atver Māja › Konstrukcijas, attiecīgo pīrāgu un izceļ slāni labajā joslā
+        majaSec = "konstr"; try { localStorage.setItem("mmMajaSec", "konstr"); } catch (_) {}
+        SPEC_OPEN.clear(); SPEC_OPEN.add(sel.id);
+        tab("house");
+      }
+      panel();
+      if (sel && sel.k === "secel") {
+        setTimeout(() => {
+          const t = document.querySelector('#mats details[data-sk="' + sel.id + '"] tr.sec-hi') || document.querySelector('#mats details[data-sk="' + sel.id + '"]');
+          if (t) { try { t.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (_) {} }
+        }, 30);
+      }
+    }
     else if (d.t === "pst") { pst = d.key; sel = null; panel(); }
     else if (d.t === "pstKey") pstKey(d.key, d.shiftKey);
     else if (d.t === "pstDrag") { pst = d.key; pstMove(d.dx, d.dy); }
@@ -4094,7 +4108,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
     const SPECX = {};
     // saliekams pīrāgs: virsrakstā nosaukums, kopējais biezums un stāvoklis; atvērtie paliek atvērti arī pēc pārzīmēšanas
     const specFold = (k, name, sum, ok, box) => {
-      const d = document.createElement("details"); d.className = "full fold"; d.open = SPEC_OPEN.has(k);
+      const d = document.createElement("details"); d.className = "full fold"; d.dataset.sk = k; d.open = SPEC_OPEN.has(k);
       const sm = document.createElement("summary"); sm.innerHTML = `<span class="fn"></span><span class="fs"></span><span class="fk ${ok ? "ok" : "bad"}">${ok ? "✓" : "⚠"}</span>`;
       sm.querySelector(".fn").textContent = name; sm.querySelector(".fs").textContent = (Math.round(sum * 10) / 10).toLocaleString("lv-LV") + " mm";
       d.addEventListener("toggle", () => { if (d.open) SPEC_OPEN.add(k); else SPEC_OPEN.delete(k); });
@@ -4115,7 +4129,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       d.append(sm, box); return d;
     };
     { // sienu specifikācija: pīrāgu slāņi, pārbaude pret plāna sienu biezumiem; labojumus saglabā modelī (projekts.piragi_layers)
-      if (!document.getElementById("specCss")) { const st = document.createElement("style"); st.id = "specCss"; st.textContent = ".spec{margin:6px 0 10px;font-size:12px}.spec b{display:block;margin:4px 0}.spec table{width:100%;border-collapse:collapse}.spec td{padding:1px 2px}.spec td.grip{width:14px;cursor:grab;color:var(--muted);user-select:none;text-align:center;font-size:12px;letter-spacing:-2px}.spec tr.dragging{opacity:.45}.spec tr.dropb td{box-shadow:inset 0 2px 0 var(--mark)}.spec tr.dropa td{box-shadow:inset 0 -2px 0 var(--mark)}.spec input{width:100%;box-sizing:border-box;font:inherit;padding:2px 4px}.spec input.n{text-align:right}.spec .x{width:22px;cursor:pointer;border:0;background:none;color:#a33}.spec .ok{color:#2b7a3d}.spec .bad{color:#b3261e}.spec .sum td{border-top:1px solid #bbb;font-weight:600}.spec button.add{margin-top:3px;font:inherit}"; document.head.appendChild(st); }
+      if (!document.getElementById("specCss")) { const st = document.createElement("style"); st.id = "specCss"; st.textContent = ".spec{margin:6px 0 10px;font-size:12px}.spec b{display:block;margin:4px 0}.spec table{width:100%;border-collapse:collapse}.spec td{padding:1px 2px}.spec td.grip{width:14px;cursor:grab;color:var(--muted);user-select:none;text-align:center;font-size:12px;letter-spacing:-2px}.spec tr.dragging{opacity:.45}.spec tr.dropb td{box-shadow:inset 0 2px 0 var(--mark)}.spec tr.dropa td{box-shadow:inset 0 -2px 0 var(--mark)}.spec tr.sec-hi{background:rgba(34,102,216,.14);box-shadow:inset 3px 0 0 #2266d8}.spec tr.sec-hi input{background:rgba(255,255,255,.85);border-color:#2266d8;font-weight:600}.spec input{width:100%;box-sizing:border-box;font:inherit;padding:2px 4px}.spec input.n{text-align:right}.spec .x{width:22px;cursor:pointer;border:0;background:none;color:#a33}.spec .ok{color:#2b7a3d}.spec .bad{color:#b3261e}.spec .sum td{border-top:1px solid #bbb;font-weight:600}.spec button.add{margin-top:3px;font:inherit}"; document.head.appendChild(st); }
       const gs = group("Konstrukcijas (pīrāgi)", host), PLs = (model.projekts || {}).piragi_layers || {};
       const Tw = Math.min(...(model.rooms || []).flatMap(r => r.r.map(q => q[0]))), EXP = { S1: [Tw, "ārsienas biezums plānā"], S2: [195, "starpsienas biezums plānā"] };
       { const ob = document.createElement("button"); ob.type = "button"; ob.className = "actb full"; ob.innerHTML = icon("icLay") + "<span>Visi slāņi…</span>"; ob.title = "Grīda, sienas un jumts vienā logā; var mainīt slāņus, biezumus un nosaukumus. Izmaiņas iet uz AR lapu Sienu specifikācija un model.json."; ob.addEventListener("click", conDlg); gs.appendChild(ob); }
@@ -4133,8 +4147,14 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       const note0 = document.createElement("p"); note0.className = "note full"; note0.textContent = "Pārbaudi slāņus un biezumus (mm). Ja kaut kas nav pareizi vai trūkst, labo laukos: izmaiņas iet uz AR projekta lapu \"Sienu specifikācija\" un model.json."; gs.appendChild(note0);
       const WT = (model.projekts || {}).wall_types || [];   // papildu starpsienu veidi: [{id, name, layers}]
       const PNm = (model.projekts || {}).piragi_names || {};
+      const P1_DEF = [["OSB 22", 22, "o"], ["C24 sijas 45x195, minerālvate", 195, "i"], ["C24 latojums 45x45 instalācijas slānis", 45, "a"], ["Ģipškartons", 13, "k"]];
       const ENT = ["S1", "S2", "G1", "J1"].filter(k => LAYERS0[k]).map(k => ({ k, name: PNm[k] || LAYERS0[k].name, cur: PLs[k] || LAYERS0[k].layers, edited: !!PLs[k], exp: EXP[k],
         save: arr => { const n = clone(model); n.projekts = n.projekts || {}; n.projekts.piragi_layers = n.projekts.piragi_layers || {}; if (JSON.stringify(arr) === JSON.stringify(LAYERS0[k].layers)) delete n.projekts.piragi_layers[k]; else n.projekts.piragi_layers[k] = arr; if (!Object.keys(n.projekts.piragi_layers).length) delete n.projekts.piragi_layers; if (k === "S2") partSync(n, model); commit(n); } }));
+      if (PLs.P1 || LAYERS0.P1 || (sel && sel.k === "secel" && sel.id === "P1")) {
+        const bP1 = LAYERS0.P1 || { name: "S-02 Mansarda grīda", layers: P1_DEF };
+        ENT.push({ k: "P1", name: PNm.P1 || bP1.name, cur: PLs.P1 || bP1.layers, edited: !!PLs.P1, exp: null,
+          save: arr => { const n = clone(model); n.projekts = n.projekts || {}; n.projekts.piragi_layers = n.projekts.piragi_layers || {}; if (JSON.stringify(arr) === JSON.stringify(bP1.layers)) delete n.projekts.piragi_layers.P1; else n.projekts.piragi_layers.P1 = arr; if (!Object.keys(n.projekts.piragi_layers).length) delete n.projekts.piragi_layers; commit(n); } });
+      }
       WT.forEach((w, wi) => ENT.push({ k: w.id, name: w.name, cur: w.layers, custom: wi, exp: null,
         save: arr => { const n = clone(model); n.projekts.wall_types[wi].layers = arr; commit(n); } }));
       ENT.forEach(en => {
@@ -4150,6 +4170,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         const tb = document.createElement("table");
         cur.forEach((l, i) => {
           const tr = document.createElement("tr"), a = document.createElement("td"), b = document.createElement("td"), c = document.createElement("td"), ia = document.createElement("input"), ib = document.createElement("input"), x = document.createElement("button");
+          tr.dataset.li = String(i);
+          if (sel && sel.k === "secel" && sel.id === k && sel.li === i) tr.classList.add("sec-hi");
           ia.value = l[0]; ia.setAttribute("aria-label", "Slāņa nosaukums"); ib.value = l[1]; ib.setAttribute("aria-label", "Slāņa biezums, mm"); ib.className = "n"; ib.inputMode = "decimal"; ib.style.width = "52px"; x.type = "button"; x.className = "x"; x.textContent = "×"; x.title = "Dzēst slāni";
           ia.addEventListener("change", () => { const arr = cur.map(q => q.slice()); arr[i][0] = ia.value.trim() || l[0]; save(arr); });
           ib.addEventListener("change", () => { const v = parseFloat(String(ib.value).replace(",", ".")); if (!isFinite(v) || v < 0) return; const arr = cur.map(q => q.slice()); arr[i][1] = v; save(arr); });
@@ -5179,6 +5201,41 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       const r = document.createElement("div"); r.className = "row"; r.appendChild(b("Atiestatīt", "Bloks atpakaļ automātiskajā vietā", () => fw() && fw().__fasReset(sel.side))); p.appendChild(r);
       return;
     }
+    if (sel && sel.k === "secel") {   // izvēlēts griezuma elements / slānis: rāda augšējā joslā (un labajā joslā atver pīrāgu ar izceltu slāni)
+      const id = sel.id || "S1", P = model.projekts || {}, PLs = P.piragi_layers || {}, PNm = P.piragi_names || {}, WT = P.wall_types || [];
+      const P1_DEF = [["OSB 22", 22, "o"], ["C24 sijas 45x195, minerālvate", 195, "i"], ["C24 latojums 45x45 instalācijas slānis", 45, "a"], ["Ģipškartons", 13, "k"]];
+      const wi = WT.findIndex(w => w.id === id), base = LAYERS0[id] || (id === "P1" ? { name: "S-02 Mansarda grīda", layers: P1_DEF } : null);
+      const curName = wi >= 0 ? (WT[wi].name || id) : (PNm[id] || (base && base.name) || id);
+      const cur = (wi >= 0 ? (WT[wi].layers || []) : (PLs[id] || (base && base.layers) || [])).map(l => l.slice());
+      const sum = Math.round(cur.reduce((a, l) => a + (l[2] === "n" ? 0 : +l[1] || 0), 0) * 10) / 10;
+      const ar = arOn(model), slist = model.sections && model.sections.length ? model.sections : (ar ? padSections(model) : [defaultSection(model)]);
+      const secI = Math.min(Math.max(0, sel.secI || 0), Math.max(0, slist.length - 1)), sc = slist[secI] || { n: "1" };
+      const secMode = sc.fill ? "fill" : (sc.layers === false ? "simple" : "layers");
+      const lay = sel.li != null ? cur[sel.li] : null;
+      const h = document.createElement("p"), sub = document.createElement("p"), g = document.createElement("div");
+      h.className = "sel-name"; sub.className = "sel-sub"; g.className = "grid";
+      h.textContent = lay ? `${sel.li + 1}. ${lay[0]}` : curName;
+      sub.textContent = lay ? `${lay[1]} mm · ${curName} (${id}, kopā ${sum} mm)` : `${id} · ${sum} mm · Griezums ${sc.n || secI + 1}-${sc.n || secI + 1}`;
+      const modeSeg = iconSeg("Griezums", secMode, [["layers", null, "Slāņi"], ["simple", null, "Vienkāršs"], ["fill", null, "Aizkrāsots"]], null, {
+        pick: v => secSet(secI, (n, q) => {
+          if (v === "layers") { delete q.fill; delete q.layers; }
+          else if (v === "simple") { delete q.fill; q.layers = false; }
+          else { q.fill = q.fill || "#2f3338"; }
+        })
+      });
+      const mg = pGrp(modeSeg);
+      if (sc.fill) {
+        const clLab = document.createElement("label"); clLab.textContent = "Krāsa";
+        const cl = document.createElement("input"); cl.type = "color"; cl.value = sc.fill; cl.setAttribute("aria-label", "Griezuma aizkrāsojuma krāsa");
+        cl.onchange = () => secSet(secI, (n, q) => { q.fill = cl.value; });
+        clLab.append(cl); mg.append(clLab);
+      }
+      const allB = document.createElement("button"); allB.type = "button"; allB.textContent = "Visi slāņi…"; allB.onclick = conDlg;
+      mg.append(allB);
+      g.append(mg);
+      p.append(pHd(h, sub), g);
+      return;
+    }
     const it = itemOf(model, sel);
     if (!it) { p.insertAdjacentHTML("beforeend", '<p class="empty"><b>Nekas nav atlasīts</b><span class="ekk"><kbd>klikšķis</kbd> atlasīt <kbd>Ctrl K</kbd> meklēt <kbd>Esc</kbd> atcelt</span></p>'); return; }   // [EKS] īss tukšais stāvoklis: instrukcija ir statusa joslā
     const h = document.createElement("p"), sub = document.createElement("p"), g = document.createElement("div");
@@ -5339,103 +5396,6 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       }
       p.append(pHd(h, sub), g);
       if (w.free != null || !ext) { const r = document.createElement("div"); r.className = "row"; const b = document.createElement("button"); b.type = "button"; b.className = "del"; b.textContent = "Dzēst"; b.onclick = del; r.appendChild(b); p.appendChild(r); }
-      return;
-    }
-    if (sel.k === "secel") {   // izvēlēts griezuma elements (S1, S2, G1, J1, P1…): pilns pīrāgs ar tiešu labošanu un griezuma attēlojumu
-      const id = sel.id || "S1", P = model.projekts || {}, PLs = P.piragi_layers || {}, PNm = P.piragi_names || {}, WT = P.wall_types || [];
-      const P1_DEF = [["OSB 22", 22, "o"], ["C24 sijas 45x195, minerālvate", 195, "i"], ["C24 latojums 45x45 instalācijas slānis", 45, "a"], ["Ģipškartons", 13, "k"]];
-      const wi = WT.findIndex(w => w.id === id), base = LAYERS0[id] || (id === "P1" ? { name: "S-02 Mansarda grīda", layers: P1_DEF } : null);
-      const curName = wi >= 0 ? (WT[wi].name || id) : (PNm[id] || (base && base.name) || id);
-      const cur = (wi >= 0 ? (WT[wi].layers || []) : (PLs[id] || (base && base.layers) || [])).map(l => l.slice());
-      const sum = Math.round(cur.reduce((a, l) => a + (l[2] === "n" ? 0 : +l[1] || 0), 0) * 10) / 10;
-      const ar = arOn(model), slist = model.sections && model.sections.length ? model.sections : (ar ? padSections(model) : [defaultSection(model)]);
-      const secI = Math.min(Math.max(0, sel.secI || 0), Math.max(0, slist.length - 1)), sc = slist[secI] || { n: "1" };
-      const secMode = sc.fill ? "fill" : (sc.layers === false ? "simple" : "layers");
-      h.textContent = curName;
-      sub.textContent = `${id} · ${sum} mm · Griezums ${sc.n || secI + 1}-${sc.n || secI + 1}`;
-      // griezuma attēlojuma režīms: Slāņi | Vienkāršs | Aizkrāsots (+ krāsa)
-      const modeSeg = iconSeg("Griezuma attēlojums", secMode, [["layers", null, "Slāņi"], ["simple", null, "Vienkāršs"], ["fill", null, "Aizkrāsots"]], null, {
-        pick: v => secSet(secI, (n, q) => {
-          if (v === "layers") { delete q.fill; delete q.layers; }
-          else if (v === "simple") { delete q.fill; q.layers = false; }
-          else { q.fill = q.fill || "#2f3338"; }
-        })
-      });
-      const mg = pGrp(modeSeg);
-      if (sc.fill) {
-        const clLab = document.createElement("label"); clLab.textContent = "Krāsa";
-        const cl = document.createElement("input"); cl.type = "color"; cl.value = sc.fill; cl.setAttribute("aria-label", "Griezuma aizkrāsojuma krāsa");
-        cl.onchange = () => secSet(secI, (n, q) => { q.fill = cl.value; });
-        clLab.append(cl); mg.append(clLab);
-      }
-      g.append(mg);
-      // pīrāga nosaukums un slāņu tabula (tieša labošana, secības vilkšana, veids, biezums)
-      const saveLayers = arr => {
-        const n = clone(model); n.projekts = n.projekts || {};
-        if (wi >= 0) { n.projekts.wall_types[wi].layers = arr; }
-        else {
-          const pl = n.projekts.piragi_layers = n.projekts.piragi_layers || {};
-          if (base && JSON.stringify(arr) === JSON.stringify(base.layers)) delete pl[id]; else pl[id] = arr;
-          if (!Object.keys(pl).length) delete n.projekts.piragi_layers;
-          if (id === "S2") partSync(n, model);
-        }
-        commit(n);
-      };
-      const saveName = v => {
-        const nv = v.trim() || curName, n = clone(model); n.projekts = n.projekts || {};
-        if (wi >= 0) n.projekts.wall_types[wi].name = nv;
-        else {
-          const pn = n.projekts.piragi_names = n.projekts.piragi_names || {};
-          if (base && nv === base.name) delete pn[id]; else pn[id] = nv;
-          if (!Object.keys(pn).length) delete n.projekts.piragi_names;
-        }
-        commit(n);
-      };
-      if (!document.getElementById("secelCss")) {
-        const st = document.createElement("style"); st.id = "secelCss";
-        st.textContent = ".secel{font-size:12px}.secel .snm-i{width:100%;box-sizing:border-box;font:600 12px var(--f-ui);padding:4px 6px;margin-bottom:6px}.secel table{width:100%;border-collapse:collapse}.secel td{padding:2px 2px;vertical-align:middle}.secel td.grip{width:14px;cursor:grab;color:var(--muted);user-select:none;text-align:center;font-size:12px;letter-spacing:-2px}.secel tr.dragging{opacity:.45}.secel tr.dropb td{box-shadow:inset 0 2px 0 var(--mark)}.secel tr.dropa td{box-shadow:inset 0 -2px 0 var(--mark)}.secel input,.secel select{width:100%;box-sizing:border-box;font:inherit;padding:2px 4px;height:24px}.secel input.n{text-align:right;width:48px}.secel select.k{width:84px;font-size:11px}.secel .x{width:20px;cursor:pointer;border:0;background:none;color:#a33;font-size:14px}.secel .sum td{border-top:1px solid var(--line2);font-weight:600;padding-top:4px}.secel .acts{display:flex;gap:6px;margin-top:6px}.secel .acts button{font:600 11.5px var(--f-ui);padding:4px 8px;border-radius:6px;border:1px solid var(--line2);background:var(--field);color:var(--ink);cursor:pointer}.secel .ok{color:#2b7a3d;margin-top:4px;font-size:11px}.secel .bad{color:#b3261e;margin-top:4px;font-size:11px}";
-        document.head.appendChild(st);
-      }
-      const box = document.createElement("div"); box.className = "full secel";
-      const ni = document.createElement("input"); ni.className = "snm-i"; ni.value = curName; ni.setAttribute("aria-label", "Konstrukcijas nosaukums"); ni.onchange = () => saveName(ni.value);
-      const hint = document.createElement("p"); hint.className = "note"; hint.style.margin = "0 0 4px";
-      hint.textContent = id === "G1" || id === "P1" ? "Slāņi no augšas uz apakšu (mm):" : "Slāņi no ārpuses uz iekšpusi (mm):";
-      box.append(ni, hint);
-      const tb = document.createElement("table");
-      cur.forEach((l, i) => {
-        const tr = document.createElement("tr"), gh = document.createElement("td"), a = document.createElement("td"), b = document.createElement("td"), c = document.createElement("td"), dx = document.createElement("td");
-        gh.className = "grip"; gh.textContent = "⋮⋮"; gh.title = "Velc, lai mainītu slāņa vietu";
-        gh.addEventListener("mousedown", () => { tr.draggable = true; }); gh.addEventListener("mouseup", () => { tr.draggable = false; });
-        tr.addEventListener("dragstart", ev => { ev.dataTransfer.effectAllowed = "move"; try { ev.dataTransfer.setData("text/plain", String(i)); } catch (_) {} tr.classList.add("dragging"); });
-        tr.addEventListener("dragend", () => { tr.draggable = false; tr.classList.remove("dragging"); tb.querySelectorAll(".dropb,.dropa").forEach(q => q.classList.remove("dropb", "dropa")); });
-        tr.addEventListener("dragover", ev => { ev.preventDefault(); const rc = tr.getBoundingClientRect(), up = ev.clientY < rc.top + rc.height / 2; tb.querySelectorAll(".dropb,.dropa").forEach(q => q.classList.remove("dropb", "dropa")); tr.classList.add(up ? "dropb" : "dropa"); tr._up = up; });
-        tr.addEventListener("drop", ev => { ev.preventDefault(); const from = parseInt(ev.dataTransfer.getData("text/plain"), 10); if (isNaN(from)) return; let to = i + (tr._up ? 0 : 1); if (from < to) to--; if (to === from) return; const arr = cur.map(q => q.slice()); const [m1] = arr.splice(from, 1); arr.splice(to, 0, m1); saveLayers(arr); });
-        const ia = document.createElement("input"); ia.value = l[0]; ia.setAttribute("aria-label", "Slāņa nosaukums");
-        const ib = document.createElement("input"); ib.className = "n"; ib.inputMode = "decimal"; ib.value = l[1]; ib.setAttribute("aria-label", "Biezums, mm");
-        const ic = document.createElement("select"); ic.className = "k"; ic.setAttribute("aria-label", "Slāņa veids");
-        Object.entries(LKIND).forEach(([k_, t_]) => { const o = document.createElement("option"); o.value = k_; o.textContent = t_; if (k_ === (l[2] || "")) o.selected = true; ic.appendChild(o); });
-        const x = document.createElement("button"); x.type = "button"; x.className = "x"; x.textContent = "×"; x.title = "Dzēst slāni";
-        ia.onchange = () => { const arr = cur.map(q => q.slice()); arr[i][0] = ia.value.trim() || l[0]; saveLayers(arr); };
-        ib.onchange = () => { const v = parseFloat(String(ib.value).replace(",", ".")); if (!isFinite(v) || v < 0) return; const arr = cur.map(q => q.slice()); arr[i][1] = v; saveLayers(arr); };
-        ic.onchange = () => { const arr = cur.map(q => q.slice()); arr[i][2] = ic.value; saveLayers(arr); };
-        x.onclick = () => { const arr = cur.map(q => q.slice()); arr.splice(i, 1); saveLayers(arr); };
-        a.append(ia); b.append(ib); c.append(ic); dx.append(x); tr.append(gh, a, b, c, dx); tb.append(tr);
-      });
-      const ts = document.createElement("tr"); ts.className = "sum"; ts.innerHTML = `<td></td><td>Kopā</td><td style="text-align:right">${sum}</td><td colspan="2" style="color:var(--muted);font-weight:400">mm</td>`; tb.append(ts);
-      box.append(tb);
-      const acts = document.createElement("div"); acts.className = "acts";
-      const addB = document.createElement("button"); addB.type = "button"; addB.textContent = "+ Slānis";
-      addB.onclick = () => { const arr = cur.map(q => q.slice()); arr.push(["Jauns slānis", 0, ""]); saveLayers(arr); };
-      const allB = document.createElement("button"); allB.type = "button"; allB.textContent = "Visi slāņi…"; allB.onclick = conDlg;
-      acts.append(addB, allB); box.append(acts);
-      const Tw = Math.min(...(model.rooms || []).flatMap(r => r.r.map(q => q[0])));
-      if (id === "S1" && isFinite(Tw)) {
-        const d = document.createElement("div"); d.className = Math.abs(sum - Tw) <= 0.6 ? "ok" : "bad";
-        d.textContent = Math.abs(sum - Tw) <= 0.6 ? `✓ ${sum} mm sakrīt ar ārsienas biezumu plānā` : `⚠ Kopā ${sum} mm, plānā ārsiena ir ${Tw} mm`;
-        box.append(d);
-      }
-      g.append(pGrp(box));
-      p.append(pHd(h, sub), g);
       return;
     }
     if (sel.k === "axo") { axoPanel(p, h, sub, g); return; }

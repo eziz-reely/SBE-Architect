@@ -50,19 +50,20 @@ const path = require('path');
   await page.waitForTimeout(300);
 
   const sel1 = await T.sel(page);
-  T.ok(sel1 && sel1.k === 'secel' && sel1.id === 'S1', 'klikšķis atlasa S1 pīrāgu', sel1);
+  T.ok(sel1 && sel1.k === 'secel' && sel1.id === 'S1' && sel1.li != null, 'klikšķis atlasa S1 pīrāgu un konkrēto slāni', sel1);
   const panel1 = await page.evaluate(() => {
-    const box = document.querySelector('.secel');
+    const det = document.querySelector('#mats details[data-sk="S1"]');
+    const hi = det ? det.querySelector('tr.sec-hi') : null;
     return {
-      ok: !!box,
-      rows: box ? box.querySelectorAll('table tr').length : 0,
-      sum: box ? (box.querySelector('.sum') || {}).textContent : '',
+      open: !!(det && det.open),
+      hasHi: !!hi,
+      rows: det ? det.querySelectorAll('table tr').length : 0,
     };
   });
-  T.ok(panel1.ok && panel1.rows >= 8, 'pīrāga redaktors parāda visus S1 slāņus', panel1);
+  T.ok(panel1.open && panel1.hasHi && panel1.rows >= 8, 'labajā pusē atveras S1 pīrāgs ar izceltu slāni', panel1);
 
-  // Labo pirmā slāņa biezumu tieši panelī -> saglabājas model.projekts.piragi_layers.S1
-  const thInp = page.locator('.secel table input.n').first();
+  // Labo pirmā slāņa biezumu tieši labajā pusē -> saglabājas model.projekts.piragi_layers.S1
+  const thInp = page.locator('#mats details[data-sk="S1"] table input.n').first();
   await thInp.fill('30');
   await thInp.dispatchEvent('change');
   await T.ready(page);

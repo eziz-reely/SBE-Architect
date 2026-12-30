@@ -1202,12 +1202,20 @@
     const w = wallAt("main", p); if (!w || !w.ext || w.free != null) return null;
     return { k: "wall", i: w.axis + ":" + Math.round(w.lo), lv: "main", w: { axis: w.axis, lo: w.lo, hi: w.hi, ext: true, poly: !!w.poly, v0: w.v0, v1: w.v1 }, at: p.map(Math.round), face: { side, u0, u1 } };
   }
-  function secElHit(cx, cy) {   // griezuma konstrukcijas elements (S1, S2, G1, J1, P1…): klikšķis atlasa pīrāgu
+  function secElHit(cx, cy) {   // griezuma konstrukcijas elements (S1, S2, G1, J1, P1…) un konkrētais slānis (data-sec-li)
     const els = document.elementsFromPoint ? document.elementsFromPoint(cx, cy) : [];
     for (const n of els) {
       const g = n && n.closest && n.closest("g[data-sec-el]");
       const sb = g && g.closest('g[data-block^="sec-"]');
-      if (g && sb) return { el: g, id: g.getAttribute("data-sec-el"), secBlk: sb, secKey: sb.getAttribute("data-block"), secI: Math.max(0, +sb.getAttribute("data-block").slice(4) - 1) };
+      if (g && sb) {
+        const liEl = n.closest && n.closest("[data-sec-li]");
+        let li = liEl && g.contains(liEl) ? +liEl.getAttribute("data-sec-li") : null;
+        if (li == null) {   // ja trāpīts uz kontūras/maliņas, atrod slāni pēc koordinātēm
+          const hitL = [...g.querySelectorAll("[data-sec-li]")].reverse().find(x => { const r = x.getBoundingClientRect(); return r.width + r.height > 0 && cx >= r.left - 2 && cx <= r.right + 2 && cy >= r.top - 2 && cy <= r.bottom + 2; });
+          if (hitL) li = +hitL.getAttribute("data-sec-li");
+        }
+        return { el: g, id: g.getAttribute("data-sec-el"), li, secBlk: sb, secKey: sb.getAttribute("data-block"), secI: Math.max(0, +sb.getAttribute("data-block").slice(4) - 1) };
+      }
     }
     const sbs = [...document.querySelectorAll('svg.a3 g[data-block^="sec-"]')];
     for (const sb of sbs) {
@@ -1215,7 +1223,8 @@
       for (const g of gs) {
         const r = g.getBoundingClientRect();
         if (r.width > 0 && r.height > 0 && cx >= r.left - 3 && cx <= r.right + 3 && cy >= r.top - 3 && cy <= r.bottom + 3) {
-          return { el: g, id: g.getAttribute("data-sec-el"), secBlk: sb, secKey: sb.getAttribute("data-block"), secI: Math.max(0, +sb.getAttribute("data-block").slice(4) - 1) };
+          const hitL = [...g.querySelectorAll("[data-sec-li]")].reverse().find(x => { const lr = x.getBoundingClientRect(); return lr.width + lr.height > 0 && cx >= lr.left - 2 && cx <= lr.right + 2 && cy >= lr.top - 2 && cy <= lr.bottom + 2; });
+          return { el: g, id: g.getAttribute("data-sec-el"), li: hitL ? +hitL.getAttribute("data-sec-li") : null, secBlk: sb, secKey: sb.getAttribute("data-block"), secI: Math.max(0, +sb.getAttribute("data-block").slice(4) - 1) };
         }
       }
     }
@@ -1228,11 +1237,21 @@
     document.querySelectorAll("rect.mm-erow").forEach(o => o.remove());
     if (!sel) return;
     if (sel.k === "stamp") document.querySelectorAll(`[data-erow="${sel.i}"][data-elv="${sel.lv === "loft" ? "loft" : "main"}"]`).forEach(r => { const c = r.cloneNode(); c.removeAttribute("data-erow"); c.setAttribute("class", "mm-erow"); c.setAttribute("fill", "rgba(217,72,15,.13)"); c.setAttribute("stroke", ACC); c.setAttribute("stroke-width", ".35"); c.setAttribute("pointer-events", "none"); const w = document.createElementNS(NS, "g"); w.setAttribute("class", "mm-ov"); w.appendChild(c); r.parentNode.insertBefore(w, r); });   // zona izcelta arī eksplikācijā
-    if (sel.k === "secel") {   // izvēlēts griezuma elements (pīrāgs): izceļ visas tā daļas šajā griezumā
+    if (sel.k === "secel") {   // izvēlēts griezuma elements (un konkrētais slānis, ja uz tā klikšķināts)
       const sb = document.querySelector('g[data-block="' + sel.secKey + '"]'); if (!sb) return;
-      const o = overlay(sb), k = Math.abs(sb.getScreenCTM().a) || 0.01;
+      const o = overlay(sb), k = Math.abs(sb.getScreenCTM().a) || 0.01, ctmInv = sb.getScreenCTM() && sb.getScreenCTM().inverse();
       sb.querySelectorAll('g[data-sec-el="' + sel.id + '"]').forEach(eg => {
-        try { const bb = eg.getBBox(); if (bb.width > 0 && bb.height > 0) mk(o, "rect", { x: bb.x, y: bb.y, width: bb.width, height: bb.height, fill: "rgba(34,102,216,.14)", stroke: ACC, "stroke-width": 1.4 / k }); } catch (_) {}
+        try { const bb = eg.getBBox(); if (bb.width > 0 && bb.height > 0) mk(o, "rect", { x: bb.x, y: bb.y, width: bb.width, height: bb.height, fill: sel.li != null ? "rgba(34,102,216,.07)" : "rgba(34,102,216,.14)", stroke: ACC, "stroke-width": (sel.li != null ? 0.9 : 1.4) / k }); } catch (_) {}
+        if (sel.li != null && ctmInv) {
+          eg.querySelectorAll('[data-sec-li="' + sel.li + '"]').forEach(le => {
+            try {
+              const r = le.getBoundingClientRect(); if (r.width + r.height <= 0) return;
+              const p1 = new DOMPoint(r.left, r.top).matrixTransform(ctmInv), p2 = new DOMPoint(r.right, r.bottom).matrixTransform(ctmInv);
+              const x = Math.min(p1.x, p2.x), y = Math.min(p1.y, p2.y), w = Math.max(Math.abs(p2.x - p1.x), 2 / k), h = Math.max(Math.abs(p2.y - p1.y), 2 / k);
+              mk(o, "rect", { x, y, width: w, height: h, fill: "rgba(34,102,216,.28)", stroke: "#2266d8", "stroke-width": 1.6 / k });
+            } catch (_) {}
+          });
+        }
       });
       return;
     }
@@ -3343,9 +3362,9 @@
         }
       }
     }
-    if (!h && !place) {   // klikšķis uz griezuma elementa (AR lapā): atlasa konstrukcijas pīrāgu
+    if (!h && !place) {   // klikšķis uz griezuma elementa (AR lapā): atlasa konstrukcijas pīrāgu un slāni
       const sh = secElHit(e.clientX, e.clientY);
-      if (sh) { sel = { k: "secel", id: sh.id, secKey: sh.secKey, secI: sh.secI, lv: "main" }; drawSel(); post({ t: "sel", sel }); return true; }
+      if (sh) { sel = { k: "secel", id: sh.id, li: sh.li, secKey: sh.secKey, secI: sh.secI, lv: "main" }; drawSel(); post({ t: "sel", sel }); return true; }
     }
     if (!h && !place) {   // klikšķis uz izbīdītās sienas fasādē: atlasa to kā sienas plakni (tonis panelī)
       const fwg = [...document.querySelectorAll("svg.a3 g[data-fw][data-side]")].find(g => { const r = g.getBoundingClientRect(); return r.width > 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
@@ -4290,7 +4309,7 @@
     if (drag.blk) {
       const d = drag; drag = null; document.body.style.cursor = ""; clearVpAlign();
       if (!d.moved) {
-        if (d.secHit) { sel = { k: "secel", id: d.secHit.id, secKey: d.secHit.secKey, secI: d.secHit.secI, lv: "main" }; drawSel(); post({ t: "sel", sel }); }
+        if (d.secHit) { sel = { k: "secel", id: d.secHit.id, li: d.secHit.li, secKey: d.secHit.secKey, secI: d.secHit.secI, lv: "main" }; drawSel(); post({ t: "sel", sel }); }
         return;
       }
       let ox = Math.round((d.off0[0] + d.dx) * 100) / 100, oy = Math.round((d.off0[1] + d.dy) * 100) / 100;
