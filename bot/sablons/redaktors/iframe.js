@@ -777,6 +777,39 @@
     if (gd.o === "h") return [[0, gd.at], [W, gd.at]];
     const r = gd.a * Math.PI / 180, L = W + H; return [[gd.x - Math.cos(r) * L, gd.y - Math.sin(r) * L], [gd.x + Math.cos(r) * L, gd.y + Math.sin(r) * L]];
   }
+  // [MM] pārbīdot noliktu palīglīniju: nobīde modeļa mm (pēc zīmējuma zem kursora), pēc atlaišanas to var ierakstīt precīzi (EZIZ 2026-12-30)
+  function gdScale(cx, cy) {   // modeļa mm uz vienu lapas mm
+    const B = blocks(), at = B.find(b => { const r = b.g.getBoundingClientRect(); return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom; }) || B.find(b => b.type === "plan") || B[0];
+    return at ? pxU() / Math.abs(at.g.getScreenCTM().a) : 100;
+  }
+  function gdOffset(a, b) {   // nobīde lapas mm no palīglīnijas a līdz b (slīpajai: perpendikulāri)
+    if (a.o !== "s") return b.at - a.at;
+    const r = a.a * Math.PI / 180; return -(b.x - a.x) * Math.sin(r) + (b.y - a.y) * Math.cos(r);
+  }
+  function gdInput(i, from, to, cx, cy) {
+    const off = gdOffset(from, to);
+    drawGuides(to);
+    document.querySelectorAll("input.mm-idim-ed").forEach(x => x.remove());
+    const k = gdScale(cx, cy), old = Math.round(Math.abs(off) * k), sign = off < 0 ? -1 : 1, inp = document.createElement("input");
+    inp.type = "text"; inp.inputMode = "decimal"; inp.className = "mm-idim-ed mm-gd-ed"; inp.value = String(old);
+    inp.title = "Nobīde mm: ieraksti precīzu attālumu un Enter (mīnus = pretējā virzienā)";
+    inp.style.cssText = `position:fixed;z-index:99999;left:${Math.round(cx + 14)}px;top:${Math.round(cy + 14)}px;width:84px;height:24px;font:600 13px system-ui;text-align:center;border:2px solid #2266d8;border-radius:4px;background:#fff;color:#111;outline:none;box-shadow:0 2px 8px rgba(0,0,0,.2)`;
+    let done = false; const close = () => { if (!done) { done = true; inp.remove(); } };
+    const go = () => {   // Enter vai klikšķis citur: ierakstītais attālums; nemainīts = kur nolikta velkot
+      if (done) return;
+      const v = parseFloat(String(inp.value).replace(",", ".")); close();
+      const N = clone(M), g = ((N.projekts || {}).guides || [])[i]; if (!g) return;
+      if (!isFinite(v) || v === old) { if (g.o === "s") { g.x = to.x; g.y = to.y; } else g.at = to.at; }
+      else {
+        const d = sign * v / k;
+        if (g.o === "s") { const r = from.a * Math.PI / 180; g.x = +(from.x - Math.sin(r) * d).toFixed(3); g.y = +(from.y + Math.cos(r) * d).toFixed(3); } else g.at = +(from.at + d).toFixed(3);
+      }
+      post({ t: "edit", model: N, sel });
+    };
+    inp.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); go(); } else if (e.key === "Escape") { e.preventDefault(); close(); drawGuides(); } });
+    inp.addEventListener("blur", go); inp.addEventListener("mousedown", e => e.stopPropagation()); inp.addEventListener("pointerdown", e => e.stopPropagation());
+    document.documentElement.appendChild(inp); inp.focus(); inp.select();
+  }
   function drawGuides(extra) {
     const sv = sheet(); if (!sv) return;
     sv.querySelectorAll(":scope > g.mm-gd").forEach(e => e.remove());
@@ -788,6 +821,15 @@
     const line = (gd, col, w, dash, op) => { const [a, b] = guideEnds(gd); mk(g, "line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: col, "stroke-width": w * u, "stroke-opacity": op || 1, "clip-path": "url(#mmGdClip)", ...(dash ? { "stroke-dasharray": dash.map(v => v * u).join(" ") } : {}) }); };
     GUIDES().forEach((gd, i) => { const on = sel && sel.k === "guide" && sel.i === i; if (drag && drag.gi === i) return; line(gd, on ? ACC : GC, on ? 1.5 : 1, null, on ? 1 : .75); });
     if (extra) { line(extra, GC, 1, [5, 4]); if (extra.hit) mk(g, "circle", { cx: extra.hp[0], cy: extra.hp[1], r: 3.5 * u, fill: "#fff", stroke: GC, "stroke-width": 1.5 * u }); }
+    if (extra && drag && drag.gi != null && drag.cx != null) {   // mērs: par cik pārbīdīta
+      const from = drag.gd, off = gdOffset(from, extra), mm = Math.round(Math.abs(off) * gdScale(drag.cx, drag.cy)), [x, y] = toSheet(drag.cx, drag.cy);
+      line(from, GC, 1, [2, 3], .6);
+      const r = from.o === "s" ? from.a * Math.PI / 180 : 0, nx = from.o === "v" ? 1 : from.o === "h" ? 0 : -Math.sin(r), ny = from.o === "h" ? 1 : from.o === "v" ? 0 : Math.cos(r);
+      const ex = from.o === "v" ? extra.at : x, ey = from.o === "h" ? extra.at : y;   // mēra līnija pie kursora, perpendikulāri palīglīnijai
+      mk(g, "line", { x1: ex - nx * off, y1: ey - ny * off, x2: ex, y2: ey, stroke: GC, "stroke-width": 1.5 * u });
+      const t = mk(g, "text", { class: "mm-gd-mm", x: x + 14 * u, y: y - 10 * u, "font-size": 13 * u, "font-weight": 700, "font-family": "system-ui,sans-serif", fill: "#0b6a99", stroke: "#fff", "stroke-width": 4 * u, "paint-order": "stroke" });
+      t.textContent = mm + " mm";
+    }
     document.querySelectorAll("g.mm-ov .gd-win").forEach(x => x.remove());
     if (place && (place.t === "win" || place.t === "gwin") && M.windows && M.windows.length) {
       for (const bl of blocks()) {
@@ -3677,9 +3719,19 @@
     }
     const f = N.freeWalls[i]; if (!f) return;
     const nl = +(f[q] + d).toFixed(1);
-    if (nl < 100) { if (w.free == null) return; N.freeWalls.splice(i, 1); sel = null; post({ t: "edit", model: N, sel: null }); return; }
+    // [MM] durvis šajā starpsienā seko sienas garumam (EZIZ 2026-12-30): ja vairs neietilpst, pabīda uz atlikušo posmu; ja posms par īsu, izdzēš
+    const pk = X ? "x" : "y", ak = X ? "y" : "x", k = X ? 0 : 1, a0 = f[s], a1 = f[s] + f[q];
+    const mine = (N.doors || []).filter(dr => dr.o === o && Math.abs(dr[pk] - f[k]) <= 5 && Math.min(dr[ak] + (dr.w || 0), a1) - Math.max(dr[ak], a0) > 10);
+    const dropDoors = L => { if (!L.length) return; N.doors = N.doors.filter(dr => !L.includes(dr)); post({ t: "hint", text: "Durvis izdzēstas: atlikušajā sienā tās neietilpst (Ctrl+Z atgriež)." }); };
+    if (nl < 100) { if (w.free == null) return; dropDoors(mine); N.freeWalls.splice(i, 1); sel = null; post({ t: "edit", model: N, sel: null }); return; }
     if (!far) f[s] = +(f[s] - d).toFixed(1);
     f[q] = nl;
+    if (d < 0) dropDoors(mine.filter(dr => {
+      const lo = f[s], hi = f[s] + f[q], W = dr.w || 0;
+      if (dr[ak] >= lo - 1 && dr[ak] + W <= hi + 1) return false;   // joprojām ietilpst
+      if (hi - lo < W + 100) return true;
+      dr[ak] = +Math.max(lo + 50, Math.min(dr[ak], hi - W - 50)).toFixed(1); return false;
+    }));
     const c = X ? f[0] + f[2] / 2 : f[1] + f[3] / 2, e = far ? f[s] + f[q] : f[s];
     const at = X ? [c, e] : [e, c], nw = X ? { axis: "x", lo: f[0], hi: f[0] + f[2], v0: f[1], v1: f[1] + f[3], free: i } : { axis: "y", lo: f[1], hi: f[1] + f[3], v0: f[0], v1: f[0] + f[2], free: i };
     sel = { k: "wall", i: nw.axis + ":" + Math.round(nw.lo), lv: sel.lv, w: nw, at: at.map(Math.round) };
@@ -4088,7 +4140,7 @@
     }
     if (drag && drag.gi != null) {
       if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 3) drag.moved = true;
-      if (drag.moved) { drag.ng = guideAt(drag.gd.o, e.clientX, e.clientY, drag.P); if (drag.gd.o === "s") drag.ng.a = drag.gd.a; drag.over = drag.gd.o === "v" ? e.clientX < RUL : drag.gd.o === "h" ? e.clientY < RUL : false; drawGuides(drag.over ? null : drag.ng); }
+      if (drag.moved) { drag.cx = e.clientX; drag.cy = e.clientY; drag.ng = guideAt(drag.gd.o, e.clientX, e.clientY, drag.P); if (drag.gd.o === "s") drag.ng.a = drag.gd.a; drag.over = drag.gd.o === "v" ? e.clientX < RUL : drag.gd.o === "h" ? e.clientY < RUL : false; drawGuides(drag.over ? null : drag.ng); }
       return;
     }
     if (!drag && !place && sel && sel.k === "wall") { let sh = null; try { sh = selEndHit(e); } catch (_) {} if (sh) { document.body.style.cursor = sh.X ? "ns-resize" : "ew-resize"; hover(null); return; } }   // [MM] uz izvēlētās sienas gala roktura kursors mainās
@@ -4246,7 +4298,7 @@
         return;
       }
       if (d.moved && d.over === true) { const N = clone(M); N.projekts.guides.splice(d.gi, 1); sel = null; post({ t: "edit", model: N, sel: null }); return; }   // vilkta atpakaļ uz lineālu: dzēš
-      if (d.moved && d.ng) { const N = clone(M), g = N.projekts.guides[d.gi]; if (g.o === "s") { g.x = d.ng.x; g.y = d.ng.y; } else g.at = d.ng.at; post({ t: "edit", model: N, sel }); }
+      if (d.moved && d.ng) gdInput(d.gi, d.gd, d.ng, e.clientX, e.clientY);   // rediģēšana ielādē rāmi no jauna, tāpēc vispirms lauks, tad saglabā
       else drawGuides();
       return;
     }
