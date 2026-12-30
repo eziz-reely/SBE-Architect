@@ -1107,7 +1107,13 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
          '...(kind === "sill" ? [...(SP ? [[DET_ITEMS[4], (f0 + f1) / 2, -20 - SP / 2]] : []), [DET_ITEMS[5], -20, -26], [DET_ITEMS[6], Wt - 10, -12]]'),
         ('${r.sill ? "" : ", līdz grīdai"}.`, cas: r.cas,',
          '${r.sill ? (mmSP() ? ", palodzes profils " + mmSP() + " mm" : ", bez palodzes profila") : ", līdz grīdai"}.`, cas: r.cas,'),
-        # [MM] griezuma noformējums: s.fill = aizpildīta krāsa (bez slāņiem), s.layers !== false = visi pīrāga slāņi, s.layers === false = vienkāršs; data-sec-el ļauj redaktorā uzklikšķināt uz elementa
+        # [MM] griezuma noformējums: s.fill = aizpildīta krāsa (bez slāņiem), s.layers !== false = visi pīrāga slāņi, s.layers === false = vienkāršs; data-sec-el/li ļauj redaktorā uzklikšķināt uz slāņa
+        ('  if (ARC.floor && ARC.floor.foundation === "stabi") ROOF.floorT = ARC.floor.floorT ?? (LAYERS("G1") ? LAYERS("G1").layers.reduce((s, l) => s + l[1], 0) : 300);',
+         '  if (ARC.floor && ARC.floor.foundation === "stabi") ROOF.floorT = ARC.floor.floorT ?? (LAYERS("G1") ? LAYERS("G1").layers.filter(l => l[2] !== "n").reduce((s, l) => s + (+l[1] || 0), 0) : 300);'),
+        ('  if (LAYERS("J1")) ROOF.th = LAYERS("J1").layers.reduce((s, l) => s + l[1], 0);',
+         '  if (LAYERS("J1")) ROOF.th = LAYERS("J1").layers.filter(l => l[2] !== "n").reduce((s, l) => s + (+l[1] || 0), 0);'),
+        ('  const flT = fl.reduce((a, l) => a + l[1], 0), pl = ROOF.plinth;',
+         '  const flT = fl.filter(l => l[2] !== "n").reduce((a, l) => a + (+l[1] || 0), 0), pl = ROOF.plinth, S1T = ((LAYERS("S1") && LAYERS("S1").layers) || []).filter(l => l[2] !== "n").reduce((a, l) => a + (+l[1] || 0), 0) || T;'),
         ('  const g = el("g", {}, parent), span = s.o === "v" ? v.D : v.W, ov = ROOF.ov, { eEdge, thV, ridgeTop } = roofGeo(v);',
          '  const g = el("g", {}, parent), span = s.o === "v" ? v.D : v.W, ov = ROOF.ov, { eEdge, thV, ridgeTop } = roofGeo(v), SF = s.fill || null, SL = !SF && s.layers !== false;\n'
          '  const P1_DEF = [["OSB 22", 22, "o"], ["C24 sijas 45x195, minerālvate", 195, "i"], ["C24 latojums 45x45 instalācijas slānis", 45, "a"], ["Ģipškartons", 13, "k"]];\n'
@@ -1178,13 +1184,18 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
          '    el("path", { d: loops(x, y, 0, 1, 1, 0, h, w), ...INS, "stroke-width": 5, "clip-path": `url(#${id})` }, wg);\n'
          '  };'),
         ('if (s.o === "h") [[0, T], [span - T, span]].forEach(([u0, u1]) => { const zt = mzAt((u0 + u1) / 2); insRect(u0, -zt, u1 - u0, zt); });',
-         'if (s.o === "h") [[0, T], [span - T, span]].forEach(([u0, u1], wi) => { const zt = mzAt((u0 + u1) / 2); insRect(u0, -zt, u1 - u0, zt, "S1", wi > 0); });'),
+         'if (s.o === "h") [[0, S1T], [span - S1T, span]].forEach(([u0, u1], wi) => { const zt = mzAt((u0 + u1) / 2); insRect(u0, -zt, u1 - u0, zt, "S1", wi > 0); });'),
         ('[[0, T], [span - T, span]].forEach(([u0, u1]) => insRect(u0, -ROOF.eave, u1 - u0, ROOF.eave));',
-         '[[0, T], [span - T, span]].forEach(([u0, u1], wi) => insRect(u0, -ROOF.eave, u1 - u0, ROOF.eave, "S1", wi > 0));'),
+         '[[0, S1T], [span - S1T, span]].forEach(([u0, u1], wi) => insRect(u0, -ROOF.eave, u1 - u0, ROOF.eave, "S1", wi > 0));'),
         ('[[0, T], [span - T, span]].forEach(([u0, u1]) => insRect(u0, -zb, u1 - u0, zb));',
-         '[[0, T], [span - T, span]].forEach(([u0, u1], wi) => insRect(u0, -zb, u1 - u0, zb, "S1", wi > 0));'),
+         '[[0, S1T], [span - S1T, span]].forEach(([u0, u1], wi) => insRect(u0, -zb, u1 - u0, zb, "S1", wi > 0));'),
         ('    insRect(a, -top, b - a, top);',
-         '    insRect(a, -top, b - a, top, outer ? "S1" : secWallId(b - a), outer && !(a < 1 || !inB(a - 30)));'),
+         '    { const a2 = outer && a < 1 ? 0 : (outer && b > span - 1 ? span - S1T : a), b2 = outer && a < 1 ? S1T : (outer && b > span - 1 ? span : b); insRect(a2, -top, b2 - a2, top, outer ? "S1" : secWallId(b - a), outer && !(a < 1 || !inB(a - 30))); }'),
+        ('  (MS ? [ridgeTop, ...(mProf && !MS.par ? [MS.hi] : []), MS.lo, CEIL, 0, -pl] : [ridgeTop, ROOF.eave, CEIL, 0, -pl]).forEach(zz => lvl(zz, lv(Math.round(zz))));',
+         '  const zC = MS && MS.par ? Math.round(MS.lo - MS.th) : CEIL;\n'
+         '  (MS ? [ridgeTop, ...(mProf && !MS.par ? [MS.hi] : []), MS.lo, zC, 0, -pl] : [ridgeTop, ROOF.eave, CEIL, 0, -pl]).forEach(zz => lvl(zz, lv(Math.round(zz))));'),
+        ('  chainCad(el("g", { transform: `translate(${span + ov + 900} 0)` }, g), [pl, 0, -CEIL, -ROOF.eave, -Math.round(ridgeTop)], "y", 0);',
+         '  chainCad(el("g", { transform: `translate(${span + ov + 900} 0)` }, g), [pl, 0, -zC, -ROOF.eave, -Math.round(ridgeTop)], "y", 0);'),
         # [MM] starpstāvu pārseguma pīrāgs griezumā: slāņi virs istabām un starpsienām (agrāk plāna līnija); slāņi no ARC.layers.P1 vai noklusētie
         ('  // ceilings in rooms that are not open to the roof; room names\n  iv.forEach(c => {\n    if (!open(c.i)) el("rect", { x: c.a, y: -CEIL - 60, width: c.b - c.a, height: 60, fill: "#d9d9d6", stroke: C.ink, "stroke-width": 8 }, g);\n',
          '  const P1 = (LAYERS("P1") || { layers: P1_DEF }).layers.filter(l => l[2] !== "n" && l[1] > 0), P1T = P1.reduce((a, l) => a + l[1], 0);\n'
@@ -1270,6 +1281,7 @@ function mmRailTop(v, r, x, y) { return Math.min(mmRailBase(v, r) + (r.h != null
     cad = cad.replace(a_, 'const n = Math.max(1, Math.round((w - 400) / 700)), cw = (w - 400) / n;', 1)
     cad = _ov_per_edge(cad)
     cad = _mm_extra(cad)
+    cad = cad.replace('const th = par ? 120 : ROOF.th / Math.cos(Math.atan(tn)),', 'const th = ROOF.th / Math.cos(Math.atan(tn)),', 1)   # [MM] parapeta jumta biezums no J1 pīrāga (ROOF.th), ne fiksēti 120 mm
     cad = cad.replace('/*AR*/', ar + '\n' + sheet, 1)
     # [MM] apbūves laukums: redaktorā uzzīmētie kontūri (model.apbuve = [{n, poly}], vecais formāts = viens poligons), citādi mājas kontūra
     FOOT = ('function footList(v) {\n  let a = v.apbuve;\n  if (a && a.length && typeof a[0][0] === "number") a = [{ n: "Dzīvojamā māja", poly: a }];\n'
