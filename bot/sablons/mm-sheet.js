@@ -1099,27 +1099,10 @@ function mmBuildComposeSvg(v, lf, L, K, E, W, H, TX, TY, TW, TH, bot, lay) {
   window.MM_SCALE = lay.SC;
   window.MM_SCALE_CUSTOM = mmIsCustomScale(K);
   mmDrawBlocks(svg, v, lf, L, Object.assign({ elementi: E }, K || {}), lay.place, lay.SC);
-  if (lay.viz && K && K.viz && K.viz.src) {
-    const z = lay.viz, vr = (K.viz.w || 4) / (K.viz.h || 3), hasBw = +K.viz.bw > 0;
-    // rokas izmērs nemaina pārējo izkārtojumu: bilde paliek savas vietas centrā, pārbīdi dara projekts.blkOff
-    const zw = hasBw ? Math.min(+K.viz.bw, W - 32, (H - 22) * vr) : z.w, zh = hasBw ? zw / vr : z.h;
-    const zx = z.x + (z.w - zw) / 2, zy = z.y + (z.h - zh) / 2;
-    const vg = el("g", {
-      "data-block": "viz-sheet",
-      "data-vx": +zx.toFixed(2), "data-vy": +zy.toFixed(2),
-      "data-vw": +zw.toFixed(2), "data-vh": +zh.toFixed(2),
-      "data-vr": +vr.toFixed(4),
-      "data-bx": +zx.toFixed(2), "data-by": +zy.toFixed(2), "data-bw": +zw.toFixed(2), "data-bh": +zh.toFixed(2)
-    }, svg);
-    el("image", { href: K.viz.src, x: zx, y: zy, width: zw, height: zh, preserveAspectRatio: "xMidYMid meet" }, vg);
-    el("rect", { x: zx, y: zy, width: zw, height: zh, fill: "none", stroke: C.ink, "stroke-width": .25 }, vg);
-  }
   MM_TBOX = null;
   if (bot) mmTitleBand(svg, v, lf, L, [TX, TY, TW, TH], lay.dock);
   else mmTitleFlow(svg, v, lf, L, [TX, TY, TW, TH]);
   mmApplyBlkOff(svg);
-  // automātika: vizualizācija neuzbrauc saturam; ja lietotājs to pats pārbīdījis vai mainījis izmēru, paliek kā nolikta
-  if (!(K && K.viz && +K.viz.bw > 0) && !mmBlkOff()["viz-sheet"]) mmFitViz(svg, W, H);
   mmKeepInside(svg, W, H);
   return svg;
 }
@@ -1134,7 +1117,7 @@ function mmMeasure(svg, W, H, fn) {
 // ar roku pārbīdīts bloks nedrīkst pazust zem rakstlauka vai ārpus lapas rāmja
 function mmKeepInside(svg, W, H) {
   const bo = mmBlkOff(), tb = (svg.getAttribute("data-tbounds") || `11,11,${W - 11},${H - 11}`).split(",").map(Number);
-  const keys = Object.keys(bo); if (svg.querySelector(':scope > g[data-block="viz-sheet"]') && !keys.includes("viz-sheet")) keys.push("viz-sheet");
+  const keys = Object.keys(bo);
   if (!keys.length) return;
   mmMeasure(svg, W, H, box => keys.forEach(key => {
     const gs = [...svg.querySelectorAll(`:scope > g[data-block="${key}"], :scope > g[data-head-for="${key}"]`)];
@@ -1150,43 +1133,47 @@ function mmKeepInside(svg, W, H) {
     });
   }));
 }
-// vizualizācija nekad neuzbrauc tekstiem, rasējumiem vai ārā no rāmja: ja uzbrauc, pieliek tuvākajā brīvajā vietā un, ja vajag, samazina (EZIZ 2026-12-30)
-function mmFitViz(svg, W, H) {
-  const vg = svg.querySelector(':scope > g[data-block="viz-sheet"]'); if (!vg) return;
-  const tm = /translate\(\s*([-\d.eE]+)[ ,]+([-\d.eE]+)/.exec(vg.getAttribute("transform") || ""), tx = tm ? +tm[1] : 0, ty = tm ? +tm[2] : 0;
-  const vx = +vg.dataset.vx + tx, vy = +vg.dataset.vy + ty, vw = +vg.dataset.vw, vh = +vg.dataset.vh;
-  const tb = (svg.getAttribute("data-tbounds") || `11,11,${W - 11},${H - 11}`).split(",").map(Number);
-  const G = new Uint8Array(W * H), GAP = 1.5;   // aizņemtās šūnas, 1 mm
-  let seen = false;
-  mmMeasure(svg, W, H, box => { seen = true; svg.querySelectorAll("text, line, path, rect, circle, polygon, polyline, image").forEach(e => {
-    if (vg.contains(e) || e.closest("defs, clipPath, pattern, marker, mask")) return;
+// Vizualizācija ir brīvs slānis pa virsu lapai: rasējumu izkārtojumu tā neietekmē (EZIZ 2026-12-30).
+// K.viz = { src, w, h, x, y, bw }: x, y kreisais augšējais stūris un bw platums lapas mm; bez x, y nostājas lielākajā tukšajā vietā
+function mmDrawViz(svg, Z) {
+  const vb = svg.viewBox.baseVal, W = vb.width, H = vb.height, vr = (Z.w || 4) / (Z.h || 3);
+  const tb = mmVizBounds(svg), own = Number.isFinite(Z.x) && Number.isFinite(Z.y) && +Z.bw > 0;
+  const q = own ? { x: Z.x, y: Z.y, bw: +Z.bw } : mmVizSpot(svg, vr, +Z.bw || 0);
+  const w = Math.min(q.bw, tb[2] - tb[0], (tb[3] - tb[1]) * vr), h = w / vr;
+  const x = Math.max(tb[0], Math.min(q.x, tb[2] - w)), y = Math.max(tb[1], Math.min(q.y, tb[3] - h)), f = n => +n.toFixed(2);
+  const vg = el("g", { "data-block": "viz-sheet", "data-vx": f(x), "data-vy": f(y), "data-vw": f(w), "data-vh": f(h), "data-vr": +vr.toFixed(4) }, svg);
+  el("image", { href: Z.src, x: f(x), y: f(y), width: f(w), height: f(h), preserveAspectRatio: "xMidYMid meet" }, vg);
+  el("rect", { x: f(x), y: f(y), width: f(w), height: f(h), fill: "none", stroke: C.ink, "stroke-width": .25 }, vg);
+}
+function mmVizBounds(svg) {
+  const vb = svg.viewBox.baseVal;
+  return (svg.getAttribute("data-tbounds") || `21,11,${vb.width - 11},${vb.height - 11}`).split(",").map(Number);
+}
+// lielākā tukšā vieta lapā bildei ar malu attiecību vr; ja nekur neietilpst, lapas apakšā pa virsu rasējumiem
+function mmVizSpot(svg, vr, bw) {
+  const vb = svg.viewBox.baseVal, W = vb.width, H = vb.height, tb = mmVizBounds(svg);
+  const G = new Uint8Array(W * H), GAP = 2.5, skip = svg.querySelector(':scope > g[data-block="viz-sheet"]');   // aizņemtās šūnas, 1 mm
+  mmMeasure(svg, W, H, box => svg.querySelectorAll("text, line, path, rect, circle, polygon, polyline, image").forEach(e => {
+    if ((skip && skip.contains(e)) || e.closest("defs, clipPath, pattern, marker, mask, .mm-ov")) return;
     const b = box(e); if (!b) return;
     const [x0, y0, x1, y1] = b;
     if ((x1 - x0) * (y1 - y0) > W * H * .25) return;   // lapas fons un rāmis
     for (let y = Math.max(0, Math.floor(y0 - GAP)); y < Math.min(H, Math.ceil(y1 + GAP)); y++) G.fill(1, y * W + Math.max(0, Math.floor(x0 - GAP)), y * W + Math.min(W, Math.ceil(x1 + GAP)));
-  }); });
-  if (!seen) return;
+  }));
   const S = new Int32Array((W + 1) * (H + 1));
   for (let y = 0; y < H; y++) for (let x = 0, row = 0; x < W; x++) { row += G[y * W + x]; S[(y + 1) * (W + 1) + x + 1] = S[y * (W + 1) + x + 1] + row; }
-  const free = (x, y, w, h) => {
-    if (x < tb[0] - .3 || y < tb[1] - .3 || x + w > tb[2] + .3 || y + h > tb[3] + .3) return false;
-    const a = Math.max(0, Math.floor(x + .3)), b = Math.max(0, Math.floor(y + .3)), c = Math.min(W, Math.ceil(x + w - .3)), d = Math.min(H, Math.ceil(y + h - .3));
-    return S[d * (W + 1) + c] - S[b * (W + 1) + c] - S[d * (W + 1) + a] + S[b * (W + 1) + a] === 0;
-  };
-  if (free(vx, vy, vw, vh)) return;
-  let best = null;
-  for (let sc = 1; sc > .34; sc -= .04) {
-    const w = vw * sc, h = vh * sc, grow = (1 - sc) * vw * 1.5; if (best && grow >= best.score) break;
-    const cx = vx + (vw - w) / 2, cy = vy + (vh - h) / 2;
-    for (let y = tb[1]; y <= tb[3] - h; y++) for (let x = tb[0]; x <= tb[2] - w; x++) {
-      const score = Math.hypot(x - cx, y - cy) + grow;
-      if ((!best || score < best.score) && free(x, y, w, h)) best = { x, y, w, h, score };
-    }
+  const free = (x, y, w, h) => { const c = Math.min(W, Math.ceil(x + w)), d = Math.min(H, Math.ceil(y + h)); return S[d * (W + 1) + c] - S[y * (W + 1) + c] - S[d * (W + 1) + x] + S[y * (W + 1) + x] === 0; };
+  const L = Math.ceil(tb[0]), Tp = Math.ceil(tb[1]), max = Math.min(tb[2] - L, (tb[3] - Tp) * vr);
+  for (let w = bw > 0 ? Math.min(bw, max) : max; w >= 40; w -= 2) {
+    const h = w / vr, C_ = [];
+    for (let y = Tp; y <= tb[3] - h; y++) for (let x = L; x <= tb[2] - w; x++) if (free(x, y, w, h)) C_.push([x, y]);
+    if (!C_.length) continue;
+    const mx = C_.reduce((a, q) => a + q[0], 0) / C_.length, my = C_.reduce((a, q) => a + q[1], 0) / C_.length;   // brīvās vietas vidū
+    const b = C_.reduce((a, q) => Math.hypot(q[0] - mx, q[1] - my) < Math.hypot(a[0] - mx, a[1] - my) ? q : a);
+    return { x: b[0], y: b[1], bw: w };
   }
-  if (!best) return;
-  const x = +(best.x - tx).toFixed(2), y = +(best.y - ty).toFixed(2), w = +best.w.toFixed(2), h = +best.h.toFixed(2);
-  Object.assign(vg.dataset, { vx: x, vy: y, vw: w, vh: h });
-  vg.querySelectorAll(":scope > image, :scope > rect").forEach(e => { e.setAttribute("x", x); e.setAttribute("y", y); e.setAttribute("width", w); e.setAttribute("height", h); });
+  const w = Math.min(bw > 0 ? bw : 120, max);
+  return { x: L + (tb[2] - L - w) / 2, y: tb[3] - w / vr, bw: w };
 }
 // 4-layout scale recommendation engine: pure-math check across (p|l) x (r|b)
 function mmLayoutAdvice(v, lf, L, K, curSc, curHasWarn) {
@@ -1340,6 +1327,15 @@ function mmSheetFits(svg) {
   return mmSheetCheck(svg, { l: 20.5, t: 10.5, r: 245.5, b: 409 }, true).ok;
 }
 function modelSheet(v) {
+  const P = (window.AR && AR.projekts) || {}, K = P.kompozicija, Z = K && K.on !== false && (K.elementi || []).includes("viz") && K.viz && K.viz.src ? K.viz : null;
+  if (!K || !(K.elementi || []).includes("viz")) return modelSheetBase(v);
+  let svg;
+  P.kompozicija = Object.assign({}, K, { elementi: K.elementi.filter(x => x !== "viz") }); delete P.kompozicija.viz;   // izkārtojums par bildi neko nezina
+  try { svg = modelSheetBase(v); } finally { P.kompozicija = K; }
+  if (svg && Z) mmDrawViz(svg, Z);
+  return svg;
+}
+function modelSheetBase(v) {
   const P = (window.AR && AR.projekts) || {}, K = P.kompozicija;
   const L = window.MM_LANG || "lv", lf = V.find(x => x.id === "A" && x.rev === v.rev + 1);
   const ret = svg => {

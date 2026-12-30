@@ -1825,7 +1825,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       delete n.projekts.titul.stils;
       if (!Object.keys(n.projekts.titul).length) delete n.projekts.titul;
     }
-    delete n.projekts.blkOff;
+    delete n.projekts.blkOff; vizFree(n);
     mmWarnDismissed = ""; view = null; commit(n); syncKm();
     status("Izkārtojums pārslēgts: " + (MM_LAY_LABELS[o + ":" + t] || (o + ":" + t)));
   }
@@ -6597,15 +6597,18 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       cb.onchange = () => kmSet(n => { n.projekts.titul = n.projekts.titul || {}; if (cb.checked) delete n.projekts.titul[k]; else n.projekts.titul[k] = false; if (!Object.keys(n.projekts.titul).length) delete n.projekts.titul; });
       lb.append(cb, sp); tt.append(lb); });
   }
-  function kmSet(fn) { const n = clone(model); n.projekts = n.projekts || {}; if (!n.projekts.kompozicija) n.projekts.kompozicija = { on: true, orient: "p", tpos: "r", elementi: ["plan", "loft", "fas_south", "fas_west", "fas_north", "fas_east", "expl", "mat"], merogs: "auto" }; if (n.projekts.titul && n.projekts.titul.stils === "apaksa") { if (!n.projekts.kompozicija.orient) n.projekts.kompozicija.orient = "l"; if (!n.projekts.kompozicija.tpos) n.projekts.kompozicija.tpos = "b"; delete n.projekts.titul.stils; if (!Object.keys(n.projekts.titul).length) delete n.projekts.titul; } fn(n); view = null; commit(n); syncKm(); }
+  // jaunai bildei: lielākā tukšā vieta pašlaik redzamajā lapā (rasējumi nekust); ja lapa nav atvērta, vietu atrod zīmējot
+  function vizSpotLive(vr) { try { const w = FR[live].contentWindow, sv = w.MODEL_SHEET && w.document.querySelector("svg.a3"); if (sv && sv.getBoundingClientRect().width) return w.mmVizSpot(sv, vr, 0); } catch (_) {} return {}; }
+  const vizFree = n => { const Z = ((n.projekts || {}).kompozicija || {}).viz; if (Z) { delete Z.x; delete Z.y; delete Z.bw; } };   // citā lapas formātā bilde vietu meklē no jauna
+  function kmSet(fn) { const n = clone(model); n.projekts = n.projekts || {}; if (!n.projekts.kompozicija) { const ap = (n.projekts.titul || {}).stils === "apaksa"; n.projekts.kompozicija = { on: true, orient: ap ? "l" : "p", tpos: ap ? "b" : "r", elementi: ["plan", "loft", "fas_south", "fas_west", "fas_north", "fas_east", "expl", "mat"], merogs: "auto" }; } if (n.projekts.titul && n.projekts.titul.stils === "apaksa") { if (!n.projekts.kompozicija.orient) n.projekts.kompozicija.orient = "l"; if (!n.projekts.kompozicija.tpos) n.projekts.kompozicija.tpos = "b"; delete n.projekts.titul.stils; if (!Object.keys(n.projekts.titul).length) delete n.projekts.titul; } fn(n); view = null; commit(n); syncKm(); }
   $("kmGab").onchange = () => { const N = clone(model); if ($("kmGab").checked) N.gabMeri = true; else delete N.gabMeri; commit(N); };
   $("kmOn").onchange = () => { if ($("kmOn").checked) kmSet(n => { n.projekts.kompozicija.on = true; }); else { const n = clone(model); n.projekts = n.projekts || {}; if (n.projekts.kompozicija) n.projekts.kompozicija.on = false; if (n.projekts.titul && n.projekts.titul.stils === "apaksa") delete n.projekts.titul.stils; view = null; commit(n); syncKm(); } };
-  document.querySelectorAll("#kmLay4 button").forEach(b => b.onclick = () => kmSet(n => { n.projekts.kompozicija.on = true; n.projekts.kompozicija.orient = b.dataset.o; n.projekts.kompozicija.tpos = b.dataset.t; }));
+  document.querySelectorAll("#kmLay4 button").forEach(b => b.onclick = () => kmSet(n => { n.projekts.kompozicija.on = true; n.projekts.kompozicija.orient = b.dataset.o; n.projekts.kompozicija.tpos = b.dataset.t; vizFree(n); }));
   document.querySelectorAll("#kmDock button").forEach(b => b.onclick = () => kmSet(n => { if (b.dataset.d === "auto") delete n.projekts.kompozicija.dock; else n.projekts.kompozicija.dock = b.dataset.d; }));
   document.querySelectorAll("#kmSt button").forEach(b => b.onclick = () => kmSet(n => { n.projekts.titul = n.projekts.titul || {}; if (b.dataset.s === "neitrals") n.projekts.titul.stils = "neitrals"; else delete n.projekts.titul.stils; if (!Object.keys(n.projekts.titul).length) delete n.projekts.titul; }));
   $("kmVzAdd").onclick = () => $("kmFile").click();
   $("kmVzDel").onclick = () => kmSet(n => { delete n.projekts.kompozicija.viz; n.projekts.kompozicija.elementi = (n.projekts.kompozicija.elementi || []).filter(x => x !== "viz"); });
-  $("kmFile").onchange = () => { const f = $("kmFile").files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { const im = new Image(); im.onload = () => { kmSet(n => { const K = n.projekts.kompozicija; K.on = true; K.viz = { src: rd.result, w: im.naturalWidth, h: im.naturalHeight }; if (!(K.elementi || []).includes("viz")) K.elementi = (K.elementi || []).concat("viz"); }); }; im.src = rd.result; }; rd.readAsDataURL(f); $("kmFile").value = ""; };
+  $("kmFile").onchange = () => { const f = $("kmFile").files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { const im = new Image(); im.onload = () => { kmSet(n => { const K = n.projekts.kompozicija; K.on = true; K.viz = Object.assign({ src: rd.result, w: im.naturalWidth, h: im.naturalHeight }, K.viz && K.viz.x != null ? { x: K.viz.x, y: K.viz.y, bw: K.viz.bw } : vizSpotLive(im.naturalWidth / im.naturalHeight)); if (!(K.elementi || []).includes("viz")) K.elementi = (K.elementi || []).concat("viz"); }); }; im.src = rd.result; }; rd.readAsDataURL(f); $("kmFile").value = ""; };
   // ---- griezumi: saraksts ar katra iestatījumiem (pozīcija, skata virziens, Skicē, kontūra / aizpildījums) ----
   function secEnsure(n) { if (!n.sections || !n.sections.length) n.sections = arOn(n) ? padSections(n) : [defaultSection(n)]; else if (arOn(n) && n.sections.length < 2) n.sections = padSections(n); }
   function secSet(i, fn) { const n = clone(model); secEnsure(n); fn(n, i == null ? null : n.sections[i]); commit(n); }
