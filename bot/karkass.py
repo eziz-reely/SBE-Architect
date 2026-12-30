@@ -1195,7 +1195,20 @@ def generate(m):
         Lp = hi - lo
         if Lp < 200:
             continue
-        P = Panel(f'S{j + 1}', 'starpsiena', Lp, [(0, ceil), (Lp, ceil)], dpart, '(starpsiena)')
+        J_ = m.get('jumts') or {}
+        top_ = [ceil, ceil]
+        if not m.get('ceiling') and not m.get('loft') and J_.get('forma') in ('vienslipa', 'parapets'):   # bez griestiem: līdz jumta apakšai
+            fall_ = J_.get('krit') if J_.get('krit') in MONO_HI else 'south'
+            W_, D_ = float(m['W']), float(m['D'])
+            lo_ = float(J_.get('h_zema') or J_.get('eave') or 2600)
+            par_ = J_.get('forma') == 'parapets'
+            hi_ = float(J_.get('h_augsta') or lo_ + (500 if par_ else 900))
+            dz_ = float(J_['dz'] if J_.get('dz') is not None else 300) if par_ else 0
+            tn_ = max(0, hi_ - dz_ - lo_) / (D_ if fall_ in ('north', 'south') else W_)
+            for e_, u_ in enumerate((lo, hi)):
+                x_, y_ = (u_, fixed_c) if hz else (fixed_c, u_)
+                top_[e_] = lo_ + tn_ * {'south': D_ - y_, 'north': y_, 'east': W_ - x_, 'west': x_}[fall_]
+        P = Panel(f'S{j + 1}', 'starpsiena', Lp, [(0, top_[0]), (Lp, top_[1])], dpart, '(starpsiena)')
         ops = []
         for o in d['opens']:
             p = next((w_ for w_ in PR[j]['walls'] if w_['id'] == o['siena']), None)

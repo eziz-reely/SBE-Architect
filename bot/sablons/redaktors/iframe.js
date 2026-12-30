@@ -1233,7 +1233,7 @@
       const hL = Math.max(0, +gw.h), hR = Math.max(0, hL + (gw.u1 - gw.u0) * Math.tan((+gw.ang || 0) * Math.PI / 180)), hMax = Math.max(hL, hR);
       return { hL: Math.round(hL), hR: Math.round(hR), hMax: Math.round(hMax), zTop: Math.round(gw.z0 + hMax) };
     }
-    const ev = J.eave || 2600, tn = Math.tan((J.pitch || 30) * Math.PI / 180), top = mi && mi.role === "prof" ? (u => mi.zw(mapU(s, u)) - gap) : (u => ev + Math.min(u, sp - u) * tn - gap);
+    const ev = J.eave || 2600, tn = Math.tan((J.pitch ?? 30) * Math.PI / 180), top = mi && mi.role === "prof" ? (u => mi.zw(mapU(s, u)) - gap) : (u => ev + Math.min(u, sp - u) * tn - gap);
     const u0 = gw.u0, u1 = gw.u1, mid = sp / 2, hL = Math.max(0, top(u0) - gw.z0), hR = Math.max(0, top(u1) - gw.z0), hM = !mi && u0 < mid && u1 > mid ? Math.max(0, top(mid) - gw.z0) : 0, hMax = gw.z1 ? gw.z1 - gw.z0 : Math.max(hL, hR, hM);
     return { hL: Math.round(hL), hR: Math.round(hR), hMax: Math.round(hMax), zTop: Math.round(gw.z0 + hMax) };
   }

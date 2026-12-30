@@ -257,7 +257,7 @@
     // fasādes detaļas kā rasējumā: aplodas, palodzes, dalījumi, durvju stikls un rokturis, notekas, stabi, terases, lievenis
     function details(m, geo, grp, mat, frameM, T, X) {
       X = X || {}; const casM = X.casM || frameM, sillM = X.sillM || casM;
-      const P = m.projekts || {}, J = m.jumts || {}, W = m.W, D = m.D, pitch = J.pitch || 30, tan = Math.tan(pitch * Math.PI / 180), eave = J.eave || 2600, ov = +J.ov || 0;
+      const P = m.projekts || {}, J = m.jumts || {}, W = m.W, D = m.D, pitch = J.pitch ?? 30, tan = Math.tan(pitch * Math.PI / 180), eave = J.eave || 2600, ov = +J.ov || 0;
       const hip = hipOf(m), tanH = hip ? Math.tan(hip * Math.PI / 180) : 0;
       const MZ = monoZ(m), RL = tanH || MZ ? null : roofL(m), roofZ = (x, y) => MZ ? MZ.z(x, y) : RL ? RL.z(x, y) : eave + Math.min(Math.min(y, D - y) * tan, hipZ(m, tan, tanH, x));   // MZ: vienslīpu jumts
       const steel = mat("#c9cdd1"), glassD = mat("#8fb0c0", { transparent: true, opacity: .8 }), gutM = mat(hexOf(P.noteku_tonis || "RAL 7016"));
@@ -1166,7 +1166,7 @@
       const mats = { M_WALL: mat(wallHex), M_INT: mat("#f2efe9"), M_FLOOR: mat(P.pamati === "platne" ? "#9a9a96" : hexOf(P.cokols || "RAL 9005")), M_ROOF: mat("#3c4146", { map: seamTex }), M_STAIR: mat("#c9a77c") };
       const wallMat = sd => wallM[sd] || (wallM[sd] = [mat((sideHex[sd] && sideHex[sd].hex) || wallHex, { map: cladTex }), mat((sideHex[sd] && sideHex[sd].hex) || wallHex), mats.M_INT]);   // [fasādes plakne ar dēļiem, ailu un galu malas, iekšējā apdare]
       const frameM = mat(frameHex), casM = mat(casHex), sillM = mat(sillHex), glassM = mat("#88b2c4", { transparent: true, opacity: .36, emissive: "#3a6073", emissiveIntensity: .38, depthWrite: false }), steelM = mat("#c9cdd1");
-      const J = m.jumts || {}, pitch = J.pitch || 30, tan = Math.tan(pitch * Math.PI / 180), eave = J.eave || 2600;
+      const J = m.jumts || {}, pitch = J.pitch ?? 30, tan = Math.tan(pitch * Math.PI / 180), eave = J.eave || 2600;
       const hip = hipOf(m), tanH = hip ? Math.tan(hip * Math.PI / 180) : 0;
       const MZ = monoZ(m), RL = tanH || MZ ? null : roofL(m), roofZ = (x, y) => MZ ? MZ.z(x, y) : RL ? RL.z(x, y) : eave + Math.min(Math.min(y, m.D - y) * tan, hipZ(m, tan, tanH, x));   // MZ: vienslīpu jumts
       const facts = { win: { south: 0, north: 0, east: 0, west: 0 }, door: { south: 0, north: 0, east: 0, west: 0 }, gable: { east: 0, west: 0 } };
@@ -1365,7 +1365,7 @@
     }
     // ---------- kamera ----------
     function bbox(m) {
-      const J = m.jumts || {}, eave = J.eave || 2600, MZ = monoZ(m), ridge = MZ ? MZ.top : eave + m.D / 2 * Math.tan((J.pitch || 30) * Math.PI / 180), tr = terraceRect(m) || [0, 0, 0, 0];
+      const J = m.jumts || {}, eave = J.eave || 2600, MZ = monoZ(m), ridge = MZ ? MZ.top : eave + m.D / 2 * Math.tan((J.pitch ?? 30) * Math.PI / 180), tr = terraceRect(m) || [0, 0, 0, 0];
       const ex = (m.terraces || []).flatMap(t => t.poly || []).concat((m.posts || []).flatMap(q => [[q.x, q.y], [q.x + (+q.w || 0), q.y + (+q.d || 0)]]));   // terases un stabi arī ietilpst kadrā
       const x0 = Math.min(0, tr[0], ...ex.map(q => q[0])), x1 = Math.max(m.W, tr[2], ...ex.map(q => q[0])), y0 = Math.min(0, tr[1], ...ex.map(q => q[1])), y1 = Math.max(m.D, tr[3], ...ex.map(q => q[1]));
       return { x0, x1, y0, y1, z0: -300, z1: ridge };
@@ -1450,7 +1450,7 @@
       return ` OPENING COUNT (from the reference image, exact): ${parts.join("; ")}; the rest of every wall is plain cladding. Windows with a pentagon outline must stay clearly pentagonal with vertical sides and a pointed top parallel to the roof slopes. Do not invent any additional window, door, vent or shutter anywhere.`;
     }
     function materialsText(tk) {
-      const t = TONES[tk], P = model.projekts || {}, J = model.jumts || {}, ck = P.cokols || "RAL 9005", tr = terr(), ov = +J.ov || 0, pitch = J.pitch || 30;
+      const t = TONES[tk], P = model.projekts || {}, J = model.jumts || {}, ck = P.cokols || "RAL 9005", tr = terr(), ov = +J.ov || 0, pitch = J.pitch ?? 30;
       const plinth = ck === "RAL 7016" ? "anthracite grey metal plinth RAL 7016" : "black metal plinth RAL 9005";
       const wall = { peleks: `painted graphite grey (close to RGB ${t.sw})`, sarkans: `painted traditional Norwegian red (close to RGB ${t.sw})`, koks: `natural oiled timber, warm honey-brown (close to RGB ${t.sw})`,
         zals: `painted dark forest green, deep and muted, matte Scandinavian paint (close to RGB ${t.sw})`, balts: `painted soft light grey-white, matte Scandinavian paint, clean and bright but not pure white (close to RGB ${t.sw})` }[tk];

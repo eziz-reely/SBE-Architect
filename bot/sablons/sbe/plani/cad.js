@@ -792,14 +792,14 @@ function parapetWall(N, span, fT, P) {
   const T0 = N.Tw, base = [P(0, -fT), P(span, -fT)];
   if (N.role === "high") return [...base, P(span, N.hi), P(0, N.hi)];
   if (N.role === "low") return [...base, P(span, N.hi), P(span - T0, N.hi), P(span - T0, N.lo), P(T0, N.lo), P(T0, N.hi), P(0, N.hi)];
-  return N.sd > 0 ? [...base, P(span, N.hi), P(T0, N.hi), P(T0, N.lo), P(0, N.lo)] : [...base, P(span, N.lo), P(span - T0, N.lo), P(span - T0, N.hi), P(0, N.hi)];
+  return [...base, P(span, N.hi), P(0, N.hi)];   // sānu fasāde: parapets līdz augšai visā garumā (EZIZ 2026-12-30)
 }
 // parapeta segls (skārda nosegs 70 mm) pa sienu augšmalām
 function parapetCap(g, N, span) {
   const T0 = N.Tw, seg = (x0, x1, z) => x1 > x0 && el("rect", { x: x0, y: -z, width: x1 - x0, height: 70, fill: "#4a5055", stroke: C.ink, "stroke-width": 10 }, g);
   if (N.role === "high") seg(0, span, N.hi);
   else if (N.role === "low") { seg(T0, span - T0, N.lo); seg(0, T0, N.hi); seg(span - T0, span, N.hi); }
-  else if (N.sd > 0) { seg(0, T0, N.lo); seg(T0, span, N.hi); } else { seg(span - T0, span, N.lo); seg(0, span - T0, N.hi); }
+  else seg(0, span, N.hi);
 }
 // vienslīpu jumta mala gala fasādē (profilā): slīpa mala ar vējmalu, teknes gals zemajā pusē
 function monoProfileRoof(g, N, span, FAS, vt, GUT, side) {

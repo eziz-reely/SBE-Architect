@@ -153,7 +153,7 @@ function mmTitleBlock(svg, v, lf, L) {
   const I = P.ievade || {}, foot = polyArea(v.poly), net = [...mmRooms(v), ...mmRooms(lf)].reduce((a, rm) => a + area(rm), 0);
   lab(108 + SH, tx.key);
   const kv = [[tx.kFoot, mmNum(foot) + " m²"], [tx.kNet, mmNum(net) + " m²"], [tx.kSize, `${Math.round(v.W)} × ${Math.round(v.D)}`],
-    [tx.kRidge, I.augstums ? mmNum(I.augstums / 1000) + " m" : "–"], [tx.kCeil, mmNum((v.ceiling || 2200) / 1000) + " m"], [tx.kPitch, (P.pitch || 25) + "°"],
+    [tx.kRidge, I.augstums ? mmNum(I.augstums / 1000) + " m" : "–"], [tx.kCeil, (v.ceiling === 0 ? "–" : mmNum((v.ceiling || 2200) / 1000) + " m")], [tx.kPitch, (P.pitch ?? 25) + "°"],
     ...(P.raditaji || []).map(r => L === "en" && r.length > 2 ? [r[2], r[3] || r[1]] : r)].filter(r => !P.tikai_pamati || r[0] === tx.kFoot || r[0] === tx.kSize);   // tikai stabu plāns: laukums un gabarīti   // papildu rādītāji: [nosaukums, vērtība, EN nosaukums, EN vērtība]
   let ky = 114 + SH;
   kv.forEach(([k, val]) => {
@@ -751,7 +751,7 @@ function mmTitleFlow(svg, v, lf, L, R) {
     else { T_(gg, X + 3, y + 10, nm || P.modelis || v.short || "", { fs: 5.5, fw: 700, fill: DK }); y += 14; } y += 3; }
   if (on("key")) {
     const I = P.ievade || {}, foot = polyArea(v.poly), net = [...mmRooms(v), ...(lf ? mmRooms(lf) : [])].reduce((a, rm) => a + area(rm), 0);
-    const kv = [[tx.kFoot, mmNum(foot) + " m²"], [tx.kNet, mmNum(net) + " m²"], [tx.kSize, `${Math.round(v.W)} × ${Math.round(v.D)}`], [tx.kRidge, I.augstums ? mmNum(I.augstums / 1000) + " m" : "–"], [tx.kCeil, mmNum((v.ceiling || 2200) / 1000) + " m"], [tx.kPitch, (P.pitch || 25) + "°"],
+    const kv = [[tx.kFoot, mmNum(foot) + " m²"], [tx.kNet, mmNum(net) + " m²"], [tx.kSize, `${Math.round(v.W)} × ${Math.round(v.D)}`], [tx.kRidge, I.augstums ? mmNum(I.augstums / 1000) + " m" : "–"], [tx.kCeil, (v.ceiling === 0 ? "–" : mmNum((v.ceiling || 2200) / 1000) + " m")], [tx.kPitch, (P.pitch ?? 25) + "°"],
       ...(P.raditaji || []).map(r => L === "en" && r.length > 2 ? [r[2], r[3] || r[1]] : r)];
     lab(y + 2, tx.key); y += 7; const cw = wide ? (W - 6) / 2 : W - 6, rows = wide ? Math.ceil(kv.length / 2) : kv.length, need = rows * 8.2;
     if (y + need < bottom - 6) { kv.forEach(([k, val], i) => { const c = wide ? i % 2 : 0, r = wide ? Math.floor(i / 2) : i, xx = X + 3 + c * cw;
@@ -911,7 +911,7 @@ function mmTitleBand(svg, v, lf, L, R, dock) {
 
   el("line", { x1: X, y1: Y, x2: X + W, y2: Y, stroke: C.ink, "stroke-width": .5 }, g);
   const I = P.ievade || {}, foot = polyArea(v.poly), net = [...mmRooms(v), ...(lf ? mmRooms(lf) : [])].reduce((a, rm) => a + area(rm), 0);
-  const kv = [[tx.kFoot, mmNum(foot) + " m²"], [tx.kNet, mmNum(net) + " m²"], [tx.kSize, `${Math.round(v.W)} × ${Math.round(v.D)}`], [tx.kRidge, I.augstums ? mmNum(I.augstums / 1000) + " m" : "–"], [tx.kCeil, mmNum((v.ceiling || 2200) / 1000) + " m"], [tx.kPitch, (P.pitch || 25) + "°"],
+  const kv = [[tx.kFoot, mmNum(foot) + " m²"], [tx.kNet, mmNum(net) + " m²"], [tx.kSize, `${Math.round(v.W)} × ${Math.round(v.D)}`], [tx.kRidge, I.augstums ? mmNum(I.augstums / 1000) + " m" : "–"], [tx.kCeil, (v.ceiling === 0 ? "–" : mmNum((v.ceiling || 2200) / 1000) + " m")], [tx.kPitch, (P.pitch ?? 25) + "°"],
     ...(P.raditaji || []).map(r => (L === "en" && r.length > 2 ? [r[2], r[3] || r[1]] : r))];
   const KR = Math.max(1, Math.floor((H - 8) / 8.4)), KC = Math.ceil(kv.length / KR);
   const cells = compact

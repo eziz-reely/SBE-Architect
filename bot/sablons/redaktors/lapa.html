@@ -4229,12 +4229,12 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       if (!monoNums(model)) gs.appendChild(field("Ārsienu augstums (dzega), mm", J.eave || 0, (n, v) => {
         const pt = +(n.jumts || {}).pitch || 30, plat = ((n.projekts || {}).pamati || "stabveida") === "platne", ev = Math.max(2000, Math.min(5000, Math.round(v)));
         n.ievade = n.ievade || {}; n.ievade.augstums = Math.max(3000, Math.min(9000, Math.round(ev + ROOF_T / Math.cos(pt * Math.PI / 180) + n.D / 2 * Math.tan(pt * Math.PI / 180) + (plat ? 0 : FLOOR_T)))); roofFix(n); n.jumts.eave = ev; }));
-      if (model.ceiling) {
-        const cf = field("Griestu augstums, mm", model.ceiling, (n, v) => {
-          v = Math.max(2100, Math.min(model.loft ? 3000 : 3500, Math.round(v / 10) * 10));
+      {   // 0 = bez griestiem: starpsienas vienslīpa / parapeta jumtam iet līdz jumta apakšai (bez mansarda)
+        const cf = field("Griestu augstums, mm", model.ceiling || 0, (n, v) => {
+          v = v <= 0 && !model.loft ? 0 : Math.max(2100, Math.min(model.loft ? 3000 : 3500, Math.round(v / 10) * 10));
           n.ceiling = v; n.projekts = n.projekts || {}; n.projekts.griesti = v;
           if (n.loft) { n.loft.level = +(v + panelT(model)).toFixed(1); n.ceilingNote = `Griestu augstums zem mansarda ${v} mm, dzīvojamā istaba atvērta līdz jumtam.`; liftWins(n); }
-          else n.ceilingNote = `Griestu augstums ${v} mm.`;
+          else n.ceilingNote = v ? `Griestu augstums ${v} mm.` : "";
         });
         gs.appendChild(cf);
         if (model.loft) gs.appendChild(field("Mansarda paneļa augšas atzīme (virs starpsienām), mm", model.loft.level, (n, v) => {
@@ -4280,12 +4280,12 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         if ((model.dimOff || []).length) { const b3 = document.createElement("button"); b3.type = "button"; b3.className = "actb"; b3.innerHTML = icon("icRef") + `<span>Atjaunot (${model.dimOff.length})</span>`; b3.title = "Atjaunot ar dzēšgumiju paslēptās mēru ķēdes"; b3.onclick = () => { const N = clone(model); delete N.dimOff; commit(N); }; mr.appendChild(b3); }
         gm.appendChild(mr);
       }
-      gs.appendChild(field("Jumta slīpums, °", MO ? Math.round(MO.deg * 10) / 10 : J.pitch || 30, (n, v) => {
+      gs.appendChild(field("Jumta slīpums, °", MO ? Math.round(MO.deg * 10) / 10 : J.pitch ?? 30, (n, v) => {
         n.jumts = n.jumts || {};
         const mo = monoNums(n);
         if (mo) {
-          const deg = Math.max(1, Math.min(55, Math.round(v * 10) / 10));
-          const dz = mo.par ? mo.dz : 0, rise = Math.max(100, Math.round(mo.run * Math.tan(deg * Math.PI / 180)));
+          const deg = Math.max(0, Math.min(55, Math.round(v * 10) / 10));   // 0° = pilnīgi plakans
+          const dz = mo.par ? mo.dz : 0, rise = Math.max(0, Math.round(mo.run * Math.tan(deg * Math.PI / 180)));
           const lo = Math.max(2000, mo.hi - dz - rise);
           n.jumts.h_zema = lo;
           n.jumts.h_augsta = lo + dz + rise;
@@ -4344,7 +4344,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
           cell("north", "↑", "1/2"); cell("west", "←", "2/1"); cell("east", "→", "2/3"); cell("south", "↓", "3/2");
           const cap = document.createElement("p"); cap.className = "sub-cap full"; cap.textContent = mo.par ? "Tekne / zemākā siena (bulta = teknes puse)" : "Jumts krīt uz (bulta = zemākā mala)"; gj.append(cap, kp);
           gj.appendChild(field(mo.par ? "Teknes sienas augstums, mm" : "Zemās sienas augstums, mm", mo.lo, (n, v) => { n.jumts.h_zema = Math.max(2000, Math.min(9000, Math.round(v))); roofFix(n); }, null));
-          gj.appendChild(field(mo.par ? "Parapeta augstums (pārējās 3 sienas), mm" : "Augstās sienas augstums, mm", mo.hi, (n, v) => { n.jumts.h_augsta = Math.max((+n.jumts.h_zema || 2600) + 100, Math.min(12000, Math.round(v))); roofFix(n); }, null));
+          gj.appendChild(field(mo.par ? "Parapeta augstums (pārējās 3 sienas), mm" : "Augstās sienas augstums, mm", mo.hi, (n, v) => { n.jumts.h_augsta = Math.max((+n.jumts.h_zema || 2600), Math.min(12000, Math.round(v))); roofFix(n); }, null));
           if (mo.par) gj.appendChild(field("Jumta virsmas dziļums zem parapeta augšas, mm", mo.dz, (n, v) => { n.jumts.dz = Math.max(50, Math.min(2000, Math.round(v / 10) * 10)); roofFix(n); }, null));
           const sn = document.createElement("p"); sn.className = "note full"; sn.textContent = (mo.par ? "Jumta virsma krīt uz teknes pusi ar slīpumu " : "Slīpums ") + mo.deg.toFixed(1).replace(".", ",") + "° (no sienu augstumu starpības); jumta kore " + Math.round(mo.top).toLocaleString("lv-LV") + " mm. Redzams plānā, visās fasādēs un griezumā."; gj.appendChild(sn);
         }
@@ -5650,13 +5650,13 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
           const a = u => s0 === "north" ? model.W - u : s0 === "east" ? model.D - u : u;
           top = u => (role === "low" ? lo : role === "high" ? hi : lo + (sd > 0 ? a(u) : run - a(u)) * tn) - gap;
         } else {
-          const ev = J.eave || 2600, tn = Math.tan((J.pitch || 30) * rd);
+          const ev = J.eave || 2600, tn = Math.tan((J.pitch ?? 30) * rd);
           top = u => ev + Math.min(u, sp - u) * tn - gap;
         }
         const man = it.h != null, mid = sp / 2;
         const hL = man ? +it.h : Math.max(0, top(it.u0) - it.z0), hR = man ? hL + L * Math.tan((+it.ang || 0) * rd) : Math.max(0, top(it.u1) - it.z0);
         const hM = !man && J.forma !== "vienslipa" && it.u0 < mid && it.u1 > mid ? Math.max(0, top(mid) - it.z0) : 0;
-        const hMax = Math.max(hL, hR, hM), roofAng = J.forma === "vienslipa" ? Math.atan2(top(it.u1) - top(it.u0), L) / rd : ((J.pitch || 30) * (((it.u0 + it.u1) / 2 > mid && !(it.u0 < mid && it.u1 > mid)) ? -1 : 1)), ang0 = man ? (+it.ang || 0) : roofAng;
+        const hMax = Math.max(hL, hR, hM), roofAng = J.forma === "vienslipa" ? Math.atan2(top(it.u1) - top(it.u0), L) / rd : ((J.pitch ?? 30) * (((it.u0 + it.u1) / 2 > mid && !(it.u0 < mid && it.u1 > mid)) ? -1 : 1)), ang0 = man ? (+it.ang || 0) : roofAng;
         const toMan = w => { if (w.h == null) { w.h = Math.round(hL); w.ang = +ang0.toFixed(1); } };
         const curMax = w => Math.max(+w.h, +w.h + (w.u1 - w.u0) * Math.tan((+w.ang || 0) * rd));
         dimNodes.push(
@@ -6855,7 +6855,7 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
 
   // ---- SketchUp: lapa pati uzraksta Ruby skriptu (.rb), kas SketchUp uzbūvē 3D modeli; iepakots .zip ----
   function skpRb(m, geo) {
-    const W = m.W, D = m.D, J = m.jumts || {}, pitch = J.pitch || 30, tan = Math.tan(pitch * Math.PI / 180), eave = J.eave || 2600, ov = +J.ov || 0;
+    const W = m.W, D = m.D, J = m.jumts || {}, pitch = J.pitch ?? 30, tan = Math.tan(pitch * Math.PI / 180), eave = J.eave || 2600, ov = +J.ov || 0;
     const TT = (TPL.match(/const T = ([\d.]+), t = ([\d.]+);/) || [0, 283.5, 195]).map(Number), T = TT[1], t = TT[2];
     let th = 300; try { const j = TPL.match(/"J1":\s*\{[^[]*"layers":\s*(\[\[[^\]]*\](?:,\s*\[[^\]]*\])*\])/); if (j) th = JSON.parse(j[1]).reduce((s, l) => s + (+l[1] || 0), 0) || 300; } catch (e) {}
     const ceil = m.ceiling || (eave - 300), H2 = m.loft && m.loft.level ? m.loft.level : ceil + panelT(m);
@@ -6944,8 +6944,9 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
       const k = [x, y, w, h, o].map(f1).join(); if (seen.has(k)) return; seen.add(k);
       if (o === "v") { const a = reach(x + w / 2, y, 0, -1), b = reach(x + w / 2, y + h, 0, 1); y -= a; h += a + b; } else { const a = reach(x, y + h / 2, -1, 0), b = reach(x + w, y + h / 2, 1, 0); x -= a; w += a + b; }
       const ds = (m.doors || []).filter(d => !exDoors.includes(d) && d.o === o && (o === "v" ? Math.abs(d.x - x) < 30 && d.y < y + h && d.y + d.w > y : Math.abs(d.y - y) < 30 && d.x < x + w && d.x + d.w > x));
-      if (o === "v") solid("Starpsiena", "M_INT", [[x, y, 0], [x, y + h, 0], [x, y + h, ceil], [x, y, ceil]], ds.map(d => [[x, d.y, 0], [x, d.y + d.w, 0], [x, d.y + d.w, 2100], [x, d.y, 2100]]), w, [1, 0, 0]);
-      else solid("Starpsiena", "M_INT", [[x, y, 0], [x + w, y, 0], [x + w, y, ceil], [x, y, ceil]], ds.map(d => [[d.x, y, 0], [d.x + d.w, y, 0], [d.x + d.w, y, 2100], [d.x, y, 2100]]), h, [0, 1, 0]);
+      const zt = (px, py) => !m.ceiling && !m.loft && MZ ? roofZ(px, py) : ceil;   // bez griestiem starpsiena līdz vienslīpa / parapeta jumta apakšai
+      if (o === "v") solid("Starpsiena", "M_INT", [[x, y, 0], [x, y + h, 0], [x, y + h, zt(x, y + h)], [x, y, zt(x, y)]], ds.map(d => [[x, d.y, 0], [x, d.y + d.w, 0], [x, d.y + d.w, 2100], [x, d.y, 2100]]), w, [1, 0, 0]);
+      else solid("Starpsiena", "M_INT", [[x, y, 0], [x + w, y, 0], [x + w, y, zt(x + w, y)], [x, y, zt(x, y)]], ds.map(d => [[d.x, y, 0], [d.x + d.w, y, 0], [d.x + d.w, y, 2100], [d.x, y, 2100]]), h, [0, 1, 0]);
     });
     // grīda, mansarda pārsegums (bez tukšās daļas virs dzīvojamās), jumts
     { const CK = (P.cokols_k || {}).poly, fp = CK && CK.length >= 3 ? CK : poly; solid("Grīda", "M_FLOOR", fp.map(([x, y]) => [x, y, -300]), [], 300, [0, 0, 1]); }   // cokola kontūra (projekts.cokols_k) = tā pati plānā, fasādēs un 3D
