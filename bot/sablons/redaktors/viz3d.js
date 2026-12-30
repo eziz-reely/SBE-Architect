@@ -7,7 +7,7 @@
       ["SE", "3/4 DA", 45], ["NE", "3/4 ZA", 135], ["NW", "3/4 ZR", 225], ["SW", "3/4 DR", 315]];
     const ATM = __MM_ATMOS__, KAR_SNAP = __MM_KAR3D__;
     window.MM_KAR_SNAP = KAR_SNAP;
-    function syncKar() { document.querySelectorAll("#v3mode button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.k === "1") === !!V.kar))); if ($("v3kBox")) $("v3kBox").hidden = !V.kar; }
+    function syncKar() { document.querySelectorAll("#v3mode button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.k === "1") === !!V.kar))); if ($("v3kBox")) $("v3kBox").hidden = !V.kar; syncReal(); }
     const ATM_KEYS = Object.keys(ATM);
     const CAM_H = 1600, ASPECT = 1.5, fovOf = mm => 2 * Math.atan(12 / mm) * 180 / Math.PI;
     const hexOf = ral => { const r = RAL[ral]; return r ? r[1] : "#383E42"; };
@@ -260,7 +260,7 @@
       const P = m.projekts || {}, J = m.jumts || {}, W = m.W, D = m.D, pitch = J.pitch ?? 30, tan = Math.tan(pitch * Math.PI / 180), eave = J.eave || 2600, ov = +J.ov || 0;
       const hip = hipOf(m), tanH = hip ? Math.tan(hip * Math.PI / 180) : 0;
       const MZ = monoZ(m), RL = tanH || MZ ? null : roofL(m), roofZ = (x, y) => MZ ? MZ.z(x, y) : RL ? RL.z(x, y) : eave + Math.min(Math.min(y, D - y) * tan, hipZ(m, tan, tanH, x));   // MZ: vienslīpu jumts
-      const steel = mat("#c9cdd1"), glassD = mat("#8fb0c0", { transparent: true, opacity: .8 }), gutM = mat(hexOf(P.noteku_tonis || "RAL 7016"));
+      const steel = mat("#c9cdd1", { userData: { pbr: "steel" } }), glassD = mat("#8fb0c0", { transparent: true, opacity: .8 }), gutM = mat(hexOf(P.noteku_tonis || "RAL 7016"));
       geo.forEach(g => {
         if ((g.k !== "g" && g.k !== "d") || !g.n) return;
         const o = [-g.n[0], -g.n[1]], o3 = new THREE.Vector3(o[0], 0, o[1]), face = g.pts.map(p => T3([p[0] + o[0] * T / 2, p[1] + o[1] * T / 2, p[2]]));
@@ -337,6 +337,7 @@
       const deck = (pl, top, th, col, bk, o) => { if (!pl || pl.length < 3) return; const own = texOf(o, 1), tx = own || ((o && (+o.texRot || 0) % 180 === 90) ? stripeTexH(600, 4, .45, .12) : stripeTex(600, 4, .45, .12)); if (own) col = "#ffffff";   // [MM] noklusētie dēļi (150 mm) arī griežas ar "↻ 90°", platums vienāds visām terasēm
         let sideTx; if (own) { sideTx = tx.clone(); sideTx.center.set(.5, .5); sideTx.rotation = (tx.rotation || 0) + Math.PI / 2; sideTx.needsUpdate = true; } else sideTx = stripeTexH(600, 4, .45, .12);   // [MM] terases malā dēļi horizontāli (gar malu), nevis vertikāli
         const topM = new THREE.MeshLambertMaterial({ color: col || "#4a4f55", map: tx, side: THREE.DoubleSide }), sideM = new THREE.MeshLambertMaterial({ color: col || "#4a4f55", map: sideTx, side: THREE.DoubleSide });
+        if (!own) { topM.userData.pbr = (o && (+o.texRot || 0) % 180 === 90) ? "deckH" : "deck"; sideM.userData.pbr = "deckH"; }
         me = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(pl.map(p => new THREE.Vector2(p[0], p[1]))), { depth: th, bevelEnabled: false }), [topM, sideM]);
         me.rotation.x = Math.PI / 2; me.position.y = top; me.userData.bk = bk;
         if (bk && bk.k === "ter") { me.userData.ref = { k: "ter", i: bk.i }; me.userData.ter = { i: bk.i, pl: pl.map(p => [+p[0], +p[1]]), top, th }; if (X.picks) X.picks.push(me); }
@@ -349,7 +350,7 @@
     function roofDetail(roofs, c) {
       const { grp, poly, P, roofM, th0, vk } = c, up = new THREE.Vector3(0, 1, 0), SH = 2.5, BT = 50, RAF = 195;
       const M = (col, o) => new THREE.MeshLambertMaterial(Object.assign({ color: col, side: THREE.DoubleSide }, o || {}));
-      const dark = M("#3c4146"), ceilM = M("#f4f1ea", { emissive: "#cfc9be", emissiveIntensity: .32 }), fasM = M(P.fascia_hex || "#3c4146"), capM = M("#3c4146"), rafM = M(P.sparu_hex || "#8c6c48"), sofM = M(P.parkare_hex || "#3a4046");
+      const dark = M("#3c4146"), ceilM = M("#f4f1ea", { emissive: "#cfc9be", emissiveIntensity: .32 }), fasM = M(P.fascia_hex || "#3c4146"), capM = M("#3c4146", { userData: { pbr: "sheet" } }), rafM = M(P.sparu_hex || "#8c6c48"), sofM = M(P.parkare_hex || "#3a4046");
       const S = roofs.map(g => {
         const o = g.outer.map(T3), d = new THREE.Vector3(g.dir[0], g.dir[2], g.dir[1]).normalize(), b = basis(o, d), O = o[0];
         { const uh = new THREE.Vector3().crossVectors(up, b.n).normalize(); if (uh.lengthSq() > .5) { b.u = uh; b.v = new THREE.Vector3().crossVectors(b.n, uh); } }   // falču raksts vienmēr pa kritumlīniju, nevis pa pirmo kontūras malu
@@ -385,7 +386,7 @@
       const key = (p) => p.map(v => Math.round(v)).join(",");
       const shared = {};
       S.forEach((s, k) => s.pl.forEach((p, i) => { const q = s.pl[(i + 1) % s.pl.length], a = [p[0], p[1], s.g.outer[i][2]], b = [q[0], q[1], s.g.outer[(i + 1) % s.pl.length][2]], kk = [key(a), key(b)].sort().join("|"); (shared[kk] = shared[kk] || []).push({ k, i }); }));
-      const gutM = M(hexOf(P.noteku_tonis || "RAL 7016")), clampM = M("#22262a");
+      const gutM = M(hexOf(P.noteku_tonis || "RAL 7016"), { userData: { pbr: "sheet" } }), clampM = M("#22262a");
       const cylB = (a, b, r, mat) => { const d = new THREE.Vector3().subVectors(b, a), L = d.length(); if (L < 1) return; const me = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 16), mat); me.position.copy(a).addScaledVector(d, .5); me.quaternion.setFromUnitVectors(up, d.clone().normalize()); grp.add(me); };
       const ball = (p, r, mat) => { const me = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), mat); me.position.copy(p); grp.add(me); };
       // teknes pēc fasādes: pustekne ar 120 mm augstumu (augša vienā līmenī ar jumta malas augšu), āķi ik 600, gala vāki, notekcaurule Ø80 180 mm no stūra ar savienojumu, skavām un ceļgalu
@@ -465,7 +466,7 @@
           const sh = flush ? -4 : 0;   // bez pārkares: dēļa priekša 1 mm ATPAKAĻ no fasādes plaknes (nekas neizvirzās uz āru)
           const hiA = !eave && s.zAt(e.a[0], e.a[1]) > s.zAt(e.b[0], e.b[1]), ea = e.a, eb = e.b;
           hexa([at(s, ea, ov ? lo : 0), at(s, eb, ov ? lo : 0), at(s, eb, full), at(s, ea, full)].map(q => q.addScaledVector(O3, sh)), O3.clone().multiplyScalar(bt), edgeM, edgeM === tex ? c.wallUV(sdN, at(s, e.a, 0)) : null);
-          { const sm = grp.children[grp.children.length - 1]; sm.userData.bk = { k: "ov" }; if (edgeM === tex) { sm.userData.noEdge = true; grp.userData.noSeam = true; if (!eave) { const he = hiA ? e.a : e.b; RE.push({ lo: at(s, he, 0).addScaledVector(O3, sh), hi: at(s, he, full).addScaledVector(O3, sh), O3, bt, tex, uv: c.wallUV(sdN, at(s, e.a, 0)) }); } } }   // bez pārkares: dēļi tajā pašā plaknē kā siena (3 mm), bez šuves līnijas   // galda / vēja dēlis vai metāla mala
+          { const sm = grp.children[grp.children.length - 1]; sm.userData.bk = { k: "ov" }; if (edgeM === tex) { sm.userData.noEdge = true; sm.userData.flushN = [O3.x, O3.z]; grp.userData.noSeam = true; if (!eave) { const he = hiA ? e.a : e.b; RE.push({ lo: at(s, he, 0).addScaledVector(O3, sh), hi: at(s, he, full).addScaledVector(O3, sh), O3, bt, tex, uv: c.wallUV(sdN, at(s, e.a, 0)) }); } } }   // bez pārkares: dēļi tajā pašā plaknē kā siena (3 mm), bez šuves līnijas   // galda / vēja dēlis vai metāla mala
           if (eave && !ov) hexa([at(s, ea, s.th - 55), at(s, eb, s.th - 55), at(s, eb, s.th - 53), at(s, ea, s.th - 53)].map(q => q.addScaledVector(O3, bt + 2.5)), O3.clone().multiplyScalar(7), capM);   // lāseņa nolaidums (atloks uz āru)
           if (eave || (vk && !ov) || rake) {   // metāla lāses mala virs dēļa (dzegai un vēja kastei bez pārkares)
             hexa([at(s, e.a, s.th - (flush ? 55 : 40)), at(s, e.b, s.th - (flush ? 55 : 40)), at(s, e.b, full + 2), at(s, e.a, full + 2)].map(q => q.addScaledVector(O3, bt + sh + (flush ? .1 : 0))), O3.clone().multiplyScalar(2.5), capM);
@@ -475,7 +476,7 @@
         });
       });
       RE.forEach((a, i) => RE.slice(i + 1).forEach(b => { if (a.O3.distanceTo(b.O3) > .01 || Math.hypot(a.lo.x - b.lo.x, a.lo.z - b.lo.z) > 250 || Math.abs(a.lo.y - b.lo.y) > 150) return;   // vēja dēļu galu starpa pie kores
-        const m2 = hexa([a.lo, b.lo, b.hi, a.hi], a.O3.clone().multiplyScalar(a.bt), a.tex, a.uv); m2.userData.noEdge = true; }));
+        const m2 = hexa([a.lo, b.lo, b.hi, a.hi], a.O3.clone().multiplyScalar(a.bt), a.tex, a.uv); m2.userData.noEdge = true; m2.userData.flushN = [a.O3.x, a.O3.z]; }));
     }
     // ---------- logs kā realitātē: aplodas ārpusē, ailas odere, rāmis, dalījumi (imposti), vērtnes, bīdāmie spārni, rokturi, dubultā stikla pakete ----------
     // dziļumi d mērīti no sienas ārējās virsmas uz iekšu: odere 0..120, rāmis 120..190, stikli 140..144 un 160..164, distancētājs 144..160
@@ -1164,8 +1165,10 @@
       const mat = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c, side: THREE.DoubleSide }, o));
       const cladTex = (P.apdare_orient === "h" ? stripeTexH : stripeTex)(600, 4, .6, .1), seamTex = stripeTex(500, 1, .35, 0), sideHex = (tk === lv0() && P.fasade_side) || {}, wallM = {};
       const mats = { M_WALL: mat(wallHex), M_INT: mat("#f2efe9"), M_FLOOR: mat(P.pamati === "platne" ? "#9a9a96" : hexOf(P.cokols || "RAL 9005")), M_ROOF: mat("#3c4146", { map: seamTex }), M_STAIR: mat("#c9a77c") };
-      const wallMat = sd => wallM[sd] || (wallM[sd] = [mat((sideHex[sd] && sideHex[sd].hex) || wallHex, { map: cladTex }), mat((sideHex[sd] && sideHex[sd].hex) || wallHex), mats.M_INT]);   // [fasādes plakne ar dēļiem, ailu un galu malas, iekšējā apdare]
-      const frameM = mat(frameHex), casM = mat(casHex), sillM = mat(sillHex), glassM = mat("#88b2c4", { transparent: true, opacity: .36, emissive: "#3a6073", emissiveIntensity: .38, depthWrite: false }), steelM = mat("#c9cdd1");
+      const wallMat = sd => wallM[sd] || (wallM[sd] = [mat((sideHex[sd] && sideHex[sd].hex) || wallHex, { map: cladTex, userData: { pbr: P.apdare_orient === "h" ? "cladH" : "clad" } }), mat((sideHex[sd] && sideHex[sd].hex) || wallHex), mats.M_INT]);   // [fasādes plakne ar dēļiem, ailu un galu malas, iekšējā apdare]
+      const tag = (q, k) => { q.userData.pbr = k; return q; };   // materiāla loma reālistiskajam skatam (realistisks.js)
+      tag(mats.M_ROOF, "roof");
+      const frameM = tag(mat(frameHex), "paint"), casM = tag(mat(casHex), "paint"), sillM = tag(mat(sillHex), "sheet"), glassM = mat("#88b2c4", { transparent: true, opacity: .36, emissive: "#3a6073", emissiveIntensity: .38, depthWrite: false }), steelM = tag(mat("#c9cdd1"), "steel");
       const J = m.jumts || {}, pitch = J.pitch ?? 30, tan = Math.tan(pitch * Math.PI / 180), eave = J.eave || 2600;
       const hip = hipOf(m), tanH = hip ? Math.tan(hip * Math.PI / 180) : 0;
       const MZ = monoZ(m), RL = tanH || MZ ? null : roofL(m), roofZ = (x, y) => MZ ? MZ.z(x, y) : RL ? RL.z(x, y) : eave + Math.min(Math.min(y, m.D - y) * tan, hipZ(m, tan, tanH, x));   // MZ: vienslīpu jumts
@@ -1212,8 +1215,10 @@
         catch (e) { console.error("3D jumts:", e); roofs.forEach(g => { const me = extrude(g, mats.M_ROOF); me.userData.bk = { k: "ov" }; grp.add(me); }); }
       }
       { const wg = geo.find(g => g.k === "s" && g.mat === "M_WALL"); try { details(m, geo, grp, mat, frameM, wg ? wg.d : 283.5, { casM, sillM, tk, wallHex, wallTex: sd => wallMat(sd)[0], picks }); } catch (e) { console.error("3D detaļas:", e); } }
+      const nExt = grp.children.length;
       try { buildInterior3D(m, grp, mat, roofZ); } catch (e) { console.error("3D iekštelpas:", e); }
       try { buildFurniture3D(m, grp, mat, roofZ); } catch (e) { console.error("3D mēbeles:", e); }
+      grp.children.slice(nExt).forEach(o => { o.userData.inner = true; });
       (m.freeWalls || []).forEach(f => { const hh = (m.jumts && m.jumts.eave) || 2600, b = new THREE.Mesh(new THREE.BoxGeometry(f[2], hh, f[3]), mat(wallHex)); b.position.set(f[0] + f[2] / 2, hh / 2, f[1] + f[3] / 2); grp.add(b); });   // brīvās sienas
       // terase
       const te = (m && "terase" in m) ? m.terase : terr(), tr = terraceRect(m);
@@ -1402,13 +1407,14 @@
       V.renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); V.renderer.setSize(w, h, false);
       V.canvas.style.width = w + "px"; V.canvas.style.height = h + "px"; draw();
     }
-    function draw() { if (!V.renderer) return; applyCam(); sun(); V.light.castShadow = !!V.shadows; V.renderer.render(V.scene, V.cam); }
+    const realOn = () => !!V.real && !V.kar;
+    function draw() { if (!V.renderer) return; applyCam(); if (realOn()) { MMREAL.draw(V, model); return; } sun(); V.light.castShadow = !!V.shadows; V.renderer.render(V.scene, V.cam); }
     function sun() {   // saule no kameras puses, pa kreisi un augstu: fasāde izgaismota, pārkare met ēnu
       const a = (V.az + 35) * Math.PI / 180, cx = V.cx || 0, cz = V.cz || 0; V.light.target.position.set(cx, 1200, cz); V.light.position.set(cx + Math.sin(a) * 30000, 26000, cz + Math.cos(a) * 30000); V.light.target.updateMatrixWorld();
     }
     function rebuild() {
       if (!V.scene) return;
-      if (V.grp) V.scene.remove(V.grp);
+      MMREAL.stop(); if (V.grp && V.grp.parent) V.grp.parent.remove(V.grp); if (!realOn()) MMREAL.off();
       const r = buildScene(model);
       if (V.kar) {   // ražošanas karkass: apvalks nerādās, tikai zeme un karkass
         const ms = $("v3kMsg"), now = JSON.stringify(model);
@@ -1425,7 +1431,7 @@
               .then(j => { V.kdata = j; V.kAt = now; V.kSnap = false; V.kBusy = false; rebuild(); }).catch(e => { if (!snap()) { V.kBusy = false; V.kar = false; syncKar(); if (ms) ms.textContent = "Karkasu neizdevās uzbūvēt: " + ((e && e.message) || e); rebuild(); } }); }
         }
       } else { const ms = $("v3kMsg"); if (ms) ms.textContent = ""; }
-      V.grp = r.grp; V.walls = r.walls; V.picks = r.picks; V.picked = null; V.facts = r.facts; if (V.gizmo) { V.scene.remove(V.gizmo); V.gizmo = null; } V.scene.add(V.grp); draw(); promptUpdate();
+      V.grp = r.grp; V.walls = r.walls; V.picks = r.picks; V.picked = null; V.facts = r.facts; V.gr = r.gr; if (V.gizmo) { V.scene.remove(V.gizmo); V.gizmo = null; } V.scene.add(V.grp); draw(); promptUpdate();
     }
     // ---------- prompts (viz.py angļu teksti) ----------
     const KEEP = "DO NOT CHANGE (the reference image is exact): camera position and angle, house outline and proportions, roof shape and pitch, position, width, height and number of every window and door. Do not add, remove, merge, enlarge or divide any opening. Window and door frames keep the colour shown.";
@@ -1486,7 +1492,19 @@
       const t = terr(); $("v3tOn").checked = !!t; $("v3tBox").hidden = !t;
       if (t) { const R = t.roof || {}; $("v3rMode").value = R.mode || ""; $("v3rH").value = R.h || 2500; $("v3rSl").value = R.sl || 10; $("v3tSide").value = t.side; $("v3tDepth").value = t.depth; $("v3tA").value = t.a || 0; $("v3tB").value = t.b || 0; }
     }
+    async function saveReal() {   // reālistiskā bilde mājaslapai: 2400×1600 JPG
+      const b = $("v3rSave"); b.disabled = true;
+      try {
+        const blob = await MMREAL.save(V, model, applyCam, 2400, 1600); draw(); if (!blob) return;
+        const name = `${model.id}_${V.free ? "brivs" : V.view}_${MMREAL.state.light}.jpg`;
+        if (dl) { try { await dl.save({ filename: name, data: blob }); } catch (e) { if (e && e.code !== "declined") status("Bildes saglabāšana neizdevās: " + (e.message || e.code)); } }
+        else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+      } finally { b.disabled = false; }
+    }
+    function syncReal() { document.querySelectorAll("#v3real button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.k === "1") === !!V.real))); $("v3real").hidden = !!V.kar; $("v3rBox").hidden = !realOn(); }
     async function savePng() {
+      if (MMREAL.state.busy) return;
+      if (realOn()) { V.real = false; try { rebuild(); await savePng(); } finally { V.real = true; rebuild(); } return; }   // Gemini references bilde vienmēr no tehniskā skata
       const r = V.renderer, w0 = V.w, h0 = V.h, pr = r.getPixelRatio();
       V.w = 2400; V.h = 1600; r.setPixelRatio(1); r.setSize(2400, 1600, false); applyCam(); sun(); r.render(V.scene, V.cam);
       const blob = await new Promise(ok => V.canvas.toBlob(ok, "image/png"));
@@ -1520,6 +1538,9 @@
       $("v3atm").onchange = e => { V.atm = e.target.value; promptUpdate(); };
       $("v3lens").onchange = e => { V.lens = +e.target.value; V.dist0 = null; draw(); promptUpdate(); };
       $("v3mode").onclick = e => { const b = e.target.closest("button"); if (!b) return; V.kar = b.dataset.k === "1"; syncKar(); rebuild(); };
+      $("v3real").onclick = e => { const b = e.target.closest("button"); if (!b || MMREAL.state.busy) return; V.real = b.dataset.k === "1"; syncReal(); rebuild(); };
+      $("v3rLight").innerHTML = Object.keys(MMREAL.LIGHT).map(k => `<option value="${k}">${MMREAL.LIGHT[k].n}</option>`).join("");
+      $("v3rLight").onchange = e => { MMREAL.setLight(e.target.value); draw(); }; $("v3rSave").onclick = saveReal; MMREAL.state.on = t => { $("v3rMsg").textContent = t; };
       $("v3kLay").onchange = e => { V.kLay = e.target.value; rebuild(); };
       $("v3kOp").oninput = e => { V.kShell = +e.target.value; $("v3kOpV").textContent = V.kShell + " %"; rebuild(); };
       $("v3shad").onchange = e => { V.shadows = e.target.checked; draw(); };   // ēnas (pēc noklusējuma izslēgtas)
@@ -1767,7 +1788,8 @@
       if (!mesh || !mesh.material) return;
       (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach(m => { if (m && m.emissive) m.emissive.setHex(hex); });
     }
-    function pickOpening(mesh) {   // klikšķis uz loga/durvīm/staba/terases: izcelšana, 3D rokturi un izmēri (ID sakrīt ar plāna izvēli k/i)
+    function pickOpening(mesh) {
+      if (realOn()) return;   // reālistiskajā skatā neko nelabo, tikai skatās   // klikšķis uz loga/durvīm/staba/terases: izcelšana, 3D rokturi un izmēri (ID sakrīt ar plāna izvēli k/i)
       setEmissive(V.picked, 0);
       V.picked = mesh; updateGizmo(mesh); terList(); if (!mesh) { draw(); return; }
       const r = mesh.userData.ref || {};
@@ -1797,11 +1819,11 @@
     async function snap(tones) {   // tones: ["peleks", "sarkans", "koks"] → [{ tone, blob }]; bez saraksta: pašreizējais tonis
       if (!V.inited) init();
       if (!V.renderer || !V.canvas) return null;
-      const keys = ["tone", "az", "el", "free", "ortho", "pan", "dist0", "view", "kar", "noRoof", "shadows", "w", "h"], S0 = {}; keys.forEach(k => { S0[k] = V[k]; });
+      const keys = ["tone", "az", "el", "free", "ortho", "pan", "dist0", "view", "kar", "noRoof", "shadows", "real", "w", "h"], S0 = {}; keys.forEach(k => { S0[k] = V[k]; });
       const r = V.renderer, pr = r.getPixelRatio(), W = 1440, H = 960, out = [], list = tones && tones.length ? tones : [V.tone || lv0()];
       try {
         V.view = { south: "SE", east: "NE", north: "NW", west: "SW" }[entrySide(model)]; V.az = viewAz(V.view);
-        V.el = 0; V.free = false; V.ortho = false; V.pan = [0, 0, 0]; V.dist0 = null; V.kar = false; V.noRoof = false; V.shadows = false;
+        V.el = 0; V.free = false; V.ortho = false; V.pan = [0, 0, 0]; V.dist0 = null; V.kar = false; V.noRoof = false; V.shadows = false; V.real = false;
         V.w = W; V.h = H; r.setPixelRatio(1); r.setSize(W, H, false);
         for (const tk of list) {
           V.tone = tk; rebuild(); draw();
@@ -1815,7 +1837,7 @@
       }
       return out;
     }
-    function close() { const was = V.open && V.renderer; V.open = false; $("v3").hidden = true; if (was && window.MM_PUSH3D) window.MM_PUSH3D(); }
+    function close() { const was = V.open && V.renderer; V.open = false; MMREAL.stop(); $("v3").hidden = true; if (was && window.MM_PUSH3D) window.MM_PUSH3D(); }
     $("b3d").onclick = openV;
     // izvēlēta loga, staba vai terases labošana ar taustiņiem: ←→↑↓ pārbīda (Shift = 100 mm, citādi 10), +/- platums, PgUp/PgDn augstums, Delete dzēš terasi
     function winKey(e) {

@@ -227,9 +227,11 @@ aside > * { padding-left: 16px; padding-right: max(16px, env(safe-area-inset-rig
 #v3side { background: var(--paper, #f4efe6); color: var(--ink); padding: 12px 14px 18px; overflow: auto; display: grid; gap: 7px; align-content: start; font: 13px/1.35 var(--f-ui); }
 #v3side .v3h { display: flex; justify-content: space-between; align-items: center; font-size: 16px; }
 #v3side .v3h button { border: 0; background: transparent; font-size: 18px; cursor: pointer; }
-#v3mode { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px; }
-#v3mode button { border: 1px solid var(--line); background: #fff; border-radius: 7px; padding: 8px 4px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; }
-#v3mode button[aria-pressed="true"] { background: #2266d8; border-color: #2266d8; color: #fff; }
+#v3mode, #v3real { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px; }
+#v3mode button, #v3real button { border: 1px solid var(--line); background: #fff; border-radius: 7px; padding: 8px 4px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; }
+#v3mode button[aria-pressed="true"], #v3real button[aria-pressed="true"] { background: #2266d8; border-color: #2266d8; color: #fff; }
+#v3real[hidden] { display: none; }
+#v3rBox:not([hidden]) { display: grid; gap: 6px; }
 #v3kBox { margin-bottom: 8px; }
 #v3kviews { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 6px 0; }
 #v3tones { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
@@ -1471,6 +1473,12 @@ label.frow > small { display: none; }
     <button id="v3exp" type="button" class="v3b pri" style="display:flex;align-items:center;justify-content:center;gap:6px" title="Eksportēt jebkuru formātu: PDF, SVG, DXF, SketchUp, ArchiCAD, ražošana, model.json"><svg style="width:15px;height:15px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/></svg><span>Eksportēt…</span></button>
     <p class="pnote" id="v3expMsg" hidden></p>
     <div id="v3mode" class="v3seg"><button type="button" data-k="0" aria-pressed="true">Apvalks</button><button type="button" data-k="1" aria-pressed="false" title="Ražošanas karkass: statņi, gulšņi, pārsedzes, spāres bez apdares">Karkass</button></div>
+    <div id="v3real" class="v3seg"><button type="button" data-k="0" aria-pressed="true" title="Tehniskais skats ar līnijām, labošanai">Tehnisks</button><button type="button" data-k="1" aria-pressed="false" title="Renderēts skats ar īstu gaismu un materiāliem, bildēm">Reālistisks</button></div>
+    <div id="v3rBox" hidden>
+      <label>Gaisma<select id="v3rLight"></select></label>
+      <button id="v3rSave" type="button" class="v3b" title="2400×1600 JPG no šī skata">Saglabāt bildi</button>
+      <p class="pnote" id="v3rMsg" aria-live="polite"></p>
+    </div>
     <div id="v3kBox" hidden>
       <div id="v3kviews" class="row2"><button type="button" data-a="45" data-e="35.264" class="v3b">Aksonometrija DA</button><button type="button" data-a="225" data-e="35.264" class="v3b">Aksonometrija ZR</button><button type="button" data-a="0" data-e="0" class="v3b">Fasāde (ortogrāfija)</button><button type="button" data-a="0" data-e="89" class="v3b">Plāns no augšas</button></div>
       <label>Rādīt<select id="v3kLay"><option value="">Viss karkass</option><option value="w">Tikai sienas</option><option value="r">Tikai spāres</option></select></label>
