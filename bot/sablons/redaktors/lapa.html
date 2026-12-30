@@ -4241,6 +4241,10 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
           n.loft.level = Math.max(n.ceiling + 80, Math.min(n.ceiling + 600, Math.round(v * 2) / 2)); liftWins(n);
         }));
       }
+      gs.appendChild(field("Stūros cauri iet", ((model.projekts || {}).karkass_iest || {}).sturi_cauri || "auto", (n, v) => {
+        n.projekts = n.projekts || {}; const k = Object.assign({}, n.projekts.karkass_iest);
+        if (v === "zd" || v === "ar") k.sturi_cauri = v; else delete k.sturi_cauri; if (Object.keys(k).length) n.projekts.karkass_iest = k; else delete n.projekts.karkass_iest;
+      }, { auto: "Garākās sienas", zd: "Ziemeļu un dienvidu", ar: "Austrumu un rietumu" }, "full"));
       gs.appendChild(field("Izmērus ievada pēc", ref, (n, v) => { n.projekts = n.projekts || {}; if (v === "fasade") delete n.projekts.izmeru_ref; else n.projekts.izmeru_ref = v; },
         { fasade: "Fasādes ārmalas", c24: "C24 karkasa ārmalas", asis: "Būvasīm" }, "full"));
       if (off) {
@@ -7154,7 +7158,8 @@ addEventListener("error", e => { try { let b = document.getElementById("errbar")
         aila_tips: d.querySelector("#ksP").value, jumta_paneli: +d.querySelector("#ksJ").value || 0, jumta_vid_pl: +d.querySelector("#ksJM").value || 0,
         grida_platuma: +d.querySelector("#ksGW").value || 0, grida_garuma: +d.querySelector("#ksGL").value || 0, mansards_garuma: +d.querySelector("#ksML").value || 0, c24_garumi: [...d.querySelectorAll("#ksC input:checked")].map(x => +x.value) };
       if (!v.c24_garumi.length || v.c24_garumi.length === 6) delete v.c24_garumi;
-      const def = !v.uzlaide_w && !v.uzlaide_h && !v.apaksgulsni && v.aila_tips === "pastiprinata" && !v.jumta_paneli && !v.jumta_vid_pl && !v.grida_platuma && !v.grida_garuma && !v.mansards_garuma && !v.c24_garumi;
+      if (S.sturi_cauri) v.sturi_cauri = S.sturi_cauri;
+      const def = !v.uzlaide_w && !v.uzlaide_h && !v.apaksgulsni && v.aila_tips === "pastiprinata" && !v.jumta_paneli && !v.jumta_vid_pl && !v.grida_platuma && !v.grida_garuma && !v.mansards_garuma && !v.c24_garumi && !v.sturi_cauri;
       if (def) delete n.projekts.karkass_iest; else n.projekts.karkass_iest = v;
       commit(n); setTimeout(razBuild, 50);
     };

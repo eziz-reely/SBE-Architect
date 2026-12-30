@@ -941,6 +941,9 @@ def generate(m):
     elen = lambda e: math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1])
     longest = max(edges, key=elen)
     through_h = abs(longest[0][1] - longest[1][1]) < 1
+    sc_ = ((m.get('projekts') or {}).get('karkass_iest') or {}).get('sturi_cauri')   # 'zd' = ziemeļu un dienvidu sienas cauri, 'ar' = austrumu un rietumu
+    if sc_ in ('zd', 'ar'):
+        through_h = sc_ == 'zd'
     area2 = sum(poly[i][0] * poly[(i + 1) % n][1] - poly[(i + 1) % n][0] * poly[i][1] for i in range(n))
     cwise = area2 > 0          # plāna koordinātēs (y uz leju) pozitīvs = pulksteņrādītāja virzienā ekrānā
 
@@ -1226,6 +1229,8 @@ def generate(m):
         P.axis = (hz, fixed_c, lo, hi)
         panels.append(P)
     pie = [s.format(D=D, DJ=DJ, NB=NB) for s in PIE]
+    if sc_ in ('zd', 'ar'):
+        pie = [('Stūri: ' + ('ziemeļu un dienvidu' if sc_ == 'zd' else 'austrumu un rietumu') + ' sienu paneļi iet cauri līdz ārmalai, pārējās sienas pieiet pie to iekšējās šķautnes; iekšējā stūrī caurejošais panelis ir garāks par karkasa biezumu.') if s.startswith('Stūri:') else s for s in pie]
     res = {'id': m.get('id'), 'zp': ZP, 'seat': seat, 'paneli': panels, 'jumts': roof, 'D': D, 'DJ': DJ, 'off': off, 'piezimes': pie + warn, 'slani': LY}
     roof['rafs3d'] = _roof_parts(res)
     return res
