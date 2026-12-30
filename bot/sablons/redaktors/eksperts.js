@@ -224,7 +224,7 @@ p.ngrp { display: none !important; }
 
     // ---- paskaidrojumi paneļos → tikai ⓘ virsrakstā (teksts uznirst; brīdinājumi un tukšie stāvokļi paliek) ----
     const isWarn = p => /warn|err|bad|alert/i.test(p.className) || !!p.style.background || !!p.style.backgroundColor;
-    const isStatusNote = p => p.id === "furnEmpty" || p.id === "expNo" || p.id === "v3expMsg" || p.id === "v3kMsg" || (p.parentElement && p.parentElement.id === "notesPane" && p.parentElement.children.length === 1);
+    const isStatusNote = p => p.id === "furnEmpty" || p.id === "expNo" || p.id === "v3expMsg" || p.id === "v3kMsg" || p.id === "v3rMsg" || (p.parentElement && p.parentElement.id === "notesPane" && p.parentElement.children.length === 1);
     const findCapHost = p => {
       const df = p.closest("details.fold");
       if (df) { const fn = df.querySelector(":scope > summary > .fn") || df.querySelector(":scope > summary"); if (fn) return [df, fn]; }

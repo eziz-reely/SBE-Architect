@@ -229,7 +229,7 @@ header #bCmd span { display: none; }
 
     // ---- 5. paskaidrojumi 3D panelī, dialogos un uznirstošajos logos → ⓘ ----
     { let q = 0; new MutationObserver(() => { if (q) return; q = requestAnimationFrame(() => { q = 0;
-        $$("#v3side p.pnote, #v3side p.note, dialog p.note, dialog p.pnote, .pop p.pnote, .pop p.note, #tray p.pnote, #tray p.note").forEach(p => { if (p.id === "v3expMsg" || p.id === "expNo" || p.id === "v3kMsg" || p.id === "furnEmpty") return; window.MMNOTE && window.MMNOTE(p); }); }); })
+        $$("#v3side p.pnote, #v3side p.note, dialog p.note, dialog p.pnote, .pop p.pnote, .pop p.note, #tray p.pnote, #tray p.note").forEach(p => { if (p.id === "v3expMsg" || p.id === "expNo" || p.id === "v3kMsg" || p.id === "v3rMsg" || p.id === "furnEmpty") return; window.MMNOTE && window.MMNOTE(p); }); }); })
         .observe(document.body, { childList: true, subtree: true }); }
     // ---- 6. [UI5] rīka padoms: pirmā doma + taustiņi (pilns teksts uznirst) ----
     const KEYRX = /\b(Shift|Alt|Ctrl|Enter|Esc|Tab|Del|Space)\b\s*[=:+]?\s*([^;,().]{2,28})/g;

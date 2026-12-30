@@ -53,7 +53,7 @@ def main():
     # fasādes toņi: tekstūra un materiālu teksts katram, lai toni var mainīt lapā
     cfg = json.load(open(os.path.join(HERE, 'sablons', 'mm-config.json'), encoding='utf-8'))
     tones = {k: dict(t, tex=base64.b64encode(open(os.path.join(HERE, 'sablons', t['tex']), 'rb').read()).decode()) for k, t in cfg['toni'].items()}
-    viz3d = open(os.path.join(d, 'viz3d.js'), encoding='utf-8').read().replace('__MM_ATMOS__', jsstr(cfg['atmosferas']))
+    viz3d = (open(os.path.join(d, 'realistisks.js'), encoding='utf-8').read() + open(os.path.join(d, 'viz3d.js'), encoding='utf-8').read()).replace('__MM_ATMOS__', jsstr(cfg['atmosferas']))
     try:   # ražošanas karkasa 3D momentuzņēmums (ja programmas servera nav, 3D skats rāda to)
         import karkass
         kar3d = jsstr(karkass.frame3d(m))
