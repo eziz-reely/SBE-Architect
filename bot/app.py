@@ -15,6 +15,7 @@ import hashlib, html, json, math, os, re, shutil, subprocess, sys, threading, ti
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from apbuve import apb_m2
 import web_eksports
+import drafter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PORT = int(os.environ.get("SBE_PORT") or 8737)
@@ -67,6 +68,14 @@ def companies(c):
         if os.path.isdir(p) and d not in out and not d.startswith('.'):
             out[d] = p
     return out
+
+
+def repo_dirs(c=None):
+    """Programmas repo MĀJAS projektu mapes, ja repo MĀJAS ir piesaistīta arhīvam kā uzņēmums (drafter.slot)."""
+    mm = os.path.join(os.path.dirname(HERE), 'MĀJAS'); n = lambda p: os.path.normcase(os.path.abspath(p))
+    if n(mm) not in [n(p) for p in companies(c or load_cfg()).values()]:
+        return []
+    return [r for r, ds, fs in os.walk(mm) if 'model.json' in fs and not any(x in SKIP for x in r[len(mm):].split(os.sep))]
 
 
 def key_of(path):
@@ -379,7 +388,8 @@ SHIM = """<script>window.MM_LOCAL=%s;(function(){
 function K(){return MM_LOCAL.key}
 MM_LOCAL.setKey=function(k,fld,dir){MM_LOCAL.key=k;if(fld)MM_LOCAL.folder=fld;if(dir)MM_LOCAL.dir=dir;try{history.replaceState(null,'','/edit/'+k)}catch(_){}};
 function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(t||r.status)});return r.json()})}
-var db={doc:function(){return{get:function(){return Promise.resolve({exists:false})},set:function(v){return post('/api/save/'+K(),JSON.parse(v.json))}}}};
+function dr(k,n){setTimeout(function(){fetch('/api/drafter/'+k).then(function(r){return r.json()}).then(function(j){if(j.st==='suta'&&n<150)return dr(k,n+1);var s=document.getElementById('status');if(s&&j.txt)s.textContent=(j.st==='kluda'?'':'Saglabāts. ')+j.txt}).catch(function(){})},n?1200:600)}
+var db={doc:function(){return{get:function(){return Promise.resolve({exists:false})},set:function(v){return post('/api/save/'+K(),JSON.parse(v.json)).then(function(r){if(r.drafter)dr(K(),0);return r})}}}};
 var dl={save:function(o){var d=o.data,b=d instanceof Blob?d:new Blob([d]);return fetch('/api/export/'+K()+'?name='+encodeURIComponent(o.filename),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:b}).then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(t||r.status)});return r.json()}).then(function(j){var s=document.getElementById('status');setTimeout(function(){if(s)s.textContent='Saglabāts projekta mapē: eksports/'+j.name},50);})}};
 window.claude={use:function(n){return n==='db'?Promise.resolve(db):n==='downloads'?Promise.resolve(dl):Promise.reject({code:'declined'})}};
 addEventListener('DOMContentLoaded',function(){var mk=document.querySelector('header .mark');if(!mk)return;var a=document.createElement('a');a.href='/';a.className='mark back';a.title='Atpakaļ uz projektu arhīvu';a.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Projekti';mk.replaceWith(a);var f=document.createElement('a');f.href='#';f.className='mark back';f.title='Atvērt šī projekta mapi datorā (Explorer / Finder)';f.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Mape';f.onclick=function(e){e.preventDefault();post('/api/open',{key:K()}).catch(function(er){alert(er.message)});};var cp=document.createElement('a');cp.href='#';cp.className='mark back';cp.id='bProjCopy';cp.title='Kopēt projektu uz jaunu mapi';cp.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="1.5"/><path d="M5 15H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 3h9a1.5 1.5 0 0 1 1.5 1.5V5"/></svg>Kopēt';cp.onclick=function(e){e.preventDefault();if(window.mmProjCopy)window.mmProjCopy();};a.after(f);f.after(cp);var hn=document.getElementById('hName');if(hn)hn.title='Klikšķini, lai mainītu projekta nosaukumu un mapes nosaukumu';});
@@ -816,6 +826,11 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {'variants': var_list(d)}) if d else self.send(404, 'Nav projekta', 'text/plain; charset=utf-8')
             if p == '/api/update':
                 return self.send(200, update_state())
+            if p == '/api/drafter':   # vai redaktors savienots ar DRAFTER.lv mājaslapu
+                on = bool(load_cfg().get('drafter')) and drafter.connected()
+                return self.send(200, {'on': on, 'projekti': list(drafter.projects().values()) if on else []})
+            if p.startswith('/api/drafter/'):
+                return self.send(200, drafter.STATE.get(path_for(p[13:])) or {'st': '', 'txt': ''})
             if p.startswith('/api/files/'):
                 d = path_for(p[11:])
                 return self.send(200, files_of(d)) if d else self.send(404, 'Nav', 'text/plain; charset=utf-8')
@@ -878,6 +893,15 @@ class H(BaseHTTPRequestHandler):
                 return self.send(403, 'Aizliegts', 'text/plain; charset=utf-8')
             if p == '/api/update':   # git pull --ff-only origin main
                 return self.send(200, update_pull())
+            if p == '/api/drafter':   # {on: true} savieno (noklonē privāto krātuvi), {on: false} atslēdz
+                b = self.body()
+                if b.get('on'):
+                    try:
+                        pr = drafter.connect()
+                    except Exception as e:
+                        return self.send(502, 'Neizdevās savienot ar GitHub: ' + str(e), 'text/plain; charset=utf-8')
+                c = load_cfg(); c['drafter'] = bool(b.get('on')); save_cfg(c)
+                return self.send(200, {'ok': True, 'on': c['drafter'], 'projekti': list(pr.values()) if b.get('on') else []})
             if p.startswith('/api/export/'):
                 d = path_for(p[12:])
                 q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
@@ -1283,7 +1307,8 @@ class H(BaseHTTPRequestHandler):
                     json.dump(b, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
                     os.replace(tmp, mp)
                 threading.Thread(target=rebuild_pages, args=(mp,), daemon=True).start()
-                return self.send(200, {'ok': True})
+                c = load_cfg()
+                return self.send(200, {'ok': True, 'drafter': bool(c.get('drafter')) and drafter.after_save(d, b, True, repo_dirs(c))})
             if p == '/api/company':
                 n = safe_name(b.get('name'))
                 if not n:

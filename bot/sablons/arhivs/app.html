@@ -217,6 +217,7 @@ label.chk input { width: auto; }
     <button class="add" id="bCo" type="button"><svg class="i"><use href="#i-plus"/></svg>Jauns uzņēmums</button>
     <div class="root" id="root"></div>
     <button class="ver" id="bVer" type="button" title="Pārbaudīt, vai GitHub ir jaunāka programmas versija">Pārbaudīt atjauninājumus</button>
+    <button class="ver" id="bDr" type="button" title="Lapā esošos projektus pēc saglabāšanas automātiski nosūta uz DRAFTER.lv">Savienot ar DRAFTER.lv</button>
   </nav>
   <main>
     <div class="bar"><h2 id="title">Visi projekti</h2><span class="c" id="count"></span><span class="sp"></span></div>
@@ -815,6 +816,17 @@ $("updGo").onclick = async () => {
   } catch (e) { box.className = "bad"; t.textContent = "git pull neizdevās: " + e.message; }
   go.disabled = false;
 };
+// ---- DRAFTER.lv: pēc "Saglabāt" lapā esošie projekti aiziet uz mājaslapas krātuvi (bot/drafter.py) ----
+let drOn = false;
+function drShow(s) { drOn = s.on; $("bDr").textContent = s.on ? "DRAFTER.lv: savienots" : "Savienot ar DRAFTER.lv"; $("bDr").title = s.on ? "Pēc saglabāšanas lapu atjauno: " + s.projekti.join(", ") + ". Klikšķis atslēdz." : "Lapā esošos projektus pēc saglabāšanas automātiski nosūta uz DRAFTER.lv"; }
+$("bDr").onclick = async () => {
+  const on = !drOn; if (!on && !confirm("Atslēgt? Saglabātie plāni vairs neies uz DRAFTER.lv.")) return;
+  $("bDr").disabled = true; if (on) toast("Savieno. Ja atveras GitHub logs, pieslēdzies tajā.");
+  try { const s = await api("/api/drafter", { on }); drShow(s); toast(s.on ? "Savienots. Lapu atjauno: " + s.projekti.join(", ") : "Atslēgts no DRAFTER.lv."); }
+  catch (e) { alert(e.message); }
+  $("bDr").disabled = false;
+};
+api("/api/drafter").then(drShow).catch(() => {});
 updCheck(false);
 load();
 </script>

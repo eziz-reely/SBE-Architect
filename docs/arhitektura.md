@@ -18,6 +18,7 @@ Ikonas: `IC` + `icon()`. Eksporti: PDF, SVG, DXF, SketchUp .rb (`skp.py`), `mode
 
 ## Serveris un arhīvs
 `app.py`: `ThreadingHTTPServer` uz 127.0.0.1:8737 (`SBE_PORT`). Maršruti GET: `/api/projects`, `/api/files/`, `/file/`, `/lv/<key>`, `/pf/` (tikai `miniaturas/`, `viz/`), `/edit/<key>`, `/api/company-spec`, `/api/ping`. POST: `/api/delete/` (projekts → `<uzņēmums>/_dzestie`), `/api/export/`, `/api/thumb/`, `/api/viz/`, `/api/viz-del/`, `/api/sent/`, `/api/save/`, `/api/company`, `/api/new`, `/api/open`.
+- `bot/drafter.py`: DRAFTER.lv mājaslapa. Poga arhīvā „Savienot ar DRAFTER.lv” ieslēdz; tad „Saglabāt” projektu, kas ir mājaslapā, nosūta uz privāto krātuvi eziz-reely/drafter-lv (vietējā kopija `~/.drafter-lv`). Tests `tests/t62_drafter.js`.
 Saglabāšana: `/api/save/` ieraksta `model.json` (vecais → `model.json.bak`) un fonā pārbūvē LV/EN. Lietotnes lapa `bot/sablons/arhivs/app.html`.
 Mapes: `<arhīvs>/<uzņēmums>/<projekts>/model.json`; apakšmapes `eksports`, `rasejumi`, `viz`, `miniaturas`, `3d`, `ref` nav projekti (`SKIP`). Uzņēmuma sienu spec. `<uzņēmums>/uznemums.json`. Iestatījumi `~/.sbe-arhivs.json` (`root`, `companies`; "MM Homes" = `Desktop\MM System\MĀJAS`).
 `arhivs.py` ir vecais statiskais arhīva ģenerators (`PROJEKTI/arhivs.html`).
